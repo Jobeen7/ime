@@ -156,18 +156,19 @@ class QwertyKeyboard(
                     letter("p", "0", id = KeyIds.Qwerty.KEY_P),
                 ),
                 listOf(
-                    // A 行：首尾键各 0.15、中间 7 键各 0.1，行和 1.0
-                    // （元书口径，与皮肤 26 键 A② 同款；旧实现 9 键各
-                    // 0.1＝0.9，行内键被 spanScale 拉伸 11%，见 N4）。
-                    letter("a", "~", id = KeyIds.Qwerty.KEY_A, percentWidth = 0.15f),
-                    letter("s", "!", id = KeyIds.Qwerty.KEY_S),
-                    letter("d", "@", id = KeyIds.Qwerty.KEY_D),
-                    letter("f", "#", id = KeyIds.Qwerty.KEY_F),
-                    letter("g", "$", id = KeyIds.Qwerty.KEY_G, mainTextTranslationY = -2),
-                    letter("h", "%", id = KeyIds.Qwerty.KEY_H),
-                    letter("j", "^", id = KeyIds.Qwerty.KEY_J, altTextTranslationY = 4),
-                    letter("k", "&", id = KeyIds.Qwerty.KEY_K),
-                    letter("l", "*", id = KeyIds.Qwerty.KEY_L, altTextTranslationY = 4, percentWidth = 0.15f),
+                    // A 行：9 键等宽各 1/9，行和 1.0（A、L 不再加宽
+                    // 0.15；旧口径首尾 0.15、中间 0.1 虽行和 1.0，
+                    // 但 A/L 比同行键宽 1.5 倍；更旧口径 9 键各 0.1
+                    // ＝0.9 是违反，行内键被 spanScale 拉伸 11%，见 N4）。
+                    letter("a", "~", id = KeyIds.Qwerty.KEY_A, percentWidth = 1f / 9f),
+                    letter("s", "!", id = KeyIds.Qwerty.KEY_S, percentWidth = 1f / 9f),
+                    letter("d", "@", id = KeyIds.Qwerty.KEY_D, percentWidth = 1f / 9f),
+                    letter("f", "#", id = KeyIds.Qwerty.KEY_F, percentWidth = 1f / 9f),
+                    letter("g", "$", id = KeyIds.Qwerty.KEY_G, mainTextTranslationY = -2, percentWidth = 1f / 9f),
+                    letter("h", "%", id = KeyIds.Qwerty.KEY_H, percentWidth = 1f / 9f),
+                    letter("j", "^", id = KeyIds.Qwerty.KEY_J, altTextTranslationY = 4, percentWidth = 1f / 9f),
+                    letter("k", "&", id = KeyIds.Qwerty.KEY_K, percentWidth = 1f / 9f),
+                    letter("l", "*", id = KeyIds.Qwerty.KEY_L, altTextTranslationY = 4, percentWidth = 1f / 9f),
                 ),
                 listOf(
                     capsLockKey(id = KeyIds.Qwerty.KEY_CAPS),
