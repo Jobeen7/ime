@@ -93,7 +93,7 @@ fun LogScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.app_logs), fontSize = barFontSize, fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.app_logs), fontSize = barFontSize, fontWeight = FontWeight.Medium) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)

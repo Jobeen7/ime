@@ -352,8 +352,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                     Spacer(Modifier.height(12.dp))
                     Text(
                         text = stringResource(R.string.about_description_text),
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -389,7 +388,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                                 )
                                 downloadedFile != null -> Button(
                                     onClick = { tryInstall() },
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = MaterialTheme.shapes.small,
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
                                         horizontal = 10.dp,
                                         vertical = 2.dp,
@@ -402,7 +401,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                                 }
                                 else -> Button(
                                     onClick = { startDownload() },
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = MaterialTheme.shapes.small,
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
                                         horizontal = 10.dp,
                                         vertical = 2.dp,

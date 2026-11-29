@@ -560,8 +560,8 @@ private fun VoiceStaticRow(
             Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
+                // 14sp/20sp/常规字重，与 bodyMedium 全等（NavRow 副标题是 13sp，不可混用）。
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )

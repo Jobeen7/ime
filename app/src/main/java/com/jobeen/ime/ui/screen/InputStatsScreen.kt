@@ -645,7 +645,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
             title = stringResource(R.string.stats_choose_scheme),
             body = {
                 Column {
-                    SchemeRow(
+                    CheckRow(
                         label = stringResource(R.string.schema_manage_all),
                         selected = scheme == null,
                         onClick = {
@@ -654,7 +654,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                         },
                     )
                     for (id in schemes) {
-                        SchemeRow(
+                        CheckRow(
                             label = id.ifBlank { stringResource(R.string.stats_unknown_scheme) },
                             selected = scheme == id,
                             onClick = {
@@ -716,17 +716,17 @@ fun InputStatsScreen(onBack: () -> Unit) {
             title = stringResource(R.string.stats_share_title),
             body = {
                 Column {
-                    ShareOptionRow(
+                    CheckRow(
                         label = stringResource(R.string.stats_share_short),
                         selected = shareOption == ShareOption.SHORT,
                         onClick = { shareOption = ShareOption.SHORT },
                     )
-                    ShareOptionRow(
+                    CheckRow(
                         label = stringResource(R.string.stats_share_long),
                         selected = shareOption == ShareOption.LONG,
                         onClick = { shareOption = ShareOption.LONG },
                     )
-                    ShareOptionRow(
+                    CheckRow(
                         label = stringResource(R.string.stats_share_image),
                         selected = shareOption == ShareOption.IMAGE,
                         onClick = { shareOption = ShareOption.IMAGE },
@@ -779,31 +779,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
 private enum class ShareOption { SHORT, LONG, IMAGE }
 
 @Composable
-private fun SchemeRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(vertical = 12.dp),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f),
-        )
-        if (selected) {
-            Icon(
-                imageVector = Icons.Filled.Check,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ShareOptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun CheckRow(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier

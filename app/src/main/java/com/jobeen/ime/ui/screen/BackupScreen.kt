@@ -11,7 +11,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import com.jobeen.ime.ui.theme.LocalMonetCardColor
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -24,7 +23,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
 
 /**
@@ -58,7 +56,6 @@ fun BackupScreen(
     onRollbackInterruptedRestore: () -> Unit = {},
     onDismissInterruptedRestore: () -> Unit = {},
 ) {
-    val barFontSize = 18.sp
     val locale = LocalConfiguration.current.locales[0]
     SettingsPageScaffold(
         title = stringResource(R.string.backup_title),
@@ -138,17 +135,11 @@ fun BackupScreen(
                 Spacer(Modifier.height(20.dp))
             }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(
-                    containerColor = LocalMonetCardColor.current,
-                ),
-            ) {
+            ScreenComponent.GroupCard {
                 Text(
                     text = stringResource(R.string.backup_intro),
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
 

@@ -542,7 +542,6 @@ fun BuiltinThemeScreen(
                     Text(
                         text = currentTheme().name,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
                     )
                     Image(
                         bitmap = qrBitmap!!.asImageBitmap(),

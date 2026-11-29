@@ -113,8 +113,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupDivider
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 
-// 方案 A（2026-11-12 他定）：主钮 4 层实心圆全删，只留磨砂玻璃底，
-// 故颜色常量一并删除。
+// FAB 实心色见文件末 FabBlue／FabCream（2026-11-12 他定，主钮与动作钮两处共用）。
 
 /**
  * 设置 home（Lee 2026-10-29 开工，分组重组）：顶栏（返回＋Jime＋
@@ -595,7 +594,7 @@ fun MainScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(28.dp))
+                        .clip(MaterialTheme.shapes.extraLarge)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                         .clickable {
                             testInputState.onNavigateAway()
@@ -642,7 +641,7 @@ fun MainScreen(
                 )
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.cardColors(
                         containerColor = LocalMonetCardColor.current,
                     ),
@@ -800,7 +799,7 @@ fun MainScreen(
                     Box(
                         modifier = Modifier
                             .size(56.dp)
-                            .background(Color(0xFF54A0B8), CircleShape)
+                            .background(FabBlue, CircleShape)
                             // 去涟漪：默认涟漪按 56dp 方形裁剪，点按会在圆圈外露一圈
                             // 方形阴影；点按反馈只留星芒转一圈。
                             .clickable(
@@ -828,7 +827,7 @@ fun MainScreen(
                                     .size(32.dp)
                                     .rotate(asteriskRotation),
                             ) {
-                                val cream = Color(0xFFDBD9C5)
+                                val cream = FabCream
                                 val c = androidx.compose.ui.geometry.Offset(
                                     size.width / 2f,
                                     size.height / 2f,
@@ -995,6 +994,9 @@ internal const val FAB_SPIN_STEP_DEGREES = 360f
 internal const val FAB_SPIN_DURATION_MS = 600
 internal const val FAB_ASTERISK_ARM_COUNT = 8
 
+private val FabBlue = Color(0xFF54A0B8)
+private val FabCream = Color(0xFFDBD9C5)
+
 internal data class FabMainClickResult(val spinDegrees: Float, val expanded: Boolean)
 
 internal fun nextFabMainState(
@@ -1049,7 +1051,7 @@ private fun FabAction(
         Box(
             modifier = Modifier
                 .size(52.dp)
-                .background(Color(0xFF54A0B8), CircleShape),
+                .background(FabBlue, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             if (running) {
@@ -1061,7 +1063,7 @@ private fun FabAction(
                     trackColor = Color.Transparent,
                 )
             } else {
-                val glyphColor = Color(0xFFDBD9C5)
+                val glyphColor = FabCream
                 Image(
                     painter = painterResource(
                         if (glyph == FabGlyph.DEPLOY) R.drawable.ic_fab_deploy

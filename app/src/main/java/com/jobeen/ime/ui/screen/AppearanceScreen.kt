@@ -46,7 +46,6 @@ import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import com.jobeen.ime.ui.screen.SettingsPageScaffold
 import com.jobeen.ime.ui.theme.AppAppearanceMode
 import java.io.ByteArrayOutputStream
-import androidx.compose.ui.unit.sp
 
 /**
  * 外观页：分类列表页（与键盘设置同构）。主页行＝字体／应用外观，

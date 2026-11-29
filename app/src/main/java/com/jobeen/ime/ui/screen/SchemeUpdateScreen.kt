@@ -299,8 +299,7 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                                     stringResource(R.string.schema_grammar_model_failed)
                                 else -> stringResource(R.string.schema_grammar_model_desc)
                             },
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -512,15 +511,13 @@ private fun UpdateInfoRow(
     ) {
         Text(
             text = label,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
         Text(
             text = value,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
+            style = MaterialTheme.typography.bodyMedium,
             color = valueColor,
             maxLines = 1,
         )

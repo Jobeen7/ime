@@ -1175,8 +1175,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     Text(
                         downloadFormErrorText(downloadFormError!!),
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -1328,8 +1327,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                                         Spacer(Modifier.height(4.dp))
                                         Text(
                                             entry.url,
-                                            fontSize = 14.sp,
-                                            lineHeight = 20.sp,
+                                            style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
                                             overflow = TextOverflow.MiddleEllipsis,
@@ -1420,8 +1418,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                         )
                         Text(
                             DeepErrorMapper.userMessageForMessage(context, migrationError),
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onErrorContainer,
                         )
                         TextButton(onClick = {
@@ -1443,8 +1440,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
             if (schemasEmpty) {
                 Text(
                     stringResource(R.string.schema_dir_empty_schemes),
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -1590,8 +1586,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                                         Spacer(Modifier.height(4.dp))
                                         Text(
                                             schema.id,
-                                            fontSize = 14.sp,
-                                            lineHeight = 20.sp,
+                                            style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -1791,8 +1786,7 @@ private fun SchemaManageContent(
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     item.id,
-                                    fontSize = 14.sp,
-                                    lineHeight = 20.sp,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -1909,8 +1903,7 @@ private fun ManageEnabledList(
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     schema.id,
-                                    fontSize = 14.sp,
-                                    lineHeight = 20.sp,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -2098,16 +2091,14 @@ private fun SchemeDirBrowserContent(
                                         Spacer(Modifier.height(4.dp))
                                         Text(
                                             stringResource(R.string.schema_dir_schemes, count),
-                                            fontSize = 14.sp,
-                                            lineHeight = 20.sp,
+                                            style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                     if (name == currentDir) {
                                         Text(
                                             stringResource(R.string.schema_dir_current_badge),
-                                            fontSize = 14.sp,
-                                            lineHeight = 20.sp,
+                                            style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.primary,
                                         )
                                         Spacer(Modifier.width(8.dp))
@@ -2131,8 +2122,7 @@ private fun SchemeDirBrowserContent(
                 val schemes = SchemeDirs.schemesInDir(File(root, detailDir))
                 Text(
                     stringResource(R.string.schema_dir_breadcrumb, dirDisplayName(detailDir)),
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
@@ -2179,8 +2169,7 @@ private fun SchemeDirBrowserContent(
         if (switching) {
             Text(
                 stringResource(R.string.schema_dir_switching),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(4.dp))
@@ -2195,8 +2184,7 @@ private fun SchemeDirBrowserContent(
         ) {
             Text(
                 stringResource(R.string.schema_dir_current, dirDisplayName(currentDir)),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
             Button(
