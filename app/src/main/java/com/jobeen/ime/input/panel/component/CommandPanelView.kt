@@ -5,6 +5,7 @@ package com.jobeen.ime.input.panel.component
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Typeface
+import android.text.method.ScrollingMovementMethod
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -59,7 +60,7 @@ class CommandPanelView(
         setOnClickListener { onClose?.invoke() }
     }
 
-    /** 运行中状态行：平时隐藏，跑指令时显示「正在生成…」并禁点各行。 */
+    /** 运行中状态行：平时隐藏，跑指令时显示「正在润色…」（带指令名）并禁点各行。 */
     private val statusView = TextView(context).apply {
         text = context.getString(R.string.ai_running)
         setTextSize(14f)
@@ -69,6 +70,25 @@ class CommandPanelView(
         val vPad = (4 * context.resources.displayMetrics.density).toInt()
         setPadding(hPad, vPad, hPad, vPad)
     }
+
+    /**
+     * 流式进度行：跑指令时每来一个 Delta 就把累计文字写进来
+     * （与设置页 runResult 同款：整段重赋，不是只追尾巴）；
+     * 有字才显示，超 6 行可在行内上下滑、自动跟到尾部。
+     */
+    private val progressView = TextView(context).apply {
+        setTextSize(14f)
+        setTextColor(colors.panel.candidateText)
+        visibility = View.GONE
+        maxLines = 6
+        movementMethod = ScrollingMovementMethod.getInstance()
+        val hPad = (16 * context.resources.displayMetrics.density).toInt()
+        val vPad = (4 * context.resources.displayMetrics.density).toInt()
+        setPadding(hPad, vPad, hPad, vPad)
+    }
+
+    /** 各行右侧的「运行」按钮：运行中一并禁点（setRunning 里切）。 */
+    private val runButtons = mutableListOf<View>()
 
     private val rowsContainer = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -107,6 +127,13 @@ class CommandPanelView(
             ),
         )
         root.addView(
+            progressView,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        root.addView(
             ScrollView(context).apply {
                 addView(
                     rowsContainer,
@@ -133,10 +160,12 @@ class CommandPanelView(
         statusView.setTextColor(
             newColors.panel.candidateComment ?: newColors.panel.candidateIndex,
         )
+        progressView.setTextColor(newColors.panel.candidateText)
     }
 
     /** 重建指令行：空表显示一行「暂无指令」（不可点）；行点按走回调。 */
     fun setInstructions(instructions: List<AIInstruction>) {
+        runButtons.clear()
         rowsContainer.removeAllViews()
         if (instructions.isEmpty()) {
             rowsContainer.addView(emptyRowView())
@@ -147,12 +176,50 @@ class CommandPanelView(
         }
     }
 
-    /** 运行中：状态行显示、各行禁点；跑完恢复。 */
-    fun setRunning(isRunning: Boolean) {
+    /**
+     * 运行中：状态行显示带指令名的进度（「正在润色…」）、各行与
+     * 「运行」按钮禁点；跑完／取消恢复，进度行隐藏并清空。
+     */
+    fun setRunning(isRunning: Boolean, instructionName: String = "") {
         running = isRunning
-        statusView.visibility = if (isRunning) View.VISIBLE else View.GONE
+        if (isRunning) {
+            statusView.text =
+                if (instructionName.isNotBlank()) {
+                    context.getString(R.string.ai_running_named, instructionName)
+                } else {
+                    context.getString(R.string.ai_running)
+                }
+            statusView.visibility = View.VISIBLE
+            progressView.text = ""
+            progressView.visibility = View.GONE
+        } else {
+            statusView.visibility = View.GONE
+            progressView.text = ""
+            progressView.visibility = View.GONE
+        }
         for (i in 0 until rowsContainer.childCount) {
             rowsContainer.getChildAt(i).isClickable = !isRunning
+        }
+        for (button in runButtons) button.isEnabled = !isRunning
+    }
+
+    /**
+     * 流式进度：每来一个 Delta 调用方把累计全文写进来（与设置页
+     * runResult 同款）；有字才显示，自动跟到尾部看最新出的字。
+     * 只能在主线程调（调用方在 appScope 里 collect，流本身带
+     * flowOn(IO)，网络不在主线程）。
+     */
+    fun setProgressText(text: String) {
+        if (text.isEmpty()) return
+        progressView.text = text
+        if (progressView.visibility != View.VISIBLE) {
+            progressView.visibility = View.VISIBLE
+        }
+        progressView.post {
+            val layout = progressView.layout ?: return@post
+            val bottom = layout.getLineTop(progressView.lineCount) -
+                progressView.height + progressView.paddingTop + progressView.paddingBottom
+            if (bottom > 0) progressView.scrollTo(0, bottom)
         }
     }
 
@@ -165,9 +232,15 @@ class CommandPanelView(
             setPadding(0, vPad, 0, vPad)
         }
 
+    /**
+     * 指令行：左名＋说明、右「运行」按钮（与设置页每行那个「运行」
+     * 同款入口，不写死指令）；点行任意处或点「运行」都走同一回调。
+     * 子项可点时父行点按不触发，不会一次点出两次。
+     */
     private fun instructionRowView(instruction: AIInstruction): ViewGroup {
         val row = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             isClickable = !running
             val vPad = (8 * context.resources.displayMetrics.density).toInt()
             setPadding(0, vPad, 0, vPad)
@@ -175,7 +248,10 @@ class CommandPanelView(
                 if (!running) onInstructionClick?.invoke(instruction)
             }
         }
-        row.addView(
+        val textBlock = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        textBlock.addView(
             TextView(context).apply {
                 text = instruction.name
                 setTextSize(16f)
@@ -183,7 +259,7 @@ class CommandPanelView(
             },
         )
         if (instruction.detail.isNotBlank()) {
-            row.addView(
+            textBlock.addView(
                 TextView(context).apply {
                     text = instruction.detail
                     setTextSize(14f)
@@ -191,6 +267,31 @@ class CommandPanelView(
                 },
             )
         }
+        row.addView(
+            textBlock,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        val runButton = TextView(context).apply {
+            text = context.getString(R.string.ai_run)
+            setTextSize(15f)
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colors.panel.candidateText)
+            isEnabled = !running
+            val hPad = (8 * context.resources.displayMetrics.density).toInt()
+            val vPad = (4 * context.resources.displayMetrics.density).toInt()
+            setPadding(hPad, vPad, hPad, vPad)
+            setOnClickListener {
+                if (!running) onInstructionClick?.invoke(instruction)
+            }
+        }
+        runButtons.add(runButton)
+        row.addView(
+            runButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
         return row
     }
 

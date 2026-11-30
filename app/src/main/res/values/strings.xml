@@ -486,8 +486,9 @@
     <string name="ai_provider_delete_confirm">确定要删除服务商 \\\"%1$s\\\" 吗？其模型与对话一并删除。</string>
     <string name="ai_instructions">指令</string>
     <string name="ai_run">运行</string>
-    <string name="ai_run_confirm">将把以下内容发送到“%1$s”：\n%2$s</string>
+    <string name="ai_run_confirm">用“%1$s”%2$s以下内容：\n%3$s</string>
     <string name="ai_running">正在生成…</string>
+    <string name="ai_running_named">正在%1$s…</string>
     <string name="ai_copy_result">复制结果</string>
     <string name="ai_run_failed">指令不存在，无法运行</string>
     <string name="ai_missing_token">请先在服务商设置里填写 API Token</string>

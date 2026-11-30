@@ -1467,8 +1467,8 @@ class KawaiiPanel(
 
     /**
      * 点某条指令：快照输入（选中优先、没选中取剪贴板），空输入
-     * 只提示不跑；否则按设置页 C-L-17 同款确认（服务商名＋将
-     * 发送的文字前 200 字），确认才跑。
+     * 只提示不跑；否则按设置页 C-L-17 同款确认（服务商名＋指令
+     * 名＋将发送的文字前 200 字），确认才跑。
      */
     private fun onCommandInstructionClick(instruction: AIInstruction) {
         if (commandRunJob?.isActive == true) return
@@ -1488,16 +1488,26 @@ class KawaiiPanel(
             // 查服务商期间用户已离开面板：确认框不再弹出。
             if (state != State.CommandPanel) return@launch
             confirmOverlay.confirm(
-                message = context.getString(R.string.ai_run_confirm, providerName, input.take(200)),
+                message = context.getString(
+                    R.string.ai_run_confirm,
+                    providerName,
+                    instruction.name,
+                    input.take(200),
+                ),
                 onConfirm = { runCommandInstruction(instruction, input, selected, clipboard) },
             )
         }
     }
 
     /**
-     * 跑指令：AiInstructionRunner 流式执行，跑完把结果经字面通道
-     * 回填（替换选中的文字；剪贴板来源时在光标处上屏），回键盘；
+     * 跑指令：AiInstructionRunner 流式执行，状态行显示带指令名的
+     * 进度（「正在润色…」），每来一个 Delta 就把累计文字实时写进
+     * 面板（与设置页 runResult 同款）；跑完把结果经字面通道回填
+     * （替换选中的文字；剪贴板来源时在光标处上屏），回键盘；
      * 出错只提示、留在面板；空白结果不回填。
+     *
+     * collect 在 appScope（主线程）里做：流本身带 flowOn(IO)，
+     * 网络不在主线程，设置页也是这么 collect 的。
      */
     private fun runCommandInstruction(
         instruction: AIInstruction,
@@ -1506,7 +1516,7 @@ class KawaiiPanel(
         clipboardText: String,
     ) {
         if (commandRunJob?.isActive == true) return
-        commandPanelView.setRunning(true)
+        commandPanelView.setRunning(true, instruction.name)
         commandRunJob = appScope.launch {
             val acc = StringBuilder()
             var error: AiStreamEvent.Error? = null
@@ -1526,13 +1536,14 @@ class KawaiiPanel(
                         message = context.getString(R.string.ai_run_failed),
                     )
                 } else {
-                    withContext(Dispatchers.IO) {
-                        run.events.collect { event ->
-                            when (event) {
-                                is AiStreamEvent.Delta -> acc.append(event.text)
-                                is AiStreamEvent.Error -> error = event
-                                else -> Unit
+                    run.events.collect { event ->
+                        when (event) {
+                            is AiStreamEvent.Delta -> {
+                                acc.append(event.text)
+                                commandPanelView.setProgressText(acc.toString())
                             }
+                            is AiStreamEvent.Error -> error = event
+                            else -> Unit
                         }
                     }
                 }

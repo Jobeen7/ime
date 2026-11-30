@@ -152,10 +152,26 @@ class SseParser {
     }
 }
 
-/** OkHttp 实现：流式读 body，行行喂 [SseParser]；取消时关 call。 */
+/**
+ * OkHttp 实现：流式读 body，行行喂 [SseParser]；取消时关 call。
+ *
+ * 连接复用：默认用全应用共用的一个 OkHttpClient（同一连接池），
+ * 每次 stream 只经 newBuilder() 改超时／重定向口径——newBuilder
+ * 共享原 client 的连接池与调度器，所以换超时不丢复用。此前每个
+ * AiInstructionRunner 默认 new 一个 OkHttpClient（新池），键盘
+ * 面板与设置页各建各的，跨次运行复用不上连接，每次跑指令都要
+ * 重做 TCP＋TLS。实测本机到 open.bigmodel.cn 的 TLS 一次约
+ * 0.13–0.33 秒，复用只省这一小段；14 秒大头在服务端（免费档
+ * 排队＋生成），本地省不出来，感知靠流式实时显示。
+ */
 class OkHttpAiChatClient(
-    private val okHttp: OkHttpClient = OkHttpClient(),
+    internal val okHttp: OkHttpClient = sharedClient,
 ) : AiChatClient {
+
+    companion object {
+        /** 全应用共用的 OkHttpClient：连接池唯一，各处 stream 共用。 */
+        internal val sharedClient: OkHttpClient by lazy { OkHttpClient() }
+    }
 
     override fun stream(provider: AIProvider, modelId: String, messages: List<AiChatMessage>): Flow<AiStreamEvent> = flow {
         // C-L-15：地址不合规则不发请求（与保存时校验同口径）。

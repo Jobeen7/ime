@@ -548,6 +548,7 @@ fun AiSettingsScreen(
             text = stringResource(
                 R.string.ai_run_confirm,
                 targetProvider?.name.orEmpty(),
+                instruction.name,
                 confirmRunInput.take(200),
             ),
             confirmText = stringResource(R.string.ai_run),

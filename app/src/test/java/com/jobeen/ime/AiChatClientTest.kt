@@ -20,8 +20,10 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -211,6 +213,22 @@ class AiChatClientTest {
         } finally {
             server.stop(0)
         }
+    }
+
+    @Test
+    fun defaultClientsShareOneConnectionPool() {
+        // 连接复用：默认构造的 client 共用同一连接池，跨次运行
+        // 不再每次重做 TCP＋TLS；newBuilder() 也共享该池。
+        val a = OkHttpAiChatClient()
+        val b = OkHttpAiChatClient()
+        assertSame(a.okHttp.connectionPool, b.okHttp.connectionPool)
+        assertSame(OkHttpAiChatClient.sharedClient.connectionPool, a.okHttp.connectionPool)
+    }
+
+    @Test
+    fun customClientIsStillRespected() {
+        val custom = OkHttpClient()
+        assertSame(custom, OkHttpAiChatClient(custom).okHttp)
     }
 
     @Test
