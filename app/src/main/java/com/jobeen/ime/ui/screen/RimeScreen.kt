@@ -204,6 +204,7 @@ fun RimeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { uuidEdit = syncFolderUuid }
+                        .rowAnchor(stringResource(R.string.rime_sync_folder))
                         .padding(vertical = 12.dp),
                 ) {
                     Text(
@@ -222,6 +223,7 @@ fun RimeScreen(
                         .clickable(enabled = webdavConfigured) {
                             pathEdit = syncRemotePath
                         }
+                        .rowAnchor(stringResource(R.string.rime_sync_folder_path))
                         .padding(vertical = 12.dp),
                 ) {
                     Text(
@@ -265,6 +267,7 @@ fun RimeScreen(
                                 }
                             }
                         }
+                        .rowAnchor(stringResource(R.string.rime_sync_cleanup_orphans))
                         .padding(vertical = 12.dp),
                 ) {
                     Text(

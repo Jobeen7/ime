@@ -166,7 +166,7 @@
     <string name="main_search_hint">搜索设置</string>
     <string name="main_search_empty">没有匹配的设置</string>
     <string name="main_settings_header">设置</string>
-    <string name="main_search_empty_hint">换个关键词试试</string>
+    <string name="main_search_empty_hint">换个更短的关键词试试，如“候选”或“声音”</string>
     <string name="test_input_title">测试输入</string>
     <string name="test_input_hint">点此输入，试打键盘</string>
     <string name="test_input_mode_text">文本</string>

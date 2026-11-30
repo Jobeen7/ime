@@ -138,7 +138,8 @@ fun AiSettingsScreen(
             Text(
                 text = stringResource(R.string.ai_providers),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(vertical = 8.dp),
+                modifier = Modifier.padding(vertical = 8.dp)
+                    .rowAnchor(stringResource(R.string.ai_providers)),
             )
             for (provider in providers) {
                 Row(
@@ -322,7 +323,8 @@ fun AiSettingsScreen(
             Text(
                 text = stringResource(R.string.ai_instructions),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(vertical = 8.dp),
+                modifier = Modifier.padding(vertical = 8.dp)
+                    .rowAnchor(stringResource(R.string.ai_instructions)),
             )
             for (instruction in instructions) {
                 Row(
@@ -404,7 +406,8 @@ fun AiSettingsScreen(
             Text(
                 text = stringResource(R.string.ai_system_prompts),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(vertical = 8.dp),
+                modifier = Modifier.padding(vertical = 8.dp)
+                    .rowAnchor(stringResource(R.string.ai_system_prompts)),
             )
             for (prompt in systemPrompts) {
                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -421,7 +424,8 @@ fun AiSettingsScreen(
             Text(
                 text = stringResource(R.string.ai_user_prompts),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(vertical = 8.dp),
+                modifier = Modifier.padding(vertical = 8.dp)
+                    .rowAnchor(stringResource(R.string.ai_user_prompts)),
             )
             for (prompt in userPrompts) {
                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -441,7 +445,8 @@ fun AiSettingsScreen(
             Text(
                 text = stringResource(R.string.ai_prefix_title),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(vertical = 8.dp),
+                modifier = Modifier.padding(vertical = 8.dp)
+                    .rowAnchor(stringResource(R.string.ai_prefix_title)),
             )
             OutlinedTextField(
                 shape = MaterialTheme.shapes.medium,

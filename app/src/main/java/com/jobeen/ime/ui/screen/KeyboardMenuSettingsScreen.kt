@@ -145,7 +145,8 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
         // C-L-40：恢复默认入口（删光后菜单为空，点此回 16 项默认菜单）。
         TextButton(
             onClick = { persist(KeyboardMenuConfigOps.defaultIds()) },
-            modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+            modifier = Modifier.padding(start = 4.dp, top = 8.dp)
+                .rowAnchor(stringResource(R.string.reset_default)),
         ) {
             Text(stringResource(R.string.reset_default))
         }

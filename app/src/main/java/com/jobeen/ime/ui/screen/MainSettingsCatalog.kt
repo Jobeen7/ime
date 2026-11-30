@@ -112,7 +112,7 @@ fun catalogPages(): List<CatalogPage> = listOf(
 /** 目录页键集合：深链路由与导航分发共用此单一来源，不另手写键表。 */
 fun catalogPageKeys(): Set<String> = catalogPages().map { it.key }.toSet()
 
-/** 页内静态行：仅含行标题稳定的页；工具页（备份、方案文件等）只出页结果。 */
+/** 页内静态行：仅含行标题稳定的行；方案管理、皮肤、统计、方案文件页只出页结果。 */
 fun catalogRows(): List<CatalogRow> = listOf(
     // 键盘：按分类；定位目标＝分类行。
     CatalogRow(R.string.key_sound, "keyboard", R.string.kb_cat_sound, R.string.kb_cat_sound),
@@ -193,6 +193,42 @@ fun catalogRows(): List<CatalogRow> = listOf(
     CatalogRow(R.string.licenses_index, "about"),
     // 外观：应用外观。
     CatalogRow(R.string.app_appearance, "appearance", R.string.app_appearance),
+    // 方案更新：语法模型＋本地信息（远程信息行须先联网检查才出现，不进索引）。
+    CatalogRow(R.string.schema_model_grammar, "scheme_update", R.string.schema_model_grammar),
+    CatalogRow(R.string.schema_update_current_schema, "scheme_update", R.string.schema_update_local_info),
+    CatalogRow(R.string.schema_update_local_schema, "scheme_update", R.string.schema_update_local_info),
+    CatalogRow(R.string.schema_update_local_dict, "scheme_update", R.string.schema_update_local_info),
+    CatalogRow(R.string.schema_update_local_gram, "scheme_update", R.string.schema_update_local_info),
+    // RIME：部署／同步／重置／通知／同步文件夹／远程路径／清理残留。
+    CatalogRow(R.string.rime_deploy, "rime"),
+    CatalogRow(R.string.rime_sync, "rime"),
+    CatalogRow(R.string.rime_reset, "rime"),
+    CatalogRow(R.string.rime_notice, "rime"),
+    CatalogRow(R.string.rime_sync_folder, "rime"),
+    CatalogRow(R.string.rime_sync_folder_path, "rime"),
+    CatalogRow(R.string.rime_sync_cleanup_orphans, "rime"),
+    // 键盘菜单：列表行全动态（顺序／增删由用户定），只索引稳定的恢复默认。
+    CatalogRow(R.string.reset_default, "keyboardMenu"),
+    // 工具栏：主页稳定行；首行标题是当前工具栏名（动态），不进索引。
+    CatalogRow(R.string.toolbar_edit_buttons, "toolbar", R.string.toolbar_current),
+    CatalogRow(R.string.toolbar_hide_toolbar, "toolbar", R.string.toolbar_current),
+    CatalogRow(R.string.toolbar_custom_toolbars, "toolbar", R.string.toolbar_custom_toolbars),
+    CatalogRow(R.string.toolbar_new_toolbar, "toolbar", R.string.toolbar_custom_toolbars),
+    // 符号栏：符号列表全动态，只索引新增行的保存按钮。
+    CatalogRow(R.string.symbol_bar_save, "symbol_bar"),
+    // 常用语：两开关＋新建；常用语列表行全动态，不进索引。
+    CatalogRow(R.string.phrase_shortcut_title, "phrase"),
+    CatalogRow(R.string.phrase_auto_sort_title, "phrase"),
+    CatalogRow(R.string.phrase_add, "phrase"),
+    // AI：5 张卡的标题行（手写 Text，锚点见 AiSettingsScreen）。
+    CatalogRow(R.string.ai_providers, "ai"),
+    CatalogRow(R.string.ai_instructions, "ai"),
+    CatalogRow(R.string.ai_system_prompts, "ai"),
+    CatalogRow(R.string.ai_user_prompts, "ai"),
+    CatalogRow(R.string.ai_prefix_title, "ai"),
+    // 备份：创建／还原两按钮。
+    CatalogRow(R.string.backup_create, "backup"),
+    CatalogRow(R.string.backup_restore_from_file, "backup"),
 )
 
 /**

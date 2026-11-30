@@ -130,7 +130,10 @@ fun PhraseSettingsScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = { creating = true }) {
+            TextButton(
+                onClick = { creating = true },
+                modifier = Modifier.rowAnchor(stringResource(R.string.phrase_add)),
+            ) {
                 Icon(Icons.Filled.Add, contentDescription = null)
                 Spacer(Modifier.width(4.dp))
                 Text(stringResource(R.string.phrase_add))

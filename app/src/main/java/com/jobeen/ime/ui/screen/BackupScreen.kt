@@ -148,7 +148,8 @@ fun BackupScreen(
             Button(
                 onClick = { state.showCreatePasswordDialog = true },
                 enabled = state.busyText == null,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth()
+                    .rowAnchor(stringResource(R.string.backup_create)),
             ) {
                 Text(stringResource(R.string.backup_create))
             }
@@ -158,7 +159,8 @@ fun BackupScreen(
             OutlinedButton(
                 onClick = onPickRestoreFile,
                 enabled = state.busyText == null,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth()
+                    .rowAnchor(stringResource(R.string.backup_restore_from_file)),
             ) {
                 Text(stringResource(R.string.backup_restore_from_file))
             }

@@ -278,6 +278,7 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .rowAnchor(stringResource(R.string.schema_model_grammar))
                         .padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -506,6 +507,7 @@ private fun UpdateInfoRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .rowAnchor(label)
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

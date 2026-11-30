@@ -101,6 +101,7 @@ fun SymbolBarSettingsScreen(onBack: () -> Unit) {
                 TextButton(
                     onClick = { saveDraft() },
                     enabled = draft.isNotBlank(),
+                    modifier = Modifier.rowAnchor(stringResource(R.string.symbol_bar_save)),
                 ) {
                     Text(stringResource(R.string.symbol_bar_save))
                 }

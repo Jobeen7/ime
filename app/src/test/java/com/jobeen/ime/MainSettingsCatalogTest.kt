@@ -178,12 +178,43 @@ class MainSettingsCatalogTest {
     }
 
     @Test
-    fun catalogPages_toolbarPage_isPageLevelOnly() {
-        // 工具栏页行全为动态列表（按钮列／自定义栏），不进静态行索引，
-        // 只出页结果（与备份／方案文件等工具页同口径）。
-        val page = catalogPages().single { it.key == "toolbar" }
-        assertEquals(MainSettingGroup.KEYBOARD, page.group)
-        assertTrue(catalogRows().none { it.pageKey == "toolbar" })
+    fun catalogRows_toolbarRows_areStableOnly() {
+        // S2：工具栏页补静态行——首行标题是当前工具栏名（动态），
+        // 不进索引；只索引主页 4 个标题稳定的行。
+        val rows = catalogRows().filter { it.pageKey == "toolbar" }
+        assertEquals(
+            listOf(
+                R.string.toolbar_edit_buttons,
+                R.string.toolbar_hide_toolbar,
+                R.string.toolbar_custom_toolbars,
+                R.string.toolbar_new_toolbar,
+            ),
+            rows.map { it.titleRes },
+        )
+    }
+
+    @Test
+    fun catalogRows_newS2Pages_rowCounts() {
+        // S2 补覆盖的 8 页：每页行数钉死，漏补／多补都报出来。
+        val rows = catalogRows()
+        assertEquals(5, rows.count { it.pageKey == "scheme_update" })
+        assertEquals(7, rows.count { it.pageKey == "rime" })
+        assertEquals(1, rows.count { it.pageKey == "keyboardMenu" })
+        assertEquals(4, rows.count { it.pageKey == "toolbar" })
+        assertEquals(1, rows.count { it.pageKey == "symbol_bar" })
+        assertEquals(3, rows.count { it.pageKey == "phrase" })
+        assertEquals(5, rows.count { it.pageKey == "ai" })
+        assertEquals(2, rows.count { it.pageKey == "backup" })
+    }
+
+    @Test
+    fun catalogRows_pageLevelOnlyPages_haveNoRows() {
+        // S2 仍只出页结果：方案管理（非脚手架）、皮肤页、统计页
+        // （非脚手架）、方案文件（无页可定）不进静态行索引。
+        val rows = catalogRows()
+        for (key in listOf("schema", "skin", "stats", "files")) {
+            assertTrue("页 $key 应只出页结果", rows.none { it.pageKey == key })
+        }
     }
 
     @Test
