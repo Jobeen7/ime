@@ -14,39 +14,122 @@ import java.io.FileOutputStream
 /**
  * 输入统计分享图（2026-10-29 item-1 C）：Canvas 手绘摘要位图，
  * 经 FileProvider 分享；图上只有聚合数字（段位、提交、字数、
- * 速度、准确率、类别热力、键盘热力），绝无输入内容。
+ * 速度、准确率、词长／码长分布计数、键盘热力），绝无输入内容。
+ *
+ * S10 一图分享（2026-11-30）：固定整图改为多选模块拼图——
+ * 图片由表头（标题＋周期）＋选中模块＋隐私脚注拼成，总高由
+ * 选中模块累加（见 [imageHeight]，与 Canvas 绘制分离，可单测）；
+ * 绘制顺序固定为 [StatModule] 的枚举顺序，与集合传入顺序无关。
+ * 图片独有的「类别热力」「按方案分段」本批不进清单、也不再成图，
+ * 后续再定（屏幕上找不到对应卡）。
  */
 object InputStatsImage {
 
     private const val WIDTH = 1080
-    private const val HEIGHT = 2100
+
+    /** 表头高：标题基线 120，周期基线 200，内容自 310 起。 */
+    internal const val HEADER_HEIGHT = 310f
+
+    /** 脚注高：隐私行基线在总高 −80 处。 */
+    internal const val FOOTER_HEIGHT = 110f
+
+    /** 相邻模块之间的间距。 */
+    internal const val MODULE_GAP = 60f
+
+    /** 与屏幕 LazyColumn 的卡一一对应的可分享模块。 */
+    enum class StatModule {
+        /** Hero 卡：段位／EXP 条／准确率。 */
+        HERO,
+
+        /** 分段四项卡：上屏／字数／击键／误触率。 */
+        TOTALS,
+
+        /** 速度卡：极速／均速。 */
+        SPEED,
+
+        /** 词长分布卡：单字／双字词／多字词计数＋占比（只画计数，不画词例）。 */
+        WORD_LEN,
+
+        /** 码长分布卡：无干净采集源，只留空态。 */
+        CODE_LEN,
+
+        /** 键盘热力卡：QWERTY 网格每键占比。 */
+        KEYBOARD_HEAT,
+    }
+
+    private const val HERO_HEIGHT = 250f
+    private const val TOTALS_HEIGHT = 280f
+    private const val SPEED_HEIGHT = 140f
+    private const val WORD_LEN_HEIGHT = 380f
+    private const val CODE_LEN_HEIGHT = 150f
+
+    /** 键盘热力高：标题 80 ＋ 每行 70 ＋ 底边 10（行数跟 HEAT_GRID 走）。 */
+    internal val KEYBOARD_HEAT_HEIGHT: Float
+        get() = 80f + 70f * InputStats.HEAT_GRID.size + 10f
+
+    private const val LEFT = 80f
+
+    /** 单个模块的绘制高度（纯函数，不碰 Canvas）。 */
+    fun moduleHeight(module: StatModule): Float = when (module) {
+        StatModule.HERO -> HERO_HEIGHT
+        StatModule.TOTALS -> TOTALS_HEIGHT
+        StatModule.SPEED -> SPEED_HEIGHT
+        StatModule.WORD_LEN -> WORD_LEN_HEIGHT
+        StatModule.CODE_LEN -> CODE_LEN_HEIGHT
+        StatModule.KEYBOARD_HEAT -> KEYBOARD_HEAT_HEIGHT
+    }
+
+    /**
+     * 拼图总高（纯函数）：表头＋脚注＋各选中模块高之和＋模块间间距。
+     * 空集只剩表头＋脚注，不绘任何模块。
+     */
+    fun imageHeight(modules: Set<StatModule>): Float {
+        if (modules.isEmpty()) return HEADER_HEIGHT + FOOTER_HEIGHT
+        var sum = 0f
+        for (module in modules) sum += moduleHeight(module)
+        return HEADER_HEIGHT + FOOTER_HEIGHT + sum + MODULE_GAP * (modules.size - 1)
+    }
+
+    private class Paints(
+        val title: Paint,
+        val text: Paint,
+        val small: Paint,
+        val barBg: Paint,
+        val bar: Paint,
+    )
 
     fun renderToFile(
         context: Context,
         period: InputStats.Period,
         stats: InputStats.PeriodStats,
         rank: InputStats.Rank,
+        fastest: Double?,
+        modules: Set<StatModule>,
     ): File? = runCatching {
-        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        val height = imageHeight(modules).toInt()
+        val bitmap = Bitmap.createBitmap(WIDTH, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.WHITE)
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.BLACK
-            textSize = 64f
-            isFakeBoldText = true
-        }
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.BLACK
-            textSize = 44f
-        }
-        val smallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.GRAY
-            textSize = 34f
-        }
-        val barBgPaint = Paint().apply { color = Color.LTGRAY }
-        val barPaint = Paint().apply { color = Color.rgb(46, 125, 50) }
+        val paints = Paints(
+            title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.BLACK
+                textSize = 64f
+                isFakeBoldText = true
+            },
+            text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.BLACK
+                textSize = 44f
+            },
+            small = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.GRAY
+                textSize = 34f
+            },
+            barBg = Paint().apply { color = Color.LTGRAY },
+            bar = Paint().apply { color = Color.rgb(46, 125, 50) },
+        )
+        // 表头：标题＋周期（恒绘）。
         var y = 120f
-        canvas.drawText(context.getString(R.string.input_stats_title), 80f, y, titlePaint)
+        canvas.drawText(context.getString(R.string.input_stats_title), LEFT, y, paints.title)
         y += 80f
         val periodLabel = when (period) {
             InputStats.Period.DAY -> context.getString(R.string.stats_img_period_day)
@@ -54,72 +137,27 @@ object InputStatsImage {
             InputStats.Period.MONTH -> context.getString(R.string.stats_img_period_month)
             InputStats.Period.YEAR -> context.getString(R.string.stats_img_period_year)
         }
-        canvas.drawText(periodLabel, 80f, y, textPaint)
-        y += 110f
-        canvas.drawText(context.getString(R.string.stats_img_rank, rank.name, rank.xp), 80f, y, textPaint)
-        y += 70f
-        canvas.drawRect(RectF(80f, y, WIDTH - 80f, y + 24f), barBgPaint)
-        canvas.drawRect(
-            RectF(80f, y, 80f + (WIDTH - 160f) * rank.progress.toFloat(), y + 24f),
-            barPaint,
-        )
-        y += 100f
-        val t = stats.total
-        canvas.drawText(context.getString(R.string.stats_img_totals, t.commits, t.chars, t.keypresses), 80f, y, textPaint)
-        y += 70f
-        canvas.drawText(
-            context.getString(R.string.stats_img_avg_speed, stats.avgSpeed?.let { context.getString(R.string.stats_speed_format, it) } ?: "—"),
-            80f, y, textPaint,
-        )
-        y += 70f
-        canvas.drawText(
-            context.getString(R.string.stats_img_accuracy, stats.accuracy?.let { "%.1f%%".format(it * 100) } ?: "—"),
-            80f, y, textPaint,
-        )
-        y += 110f
-        canvas.drawText(context.getString(R.string.stats_img_category_heat), 80f, y, titlePaint)
-        y += 80f
-        val max = stats.categories.values.maxOrNull() ?: 0L
-        if (max > 0L) {
-            for (cat in InputStats.Category.entries) {
-                val n = stats.categories[cat.name] ?: 0L
-                if (n <= 0L) continue
-                canvas.drawText("${cat.label} $n", 80f, y, textPaint)
-                y += 20f
-                canvas.drawRect(RectF(80f, y, WIDTH - 80f, y + 28f), barBgPaint)
-                canvas.drawRect(
-                    RectF(80f, y, 80f + (WIDTH - 160f) * n.toFloat() / max.toFloat(), y + 28f),
-                    barPaint,
-                )
-                y += 80f
+        canvas.drawText(periodLabel, LEFT, y, paints.text)
+        y = HEADER_HEIGHT
+        // 模块：按枚举顺序拼，集合顺序不影响排版。
+        var first = true
+        for (module in StatModule.entries) {
+            if (module !in modules) continue
+            if (!first) y += MODULE_GAP
+            first = false
+            y = when (module) {
+                StatModule.HERO -> drawHero(canvas, y, context, paints, stats, rank)
+                StatModule.TOTALS -> drawTotals(canvas, y, context, paints, stats)
+                StatModule.SPEED -> drawSpeed(canvas, y, context, paints, stats, fastest)
+                StatModule.WORD_LEN -> drawWordLen(canvas, y, context, paints, stats)
+                StatModule.CODE_LEN -> drawCodeLen(canvas, y, context, paints)
+                StatModule.KEYBOARD_HEAT -> drawKeyboardHeat(canvas, y, context, paints, stats)
             }
         }
-        y += 30f
-        canvas.drawText(context.getString(R.string.stats_keyboard_heat), 80f, y, titlePaint)
-        y += 80f
-        val heatTotal = stats.heat.values.sum()
-        for (rowKeys in InputStats.HEAT_GRID) {
-            val rowText = rowKeys.joinToString(" · ") { key ->
-                val n = stats.heat[key] ?: 0L
-                val pct = if (heatTotal > 0L) "%.0f%%".format(n * 100.0 / heatTotal) else "0%"
-                "$key $pct"
-            }
-            canvas.drawText(rowText, 80f, y, textPaint)
-            y += 70f
-        }
-        y += 30f
-        canvas.drawText(context.getString(R.string.stats_img_by_scheme), 80f, y, titlePaint)
-        y += 80f
-        for ((id, c) in stats.schemes) {
-            canvas.drawText(
-                context.getString(R.string.stats_img_scheme_line, id.ifBlank { context.getString(R.string.stats_unknown_scheme) }, c.commits, c.chars),
-                80f, y, textPaint,
-            )
-            y += 70f
-        }
+        // 脚注：隐私行（恒绘）。
         canvas.drawText(
             context.getString(R.string.stats_img_privacy),
-            80f, HEIGHT - 80f, smallPaint,
+            LEFT, height - 80f, paints.small,
         )
         val dir = File(context.cacheDir, "shared").apply { mkdirs() }
         val file = File(dir, "input-stats.png")
@@ -129,4 +167,138 @@ object InputStatsImage {
         bitmap.recycle()
         file
     }.getOrNull()
+
+    /** Hero：段位行基线 y+70，EXP 条 y+140..y+164，准确率行基线 y+234。 */
+    private fun drawHero(
+        canvas: Canvas,
+        y: Float,
+        context: Context,
+        paints: Paints,
+        stats: InputStats.PeriodStats,
+        rank: InputStats.Rank,
+    ): Float {
+        canvas.drawText(context.getString(R.string.stats_img_rank, rank.name, rank.xp), LEFT, y + 70f, paints.text)
+        canvas.drawRect(RectF(LEFT, y + 140f, WIDTH - LEFT, y + 164f), paints.barBg)
+        canvas.drawRect(
+            RectF(LEFT, y + 140f, LEFT + (WIDTH - 160f) * rank.progress.toFloat(), y + 164f),
+            paints.bar,
+        )
+        canvas.drawText(
+            context.getString(R.string.stats_img_accuracy, stats.accuracy?.let { "%.1f%%".format(it * 100) } ?: "—"),
+            LEFT, y + 234f, paints.text,
+        )
+        return y + HERO_HEIGHT
+    }
+
+    /** 分段四项：上屏／字数／击键／误触率，各一行（基线 y+60 起，行距 70）。 */
+    private fun drawTotals(
+        canvas: Canvas,
+        y: Float,
+        context: Context,
+        paints: Paints,
+        stats: InputStats.PeriodStats,
+    ): Float {
+        val t = stats.total
+        val lines = listOf(
+            context.getString(R.string.stats_commits) to if (t.commits == 0L) "—" else "${t.commits}",
+            context.getString(R.string.stats_chars) to if (t.chars == 0L) "—" else "${t.chars}",
+            context.getString(R.string.stats_keypresses) to if (t.keypresses == 0L) "—" else "${t.keypresses}",
+            context.getString(R.string.stats_mistouch_rate) to formatMistouchRate(t.corrections, t.keypresses),
+        )
+        for ((index, line) in lines.withIndex()) {
+            canvas.drawText("${line.first}：${line.second}", LEFT, y + 60f + 70f * index, paints.text)
+        }
+        return y + TOTALS_HEIGHT
+    }
+
+    /** 速度：极速／均速，各一行（基线 y+60 起，行距 70）。 */
+    private fun drawSpeed(
+        canvas: Canvas,
+        y: Float,
+        context: Context,
+        paints: Paints,
+        stats: InputStats.PeriodStats,
+        fastest: Double?,
+    ): Float {
+        canvas.drawText(
+            "${context.getString(R.string.stats_fastest)}：${formatSpeed(fastest)}",
+            LEFT, y + 60f, paints.text,
+        )
+        canvas.drawText(
+            "${context.getString(R.string.stats_avg_speed)}：${formatSpeed(stats.avgSpeed)}",
+            LEFT, y + 130f, paints.text,
+        )
+        return y + SPEED_HEIGHT
+    }
+
+    /**
+     * 词长分布：标题基线 y+64，三档各一行（行顶 y+80 起，行距 100；
+     * 标签基线行顶 +44，占比条行顶 +64..+92）。只画计数与占比，不画词例。
+     */
+    private fun drawWordLen(
+        canvas: Canvas,
+        y: Float,
+        context: Context,
+        paints: Paints,
+        stats: InputStats.PeriodStats,
+    ): Float {
+        canvas.drawText(context.getString(R.string.stats_word_len_dist), LEFT, y + 64f, paints.title)
+        val t = stats.total
+        val single = t.wordLen1
+        val double = t.wordLen2
+        val multi = t.wordLen3 + t.wordLen4plus
+        val total = single + double + multi
+        val rows = listOf(
+            Triple(context.getString(R.string.stats_word_len_1), single, total),
+            Triple(context.getString(R.string.stats_word_len_2), double, total),
+            Triple(context.getString(R.string.stats_word_len_multi), multi, total),
+        )
+        for ((index, row) in rows.withIndex()) {
+            val (label, count, all) = row
+            val rowTop = y + 80f + 100f * index
+            val pct = if (all > 0L) "%.0f%%".format(count * 100.0 / all) else "0%"
+            canvas.drawText("$label $count · $pct", LEFT, rowTop + 44f, paints.text)
+            canvas.drawRect(RectF(LEFT, rowTop + 64f, WIDTH - LEFT, rowTop + 92f), paints.barBg)
+            if (all > 0L && count > 0L) {
+                canvas.drawRect(
+                    RectF(LEFT, rowTop + 64f, LEFT + (WIDTH - 160f) * count.toFloat() / all.toFloat(), rowTop + 92f),
+                    paints.bar,
+                )
+            }
+        }
+        return y + WORD_LEN_HEIGHT
+    }
+
+    /** 码长分布：无干净采集源，只留空态（标题基线 y+64，空态行基线 y+134）。 */
+    private fun drawCodeLen(
+        canvas: Canvas,
+        y: Float,
+        context: Context,
+        paints: Paints,
+    ): Float {
+        canvas.drawText(context.getString(R.string.stats_code_len_dist), LEFT, y + 64f, paints.title)
+        canvas.drawText(context.getString(R.string.stats_no_data), LEFT, y + 134f, paints.text)
+        return y + CODE_LEN_HEIGHT
+    }
+
+    /** 键盘热力：标题基线 y+64，网格每行一行（行顶 y+80 起，行距 70）。 */
+    private fun drawKeyboardHeat(
+        canvas: Canvas,
+        y: Float,
+        context: Context,
+        paints: Paints,
+        stats: InputStats.PeriodStats,
+    ): Float {
+        canvas.drawText(context.getString(R.string.stats_keyboard_heat), LEFT, y + 64f, paints.title)
+        val heatTotal = stats.heat.values.sum()
+        for ((rowIndex, rowKeys) in InputStats.HEAT_GRID.withIndex()) {
+            val rowText = rowKeys.joinToString(" · ") { key ->
+                val n = stats.heat[key] ?: 0L
+                val pct = if (heatTotal > 0L) "%.0f%%".format(n * 100.0 / heatTotal) else "0%"
+                "$key $pct"
+            }
+            canvas.drawText(rowText, LEFT, y + 80f + 70f * rowIndex + 44f, paints.text)
+        }
+        return y + KEYBOARD_HEAT_HEIGHT
+    }
 }

@@ -43,6 +43,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -112,6 +114,16 @@ fun InputStatsScreen(onBack: () -> Unit) {
     var showSchemeDialog by remember { mutableStateOf(false) }
     var showBackupDialog by remember { mutableStateOf(false) }
     var shareOption by remember { mutableStateOf(ShareOption.SHORT) }
+    // S10 一图分享：图片模块多选，记住上次勾选（旋转保留；存枚举名，
+    // 与 S2 的旋转保留口径一致）。shareOption 仍是 remember，不动。
+    var selectedModules by rememberSaveable(
+        stateSaver = Saver<Set<InputStatsImage.StatModule>, List<String>>(
+            save = { modules -> modules.map { it.name } },
+            restore = { names ->
+                names.mapNotNull { runCatching { InputStatsImage.StatModule.valueOf(it) }.getOrNull() }.toSet()
+            },
+        ),
+    ) { mutableStateOf(InputStatsImage.StatModule.entries.toSet()) }
 
     // refreshTick 变化时重读快照（Compose 内读纯函数，无 IO）。
     @Suppress("UNUSED_VARIABLE")
@@ -177,7 +189,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
     fun shareImage() {
         scope.launch {
             val file = withContext(Dispatchers.IO) {
-                InputStatsImage.renderToFile(context, period, heroStats, rank)
+                InputStatsImage.renderToFile(context, period, heroStats, rank, fastest, selectedModules)
             }
             if (file == null) {
                 toast(context.getString(R.string.stats_share_image_failed))
@@ -731,6 +743,30 @@ fun InputStatsScreen(onBack: () -> Unit) {
                         selected = shareOption == ShareOption.IMAGE,
                         onClick = { shareOption = ShareOption.IMAGE },
                     )
+                    // S10 一图分享：IMAGE 选项下多选模块清单（复用 CheckRow，
+                    // 至少选一项；零选时分享按钮置灰）。只列屏幕上有的模块，
+                    // 图片独有的「类别热力」「按方案分段」本批不列，后续再定。
+                    if (shareOption == ShareOption.IMAGE) {
+                        Text(
+                            text = stringResource(R.string.stats_share_image_modules),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+                        )
+                        for (module in InputStatsImage.StatModule.entries) {
+                            CheckRow(
+                                label = stringResource(moduleLabel(module)),
+                                selected = module in selectedModules,
+                                onClick = {
+                                    selectedModules = if (module in selectedModules) {
+                                        selectedModules - module
+                                    } else {
+                                        selectedModules + module
+                                    }
+                                },
+                            )
+                        }
+                    }
                 }
             },
             actions = listOf(
@@ -754,6 +790,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 ),
                 SettingsDialogAction(
                     text = stringResource(R.string.share),
+                    enabled = shareOption != ShareOption.IMAGE || selectedModules.isNotEmpty(),
                     onClick = {
                         when (shareOption) {
                             ShareOption.SHORT -> {
@@ -777,6 +814,16 @@ fun InputStatsScreen(onBack: () -> Unit) {
 }
 
 private enum class ShareOption { SHORT, LONG, IMAGE }
+
+/** S10：图片模块在清单里的名字，与屏幕 LazyColumn 的卡标题一致。 */
+private fun moduleLabel(module: InputStatsImage.StatModule): Int = when (module) {
+    InputStatsImage.StatModule.HERO -> R.string.stats_module_hero
+    InputStatsImage.StatModule.TOTALS -> R.string.stats_module_totals
+    InputStatsImage.StatModule.SPEED -> R.string.stats_input_speed
+    InputStatsImage.StatModule.WORD_LEN -> R.string.stats_word_len_dist
+    InputStatsImage.StatModule.CODE_LEN -> R.string.stats_code_len_dist
+    InputStatsImage.StatModule.KEYBOARD_HEAT -> R.string.stats_keyboard_heat
+}
 
 @Composable
 private fun CheckRow(label: String, selected: Boolean, onClick: () -> Unit) {

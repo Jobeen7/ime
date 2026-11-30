@@ -1086,6 +1086,9 @@
     <string name="stats_share_short">短版报告</string>
     <string name="stats_share_long">长版报告</string>
     <string name="stats_share_image">分享统计图片（含热力图）</string>
+    <string name="stats_share_image_modules">图片模块</string>
+    <string name="stats_module_hero">段位总览</string>
+    <string name="stats_module_totals">分段四项</string>
     <string name="stats_image_share_only">统计图片请用分享发送</string>
     <string name="stats_speed_format">%.0f 字／分钟</string>
     <string name="stats_img_period_day">当日</string>

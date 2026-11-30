@@ -1,6 +1,7 @@
 package com.jobeen.ime.input.stats
 
 import com.jobeen.ime.input.keyboard.key.KeyboardAction
+import com.jobeen.ime.ui.screen.InputStatsImage
 import java.io.File
 import java.nio.file.Files
 import java.util.Calendar
@@ -394,5 +395,56 @@ class InputStatsTest {
             InputStats.resetForTest()
             root.deleteRecursively()
         }
+    }
+
+    // ---- S10 一图分享：模块集合→绘制高度（纯函数，与 Canvas 绘制分离） ----
+
+    @Test
+    fun shareImageEmptyModulesHeightIsHeaderPlusFooter() {
+        // 空集不绘任何模块，只剩表头＋脚注。
+        assertEquals(
+            InputStatsImage.HEADER_HEIGHT + InputStatsImage.FOOTER_HEIGHT,
+            InputStatsImage.imageHeight(emptySet()),
+            0.001f,
+        )
+    }
+
+    @Test
+    fun shareImageSingleModuleHeightEqualsOwnHeight() {
+        for (module in InputStatsImage.StatModule.entries) {
+            assertTrue(InputStatsImage.moduleHeight(module) > 0f)
+            assertEquals(
+                InputStatsImage.HEADER_HEIGHT + InputStatsImage.FOOTER_HEIGHT +
+                    InputStatsImage.moduleHeight(module),
+                InputStatsImage.imageHeight(setOf(module)),
+                0.001f,
+            )
+        }
+    }
+
+    @Test
+    fun shareImageMultiModuleHeightIsSumPlusGaps() {
+        val all = InputStatsImage.StatModule.entries.toSet()
+        var sum = 0f
+        for (module in all) sum += InputStatsImage.moduleHeight(module)
+        assertEquals(
+            InputStatsImage.HEADER_HEIGHT + InputStatsImage.FOOTER_HEIGHT + sum +
+                InputStatsImage.MODULE_GAP * (all.size - 1),
+            InputStatsImage.imageHeight(all),
+            0.001f,
+        )
+        // 集合传入顺序不影响总高（拼图按枚举顺序排）。
+        assertEquals(
+            InputStatsImage.imageHeight(all),
+            InputStatsImage.imageHeight(all.reversed().toSet()),
+            0.001f,
+        )
+    }
+
+    @Test
+    fun shareImageFullHeightWithinBitmapLimit() {
+        // 全选约 2100–2600，不超 Bitmap 上限。
+        val height = InputStatsImage.imageHeight(InputStatsImage.StatModule.entries.toSet())
+        assertTrue(height in 2100f..2600f)
     }
 }
