@@ -370,3 +370,26 @@ fun searchCatalog(
     return pageResults + rowResults + fuzzyPageResults + fuzzyRowResults
 }
 
+// ---- 折叠分组默认展开态（S11） ----
+
+/** 折叠分组组键：与各设置页 SettingsGroup 的默认展开态一一对应。 */
+const val GROUP_CANDIDATE_CONTENT = "candidate_content"
+const val GROUP_CANDIDATE_WINDOW = "candidate_window"
+const val GROUP_AI_PROVIDERS = "ai_providers"
+const val GROUP_AI_INSTRUCTIONS = "ai_instructions"
+const val GROUP_AI_SYSTEM_PROMPTS = "ai_system_prompts"
+const val GROUP_AI_USER_PROMPTS = "ai_user_prompts"
+const val GROUP_AI_PREFIX = "ai_prefix"
+
+/**
+ * 折叠分组默认展开态（S11）：纯函数，组键 → 是否默认展开。
+ * 默认收起：候选页「窗口显示」、AI 页「系统提示词」「用户提示词」
+ * 「命令面板前缀」；其余组（含未知组键）默认展开。
+ * 调用方把结果传给 SettingsGroup 的 defaultExpanded 参数；
+ * 改默认值只改这里。
+ */
+fun defaultExpanded(groupKey: String): Boolean = when (groupKey) {
+    GROUP_CANDIDATE_WINDOW, GROUP_AI_SYSTEM_PROMPTS, GROUP_AI_USER_PROMPTS, GROUP_AI_PREFIX -> false
+    else -> true
+}
+

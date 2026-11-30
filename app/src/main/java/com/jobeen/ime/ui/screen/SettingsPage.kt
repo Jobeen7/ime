@@ -64,6 +64,12 @@ class RowAnchorRegistry {
 
 val LocalRowAnchors = compositionLocalOf<RowAnchorRegistry?> { null }
 
+/**
+ * 搜索定位目标标题：脚手架下发，折叠分组据此自展开（S11）；
+ * 无定位请求时为 null。见 [SettingsPageScaffold]。
+ */
+val LocalFocusTitle = compositionLocalOf<String?> { null }
+
 /** 行定位锚点：无脚手架提供注册表时为空操作，可安全用在任何行上。 */
 fun Modifier.rowAnchor(title: String): Modifier = composed {
     val registry = LocalRowAnchors.current
@@ -131,7 +137,10 @@ fun SettingsPageScaffold(
             )
         },
     ) { padding ->
-        CompositionLocalProvider(LocalRowAnchors provides registry) {
+        CompositionLocalProvider(
+            LocalRowAnchors provides registry,
+            LocalFocusTitle provides targetTitle,
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()

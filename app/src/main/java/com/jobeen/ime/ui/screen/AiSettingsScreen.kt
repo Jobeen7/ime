@@ -49,6 +49,7 @@ import com.jobeen.ime.data.database.AIProvider
 import com.jobeen.ime.data.database.AIProviderModel
 import com.jobeen.ime.data.database.AIInstruction
 import com.jobeen.ime.data.database.AiSeeds
+import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -134,13 +135,10 @@ fun AiSettingsScreen(
         title = stringResource(R.string.ai_title),
         onBack = onBack,
     ) {
-        ScreenComponent.GroupCard {
-            Text(
-                text = stringResource(R.string.ai_providers),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(vertical = 8.dp)
-                    .rowAnchor(stringResource(R.string.ai_providers)),
-            )
+        SettingsGroup(
+            title = stringResource(R.string.ai_providers),
+            defaultExpanded = defaultExpanded(GROUP_AI_PROVIDERS),
+        ) {
             for (provider in providers) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -189,7 +187,6 @@ fun AiSettingsScreen(
                 Text(text = stringResource(R.string.ai_provider_add))
             }
         }
-        Spacer(modifier = Modifier.height(12.dp))
         editing?.let { provider ->
             ScreenComponent.GroupCard {
                 Text(
@@ -319,13 +316,10 @@ fun AiSettingsScreen(
             }
             Spacer(modifier = Modifier.height(12.dp))
         }
-        ScreenComponent.GroupCard {
-            Text(
-                text = stringResource(R.string.ai_instructions),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(vertical = 8.dp)
-                    .rowAnchor(stringResource(R.string.ai_instructions)),
-            )
+        SettingsGroup(
+            title = stringResource(R.string.ai_instructions),
+            defaultExpanded = defaultExpanded(GROUP_AI_INSTRUCTIONS),
+        ) {
             for (instruction in instructions) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -401,14 +395,10 @@ fun AiSettingsScreen(
                 Text(stringResource(R.string.ai_reset_instructions))
             }
         }
-        Spacer(modifier = Modifier.height(12.dp))
-        ScreenComponent.GroupCard {
-            Text(
-                text = stringResource(R.string.ai_system_prompts),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(vertical = 8.dp)
-                    .rowAnchor(stringResource(R.string.ai_system_prompts)),
-            )
+        SettingsGroup(
+            title = stringResource(R.string.ai_system_prompts),
+            defaultExpanded = defaultExpanded(GROUP_AI_SYSTEM_PROMPTS),
+        ) {
             for (prompt in systemPrompts) {
                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Text(text = prompt.name, style = MaterialTheme.typography.bodyLarge)
@@ -421,12 +411,11 @@ fun AiSettingsScreen(
                     }
                 }
             }
-            Text(
-                text = stringResource(R.string.ai_user_prompts),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(vertical = 8.dp)
-                    .rowAnchor(stringResource(R.string.ai_user_prompts)),
-            )
+        }
+        SettingsGroup(
+            title = stringResource(R.string.ai_user_prompts),
+            defaultExpanded = defaultExpanded(GROUP_AI_USER_PROMPTS),
+        ) {
             for (prompt in userPrompts) {
                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Text(text = prompt.name, style = MaterialTheme.typography.bodyLarge)
@@ -440,14 +429,10 @@ fun AiSettingsScreen(
                 }
             }
         }
-        Spacer(modifier = Modifier.height(12.dp))
-        ScreenComponent.GroupCard {
-            Text(
-                text = stringResource(R.string.ai_prefix_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(vertical = 8.dp)
-                    .rowAnchor(stringResource(R.string.ai_prefix_title)),
-            )
+        SettingsGroup(
+            title = stringResource(R.string.ai_prefix_title),
+            defaultExpanded = defaultExpanded(GROUP_AI_PREFIX),
+        ) {
             OutlinedTextField(
                 shape = MaterialTheme.shapes.medium,
                 value = aiPrefix,

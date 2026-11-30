@@ -1,5 +1,6 @@
 package com.jobeen.ime.ui.screen
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -37,14 +38,17 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.geometry.Offset
@@ -122,33 +126,81 @@ object ScreenComponent {
      * 组标题与组行标题同色（onSurface，深色白、浅色黑）、14sp；
      * 标题与卡间距 6dp；卡后留 20dp 组末间距。
      * 卡内横向留白由卡片提供，行自身不再加横向边距。
+     *
+     * S11 折叠：defaultExpanded＝false 的组默认收起，标题行可点
+     * （整行 clickable＋展开／收起箭头，复用 KeyboardArrowRight
+     * 的旋转态），内容用 AnimatedVisibility 收起；展开态用
+     * rememberSaveable(key = title) 存，旋转不丢（同一页内同名组
+     * 须 key 唯一）。defaultExpanded＝true 的组行为与以前完全一致
+     * （标题不可点、无箭头、恒展开）。
+     * focusTitles＝组内可定位的行标题集：搜索定位目标（LocalFocusTitle）
+     * 等于组标题或在此集内时，组先自展开再定位——收起组的内容不组合、
+     * 行锚点不登记，否则定位 3 秒超时静默放弃（S2 冲突）。
      */
     @Composable
     fun SettingsGroup(
         title: String,
         icon: ImageVector? = null,
         titleColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+        defaultExpanded: Boolean = true,
+        focusTitles: Set<String> = emptySet(),
         content: @Composable () -> Unit,
     ) {
+        val focusTitle = LocalFocusTitle.current
+        var expanded by rememberSaveable(key = title) {
+            mutableStateOf(
+                defaultExpanded || focusTitle == title || (focusTitle != null && focusTitle in focusTitles),
+            )
+        }
+        LaunchedEffect(focusTitle) {
+            if (focusTitle != null && (focusTitle == title || focusTitle in focusTitles)) {
+                expanded = true
+            }
+        }
         Column(modifier = Modifier.fillMaxWidth()) {
             // 分组标题
             // 13sp / Bold / colorPrimary / minHeight 40dp / padding 16-12-16-8
-            Text(
-                text = title,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .rowAnchor(title)
                     .heightIn(min = 40.dp)
+                    .then(
+                        if (!defaultExpanded) {
+                            Modifier.clickable(role = Role.Button) { expanded = !expanded }
+                        } else {
+                            Modifier
+                        },
+                    )
                     .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
-            )
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                if (!defaultExpanded) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .rotate(if (expanded) 90f else 0f),
+                    )
+                }
+            }
             // 分类标题与首行之间 6dp
             // outRect.bottom = dp(6)。
             Spacer(Modifier.height(6.dp))
-            GroupCard {
-                content()
+            AnimatedVisibility(visible = expanded) {
+                GroupCard {
+                    content()
+                }
             }
             Spacer(Modifier.height(20.dp))
         }

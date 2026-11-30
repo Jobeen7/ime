@@ -80,9 +80,21 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
         title = stringResource(R.string.prediction_candidates),
         onBack = onBack,
     ) {
+        // S11：定位目标标题只来自目录行索引，按目录派生各组的目标标题集，
+        // 供 SettingsGroup 自展开（收起组内的行不组合、不登记锚点）。
+        val contentFocusTitles = catalogRows()
+            .filter { it.pageKey == "candidates" && it.sectionRes == R.string.candidate_content }
+            .mapTo(mutableSetOf()) { stringResource(it.focusTitleRes ?: it.titleRes) }
+        val windowFocusTitles = catalogRows()
+            .filter { it.pageKey == "candidates" && it.sectionRes == R.string.candidate_window }
+            .mapTo(mutableSetOf()) { stringResource(it.focusTitleRes ?: it.titleRes) }
         // 候选页分组（2026-10-29 批量第 3 项，按参考分类重组）：
             // 候选内容（预测与增强）＋窗口显示（序号、注释、边框）。
-            SettingsGroup(title = stringResource(R.string.candidate_content)) {
+            SettingsGroup(
+                title = stringResource(R.string.candidate_content),
+                defaultExpanded = defaultExpanded(GROUP_CANDIDATE_CONTENT),
+                focusTitles = contentFocusTitles,
+            ) {
                 SwitchRow(
                     title = stringResource(R.string.model_prediction_enable),
                     checked = predictionEnabled,
@@ -121,7 +133,11 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
                 )
             }
 
-            SettingsGroup(title = stringResource(R.string.candidate_window)) {
+            SettingsGroup(
+                title = stringResource(R.string.candidate_window),
+                defaultExpanded = defaultExpanded(GROUP_CANDIDATE_WINDOW),
+                focusTitles = windowFocusTitles,
+            ) {
                 SwitchRow(
                     title = stringResource(R.string.candidate_show_index),
                     checked = showIndex,
