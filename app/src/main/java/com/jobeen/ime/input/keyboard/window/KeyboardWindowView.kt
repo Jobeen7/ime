@@ -813,6 +813,9 @@ class KeyboardWindowView(
             panel.performanceView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
         )
         addView(
+            panel.commandPanelView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+        )
+        addView(
             panel.menuGridView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
         )
         addView(
@@ -1006,7 +1009,7 @@ class KeyboardWindowView(
         val clipStripH = clipSearchStripHeight(cHeight, barH, bPad, bottomInset)
         for (i in 0 until childCount) {
             val child = getChildAt(i)
-            if (child === panel.view || child === inlineAutofillBar || child === panel.textEditingView || child === panel.clipboardView || child === panel.performanceView || child === panel.menuGridView || child === panel.confirmOverlay || child === addPhraseLayer || child === imeToastView || child === symbolBarView || child.isGone) continue
+            if (child === panel.view || child === inlineAutofillBar || child === panel.textEditingView || child === panel.clipboardView || child === panel.performanceView || child === panel.commandPanelView || child === panel.menuGridView || child === panel.confirmOverlay || child === addPhraseLayer || child === imeToastView || child === symbolBarView || child.isGone) continue
             child.measure(
                 MeasureSpec.makeMeasureSpec(contentW, MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(cHeight, MeasureSpec.EXACTLY),
@@ -1054,6 +1057,13 @@ class KeyboardWindowView(
 
         if (!panel.performanceView.isGone) {
             panel.performanceView.measure(
+                MeasureSpec.makeMeasureSpec(contentW, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(cHeight, MeasureSpec.EXACTLY),
+            )
+        }
+
+        if (!panel.commandPanelView.isGone) {
+            panel.commandPanelView.measure(
                 MeasureSpec.makeMeasureSpec(contentW, MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(cHeight, MeasureSpec.EXACTLY),
             )
@@ -1109,7 +1119,7 @@ class KeyboardWindowView(
         )
         for (i in 0 until childCount) {
             val child = getChildAt(i)
-            if (child === panel.view || child === inlineAutofillBar || child === panel.candidateGrid || child === panel.textEditingView || child === panel.clipboardView || child === panel.performanceView || child === panel.menuGridView || child === panel.confirmOverlay || child === addPhraseLayer || child === imeToastView || child === symbolBarView || child.isGone) continue
+            if (child === panel.view || child === inlineAutofillBar || child === panel.candidateGrid || child === panel.textEditingView || child === panel.clipboardView || child === panel.performanceView || child === panel.commandPanelView || child === panel.menuGridView || child === panel.confirmOverlay || child === addPhraseLayer || child === imeToastView || child === symbolBarView || child.isGone) continue
             if (clipStripH > 0 && child !== panel.candidateGrid) {
                 child.layout(baseLeft, y0 + clipStripH + symbolBarHeightPx, baseLeft + contentW, y0 + clipStripH + symbolBarHeightPx + cHeight)
             } else {
@@ -1137,6 +1147,7 @@ class KeyboardWindowView(
         )
         panel.menuGridView.layout(baseLeft, y0, baseLeft + contentW, y0 + cHeight)
         panel.performanceView.layout(baseLeft, y0, baseLeft + contentW, y0 + cHeight)
+        panel.commandPanelView.layout(baseLeft, y0, baseLeft + contentW, y0 + cHeight)
         panel.confirmOverlay.layout(baseLeft, y0, baseLeft + contentW, y0 + cHeight)
         addPhraseLayer.layout(0, tPad, right - left, tPad + stripH)
         val toastLeft = ((right - left) - imeToastView.measuredWidth) / 2
