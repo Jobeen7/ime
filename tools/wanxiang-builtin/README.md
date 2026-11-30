@@ -26,12 +26,17 @@
 
 ## 当前成品登记
 
-当前 `app/src/main/assets/resource.zip`（官方 lite 18.1.14 ＋ 本目录六处适配）：
+当前 `app/src/main/assets/resource.zip`（官方 lite 18.2.1 ＋ 本目录六处适配）：
 
-- 大小：58,007,141 字节
-- sha256：`4cc687077aaf66905dfe0de62b74f72a408aad612232ecc68cf7ddb4402df41a`
-- 登记日期：2026-11-19（包内五文件与适配源逐字节复测一致；与上游 v18.1.14 的唯一差异即五适配文件；predict.marisa 未变）
+- 大小：58,077,995 字节
+- sha256：`daec68a16592de83c8b32001b6db9a4ec351d54c4c31aaa2c1104ea5b344191a`
+- 登记日期：2026-11-30（包内五文件与适配源逐字节复测一致；与上游 v18.2.1 的唯一差异即五适配文件；predict.marisa 未变）
 - 生成环境：Python 3.12.3 / zlib 1.3（deflate 输出与 zlib 实现有关，跨机器核对成品时连同此项一起比对）
+
+## 18.2.1 换包时顺带的上游更名／改动（非 Jime 适配，下次换包须重核）
+
+1. lite 的 `lua_translator@*wanxiang.set_schema` 更名为 `set_input_types`（上游 lua 文件同步更名），本目录 lite 副本已同步改名；旧名在 18.2.1 包内已无任何引用。
+2. 上游删了 `wanxiang_algebra.yaml` 的 `english:` 整段（混合派生／全拼），本目录 english 副本原先的 `__patch` 引用随之失效，改为照抄上游 18.2.1 的 8 行 inline derive（数字类派生上游已删，不再恢复）。
 
 换包重打后必须同步更新此登记，否则成品无从审计。
 
