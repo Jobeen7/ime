@@ -644,6 +644,13 @@
     <string name="candidate_swipe_paging">滑动翻页</string>
     <string name="candidate_swipe_paging_desc">开：滑动翻页（批量追加候选）；关：原生分页（按页切换候选）。浮动候选窗开启时始终用原生分页。</string>
     <string name="candidate_manual_paging_button">手动翻页按钮</string>
+    <string name="candidate_fill_mode">候选栏填充</string>
+    <string name="candidate_fill_never">从不填充</string>
+    <string name="candidate_fill_never_desc">药丸按自然宽度左对齐，候选少时右侧留空</string>
+    <string name="candidate_fill_auto">自动填充（默认）</string>
+    <string name="candidate_fill_auto_desc">候选少时均匀拉伸填满整条，候选多时自然宽度加横向滚动</string>
+    <string name="candidate_fill_always">总是填充</string>
+    <string name="candidate_fill_always_desc">候选多时压缩间距与字号（不低于 0.7 倍）直至填满，压到下限仍放不下时横向滚动</string>
     <string name="candidate_inline_input_mode">内嵌输入模式</string>
     <string name="candidate_border">绘制候选词边框</string>
     <string name="menu_reload_engine">重启引擎</string>

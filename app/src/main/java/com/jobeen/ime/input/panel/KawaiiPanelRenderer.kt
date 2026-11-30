@@ -9,6 +9,8 @@ import android.graphics.drawable.Drawable
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withRotation
 import androidx.core.graphics.withSave
+import com.jobeen.ime.data.manager.CandidateFillMode
+import com.jobeen.ime.data.manager.CandidateFillPolicy
 import com.jobeen.ime.data.manager.CandidateSpacingPolicy
 import com.jobeen.ime.engine.data.EngineMessage
 import com.jobeen.ime.skin.model.CandidateAreaStyleSpec
@@ -74,6 +76,13 @@ class ComposingRenderer(
      * 组字／预测态即生效（与 areaStyle 同口径）。
      */
     var wordSpacingDp: Float? = null,
+    /**
+     * 横条填充档位（S7）：构造期经 StateRenderContext 传入；默认 AUTO。
+     * NEVER 自然宽左对齐；AUTO 候选少时拉伸填满；ALWAYS 候选多时压
+     * 间距／字号（下限 0.7）直至填满。只约束 A 面横条，B 面网格不动；
+     * 预测态与组字态共用本渲染器，档位对两态同时生效。
+     */
+    var fillMode: CandidateFillMode = CandidateFillMode.AUTO,
 ) : IRenderer {
 
     /** 边缘钮图标种：预测态为取消（×），组字态为展开（chevron）。 */
@@ -182,6 +191,7 @@ class ComposingRenderer(
     private var cachedAreaStyle: CandidateAreaStyleSpec? = null
     private var cachedMaxColumns: Int? = null
     private var cachedWordSpacingDp: Float? = null
+    private var cachedFillMode: CandidateFillMode? = null
 
     // 渐变缓存：只在尺寸/颜色变化时重建
     private var fadeKey: FadeKey? = null
@@ -277,6 +287,7 @@ class ComposingRenderer(
             && areaStyle === cachedAreaStyle
             && maxColumns == cachedMaxColumns
             && wordSpacingDp == cachedWordSpacingDp
+            && fillMode == cachedFillMode
         // 横条上限（审计 I 项）：布局与绘制共用截断列表；截断后
         // 位置编号（1. 2. …）与引擎下标皆与原列表前 N 项一致。
         val layoutCandidates = maxColumns?.let { candidates.take(it) } ?: candidates
@@ -298,7 +309,15 @@ class ComposingRenderer(
             }
             val newLayouts = ArrayList<PillLayout>(layoutCandidates.size)
             val newPills = ArrayList<PillRect>(layoutCandidates.size)
-            var x = pillsStart
+            // 第一遍：逐丸测宽（单丸超宽时缩字号，与旧口径一致），只记
+            // 自然宽与缩放，不落位；注释宽不随字号缩放（既有口径），
+            // 计入每丸固定宽。
+            val scalableW = FloatArray(layoutCandidates.size)
+            val fixedW = FloatArray(layoutCandidates.size)
+            val pillScale = FloatArray(layoutCandidates.size)
+            val sIndexWs = FloatArray(layoutCandidates.size)
+            val sTextWs = FloatArray(layoutCandidates.size)
+            val commentStrs = Array(layoutCandidates.size) { "" }
             for ((i, c) in layoutCandidates.withIndex()) {
                 val indexW = if (showIndex) {
                     indexWidthCache.getOrPut(i) { indexPaint.measureText("${i + 1}. ") }
@@ -334,15 +353,41 @@ class ComposingRenderer(
                     indexPaint.textSize = indexBaseSize
                     textPaint.textSize = textBaseSize
                 }
-                val pillW = sIndexW + sTextW + sCommentW + pillPad * 2
-                val rect = PillRect(x, x + pillW, c.index)
+                scalableW[i] = sIndexW + sTextW
+                fixedW[i] = sCommentW + pillPad * 2
+                pillScale[i] = scale
+                sIndexWs[i] = sIndexW
+                sTextWs[i] = sTextW
+                commentStrs[i] = commentStr
+            }
+            // 第二遍：按填充档位拉伸／压缩后落位（S7；只改药丸宽与间距，
+            // 不改圆角；拉伸填满／压缩填满时不滚动）。
+            val fill = CandidateFillPolicy.resolveFill(
+                textWidths = scalableW.toList(),
+                fixedWidths = fixedW.toList(),
+                gap = gap,
+                availableWidth = maxPillW,
+                mode = fillMode,
+            )
+            var x = pillsStart
+            for (i in layoutCandidates.indices) {
+                val w = fill.widths[i]
+                val rect = PillRect(x, x + w, layoutCandidates[i].index)
                 newPills.add(rect)
-                newLayouts.add(PillLayout(rect, scale, sIndexW, sTextW, commentStr))
-                x += pillW + gap
+                newLayouts.add(
+                    PillLayout(
+                        rect,
+                        pillScale[i] * fill.textScale,
+                        sIndexWs[i] * fill.textScale,
+                        sTextWs[i] * fill.textScale,
+                        commentStrs[i],
+                    ),
+                )
+                x += w + fill.gap
             }
             layouts = newLayouts
             lastPills = newPills
-            maxScrollX = maxOf(0f, x - pillsStart - pillsEnd)
+            maxScrollX = if (fill.fillsBar) 0f else maxOf(0f, x - pillsStart - pillsEnd)
             // 写缓存
             cachedLayouts = newLayouts
             cachedPills = newPills
@@ -358,6 +403,7 @@ class ComposingRenderer(
             cachedAreaStyle = areaStyle
             cachedMaxColumns = maxColumns
             cachedWordSpacingDp = wordSpacingDp
+            cachedFillMode = fillMode
         }
 
         // 分隔线与渐隐镜像（审计 I 项）：左钮时分隔线在钮区与

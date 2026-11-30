@@ -20,6 +20,8 @@ object CandidateManager {
     const val KEY_SWIPE_PAGING_ENABLED = "swipe_paging_enabled"
     /** 手动翻页按钮开关（WO52 1.1）：默认 true；关则内嵌栏翻页钮全隐。 */
     const val KEY_MANUAL_PAGING_BUTTON_ENABLED = "manual_paging_button_enabled"
+    /** 候选栏填充档位（S7）：横条药丸拉伸方式，默认 "auto"。 */
+    const val KEY_CANDIDATE_FILL_MODE = "candidate.fill_mode"
     private const val KEY_CANDIDATE_SPACING = "candidate.spacing_dp"
     private const val KEY_CANDIDATE_SCALE = "candidate.scale"
     /** 候选间距范围（dp）与滑块中位值（= 竖网格旧写死默认值 8dp）。 */
@@ -153,6 +155,19 @@ object CandidateManager {
         }
     }
 
+    /** 候选栏填充档位（S7，默认 AUTO）：横条药丸拉伸方式；非法值回落 AUTO。 */
+    fun getFillMode(context: Context): CandidateFillMode {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_CANDIDATE_FILL_MODE, null)
+        return CandidateFillPolicy.parseFillMode(raw)
+    }
+
+    fun setFillMode(context: Context, mode: CandidateFillMode) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putString(KEY_CANDIDATE_FILL_MODE, mode.storageValue)
+        }
+    }
+
     fun isBorderEnabled(context: Context): Boolean {
         return !context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_BORDER, false)
@@ -269,6 +284,81 @@ object CandidateManager {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
             putFloat(KEY_CANDIDATE_SCALE, scale.coerceIn(CANDIDATE_SCALE_MIN, CANDIDATE_SCALE_MAX))
         }
+    }
+}
+
+/**
+ * 候选栏填充三档（S7，只约束 A 面收起态横条；B 面网格每行填满是既有行为，不回退）：
+ * NEVER 药丸自然宽左对齐（今天的行为）；AUTO 候选少时拉伸填满、多时滚动；
+ * ALWAYS 候选多时压间距／字号（下限 0.7）直至填满，压到下限仍放不下时回落滚动。
+ */
+enum class CandidateFillMode(val storageValue: String) {
+    NEVER("never"),
+    AUTO("auto"),
+    ALWAYS("always"),
+}
+
+/**
+ * 候选栏填充策略（纯函数，可单测）：档位解析与横条拉伸／压缩算式。
+ * 拉伸复用 CandidateGridView.recomputeLayout() 同款算式：剩余宽度均分到各药丸
+ * （extraEach = (available - total) / n）；压缩按比例压文字宽与间距，字号下限
+ * 0.7 复用 CandidateLinePolicy.layoutLongCandidate 的 minScale 口径。
+ * 拉伸只改药丸宽度，不改圆角与间距（间距偏好优先，拉伸分的是剩余空间）。
+ */
+object CandidateFillPolicy {
+    /** 档位解析：未知／空／非法值一律回落 AUTO（默认档）。 */
+    fun parseFillMode(raw: String?): CandidateFillMode =
+        CandidateFillMode.values().firstOrNull { it.storageValue == raw }
+            ?: CandidateFillMode.AUTO
+
+    /** 横条填充结果：最终药丸宽、最终丸间距、全局字号缩放、是否填满（填满时不滚动）。 */
+    data class FillLayout(
+        val widths: List<Float>,
+        val gap: Float,
+        val textScale: Float,
+        val fillsBar: Boolean,
+    )
+
+    /**
+     * 横条填充（纯函数）：textWidths 为每丸可缩放文字宽（序号＋文本）；
+     * fixedWidths 为每丸固定宽（左右内边距＋注释宽，注释不随字号缩放，是既有口径）。
+     */
+    fun resolveFill(
+        textWidths: List<Float>,
+        fixedWidths: List<Float>,
+        gap: Float,
+        availableWidth: Float,
+        mode: CandidateFillMode,
+        minScale: Float = 0.7f,
+    ): FillLayout {
+        val n = textWidths.size
+        require(fixedWidths.size == n) { "textWidths 与 fixedWidths 长度须一致" }
+        if (n == 0 || availableWidth <= 0f) return FillLayout(emptyList(), gap, 1f, false)
+        val fixedTotal = fixedWidths.sum()
+        val natural = List(n) { textWidths[it] + fixedWidths[it] }
+        val total = natural.sum() + gap * (n - 1)
+        if (mode == CandidateFillMode.NEVER) return FillLayout(natural, gap, 1f, false)
+        if (total < availableWidth) {
+            // 拉伸：剩余宽度均分到各药丸（同 recomputeLayout 的 extraEach 算式）。
+            val extraEach = (availableWidth - total) / n
+            return FillLayout(natural.map { it + extraEach }, gap, 1f, true)
+        }
+        if (mode == CandidateFillMode.AUTO) return FillLayout(natural, gap, 1f, false)
+        // ALWAYS 且放不下：按比例压文字宽与间距直至填满，字号下限 minScale。
+        val floor = minScale.coerceIn(0.1f, 1f)
+        val compressible = textWidths.sum() + gap * (n - 1)
+        if (compressible <= 0f) return FillLayout(natural, gap, 1f, false)
+        val fitScale = ((availableWidth - fixedTotal) / compressible).coerceAtMost(1f)
+        if (fitScale >= floor) {
+            return FillLayout(
+                List(n) { textWidths[it] * fitScale + fixedWidths[it] },
+                gap * fitScale,
+                fitScale,
+                true,
+            )
+        }
+        // 压到下限仍放不下：回落滚动，别继续压。
+        return FillLayout(natural, gap, 1f, false)
     }
 }
 

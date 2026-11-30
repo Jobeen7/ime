@@ -106,6 +106,7 @@ class ComposingStateRender(
             maxColumns = null,
             expandLeft = false,
             wordSpacingDp = settings.wordSpacingDp,
+            fillMode = settings.fillMode,
         ).also {
             it.recording = ctx.recording
             it.highlightedIndex = highlightedIndex
@@ -151,6 +152,7 @@ class PredictionStateRender(
             // 取消钮画 ×（H2-2）：与组字态展开 chevron 区分开。
             cancelDrawable = ctx.cancelDrawable,
             wordSpacingDp = settings.wordSpacingDp,
+            fillMode = settings.fillMode,
         ).also {
             it.recording = ctx.recording
             it.highlightedIndex = highlightedIndex

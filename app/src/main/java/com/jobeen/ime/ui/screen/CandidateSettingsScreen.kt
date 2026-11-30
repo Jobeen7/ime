@@ -1,6 +1,16 @@
 package com.jobeen.ime.ui.screen
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -9,11 +19,18 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
+import com.jobeen.ime.data.manager.CandidateFillMode
 import com.jobeen.ime.data.manager.CandidateManager
+import com.jobeen.ime.ui.screen.ScreenComponent.ActionRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
+import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import com.jobeen.ime.ui.screen.ScreenComponent.SliderRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
 
@@ -75,6 +92,10 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
     var manualPagingButtonEnabled by remember {
         mutableStateOf(CandidateManager.isManualPagingButtonEnabled(context))
     }
+    var fillMode by remember {
+        mutableStateOf(CandidateManager.getFillMode(context))
+    }
+    var showFillModeDialog by remember { mutableStateOf(false) }
 
     SettingsPageScaffold(
         title = stringResource(R.string.prediction_candidates),
@@ -224,6 +245,36 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
                     showDivider = true,
                     steps = 13,
                 )
+                // S7：候选栏填充三档（横条药丸拉伸方式），整行点按弹三选。
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showFillModeDialog = true },
+                ) {
+                    ActionRow(
+                        title = stringResource(R.string.candidate_fill_mode),
+                        subtitle = stringResource(fillModeDescRes(fillMode)),
+                        trailing = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = stringResource(fillModeLabelRes(fillMode)),
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        },
+                        showDivider = true,
+                    )
+                }
                 SwitchRow(
                     title = stringResource(R.string.candidate_auto_shrink),
                     checked = autoShrinkEnabled,
@@ -275,4 +326,38 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
                 )
             }
     }
+
+    if (showFillModeDialog) {
+        val fillModes = listOf(
+            CandidateFillMode.NEVER,
+            CandidateFillMode.AUTO,
+            CandidateFillMode.ALWAYS,
+        )
+        SingleChoiceDialog(
+            title = stringResource(R.string.candidate_fill_mode),
+            options = fillModes.map {
+                stringResource(fillModeLabelRes(it)) + "\n" +
+                    stringResource(fillModeDescRes(it))
+            },
+            selectedIndex = fillModes.indexOf(fillMode),
+            onSelect = { index ->
+                fillMode = fillModes[index]
+                CandidateManager.setFillMode(context, fillModes[index])
+                showFillModeDialog = false
+            },
+            onDismiss = { showFillModeDialog = false },
+        )
+    }
+}
+
+private fun fillModeLabelRes(mode: CandidateFillMode): Int = when (mode) {
+    CandidateFillMode.NEVER -> R.string.candidate_fill_never
+    CandidateFillMode.AUTO -> R.string.candidate_fill_auto
+    CandidateFillMode.ALWAYS -> R.string.candidate_fill_always
+}
+
+private fun fillModeDescRes(mode: CandidateFillMode): Int = when (mode) {
+    CandidateFillMode.NEVER -> R.string.candidate_fill_never_desc
+    CandidateFillMode.AUTO -> R.string.candidate_fill_auto_desc
+    CandidateFillMode.ALWAYS -> R.string.candidate_fill_always_desc
 }
