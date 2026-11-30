@@ -14,14 +14,15 @@ import java.io.FileOutputStream
 /**
  * 输入统计分享图（2026-10-29 item-1 C）：Canvas 手绘摘要位图，
  * 经 FileProvider 分享；图上只有聚合数字（段位、提交、字数、
- * 速度、准确率、词长／码长分布计数、键盘热力），绝无输入内容。
+ * 速度、准确率、词长／码长分布计数、键盘热力、类别热力、
+ * 按方案分），绝无输入内容。
  *
  * S10 一图分享（2026-11-30）：固定整图改为多选模块拼图——
  * 图片由表头（标题＋周期）＋选中模块＋隐私脚注拼成，总高由
  * 选中模块累加（见 [imageHeight]，与 Canvas 绘制分离，可单测）；
  * 绘制顺序固定为 [StatModule] 的枚举顺序，与集合传入顺序无关。
- * 图片独有的「类别热力」「按方案分段」本批不进清单、也不再成图，
- * 后续再定（屏幕上找不到对应卡）。
+ * 图片独有的「类别热力」「按方案分」先漏列，后按 Jobeen 决定
+ * 补回为可选项（默认勾选，屏幕上找不到对应卡）。
  */
 object InputStatsImage {
 
@@ -44,6 +45,9 @@ object InputStatsImage {
         /** 分段四项卡：上屏／字数／击键／误触率。 */
         TOTALS,
 
+        /** 类别热力：图片独有，各类别计数＋占比条（只画非零类别）。 */
+        CATEGORY_HEAT,
+
         /** 速度卡：极速／均速。 */
         SPEED,
 
@@ -55,6 +59,9 @@ object InputStatsImage {
 
         /** 键盘热力卡：QWERTY 网格每键占比。 */
         KEYBOARD_HEAT,
+
+        /** 按方案分：图片独有，每方案上屏数＋字数。 */
+        BY_SCHEME,
     }
 
     private const val HERO_HEIGHT = 250f
@@ -67,26 +74,38 @@ object InputStatsImage {
     internal val KEYBOARD_HEAT_HEIGHT: Float
         get() = 80f + 70f * InputStats.HEAT_GRID.size + 10f
 
+    /** 类别热力高：标题 80 ＋ 每类 100 ＋ 底边 10（只计非零类别）。 */
+    internal fun categoryHeatHeight(stats: InputStats.PeriodStats): Float {
+        val count = InputStats.Category.entries.count { (stats.categories[it.name] ?: 0L) > 0L }
+        return 80f + 100f * count + 10f
+    }
+
+    /** 按方案分高：标题 80 ＋ 每方案 70 ＋ 底边 10。 */
+    internal fun bySchemeHeight(stats: InputStats.PeriodStats): Float =
+        80f + 70f * stats.schemes.size + 10f
+
     private const val LEFT = 80f
 
-    /** 单个模块的绘制高度（纯函数，不碰 Canvas）。 */
-    fun moduleHeight(module: StatModule): Float = when (module) {
+    /** 单个模块的绘制高度（纯函数，不碰 Canvas；两栏高度跟数据走）。 */
+    fun moduleHeight(module: StatModule, stats: InputStats.PeriodStats): Float = when (module) {
         StatModule.HERO -> HERO_HEIGHT
         StatModule.TOTALS -> TOTALS_HEIGHT
+        StatModule.CATEGORY_HEAT -> categoryHeatHeight(stats)
         StatModule.SPEED -> SPEED_HEIGHT
         StatModule.WORD_LEN -> WORD_LEN_HEIGHT
         StatModule.CODE_LEN -> CODE_LEN_HEIGHT
         StatModule.KEYBOARD_HEAT -> KEYBOARD_HEAT_HEIGHT
+        StatModule.BY_SCHEME -> bySchemeHeight(stats)
     }
 
     /**
      * 拼图总高（纯函数）：表头＋脚注＋各选中模块高之和＋模块间间距。
      * 空集只剩表头＋脚注，不绘任何模块。
      */
-    fun imageHeight(modules: Set<StatModule>): Float {
+    fun imageHeight(modules: Set<StatModule>, stats: InputStats.PeriodStats): Float {
         if (modules.isEmpty()) return HEADER_HEIGHT + FOOTER_HEIGHT
         var sum = 0f
-        for (module in modules) sum += moduleHeight(module)
+        for (module in modules) sum += moduleHeight(module, stats)
         return HEADER_HEIGHT + FOOTER_HEIGHT + sum + MODULE_GAP * (modules.size - 1)
     }
 
@@ -106,7 +125,7 @@ object InputStatsImage {
         fastest: Double?,
         modules: Set<StatModule>,
     ): File? = runCatching {
-        val height = imageHeight(modules).toInt()
+        val height = imageHeight(modules, stats).toInt()
         val bitmap = Bitmap.createBitmap(WIDTH, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.WHITE)
@@ -148,10 +167,12 @@ object InputStatsImage {
             y = when (module) {
                 StatModule.HERO -> drawHero(canvas, y, context, paints, stats, rank)
                 StatModule.TOTALS -> drawTotals(canvas, y, context, paints, stats)
+                StatModule.CATEGORY_HEAT -> drawCategoryHeat(canvas, y, context, paints, stats)
                 StatModule.SPEED -> drawSpeed(canvas, y, context, paints, stats, fastest)
                 StatModule.WORD_LEN -> drawWordLen(canvas, y, context, paints, stats)
                 StatModule.CODE_LEN -> drawCodeLen(canvas, y, context, paints)
                 StatModule.KEYBOARD_HEAT -> drawKeyboardHeat(canvas, y, context, paints, stats)
+                StatModule.BY_SCHEME -> drawByScheme(canvas, y, context, paints, stats)
             }
         }
         // 脚注：隐私行（恒绘）。
@@ -300,5 +321,63 @@ object InputStatsImage {
             canvas.drawText(rowText, LEFT, y + 80f + 70f * rowIndex + 44f, paints.text)
         }
         return y + KEYBOARD_HEAT_HEIGHT
+    }
+
+    /**
+     * 类别热力：标题基线 y+64；每类一行（行顶 y+80 起，行距 100；
+     * 标签基线行顶 +44，占比条行顶 +64..+92）。只画非零类别。
+     */
+    private fun drawCategoryHeat(
+        canvas: Canvas,
+        y: Float,
+        context: Context,
+        paints: Paints,
+        stats: InputStats.PeriodStats,
+    ): Float {
+        canvas.drawText(context.getString(R.string.stats_img_category_heat), LEFT, y + 64f, paints.title)
+        val max = stats.categories.values.maxOrNull() ?: 0L
+        var index = 0
+        if (max > 0L) {
+            for (cat in InputStats.Category.entries) {
+                val n = stats.categories[cat.name] ?: 0L
+                if (n <= 0L) continue
+                val rowTop = y + 80f + 100f * index
+                canvas.drawText("${cat.label} $n", LEFT, rowTop + 44f, paints.text)
+                canvas.drawRect(RectF(LEFT, rowTop + 64f, WIDTH - LEFT, rowTop + 92f), paints.barBg)
+                canvas.drawRect(
+                    RectF(LEFT, rowTop + 64f, LEFT + (WIDTH - 160f) * n.toFloat() / max.toFloat(), rowTop + 92f),
+                    paints.bar,
+                )
+                index++
+            }
+        }
+        return y + categoryHeatHeight(stats)
+    }
+
+    /**
+     * 按方案分：标题基线 y+64；每方案一行（行顶 y+80 起，行距 70；
+     * 文本基线行顶 +44）。方案 id 为空时显示“未知方案”。
+     */
+    private fun drawByScheme(
+        canvas: Canvas,
+        y: Float,
+        context: Context,
+        paints: Paints,
+        stats: InputStats.PeriodStats,
+    ): Float {
+        canvas.drawText(context.getString(R.string.stats_img_by_scheme), LEFT, y + 64f, paints.title)
+        for ((index, entry) in stats.schemes.entries.withIndex()) {
+            val (id, c) = entry
+            canvas.drawText(
+                context.getString(
+                    R.string.stats_img_scheme_line,
+                    id.ifBlank { context.getString(R.string.stats_unknown_scheme) },
+                    c.commits,
+                    c.chars,
+                ),
+                LEFT, y + 80f + 70f * index + 44f, paints.text,
+            )
+        }
+        return y + bySchemeHeight(stats)
     }
 }

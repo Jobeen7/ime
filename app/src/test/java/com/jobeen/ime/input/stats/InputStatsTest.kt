@@ -399,24 +399,38 @@ class InputStatsTest {
 
     // ---- S10 一图分享：模块集合→绘制高度（纯函数，与 Canvas 绘制分离） ----
 
+    // S10 补回两栏：高度测试用样本数据（2 个非零类别＋2 个方案）。
+    private fun sampleStatsForImageHeight(): InputStats.PeriodStats = InputStats.PeriodStats(
+        total = InputStats.Counters(),
+        schemes = mapOf(
+            "wanxiang" to InputStats.Counters(commits = 10L, chars = 20L),
+            "t9" to InputStats.Counters(commits = 5L, chars = 8L),
+        ),
+        hours = List(24) { 0L },
+        categories = mapOf("INPUT" to 100L, "SPACE" to 50L, "DELETE" to 0L),
+        avgSpeed = null,
+        accuracy = null,
+    )
+
     @Test
     fun shareImageEmptyModulesHeightIsHeaderPlusFooter() {
         // 空集不绘任何模块，只剩表头＋脚注。
         assertEquals(
             InputStatsImage.HEADER_HEIGHT + InputStatsImage.FOOTER_HEIGHT,
-            InputStatsImage.imageHeight(emptySet()),
+            InputStatsImage.imageHeight(emptySet(), sampleStatsForImageHeight()),
             0.001f,
         )
     }
 
     @Test
     fun shareImageSingleModuleHeightEqualsOwnHeight() {
+        val stats = sampleStatsForImageHeight()
         for (module in InputStatsImage.StatModule.entries) {
-            assertTrue(InputStatsImage.moduleHeight(module) > 0f)
+            assertTrue(InputStatsImage.moduleHeight(module, stats) > 0f)
             assertEquals(
                 InputStatsImage.HEADER_HEIGHT + InputStatsImage.FOOTER_HEIGHT +
-                    InputStatsImage.moduleHeight(module),
-                InputStatsImage.imageHeight(setOf(module)),
+                    InputStatsImage.moduleHeight(module, stats),
+                InputStatsImage.imageHeight(setOf(module), stats),
                 0.001f,
             )
         }
@@ -424,27 +438,82 @@ class InputStatsTest {
 
     @Test
     fun shareImageMultiModuleHeightIsSumPlusGaps() {
+        val stats = sampleStatsForImageHeight()
         val all = InputStatsImage.StatModule.entries.toSet()
         var sum = 0f
-        for (module in all) sum += InputStatsImage.moduleHeight(module)
+        for (module in all) sum += InputStatsImage.moduleHeight(module, stats)
         assertEquals(
             InputStatsImage.HEADER_HEIGHT + InputStatsImage.FOOTER_HEIGHT + sum +
                 InputStatsImage.MODULE_GAP * (all.size - 1),
-            InputStatsImage.imageHeight(all),
+            InputStatsImage.imageHeight(all, stats),
             0.001f,
         )
         // 集合传入顺序不影响总高（拼图按枚举顺序排）。
         assertEquals(
-            InputStatsImage.imageHeight(all),
-            InputStatsImage.imageHeight(all.reversed().toSet()),
+            InputStatsImage.imageHeight(all, stats),
+            InputStatsImage.imageHeight(all.reversed().toSet(), stats),
+            0.001f,
+        )
+    }
+
+    @Test
+    fun shareImageCategoryHeatHeightCountsNonZeroCategories() {
+        val stats = sampleStatsForImageHeight()
+        // 2 个非零类别：80＋2×100＋10。
+        assertEquals(
+            290f,
+            InputStatsImage.moduleHeight(InputStatsImage.StatModule.CATEGORY_HEAT, stats),
+            0.001f,
+        )
+        // 零类别只剩标题。
+        val empty = stats.copy(categories = emptyMap())
+        assertEquals(
+            90f,
+            InputStatsImage.moduleHeight(InputStatsImage.StatModule.CATEGORY_HEAT, empty),
+            0.001f,
+        )
+    }
+
+    @Test
+    fun shareImageBySchemeHeightCountsSchemes() {
+        val stats = sampleStatsForImageHeight()
+        // 2 个方案：80＋2×70＋10。
+        assertEquals(
+            230f,
+            InputStatsImage.moduleHeight(InputStatsImage.StatModule.BY_SCHEME, stats),
+            0.001f,
+        )
+        // 零方案只剩标题。
+        val empty = stats.copy(schemes = emptyMap())
+        assertEquals(
+            90f,
+            InputStatsImage.moduleHeight(InputStatsImage.StatModule.BY_SCHEME, empty),
+            0.001f,
+        )
+    }
+
+    @Test
+    fun shareImageNewModulesHeightIsSumPlusGap() {
+        val stats = sampleStatsForImageHeight()
+        val modules = setOf(
+            InputStatsImage.StatModule.CATEGORY_HEAT,
+            InputStatsImage.StatModule.BY_SCHEME,
+        )
+        assertEquals(
+            InputStatsImage.HEADER_HEIGHT + InputStatsImage.FOOTER_HEIGHT + 290f + 230f +
+                InputStatsImage.MODULE_GAP,
+            InputStatsImage.imageHeight(modules, stats),
             0.001f,
         )
     }
 
     @Test
     fun shareImageFullHeightWithinBitmapLimit() {
-        // 全选约 2100–2600，不超 Bitmap 上限。
-        val height = InputStatsImage.imageHeight(InputStatsImage.StatModule.entries.toSet())
-        assertTrue(height in 2100f..2600f)
+        // 全选约 2930（样本数据：2 个非零类别＋2 个方案），不超 Bitmap 上限。
+        val height = InputStatsImage.imageHeight(
+            InputStatsImage.StatModule.entries.toSet(),
+            sampleStatsForImageHeight(),
+        )
+        assertTrue(height in 2100f..10000f)
     }
 }

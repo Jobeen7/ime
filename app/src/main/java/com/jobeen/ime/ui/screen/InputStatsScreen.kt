@@ -744,8 +744,8 @@ fun InputStatsScreen(onBack: () -> Unit) {
                         onClick = { shareOption = ShareOption.IMAGE },
                     )
                     // S10 一图分享：IMAGE 选项下多选模块清单（复用 CheckRow，
-                    // 至少选一项；零选时分享按钮置灰）。只列屏幕上有的模块，
-                    // 图片独有的「类别热力」「按方案分段」本批不列，后续再定。
+                    // 至少选一项；零选时分享按钮置灰）。图片独有的「类别热力」
+                    // 「按方案分」已补回为可选项（默认勾选，2026-11-30 他定）。
                     if (shareOption == ShareOption.IMAGE) {
                         Text(
                             text = stringResource(R.string.stats_share_image_modules),
@@ -819,10 +819,12 @@ private enum class ShareOption { SHORT, LONG, IMAGE }
 private fun moduleLabel(module: InputStatsImage.StatModule): Int = when (module) {
     InputStatsImage.StatModule.HERO -> R.string.stats_module_hero
     InputStatsImage.StatModule.TOTALS -> R.string.stats_module_totals
+    InputStatsImage.StatModule.CATEGORY_HEAT -> R.string.stats_img_category_heat
     InputStatsImage.StatModule.SPEED -> R.string.stats_input_speed
     InputStatsImage.StatModule.WORD_LEN -> R.string.stats_word_len_dist
     InputStatsImage.StatModule.CODE_LEN -> R.string.stats_code_len_dist
     InputStatsImage.StatModule.KEYBOARD_HEAT -> R.string.stats_keyboard_heat
+    InputStatsImage.StatModule.BY_SCHEME -> R.string.stats_img_by_scheme
 }
 
 @Composable
