@@ -24,6 +24,7 @@ import com.jobeen.ime.engine.data.EngineMessage
 import com.jobeen.ime.input.panel.toolbar.CustomButtonSlot
 import com.jobeen.ime.input.panel.toolbar.CustomDisplayKind
 import com.jobeen.ime.input.panel.toolbar.EffectiveToolbarButton
+import com.jobeen.ime.input.panel.toolbar.NamedFunction
 import com.jobeen.ime.input.panel.toolbar.ToolbarBackground
 import com.jobeen.ime.input.panel.toolbar.ToolbarRenderer
 import com.jobeen.ime.input.panel.toolbar.ToolbarToggleState
@@ -130,6 +131,12 @@ class KawaiiPanelView(context: Context) : View(context) {
     private val userBarColorPaint = Paint()
 
     /**
+     * 命名功能表（S9）：fireCustom 展开槽位命名引用时查；随用户
+     * 工具栏加载刷新（applyUserToolbar），与按钮定义同一次加载。
+     */
+    private var namedFunctions: Map<String, NamedFunction> = emptyMap()
+
+    /**
      * 自定义按钮手势机（工具栏编辑轮，仅自定义钮生效，池钮
      * 走既有点击路、行为零变化）：
      * - DOWN 命中自定义钮 → 记钮＋ 500ms 长按待发；
@@ -160,13 +167,21 @@ class KawaiiPanelView(context: Context) : View(context) {
         if (recording) return false
         val binding = def.bindings[slot] ?: return false
         val runtime = runCatching {
-            KeyActionMapping.toRuntime(SkinAction.Command(binding.action, binding.value))
+            if (binding.namedFunctionId != null) {
+                // 命名引用：展开成组合动作；悬空引用／语音槽违规
+                // 时展开返回 null，整槽跳过、不发空操作。
+                ToolbarUserStore.expandNamedBinding(slot, binding, namedFunctions)
+                    ?: return false
+            } else {
+                KeyActionMapping.toRuntime(SkinAction.Command(binding.action, binding.value))
+            }
         }.onFailure { error ->
             DiagLog.e(
                 "toolbar", "toolbar_custom_action_failed",
                 mapOf(
                     "slot" to slot.jsonName,
                     "action" to binding.action.formatName,
+                    "named" to (binding.namedFunctionId != null).toString(),
                     "errorClass" to error.javaClass.simpleName,
                 ),
             )
@@ -209,6 +224,7 @@ class KawaiiPanelView(context: Context) : View(context) {
             )
         }
         val resolved = ToolbarUserStore.resolve(skinId, loaded.data)
+        namedFunctions = loaded.data.namedFunctions
         if (resolved == null) {
             renderer.clearUserCenter()
             return

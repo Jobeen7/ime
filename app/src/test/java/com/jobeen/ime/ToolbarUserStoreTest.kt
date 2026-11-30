@@ -2,9 +2,11 @@
 
 package com.jobeen.ime
 
+import com.jobeen.ime.input.keyboard.key.KeyboardAction
 import com.jobeen.ime.input.panel.toolbar.CustomButtonSlot
 import com.jobeen.ime.input.panel.toolbar.CustomDisplayKind
 import com.jobeen.ime.input.panel.toolbar.EffectiveToolbarButton
+import com.jobeen.ime.input.panel.toolbar.NamedFunction
 import com.jobeen.ime.input.panel.toolbar.ToolbarActionBinding
 import com.jobeen.ime.input.panel.toolbar.ToolbarBackground
 import com.jobeen.ime.input.panel.toolbar.ToolbarButtonEntry
@@ -31,6 +33,305 @@ class ToolbarUserStoreTest {
 
     private fun tapBinding(action: WhitelistAction, value: String? = null) =
         ToolbarActionBinding(action, value)
+
+    private fun namedFunction(
+        id: String = "named:abcd1234",
+        name: String = "问候",
+        actions: List<ToolbarActionBinding> = listOf(
+            tapBinding(WhitelistAction.COMMIT_DIRECT, "你好"),
+            tapBinding(WhitelistAction.ENTER),
+        ),
+    ) = NamedFunction(id, name, actions)
+
+    @Test
+    fun buildNamedFunction_ok() {
+        val (fn, problems) = ToolbarUserStore.buildNamedFunction(
+            id = "named:abcd1234",
+            name = " 问候 ",
+            actions = listOf(tapBinding(WhitelistAction.COMMIT_DIRECT, " 你好 ")),
+        )
+        assertTrue(problems.isEmpty())
+        assertNotNull(fn)
+        assertEquals("问候", fn!!.name)
+        assertEquals("你好", fn.actions[0].value)
+    }
+
+    @Test
+    fun buildNamedFunction_duplicateName_rejected() {
+        val others = mapOf("named:eeee5678" to namedFunction(id = "named:eeee5678", name = "问候"))
+        val (fn, problems) = ToolbarUserStore.buildNamedFunction(
+            id = "named:abcd1234",
+            name = "问候",
+            actions = listOf(tapBinding(WhitelistAction.DELETE)),
+            all = others,
+        )
+        assertNull(fn)
+        assertTrue(problems.any { it.contains("重复") })
+    }
+
+    @Test
+    fun buildNamedFunction_renameSelf_sameNameAllowed() {
+        // 改名保存时自身旧名不算重名：同 id 排除在查重之外。
+        val others = mapOf("named:abcd1234" to namedFunction(name = "问候"))
+        val (fn, problems) = ToolbarUserStore.buildNamedFunction(
+            id = "named:abcd1234",
+            name = "问候",
+            actions = listOf(tapBinding(WhitelistAction.DELETE)),
+            all = others,
+        )
+        assertTrue(problems.isEmpty())
+        assertNotNull(fn)
+    }
+
+    @Test
+    fun buildNamedFunction_nestedRef_rejected() {
+        val nested = ToolbarActionBinding(
+            WhitelistAction.NONE, null, namedFunctionId = "named:eeee5678",
+        )
+        val (fn, problems) = ToolbarUserStore.buildNamedFunction(
+            id = "named:abcd1234",
+            name = "嵌套",
+            actions = listOf(nested),
+        )
+        assertNull(fn)
+        assertTrue(problems.any { it.contains("不允许再引用") })
+    }
+
+    @Test
+    fun buildNamedFunction_emptyAndBlank_rejected() {
+        val (emptyFn, emptyProblems) = ToolbarUserStore.buildNamedFunction(
+            id = "named:abcd1234",
+            name = "空",
+            actions = emptyList(),
+        )
+        assertNull(emptyFn)
+        assertTrue(emptyProblems.any { it.contains("至少") })
+        val (blankFn, blankProblems) = ToolbarUserStore.buildNamedFunction(
+            id = "named:abcd1234",
+            name = "   ",
+            actions = listOf(tapBinding(WhitelistAction.DELETE)),
+        )
+        assertNull(blankFn)
+        assertTrue(blankProblems.any { it.contains("名称为空") })
+    }
+
+    @Test
+    fun buildNamedFunction_illegalActionDropped() {
+        // 必填值缺失的内层动作被剔除并记问题，整定义不保存。
+        val (fn, problems) = ToolbarUserStore.buildNamedFunction(
+            id = "named:abcd1234",
+            name = "坏动作",
+            actions = listOf(tapBinding(WhitelistAction.COMMIT_DIRECT, "  ")),
+        )
+        assertNull(fn)
+        assertTrue(problems.isNotEmpty())
+    }
+
+    @Test
+    fun expandNamedBinding_ok_producesCombine() {
+        val fn = namedFunction()
+        val slotBinding = ToolbarActionBinding(
+            WhitelistAction.NONE, null, namedFunctionId = fn.id,
+        )
+        val runtime = ToolbarUserStore.expandNamedBinding(
+            CustomButtonSlot.TAP,
+            slotBinding,
+            mapOf(fn.id to fn),
+        )
+        assertTrue(runtime is KeyboardAction.CombineAction)
+        val actions = (runtime as KeyboardAction.CombineAction).actions
+        assertEquals(2, actions.size)
+        assertEquals(
+            KeyboardAction.LiteralCommitAction("你好"),
+            actions[0],
+        )
+        assertTrue(actions[1] is KeyboardAction.ReturnAction)
+    }
+
+    @Test
+    fun expandNamedBinding_nonNamed_returnsNull() {
+        val runtime = ToolbarUserStore.expandNamedBinding(
+            CustomButtonSlot.TAP,
+            tapBinding(WhitelistAction.DELETE),
+            emptyMap(),
+        )
+        assertNull(runtime)
+    }
+
+    @Test
+    fun expandNamedBinding_dangling_returnsNull() {
+        // 命名功能已删：引用它的槽位按悬空引用处理，整槽跳过。
+        val slotBinding = ToolbarActionBinding(
+            WhitelistAction.NONE, null, namedFunctionId = "named:gone",
+        )
+        assertNull(
+            ToolbarUserStore.expandNamedBinding(
+                CustomButtonSlot.TAP,
+                slotBinding,
+                emptyMap(),
+            ),
+        )
+    }
+
+    @Test
+    fun expandNamedBinding_voiceInput_onlyLongPressSlot() {
+        val fn = namedFunction(
+            actions = listOf(tapBinding(WhitelistAction.VOICE_INPUT)),
+        )
+        val slotBinding = ToolbarActionBinding(
+            WhitelistAction.NONE, null, namedFunctionId = fn.id,
+        )
+        val fns = mapOf(fn.id to fn)
+        assertNull(
+            ToolbarUserStore.expandNamedBinding(CustomButtonSlot.TAP, slotBinding, fns),
+        )
+        val runtime = ToolbarUserStore.expandNamedBinding(
+            CustomButtonSlot.LONG_PRESS,
+            slotBinding,
+            fns,
+        )
+        assertTrue(runtime is KeyboardAction.CombineAction)
+    }
+
+    @Test
+    fun namedFunctions_jsonRoundTrip_withSlotRef() {
+        val dir = Files.createTempDirectory("toolbar-user-named").toFile()
+        try {
+            val file = File(dir, ToolbarUserStore.FILE_NAME)
+            val fn = namedFunction()
+            val def = customButton(
+                bindings = mapOf(
+                    CustomButtonSlot.TAP to ToolbarActionBinding(
+                        WhitelistAction.NONE, null, namedFunctionId = fn.id,
+                    ),
+                ),
+            )
+            val data = ToolbarUserData(
+                customButtons = mapOf(def.id to def),
+                namedFunctions = mapOf(fn.id to fn),
+            )
+            assertTrue(ToolbarUserStore.save(file, data))
+            val loaded = ToolbarUserStore.load(file)
+            assertFalse(loaded.corrupt)
+            assertEquals(fn, loaded.data.namedFunctions[fn.id])
+            assertEquals(
+                fn.id,
+                loaded.data.customButtons[def.id]?.bindings?.get(CustomButtonSlot.TAP)?.namedFunctionId,
+            )
+            // 往返后展开一致。
+            val runtime = ToolbarUserStore.expandNamedBinding(
+                CustomButtonSlot.TAP,
+                loaded.data.customButtons[def.id]!!.bindings.getValue(CustomButtonSlot.TAP),
+                loaded.data.namedFunctions,
+            )
+            assertTrue(runtime is KeyboardAction.CombineAction)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun jsonLoad_namedFunction_illegalActionDropped() {
+        val dir = Files.createTempDirectory("toolbar-user-named-bad").toFile()
+        try {
+            val file = File(dir, ToolbarUserStore.FILE_NAME)
+            file.writeText(
+                """{"version":1,"skins":{},"customButtons":{},"customToolbars":{},"namedFunctions":{""" +
+                    """"named:abcd1234":{"name":"半坏","actions":[{"action":"no_such_action"},{"action":"delete"}]},""" +
+                    """"named:eeee5678":{"name":"全坏","actions":[{"action":"no_such_action"}]}}}""",
+            )
+            val loaded = ToolbarUserStore.load(file)
+            assertFalse(loaded.corrupt)
+            // 未知动作逐项丢弃，剩余合法项保留；全丢的整项丢弃。
+            assertEquals(
+                listOf(ToolbarActionBinding(WhitelistAction.DELETE)),
+                loaded.data.namedFunctions["named:abcd1234"]?.actions,
+            )
+            assertNull(loaded.data.namedFunctions["named:eeee5678"])
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun jsonLoad_namedFunction_nestedRefDropped() {
+        val dir = Files.createTempDirectory("toolbar-user-named-nest").toFile()
+        try {
+            val file = File(dir, ToolbarUserStore.FILE_NAME)
+            file.writeText(
+                """{"version":1,"skins":{},"customButtons":{},"customToolbars":{},"namedFunctions":{""" +
+                    """"named:abcd1234":{"name":"嵌套","actions":[{"action":"none","namedFunctionId":"named:eeee5678"},{"action":"delete"}]}}}""",
+            )
+            val loaded = ToolbarUserStore.load(file)
+            assertFalse(loaded.corrupt)
+            assertEquals(
+                listOf(ToolbarActionBinding(WhitelistAction.DELETE)),
+                loaded.data.namedFunctions["named:abcd1234"]?.actions,
+            )
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun jsonLoad_namedFunction_duplicateName_firstWins() {
+        val dir = Files.createTempDirectory("toolbar-user-named-dup").toFile()
+        try {
+            val file = File(dir, ToolbarUserStore.FILE_NAME)
+            file.writeText(
+                """{"version":1,"skins":{},"customButtons":{},"customToolbars":{},"namedFunctions":{""" +
+                    """"named:abcd1234":{"name":"同名","actions":[{"action":"delete"}]},""" +
+                    """"named:eeee5678":{"name":"同名","actions":[{"action":"enter"}]}}}""",
+            )
+            val loaded = ToolbarUserStore.load(file)
+            assertFalse(loaded.corrupt)
+            assertEquals(1, loaded.data.namedFunctions.size)
+            assertNotNull(loaded.data.namedFunctions["named:abcd1234"])
+            assertNull(loaded.data.namedFunctions["named:eeee5678"])
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun jsonLoad_oldFileWithoutNamedFunctions_defaultsEmpty() {
+        val dir = Files.createTempDirectory("toolbar-user-named-old").toFile()
+        try {
+            val file = File(dir, ToolbarUserStore.FILE_NAME)
+            file.writeText("""{"version":1,"skins":{},"customButtons":{},"customToolbars":{}}""")
+            val loaded = ToolbarUserStore.load(file)
+            assertFalse(loaded.corrupt)
+            assertTrue(loaded.data.namedFunctions.isEmpty())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun newNamedFunctionId_hasPrefix() {
+        assertTrue(ToolbarUserStore.newNamedFunctionId().startsWith("named:"))
+    }
+
+    @Test
+    fun validateBinding_namedRef_normalized() {
+        val (clean, problem) = ToolbarUserStore.validateBinding(
+            CustomButtonSlot.TAP,
+            ToolbarActionBinding(WhitelistAction.DELETE, "多余", "named:abcd1234"),
+        )
+        assertNull(problem)
+        assertNotNull(clean)
+        assertEquals(WhitelistAction.NONE, clean!!.action)
+        assertNull(clean.value)
+        assertEquals("named:abcd1234", clean.namedFunctionId)
+        // 命名功能内不允许再引用命名功能。
+        val (nestedClean, nestedProblem) = ToolbarUserStore.validateBinding(
+            null,
+            ToolbarActionBinding(WhitelistAction.NONE, null, "named:abcd1234"),
+            allowNamedRef = false,
+        )
+        assertNull(nestedClean)
+        assertNotNull(nestedProblem)
+    }
 
     private fun customButton(
         id: String = "custom:abcd1234",

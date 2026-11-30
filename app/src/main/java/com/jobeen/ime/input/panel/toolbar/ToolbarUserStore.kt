@@ -2,8 +2,11 @@
 
 package com.jobeen.ime.input.panel.toolbar
 
+import com.jobeen.ime.input.keyboard.key.KeyboardAction
 import com.jobeen.ime.input.panel.PanelAction
+import com.jobeen.ime.skin.model.SkinAction
 import com.jobeen.ime.skin.model.WhitelistAction
+import com.jobeen.ime.skin.runtime.KeyActionMapping
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -60,6 +63,23 @@ enum class CustomDisplayKind(val jsonName: String) {
 data class ToolbarActionBinding(
     val action: WhitelistAction,
     val value: String? = null,
+    /**
+     * 命名功能引用（S9）：非 null 时该绑定即整个命名功能组合，
+     * [action] 仅为占位（归一化为 NONE）、[value] 置空；执行层
+     * 经 [ToolbarUserStore.expandNamedBinding] 展开成 Combine。
+     * 命名功能内不允许再引用命名功能（[validateBinding] 层拦）。
+     */
+    val namedFunctionId: String? = null,
+)
+
+/**
+ * 命名功能（S9）：一组白名单动作的命名组合（id 形如 `named:<8 位 hex>`）。
+ * 执行时逐项转 `SkinAction.Command(...)` 再包成 `SkinAction.Combine`。
+ */
+data class NamedFunction(
+    val id: String,
+    val name: String,
+    val actions: List<ToolbarActionBinding>,
 )
 
 /** 自定义按钮定义（id 形如 `custom:<8 位 hex>`）。 */
@@ -123,6 +143,8 @@ data class ToolbarUserData(
     val customButtons: Map<String, ToolbarCustomButton> = emptyMap(),
     val customToolbars: Map<String, ToolbarCustomConfig> = emptyMap(),
     val hideToolbar: Boolean = false,
+    /** 命名功能表（S9）：键＝命名功能 id，槽位绑定经 id 引用组合。 */
+    val namedFunctions: Map<String, NamedFunction> = emptyMap(),
 )
 
 /** 生效按钮（渲染层消费）：池钮＝ PanelAction，自定义钮＝定义原样。 */
@@ -181,8 +203,10 @@ object ToolbarUserStore {
 
     fun newCustomButtonId(): String = "custom:" + UUID.randomUUID().toString().substring(0, 8)
     fun newCustomToolbarId(): String = "toolbar:" + UUID.randomUUID().toString().substring(0, 8)
+    fun newNamedFunctionId(): String = "named:" + UUID.randomUUID().toString().substring(0, 8)
 
     fun isCustomRef(ref: String): Boolean = ref.startsWith("custom:")
+    fun isNamedRef(id: String): Boolean = id.startsWith("named:")
 
     /**
      * 图片文件名消毒：只接受 basename（禁 `/`、`\`、`..`、空串），
@@ -194,13 +218,28 @@ object ToolbarUserStore {
         return name
     }
 
-    /** 校验一条动作绑定：返回问题串，null＝合法（值按规则归一化后返回绑定）。 */
+    /**
+     * 校验一条动作绑定：返回问题串，null＝合法（值按规则归一化后返回绑定）。
+     * slot 为 null＝无槽位语境（命名功能内动作列表）：不判 VOICE_INPUT
+     * 的仅长按槽规则，语音门控改在引用处（[expandNamedBinding]）按
+     * 绑定槽位判；allowNamedRef＝false 时命名引用即非法（命名功能内
+     * 不允许再引用命名功能；Combine 嵌套是执行层能力，不是命名层能力）。
+     */
     fun validateBinding(
-        slot: CustomButtonSlot,
+        slot: CustomButtonSlot?,
         binding: ToolbarActionBinding,
+        allowNamedRef: Boolean = true,
     ): Pair<ToolbarActionBinding?, String?> {
+        if (binding.namedFunctionId != null) {
+            if (!allowNamedRef) {
+                return null to "命名功能内不允许再引用命名功能"
+            }
+            // 命名引用：动作为占位、值置空；目标存在性在展开期判
+            // （悬空引用逐项跳过，不拖垮整列）。
+            return binding.copy(action = WhitelistAction.NONE, value = null) to null
+        }
         val action = binding.action
-        if (action == WhitelistAction.VOICE_INPUT && slot != CustomButtonSlot.LONG_PRESS) {
+        if (slot != null && action == WhitelistAction.VOICE_INPUT && slot != CustomButtonSlot.LONG_PRESS) {
             return null to "voice_input 仅长按"
         }
         return when (action.valueRule) {
@@ -281,6 +320,81 @@ object ToolbarUserStore {
         )
         problems += validateCustomButton(def)
         return if (problems.isEmpty()) def to emptyList() else null to problems
+    }
+
+    /** 校验命名功能定义：返回问题表（空＝合法）。名须唯一（all 内除自身外重名即非法）。 */
+    fun validateNamedFunction(
+        fn: NamedFunction,
+        all: Map<String, NamedFunction> = emptyMap(),
+    ): List<String> {
+        val problems = mutableListOf<String>()
+        if (!fn.id.startsWith("named:") || fn.id.length <= "named:".length) {
+            problems += "id 非法"
+        }
+        if (fn.name.isBlank()) problems += "名称为空"
+        if (all.any { (otherId, other) -> otherId != fn.id && other.name == fn.name }) {
+            problems += "名称重复"
+        }
+        if (fn.actions.isEmpty()) problems += "至少要有一个动作"
+        for (binding in fn.actions) {
+            validateBinding(null, binding, allowNamedRef = false).second?.let {
+                problems += it
+            }
+        }
+        return problems
+    }
+
+    /**
+     * 表单→定义：归一化列表内每一项（值去空白、非法动作剔除并记问题、
+     * 命名引用拦截）＋整定义校验。问题非空时返回 null 定义（调用方
+     * 只展示问题，不保存、不静默覆盖重名项）。
+     */
+    fun buildNamedFunction(
+        id: String,
+        name: String,
+        actions: List<ToolbarActionBinding>,
+        all: Map<String, NamedFunction> = emptyMap(),
+    ): Pair<NamedFunction?, List<String>> {
+        val normalized = mutableListOf<ToolbarActionBinding>()
+        val problems = mutableListOf<String>()
+        for (binding in actions) {
+            val (clean, problem) = validateBinding(null, binding, allowNamedRef = false)
+            if (problem != null) problems += problem
+            if (clean != null) normalized += clean
+        }
+        val fn = NamedFunction(id = id, name = name.trim(), actions = normalized)
+        problems += validateNamedFunction(fn, all)
+        return if (problems.isEmpty()) fn to emptyList() else null to problems
+    }
+
+    /**
+     * 命名展开（纯函数）：槽位上的命名引用 → 运行时组合动作；
+     * null＝非命名引用（调用方走单动作路）或该引用不可执行
+     * （目标已删＝悬空引用，逐项跳过；组合含 VOICE_INPUT 而
+     * 槽位非长按，沿用仅长按槽规则）。内层逐项转运行时动作，
+     * 转译失败／内层命名引用（存量脏数据防御）逐项丢弃；全丢
+     * 即空组合，同样返回 null，不发空 Combine。
+     */
+    fun expandNamedBinding(
+        slot: CustomButtonSlot,
+        binding: ToolbarActionBinding,
+        namedFunctions: Map<String, NamedFunction>,
+    ): KeyboardAction? {
+        val id = binding.namedFunctionId ?: return null
+        val fn = namedFunctions[id] ?: return null
+        if (slot != CustomButtonSlot.LONG_PRESS &&
+            fn.actions.any { it.action == WhitelistAction.VOICE_INPUT }
+        ) {
+            return null
+        }
+        val runtime = fn.actions.mapNotNull { inner ->
+            if (inner.namedFunctionId != null) return@mapNotNull null
+            runCatching {
+                KeyActionMapping.toRuntime(SkinAction.Command(inner.action, inner.value))
+            }.getOrNull()
+        }
+        if (runtime.isEmpty()) return null
+        return KeyboardAction.CombineAction(runtime)
     }
 
     /** 添加对话框行：新建行在首，其后池行（已添加标灰），最后未进列表的自定义行。 */
@@ -493,6 +607,9 @@ object ToolbarUserStore {
                             put(slot.jsonName, buildJsonObject {
                                 put("action", JsonPrimitive(binding.action.formatName))
                                 binding.value?.let { put("value", JsonPrimitive(it)) }
+                                binding.namedFunctionId?.let {
+                                    put("namedFunctionId", JsonPrimitive(it))
+                                }
                             })
                         }
                     })
@@ -529,6 +646,19 @@ object ToolbarUserStore {
                             put("file", JsonPrimitive(bg.file))
                         }
                     })
+                })
+            }
+        })
+        put("namedFunctions", buildJsonObject {
+            for ((id, fn) in data.namedFunctions) {
+                put(id, buildJsonObject {
+                    put("name", JsonPrimitive(fn.name))
+                    put("actions", JsonArray(fn.actions.map { binding ->
+                        buildJsonObject {
+                            put("action", JsonPrimitive(binding.action.formatName))
+                            binding.value?.let { put("value", JsonPrimitive(it)) }
+                        }
+                    }))
                 })
             }
         })
@@ -576,6 +706,7 @@ object ToolbarUserStore {
                 val raw = ToolbarActionBinding(
                     action,
                     (bindingObj["value"] as? JsonPrimitive)?.contentOrNull,
+                    (bindingObj["namedFunctionId"] as? JsonPrimitive)?.contentOrNull,
                 )
                 val (clean, _) = validateBinding(slot, raw)
                 if (clean != null) bindings[slot] = clean
@@ -597,6 +728,36 @@ object ToolbarUserStore {
                 bindings = bindings,
             )
             if (validateCustomButton(def).isEmpty()) customButtons[id] = def
+        }
+        val namedFunctions = mutableMapOf<String, NamedFunction>()
+        val namedObj = root["namedFunctions"] as? JsonObject ?: JsonObject(emptyMap())
+        for ((id, element) in namedObj) {
+            val obj = element as? JsonObject ?: continue
+            val actions = mutableListOf<ToolbarActionBinding>()
+            val actionsArray = obj["actions"] as? JsonArray ?: JsonArray(emptyList())
+            for (item in actionsArray) {
+                val bindingObj = item as? JsonObject ?: continue
+                val action = WhitelistAction.fromFormatName(
+                    (bindingObj["action"] as? JsonPrimitive)?.contentOrNull ?: "",
+                ) ?: continue
+                val raw = ToolbarActionBinding(
+                    action,
+                    (bindingObj["value"] as? JsonPrimitive)?.contentOrNull,
+                    (bindingObj["namedFunctionId"] as? JsonPrimitive)?.contentOrNull,
+                )
+                // 命名功能内不允许再引用命名功能：内层引用逐项丢弃。
+                val (clean, _) = validateBinding(null, raw, allowNamedRef = false)
+                if (clean != null) actions += clean
+            }
+            val fn = NamedFunction(
+                id = id,
+                name = (obj["name"] as? JsonPrimitive)?.contentOrNull ?: "",
+                actions = actions,
+            )
+            // 名空／动作空／重名（先到先得，后到的丢）皆整项丢弃。
+            if (validateNamedFunction(fn, namedFunctions).isEmpty()) {
+                namedFunctions[id] = fn
+            }
         }
         val customToolbars = mutableMapOf<String, ToolbarCustomConfig>()
         val toolbarsObj = root["customToolbars"] as? JsonObject ?: JsonObject(emptyMap())
@@ -643,7 +804,7 @@ object ToolbarUserStore {
             skins[skinId] = state
         }
         val hideToolbar = (root["hideToolbar"] as? JsonPrimitive)?.booleanOrNull ?: false
-        return ToolbarUserData(version, skins, customButtons, customToolbars, hideToolbar)
+        return ToolbarUserData(version, skins, customButtons, customToolbars, hideToolbar, namedFunctions)
     }
 
     private fun parseEntries(element: kotlinx.serialization.json.JsonElement?): List<ToolbarButtonEntry> {

@@ -868,6 +868,16 @@
     <string name="toolbar_name_empty">栏名不能为空</string>
     <string name="toolbar_delete_toolbar_title">删除自定义工具栏？</string>
     <string name="toolbar_delete_toolbar_note">删除后，正在使用该栏的皮肤将回到默认工具栏。</string>
+    <string name="toolbar_named_functions">命名功能</string>
+    <string name="toolbar_new_named_function">新建命名功能</string>
+    <string name="toolbar_no_named_functions">暂无命名功能</string>
+    <string name="toolbar_named_function_action_count">%1$d 个动作</string>
+    <string name="toolbar_named_function_name">名称</string>
+    <string name="toolbar_named_function_action_number">动作 %1$d</string>
+    <string name="toolbar_named_function_add_action">添加动作</string>
+    <string name="toolbar_named_function_missing">命名功能已删除</string>
+    <string name="toolbar_delete_named_function_title">删除命名功能？</string>
+    <string name="toolbar_delete_named_function_note">删除后，引用它的按钮将不再执行该组合。</string>
     <!-- 自定义符号栏（施工单 10 H2-5；2026-11-12 符号栏重做：删置顶） -->
     <string name="symbol_bar_title">自定义符号栏</string>
     <string name="row_sub_symbol_bar">常用符号</string>
