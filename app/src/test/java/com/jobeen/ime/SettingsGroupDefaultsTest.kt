@@ -10,11 +10,10 @@ import com.jobeen.ime.ui.screen.GROUP_AI_USER_PROMPTS
 import com.jobeen.ime.ui.screen.GROUP_CANDIDATE_CONTENT
 import com.jobeen.ime.ui.screen.GROUP_CANDIDATE_WINDOW
 import com.jobeen.ime.ui.screen.defaultExpanded
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** S11 折叠分组默认展开态：候选窗口显示组与 AI 提示词组默认收，其余默认展。 */
+/** 折叠已取消（2026-11-30 他令）：全部组默认展开。 */
 class SettingsGroupDefaultsTest {
 
     @Test
@@ -23,8 +22,8 @@ class SettingsGroupDefaultsTest {
     }
 
     @Test
-    fun candidateWindowGroup_defaultsCollapsed() {
-        assertFalse(defaultExpanded(GROUP_CANDIDATE_WINDOW))
+    fun candidateWindowGroup_defaultsExpanded() {
+        assertTrue(defaultExpanded(GROUP_CANDIDATE_WINDOW))
     }
 
     @Test
@@ -38,18 +37,18 @@ class SettingsGroupDefaultsTest {
     }
 
     @Test
-    fun aiSystemPromptsGroup_defaultsCollapsed() {
-        assertFalse(defaultExpanded(GROUP_AI_SYSTEM_PROMPTS))
+    fun aiSystemPromptsGroup_defaultsExpanded() {
+        assertTrue(defaultExpanded(GROUP_AI_SYSTEM_PROMPTS))
     }
 
     @Test
-    fun aiUserPromptsGroup_defaultsCollapsed() {
-        assertFalse(defaultExpanded(GROUP_AI_USER_PROMPTS))
+    fun aiUserPromptsGroup_defaultsExpanded() {
+        assertTrue(defaultExpanded(GROUP_AI_USER_PROMPTS))
     }
 
     @Test
-    fun aiPrefixGroup_defaultsCollapsed() {
-        assertFalse(defaultExpanded(GROUP_AI_PREFIX))
+    fun aiPrefixGroup_defaultsExpanded() {
+        assertTrue(defaultExpanded(GROUP_AI_PREFIX))
     }
 
     @Test
