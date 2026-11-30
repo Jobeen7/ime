@@ -109,8 +109,8 @@ class AiInstructionRunnerTest {
                 "指令 ${instruction.name} 应收到 mock 的 Delta＋Done",
                 listOf(AiStreamEvent.Delta("ok"), AiStreamEvent.Done), events,
             )
-            assertEquals("DeepSeek", client.lastProvider?.name)
-            assertEquals("deepseek-v4-flash", client.lastModelId)
+            assertEquals("GLM", client.lastProvider?.name)
+            assertEquals("glm-4.7-flash", client.lastModelId)
             val messages = client.lastMessages!!
             assertEquals("指令 ${instruction.name} 应发 system＋user 两条消息", 2, messages.size)
             assertEquals("system", messages[0].role)

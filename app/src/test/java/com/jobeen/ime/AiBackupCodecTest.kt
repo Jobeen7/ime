@@ -7,6 +7,7 @@ import com.jobeen.ime.data.ai.AiBackupData
 import com.jobeen.ime.data.database.AIProvider
 import com.jobeen.ime.data.database.AiSeeds
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -29,10 +30,13 @@ class AiBackupCodecTest {
     @Test
     fun exportBlanksTokens() {
         val exported = AiBackupCodec.forExport(seededWithToken())
-        assertEquals("", exported.providers.single().apiToken)
+        // 全部服务商的 token 都清空（种子现有 DeepSeek＋GLM 两家）。
+        assertTrue(exported.providers.all { it.apiToken.isEmpty() })
         // 其余字段一字不动（脱敏只动 token）
-        assertEquals("DeepSeek", exported.providers.single().name)
-        assertEquals("https://api.deepseek.com", exported.providers.single().baseURL)
+        val deepSeek = exported.providers.first { it.name == "DeepSeek" }
+        assertEquals("https://api.deepseek.com", deepSeek.baseURL)
+        val glm = exported.providers.first { it.name == "GLM" }
+        assertEquals("https://open.bigmodel.cn", glm.baseURL)
         assertEquals(AiSeeds.models, exported.models)
         assertEquals(AiSeeds.systemPrompts, exported.systemPrompts)
         assertEquals(AiSeeds.instructions, exported.instructions)

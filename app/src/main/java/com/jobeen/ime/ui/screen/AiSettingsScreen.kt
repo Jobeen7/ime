@@ -5,6 +5,7 @@ package com.jobeen.ime.ui.screen
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -90,6 +93,8 @@ fun AiSettingsScreen(
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     // C-L-17：运行前确认——待确认的指令＋点击时快照的剪贴板文本。
     var confirmRunId by rememberSaveable { mutableStateOf<String?>(null) }
+    // 每条指令的服务商选择器：当前展开菜单的指令 id（null＝全收起）。
+    var providerMenuForId by rememberSaveable { mutableStateOf<String?>(null) }
     val confirmRun = instructions.firstOrNull { it.id == confirmRunId }
     var confirmRunInput by rememberSaveable { mutableStateOf("") }
     var runName by remember { mutableStateOf("") }
@@ -339,6 +344,40 @@ fun AiSettingsScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                    }
+                    // 每条指令自选服务商（2026-11-30 他令换 GLM）：
+                    // 当前服务商名即按钮，点开列出全部服务商，选完即存
+                    // 到该指令的 providerID；运行器按此 id 取服务商。
+                    Box {
+                        TextButton(onClick = { providerMenuForId = instruction.id }) {
+                            Text(
+                                // 首帧库未读完时 providers 为空，用种子
+                                // 兜底显示名；都找不到才显示“未配置”。
+                                text = providers.firstOrNull { it.id == instruction.providerID }?.name
+                                    ?: AiSeeds.providers.firstOrNull { it.id == instruction.providerID }?.name
+                                    ?: stringResource(R.string.ai_no_provider),
+                                maxLines = 1,
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = providerMenuForId == instruction.id,
+                            onDismissRequest = { providerMenuForId = null },
+                        ) {
+                            for (provider in providers) {
+                                DropdownMenuItem(
+                                    text = { Text(provider.name) },
+                                    onClick = {
+                                        providerMenuForId = null
+                                        scope.launch {
+                                            repository.updateInstruction(
+                                                instruction.copy(providerID = provider.id),
+                                            )
+                                            refreshTick++
+                                        }
+                                    },
+                                )
+                            }
+                        }
                     }
                     TextButton(
                         onClick = {

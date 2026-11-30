@@ -16,8 +16,8 @@ class AiSeedsTest {
 
     @Test
     fun counts() {
-        assertEquals(1, AiSeeds.providers.size)
-        assertEquals(1, AiSeeds.models.size)
+        assertEquals(2, AiSeeds.providers.size)
+        assertEquals(2, AiSeeds.models.size)
         assertEquals(5, AiSeeds.systemPrompts.size)
         assertEquals(3, AiSeeds.userPrompts.size)
         assertEquals(4, AiSeeds.instructions.size)
@@ -25,7 +25,7 @@ class AiSeedsTest {
 
     @Test
     fun deepSeekProvider() {
-        val provider = AiSeeds.providers.single()
+        val provider = AiSeeds.providers.first { it.name == "DeepSeek" }
         assertEquals("DeepSeek", provider.name)
         assertEquals("https://api.deepseek.com", provider.baseURL)
         assertEquals("v1", provider.apiPath)
@@ -38,11 +38,46 @@ class AiSeedsTest {
     }
 
     @Test
+    fun glmProvider() {
+        // GLM（智谱）取值出处：智谱开放文档 API 定价页
+        // https://docs.bigmodel.cn/cn/guide/start/pricing ，2026-11-30
+        // 核实：GLM-4.7-Flash 上下文 200K、输入／输出均免费；
+        // OpenAI 兼容地址 https://open.bigmodel.cn/api/paas/v4/chat/completions。
+        val provider = AiSeeds.providers.first { it.name == "GLM" }
+        assertEquals(AiSeeds.GLM_PROVIDER_ID, provider.id)
+        assertEquals("https://open.bigmodel.cn", provider.baseURL)
+        assertEquals("api/paas/v4", provider.apiPath)
+        assertEquals(200000, provider.contextWindow)
+        assertEquals(60.0, provider.requestTimeout, 0.0)
+        assertEquals("", provider.apiToken)
+        assertTrue(!provider.isDefault)
+        assertTrue(provider.isBuiltIn)
+        assertEquals(AiSeeds.GLM_MODEL_ROW_ID, provider.defaultModelId)
+    }
+
+    @Test
     fun deepSeekModel() {
-        val model = AiSeeds.models.single()
+        val model = AiSeeds.models.first { it.providerId == AiSeeds.DEEPSEEK_PROVIDER_ID }
         assertEquals(AiSeeds.DEEPSEEK_PROVIDER_ID, model.providerId)
         assertEquals("deepseek-v4-flash", model.modelID)
         assertEquals("deepseek-v4-flash", model.displayName)
+    }
+
+    @Test
+    fun glmModel() {
+        val model = AiSeeds.models.first { it.providerId == AiSeeds.GLM_PROVIDER_ID }
+        assertEquals(AiSeeds.GLM_PROVIDER_ID, model.providerId)
+        assertEquals("glm-4.7-flash", model.modelID)
+        assertEquals("glm-4.7-flash", model.displayName)
+    }
+
+    @Test
+    fun instructionsBindGlm() {
+        // 4 条内置指令全部显式绑 GLM（2026-11-30 他令换 GLM）。
+        assertEquals(
+            listOf(AiSeeds.GLM_PROVIDER_ID, AiSeeds.GLM_PROVIDER_ID, AiSeeds.GLM_PROVIDER_ID, AiSeeds.GLM_PROVIDER_ID),
+            AiSeeds.instructions.map { it.providerID },
+        )
     }
 
     @Test

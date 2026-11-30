@@ -335,6 +335,103 @@ class AppDatabaseMigrationExecTest {
     }
 
     @Test
+    fun migrate_20to21_glmSeededAndSeedInstructionsRebound() {
+        // v21：AI 指令换 GLM（2026-11-30 他令）。v20 旧库模拟他手机
+        // 的真实状态：DeepSeek 服务商＋模型、4 条种子指令全绑 DeepSeek，
+        // 另有一条用户手动改过服务商的指令（providerID 为别家）。
+        val db = buildDbAtVersion(20)
+        db.execSQL(
+            "INSERT INTO `AIProvider` (`id`,`name`,`type`,`sort`,`isDefault`," +
+                "`isEnabled`,`isBuiltIn`,`builtInCanBeDelete`,`baseURL`,`apiPath`," +
+                "`apiToken`,`requestTimeout`,`maxOutputTokens`,`contextWindow`,`defaultModelId`) " +
+                "VALUES ('00000000-0000-4000-8000-000000000101','DeepSeek','openai',-2147483648,1,1,1,1," +
+                "'https://api.deepseek.com','v1','',60.0,0,64000,'00000000-0000-4000-8000-000000000102')",
+        )
+        db.execSQL(
+            "INSERT INTO `AIProviderModel` (`id`,`providerId`,`displayName`,`modelID`,`sort`,`isEnabled`) " +
+                "VALUES ('00000000-0000-4000-8000-000000000102'," +
+                "'00000000-0000-4000-8000-000000000101','deepseek-v4-flash','deepseek-v4-flash',-2147483648,1)",
+        )
+        val seedIds = listOf(
+            "00000000-0000-4000-8000-000000000201",
+            "00000000-0000-4000-8000-000000000202",
+            "00000000-0000-4000-8000-000000000203",
+            "00000000-0000-4000-8000-000000000204",
+        )
+        for ((i, id) in seedIds.withIndex()) {
+            db.execSQL(
+                "INSERT INTO `AIInstruction` (`id`,`name`,`detail`,`systemPromptID`," +
+                    "`userPromptID`,`providerID`,`sort`) VALUES ('$id','指令$i','说明$i',NULL,NULL," +
+                    "'00000000-0000-4000-8000-000000000101',${-2147483648 + i})",
+            )
+        }
+        db.execSQL(
+            "INSERT INTO `AIInstruction` (`id`,`name`,`detail`,`systemPromptID`," +
+                "`userPromptID`,`providerID`,`sort`) VALUES ('custom-1','自定','说明',NULL,NULL," +
+                "'custom-provider',0)",
+        )
+        migrate(db, 20, 21)
+        // GLM 服务商＋模型已播种（INSERT OR IGNORE，新行落库）。
+        assertEquals(
+            "GLM",
+            db.scalar(
+                "SELECT `name` FROM `AIProvider` " +
+                    "WHERE `id`='00000000-0000-4000-8000-000000000103';",
+            ),
+        )
+        assertEquals(
+            "https://open.bigmodel.cn",
+            db.scalar(
+                "SELECT `baseURL` FROM `AIProvider` " +
+                    "WHERE `id`='00000000-0000-4000-8000-000000000103';",
+            ),
+        )
+        assertEquals(
+            "api/paas/v4",
+            db.scalar(
+                "SELECT `apiPath` FROM `AIProvider` " +
+                    "WHERE `id`='00000000-0000-4000-8000-000000000103';",
+            ),
+        )
+        assertEquals(
+            "glm-4.7-flash",
+            db.scalar(
+                "SELECT `modelID` FROM `AIProviderModel` " +
+                    "WHERE `id`='00000000-0000-4000-8000-000000000104';",
+            ),
+        )
+        // 4 条种子指令改绑 GLM；DeepSeek 服务商本身保留，仍为默认。
+        for (id in seedIds) {
+            assertEquals(
+                "00000000-0000-4000-8000-000000000103",
+                db.scalar("SELECT `providerID` FROM `AIInstruction` WHERE `id`='$id';"),
+            )
+        }
+        assertEquals(
+            "DeepSeek",
+            db.scalar(
+                "SELECT `name` FROM `AIProvider` " +
+                    "WHERE `id`='00000000-0000-4000-8000-000000000101';",
+            ),
+        )
+        assertEquals(
+            "1",
+            db.scalar(
+                "SELECT `isDefault` FROM `AIProvider` " +
+                    "WHERE `id`='00000000-0000-4000-8000-000000000101';",
+            ),
+        )
+        // 用户手动改过的指令不动（守卫：只改仍绑 DeepSeek 的种子行）。
+        assertEquals(
+            "custom-provider",
+            db.scalar("SELECT `providerID` FROM `AIInstruction` WHERE `id`='custom-1';"),
+        )
+        // 无结构变更：结构与 21.json 一致。
+        assertSchemaMatches(db, 21)
+        assertTrue(db.isDatabaseIntegrityOk)
+    }
+
+    @Test
     fun migrate_17to18_rebuildsAiMessageDeferred_preservesRows() {
         val db = buildDbAtVersion(17)
         db.execSQL(

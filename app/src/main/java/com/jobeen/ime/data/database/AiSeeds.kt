@@ -8,11 +8,22 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * AI 种子数据（WO52 9.1）：Jime 自写的第一批内置内容，新库建库
  * 或迁移 15→16 时落库。
  *
- * - 服务商 1 条 DeepSeek（baseURL https://api.deepseek.com，apiPath "v1"，
- *   模型 "deepseek-v4-flash"，contextWindow 64000，requestTimeout 60.0；
- *   种子里没有 apiToken——密钥只由使用者自己在设置里填）；
+ * - 服务商 2 条：DeepSeek（baseURL https://api.deepseek.com，apiPath "v1"，
+ *   模型 "deepseek-v4-flash"，contextWindow 64000，requestTimeout 60.0）与
+ *   GLM（智谱，baseURL https://open.bigmodel.cn，apiPath "api/paas/v4"，
+ *   模型 "glm-4.7-flash"，contextWindow 200000，requestTimeout 60.0；
+ *   GLM 取值出处：智谱开放文档 API 定价页
+ *   https://docs.bigmodel.cn/cn/guide/start/pricing ，2026-11-30 核实：
+ *   GLM-4.7-Flash 上下文 200K、输入／输出均免费；OpenAI 兼容地址
+ *   https://open.bigmodel.cn/api/paas/v4/chat/completions。
+ *   两家种子里都没有 apiToken——密钥只由使用者自己在设置里填）；
+ *   DeepSeek 仍为默认服务商（isDefault true），GLM 不是默认——4 条
+ *   指令显式绑 GLM，运行器只在指令无 providerID 时才回落默认；
  * - 系统提示词 5 条、用户提示词 3 条、指令 4 条（措辞均为 Jime
- *   自写：翻译／润色／改语气／回复，各配剪贴板或选中文本模板）；
+ *   自写：翻译／润色／改语气／回复，各配剪贴板或选中文本模板），
+ *   4 条指令的 providerID 均指向 GLM（2026-11-30 他令换 GLM；
+ *   已装机由 MIGRATION_20_21 按“仍绑 DeepSeek 的 4 条种子指令”
+ *   口径改绑，用户手动改过的行不动）；
  * - 模型行没有单独的来源数组：服务商的 `modelID` 字段指向模型行
  *   id `...0102`，`requestModelID` 才是调 API 用的模型字符串；
  *   模型行按此补种（displayName 与 modelID 均为 "deepseek-v4-flash"）。
@@ -34,6 +45,16 @@ object AiSeeds {
 
     const val DEEPSEEK_PROVIDER_ID = "00000000-0000-4000-8000-000000000101"
     const val DEEPSEEK_MODEL_ROW_ID = "00000000-0000-4000-8000-000000000102"
+    const val GLM_PROVIDER_ID = "00000000-0000-4000-8000-000000000103"
+    const val GLM_MODEL_ROW_ID = "00000000-0000-4000-8000-000000000104"
+
+    /** 4 条内置指令的 id（MIGRATION_20_21 改绑口径与此同表）。 */
+    val SEED_INSTRUCTION_IDS: List<String> = listOf(
+        "00000000-0000-4000-8000-000000000201",
+        "00000000-0000-4000-8000-000000000202",
+        "00000000-0000-4000-8000-000000000203",
+        "00000000-0000-4000-8000-000000000204",
+    )
 
     val providers: List<AIProvider> = listOf(
         AIProvider(
@@ -51,6 +72,21 @@ object AiSeeds {
             contextWindow = 64000,
             defaultModelId = DEEPSEEK_MODEL_ROW_ID,
         ),
+        AIProvider(
+            id = GLM_PROVIDER_ID,
+            name = "GLM",
+            sort = Int.MIN_VALUE + 1,
+            isDefault = false,
+            isEnabled = true,
+            isBuiltIn = true,
+            builtInCanBeDelete = true,
+            baseURL = "https://open.bigmodel.cn",
+            apiPath = "api/paas/v4",
+            apiToken = "",
+            requestTimeout = 60.0,
+            contextWindow = 200000,
+            defaultModelId = GLM_MODEL_ROW_ID,
+        ),
     )
 
     val models: List<AIProviderModel> = listOf(
@@ -60,6 +96,14 @@ object AiSeeds {
             displayName = "deepseek-v4-flash",
             modelID = "deepseek-v4-flash",
             sort = Int.MIN_VALUE,
+            isEnabled = true,
+        ),
+        AIProviderModel(
+            id = GLM_MODEL_ROW_ID,
+            providerId = GLM_PROVIDER_ID,
+            displayName = "glm-4.7-flash",
+            modelID = "glm-4.7-flash",
+            sort = Int.MIN_VALUE + 1,
             isEnabled = true,
         ),
     )
@@ -173,7 +217,7 @@ object AiSeeds {
             detail = "翻译剪贴板里的文字",
             systemPromptID = "00000000-0000-4000-8000-000000000003",
             userPromptID = "00000000-0000-4000-8000-000000000007",
-            providerID = "00000000-0000-4000-8000-000000000101",
+            providerID = GLM_PROVIDER_ID,
             sort = -2147483648,
         ),
         AIInstruction(
@@ -182,7 +226,7 @@ object AiSeeds {
             detail = "润色剪贴板里的文字",
             systemPromptID = "00000000-0000-4000-8000-000000000004",
             userPromptID = "00000000-0000-4000-8000-000000000007",
-            providerID = "00000000-0000-4000-8000-000000000101",
+            providerID = GLM_PROVIDER_ID,
             sort = -2147483647,
         ),
         AIInstruction(
@@ -191,7 +235,7 @@ object AiSeeds {
             detail = "按点名的语气改写剪贴板里的文字",
             systemPromptID = "00000000-0000-4000-8000-000000000005",
             userPromptID = "00000000-0000-4000-8000-000000000007",
-            providerID = "00000000-0000-4000-8000-000000000101",
+            providerID = GLM_PROVIDER_ID,
             sort = -2147483646,
         ),
         AIInstruction(
@@ -200,7 +244,7 @@ object AiSeeds {
             detail = "替剪贴板里的消息拟一条回复",
             systemPromptID = "00000000-0000-4000-8000-000000000006",
             userPromptID = "00000000-0000-4000-8000-000000000007",
-            providerID = "00000000-0000-4000-8000-000000000101",
+            providerID = GLM_PROVIDER_ID,
             sort = -2147483645,
         ),
     )
@@ -237,6 +281,10 @@ object AiSeeds {
         db.execSQL(
             "UPDATE `AIProvider` SET `defaultModelId` = ? WHERE `id` = ?",
             arrayOf<Any?>(DEEPSEEK_MODEL_ROW_ID, DEEPSEEK_PROVIDER_ID),
+        )
+        db.execSQL(
+            "UPDATE `AIProvider` SET `defaultModelId` = ? WHERE `id` = ?",
+            arrayOf<Any?>(GLM_MODEL_ROW_ID, GLM_PROVIDER_ID),
         )
         for (sp in systemPrompts) {
             db.execSQL(

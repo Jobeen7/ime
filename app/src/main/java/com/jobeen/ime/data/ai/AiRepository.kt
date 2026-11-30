@@ -170,6 +170,9 @@ class AiRepository(
     suspend fun getInstructions(): List<AIInstruction> = instructions.getAll()
     override suspend fun getInstructionById(id: String): AIInstruction? = instructions.getById(id)
 
+    /** 指令行改服务商（AI 设置页每条指令的服务商选择器）：只改这一行。 */
+    suspend fun updateInstruction(instruction: AIInstruction) = instructions.update(instruction)
+
     /**
      * 重置 AI 指令模板（WO52 9.1）：4 条指令改回初始定义——先全删再
      * 插回种子 4 条（INSERT OR IGNORE 语义下“全删再插”等价于重置）。
