@@ -58,13 +58,19 @@ fun directPageForGroup(
 /**
  * 目录页：主页入口页。标题／副标题以字符串资源记，
  * 调用方（可组合函数内）解析后供搜索与渲染用。
+ * route＝可选导航目标：为空时按 key 本身导航；非空时按该值导航，
+ * 值须为目录页键（今天 19 页全为空，即 key 即导航目标）。
  */
 data class CatalogPage(
     val key: String,
     val titleRes: Int,
     val subtitleRes: Int?,
     val group: MainSettingGroup,
-)
+    val route: String? = null,
+) {
+    /** 生效的导航目标键：route 为空即 key 本身。 */
+    val navKey: String get() = route ?: key
+}
 
 /**
  * 目录行：页内静态偏好行。动态标题的行（字体角色、已选词典、
@@ -102,6 +108,9 @@ fun catalogPages(): List<CatalogPage> = listOf(
     CatalogPage("files", R.string.schema_files, R.string.row_sub_files, MainSettingGroup.DATA_BACKUP),
     CatalogPage("about", R.string.about_us, R.string.row_sub_about, MainSettingGroup.ADVANCED_ABOUT),
 )
+
+/** 目录页键集合：深链路由与导航分发共用此单一来源，不另手写键表。 */
+fun catalogPageKeys(): Set<String> = catalogPages().map { it.key }.toSet()
 
 /** 页内静态行：仅含行标题稳定的页；工具页（备份、方案文件等）只出页结果。 */
 fun catalogRows(): List<CatalogRow> = listOf(

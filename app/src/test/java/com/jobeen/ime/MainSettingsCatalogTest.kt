@@ -2,12 +2,14 @@
 
 package com.jobeen.ime
 
+import com.jobeen.ime.base.deeplink.DeepLinkRouter
 import com.jobeen.ime.ui.screen.MainSettingEntry
 import com.jobeen.ime.ui.screen.MainSettingGroup
 import com.jobeen.ime.ui.screen.ResolvedPage
 import com.jobeen.ime.ui.screen.ResolvedRow
 import com.jobeen.ime.ui.screen.buildSearchPath
 import com.jobeen.ime.ui.screen.FOCUS_CONSUMING_PAGE_KEYS
+import com.jobeen.ime.ui.screen.catalogPageKeys
 import com.jobeen.ime.ui.screen.catalogPages
 import com.jobeen.ime.ui.screen.catalogRows
 import com.jobeen.ime.ui.screen.directPageForGroup
@@ -249,6 +251,54 @@ class MainSettingsCatalogTest {
         for (key in listOf("schema", "files", "stats")) {
             assertFalse(FOCUS_CONSUMING_PAGE_KEYS.contains(key))
         }
+    }
+
+    // ── S1：设置目录单源化——目录 19 键与深链键表一致、无幽灵键 ──
+
+    @Test
+    fun catalogPageKeys_matchCatalogPages_noGhostKeys() {
+        // 深链键表由目录派生：19 键齐全，已删的 scripts／skin_editor
+        // 两页不在目录里，也不得出现在键表里。
+        val keys = catalogPageKeys()
+        assertEquals(19, keys.size)
+        assertEquals(catalogPages().map { it.key }.toSet(), keys)
+        assertFalse(keys.contains("scripts"))
+        assertFalse(keys.contains("skin_editor"))
+    }
+
+    @Test
+    fun catalogPages_navKey_isAlwaysACatalogKey() {
+        // 导航目标（route 为空即 key 本身）须落在目录键内，
+        // 否则主页点按／深链分发找不到目标页。
+        val keys = catalogPageKeys()
+        for (page in catalogPages()) {
+            assertTrue("navKey ${page.navKey} 不在目录内", keys.contains(page.navKey))
+        }
+    }
+
+    @Test
+    fun deepLinkRoutes_everyCatalogKeyToItself_noGhostRoutes() {
+        // 深链直配与目录一致：19 个目录键各路由到自身；
+        // 幽灵键 scripts／skin_editor 今天点深链也是空跳过，删后仍不导航。
+        for (key in catalogPages().map { it.key }) {
+            val target = DeepLinkRouter.resolve(
+                DeepLinkRouter.ACTION_VIEW,
+                "jime://com.jobeen.ime/$key",
+            )
+            assertEquals(key, target?.pageKey)
+        }
+        assertNull(
+            DeepLinkRouter.resolve(
+                DeepLinkRouter.ACTION_VIEW,
+                "jime://com.jobeen.ime/scripts",
+            ),
+        )
+        assertNull(
+            DeepLinkRouter.resolve(
+                DeepLinkRouter.ACTION_VIEW,
+                "jime://com.jobeen.ime/skin_editor",
+            ),
+        )
     }
 
 }

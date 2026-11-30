@@ -1,5 +1,6 @@
 package com.jobeen.ime.base.deeplink
 
+import com.jobeen.ime.ui.screen.catalogPages
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -175,17 +176,19 @@ class DeepLinkRouterTest {
 
     @Test
     fun `catalog keys route directly`() {
-        val keys = listOf(
-            "schema", "scheme_update", "rime", "candidates", "skin", "scripts",
-            "keyboard", "keyboardMenu", "toolbar", "symbol_bar",
-            "skin_editor", "appearance", "clipboard", "phrase",
-            "ai", "voice", "stats", "userdict", "backup", "files",
-            "about",
-        )
-        assertEquals(21, keys.size)
+        // S1 单源化：深链键表由设置目录派生，与目录 19 键一致；
+        // 已删的 scripts／skin_editor 两键不再路由（见下）。
+        val keys = catalogPages().map { it.key }
+        assertEquals(19, keys.size)
         for (key in keys) {
             assertEquals(key, pageOf("jime://com.jobeen.ime/$key"))
         }
+    }
+
+    @Test
+    fun `ghost catalog keys do not navigate`() {
+        assertNull(pageOf("jime://com.jobeen.ime/scripts"))
+        assertNull(pageOf("jime://com.jobeen.ime/skin_editor"))
     }
 
     @Test

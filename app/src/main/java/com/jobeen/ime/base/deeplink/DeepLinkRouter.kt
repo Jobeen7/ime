@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.jobeen.ime.ui.MainActivity
+import com.jobeen.ime.ui.screen.catalogPageKeys as directoryPageKeys
 import java.net.URLDecoder
 
 /**
@@ -67,14 +68,8 @@ object DeepLinkRouter {
         "ai" to "ai",
     )
 
-    /** 目录页键直配（21 个一级入口）。 */
-    private val catalogPageKeys: Set<String> = setOf(
-        "schema", "scheme_update", "rime", "candidates", "skin", "scripts",
-        "keyboard", "keyboardMenu", "toolbar", "symbol_bar",
-        "skin_editor", "appearance", "clipboard", "phrase",
-        "ai", "voice", "stats", "userdict", "backup", "files",
-        "about",
-    )
+    /** 目录页键直配（S1 单源化）：由设置目录派生，不另手写键表；幽灵键随之消失。 */
+    private val catalogPageKeys: Set<String> = directoryPageKeys()
 
     fun resolve(action: String?, dataString: String?): Target? {
         if (action != ACTION_VIEW) return null

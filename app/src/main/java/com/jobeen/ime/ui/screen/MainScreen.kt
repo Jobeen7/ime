@@ -129,27 +129,10 @@ import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 @Composable
 fun MainScreen(
     onOpenImeSetup: () -> Unit,
-    onOpenSchemaSettings: () -> Unit,
-    onOpenSchemeUpdate: () -> Unit,
-    onOpenRime: () -> Unit = {},
+    /** 单页导航回调：入参为目录页键（见 catalogPages），分发由调用方接。 */
+    onOpenPage: (String) -> Unit,
     isImeConfigured: Boolean = true,
     onOpenImePicker: () -> Unit = {},
-    onOpenKeyboardSettings: () -> Unit,
-    onOpenKeyboardTheme: () -> Unit = {},
-    onOpenKeyboardMenu: () -> Unit = {},
-    onOpenToolbar: () -> Unit = {},
-    onOpenSymbolBar: () -> Unit = {},
-    onOpenAppearance: () -> Unit = {},
-    onOpenInputStats: () -> Unit = {},
-    onOpenClipboard: () -> Unit,
-    onOpenPhrase: () -> Unit = {},
-    onOpenAi: () -> Unit = {},
-    onOpenModelSettings: () -> Unit,
-    onOpenVoiceSettings: () -> Unit,
-    onOpenUserDict: () -> Unit,
-    onOpenFiles: () -> Unit,
-    onOpenBackup: () -> Unit,
-    onOpenAbout: () -> Unit,
     onDeploy: () -> Unit,
     onSync: () -> Unit,
     deployRunning: Boolean = false,
@@ -304,35 +287,27 @@ fun MainScreen(
     // 目录行：标题＋副标题＋组＋点击动作；入口与目的地与改版前完全一致，
     // 只改呈现（主页组卡片＋子页行），不改偏好键、不改回调、不碰键盘服务。
     // 行表唯一来源＝目录表 catalogPages（键、标题、副标题、组与之一致）。
-    val rowClicks: Map<String, () -> Unit> = mapOf(
-        "schema" to onOpenSchemaSettings,
-        "scheme_update" to onOpenSchemeUpdate,
-        "rime" to onOpenRime,
-        "candidates" to onOpenModelSettings,
-        "keyboard" to onOpenKeyboardSettings,
-        "skin" to onOpenKeyboardTheme,
-        "keyboardMenu" to onOpenKeyboardMenu,
-        "toolbar" to onOpenToolbar,
-        "symbol_bar" to onOpenSymbolBar,
-        "appearance" to onOpenAppearance,
-        "clipboard" to onOpenClipboard,
-        "phrase" to onOpenPhrase,
-        "ai" to onOpenAi,
-        "voice" to onOpenVoiceSettings,
-        "stats" to onOpenInputStats,
-        "userdict" to onOpenUserDict,
-        "backup" to onOpenBackup,
-        "files" to onOpenFiles,
-        "about" to onOpenAbout,
-    )
+    // 点击表由目录派生（S1 单源化）：加页只改目录，此处不再手写第二份；
+    // 键重复会使 associate 丢项，size 断言让它在开发期即暴露。
+    val catalog = catalogPages()
+    val rowClicks: Map<String, () -> Unit> = catalog.associate { page ->
+        page.key to { onOpenPage(page.navKey) }
+    }
+    check(rowClicks.size == catalog.size) { "设置目录页键重复" }
+    /** 目录内页键的点击：键均来自目录派生数据，取不到即开发期不一致。 */
+    fun openCatalogPage(key: String) {
+        val click = rowClicks[key]
+        check(click != null) { "设置目录缺点击回调：$key" }
+        click()
+    }
     // deep link 导航（WO52 4.2）：页键到即走 rowClicks 的同一回调，
-    // 消费一次；未知键由路由层先拦，此处 getValue 找不到即跳过。
+    // 消费一次；未知键由路由层先拦，此处找不到即跳过。
     LaunchedEffect(deepLinkPageKey) {
         val key = deepLinkPageKey ?: return@LaunchedEffect
         rowClicks[key]?.invoke()
         onDeepLinkConsumed()
     }
-    val allEntries = catalogPages().map { page ->
+    val allEntries = catalog.map { page ->
         MainSettingEntry(
             page.key,
             stringResource(page.titleRes),
@@ -345,7 +320,7 @@ fun MainScreen(
 
     // 搜索页解析：目录页＋行一次解析成字符串，纯搜索函数在其上跑；
     // 行定位标题：缺省行标题，键盘行定位到所在分类行。
-    val resolvedPages = catalogPages().map { page ->
+    val resolvedPages = catalog.map { page ->
         ResolvedPage(
             page.key,
             stringResource(page.titleRes),
@@ -579,7 +554,7 @@ fun MainScreen(
                                             } else {
                                                 null
                                             }
-                                        rowClicks.getValue(result.pageKey)()
+                                        openCatalogPage(result.pageKey)
                                     },
                                 )
                             }
@@ -665,7 +640,7 @@ fun MainScreen(
                                     // 离页联动收起不变。
                                     val direct = directPageForGroup(allEntries, group)
                                     if (direct != null) {
-                                        rowClicks.getValue(direct.key)()
+                                        openCatalogPage(direct.key)
                                     } else {
                                         openGroup = group
                                     }
@@ -690,7 +665,7 @@ fun MainScreen(
                             NavRow(
                                 title = row.title,
                                 subtitle = row.subtitle,
-                                onClick = rowClicks.getValue(row.key),
+                                onClick = { openCatalogPage(row.key) },
                             )
                             if (index < openRows.lastIndex) {
                                 GroupDivider()

@@ -63,7 +63,7 @@ class MainActivity : ImeActivity() {
      * jime:// 路由（WO52 4.2）：onCreate 与 onNewIntent 均走此处。
      * phrase 带 id 时直接起 PhraseActivity（EXTRA_PHRASE_ID）；
      * clipboard 带 id 时直接起 ClipboardActivity（EXTRA_CLIPBOARD_ID，
-     * 落点到指定条目）；其余页键交 MainScreen 的 rowClicks（与点按同一回调）。
+     * 落点到指定条目）；其余页键交 MainScreen 的 onOpenPage（与点按同一分发）。
      */
     private fun handleDeepLink(intent: Intent?) {
         val target = DeepLinkRouter.resolve(intent?.action, intent?.dataString) ?: return
@@ -142,6 +142,45 @@ class MainActivity : ImeActivity() {
         }
     }
 
+    /**
+     * 设置页单页导航（S1 单源化）：入参为设置目录页键（见 catalogPages），
+     * 分发到各 Activity；files 页走系统文件浏览（ACTION_VIEW
+     * DocumentsContract）。未知键是开发期错误（主页只传目录键，
+     * 深链已由路由层过滤），直接抛错、不静默跳过。
+     */
+    private fun openSettingsPage(pageKey: String) {
+        when (pageKey) {
+            "schema" -> startActivity(Intent(this, SchemaSettingsActivity::class.java))
+            "scheme_update" -> startActivity(Intent(this, SchemeUpdateActivity::class.java))
+            "rime" -> startActivity(Intent(this, RimeActivity::class.java))
+            "candidates" -> startActivity(Intent(this, PredictionSettingsActivity::class.java))
+            "keyboard" -> startActivity(Intent(this, KeyboardSettingsActivity::class.java))
+            "skin" -> startActivity(Intent(this, KeyboardThemeActivity::class.java))
+            "keyboardMenu" -> startActivity(Intent(this, KeyboardMenuSettingsActivity::class.java))
+            "toolbar" -> startActivity(Intent(this, ToolbarActivity::class.java))
+            "symbol_bar" -> startActivity(Intent(this, SymbolBarSettingsActivity::class.java))
+            "appearance" -> startActivity(Intent(this, AppearanceActivity::class.java))
+            "clipboard" -> startActivity(Intent(this, ClipboardActivity::class.java))
+            "phrase" -> startActivity(Intent(this, PhraseActivity::class.java))
+            "ai" -> startActivity(Intent(this, AiActivity::class.java))
+            "voice" -> startActivity(Intent(this, VoiceSettingsActivity::class.java))
+            "stats" -> startActivity(Intent(this, InputStatsActivity::class.java))
+            "userdict" -> startActivity(Intent(this, UserDictActivity::class.java))
+            "backup" -> startActivity(Intent(this, BackupActivity::class.java))
+            "files" -> startActivity(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    DocumentsContract.buildRootUri(
+                        AppFilesDocumentsProvider.AUTHORITY,
+                        AppFilesDocumentsProvider.ROOT_ID,
+                    ),
+                ),
+            )
+            "about" -> startActivity(Intent(this, AboutActivity::class.java))
+            else -> error("未知设置页键：$pageKey")
+        }
+    }
+
     @Composable
     override fun Content() {
         val deployRunning by EngineDeployState.running.collectAsStateWithLifecycle()
@@ -154,109 +193,9 @@ class MainActivity : ImeActivity() {
                     Intent(this@MainActivity, SetupActivity::class.java)
                 )
             },
-            onOpenSchemaSettings = {
-                startActivity(
-                    Intent(this@MainActivity, SchemaSettingsActivity::class.java)
-                )
-            },
-            onOpenSchemeUpdate = {
-                startActivity(
-                    Intent(this@MainActivity, SchemeUpdateActivity::class.java)
-                )
-            },
-            onOpenRime = {
-                startActivity(
-                    Intent(this@MainActivity, RimeActivity::class.java)
-                )
-            },
+            onOpenPage = ::openSettingsPage,
             isImeConfigured = imeConfiguredState.value,
             onOpenImePicker = { showImePicker() },
-            onOpenKeyboardSettings = {
-                startActivity(
-                    Intent(this@MainActivity, KeyboardSettingsActivity::class.java)
-                )
-            },
-            onOpenKeyboardMenu = {
-                startActivity(
-                    Intent(this@MainActivity, KeyboardMenuSettingsActivity::class.java)
-                )
-            },
-            onOpenKeyboardTheme = {
-                startActivity(
-                    Intent(this@MainActivity, KeyboardThemeActivity::class.java)
-                )
-            },
-            onOpenToolbar = {
-                startActivity(
-                    Intent(this@MainActivity, ToolbarActivity::class.java)
-                )
-            },
-            onOpenSymbolBar = {
-                startActivity(
-                    Intent(this@MainActivity, SymbolBarSettingsActivity::class.java)
-                )
-            },
-            onOpenInputStats = {
-                startActivity(
-                    Intent(this@MainActivity, InputStatsActivity::class.java)
-                )
-            },
-            onOpenAppearance = {
-                startActivity(
-                    Intent(this@MainActivity, AppearanceActivity::class.java)
-                )
-            },
-            onOpenClipboard = {
-                startActivity(
-                    Intent(this@MainActivity, ClipboardActivity::class.java)
-                )
-            },
-            onOpenPhrase = {
-                startActivity(
-                    Intent(this@MainActivity, PhraseActivity::class.java)
-                )
-            },
-            onOpenAi = {
-                startActivity(
-                    Intent(this@MainActivity, AiActivity::class.java)
-                )
-            },
-            onOpenModelSettings = {
-                startActivity(
-                    Intent(this@MainActivity, PredictionSettingsActivity::class.java)
-                )
-            },
-            onOpenVoiceSettings = {
-                startActivity(
-                    Intent(this@MainActivity, VoiceSettingsActivity::class.java)
-                )
-            },
-            onOpenUserDict = {
-                startActivity(
-                    Intent(this@MainActivity, UserDictActivity::class.java)
-                )
-            },
-            onOpenBackup = {
-                startActivity(
-                    Intent(this@MainActivity, BackupActivity::class.java)
-                )
-            },
-            onOpenFiles = {
-                startActivity(
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        DocumentsContract.buildRootUri(
-                            AppFilesDocumentsProvider.AUTHORITY,
-                            AppFilesDocumentsProvider.ROOT_ID,
-                        ),
-                    ),
-                )
-            },
-            onOpenAbout = {
-                startActivity(
-                    Intent(this@MainActivity, AboutActivity::class.java)
-                )
-            },
             onDeploy = { FabActions.deploy(this@MainActivity, appScope) },
             onSync = {
                 FabActions.sync(
