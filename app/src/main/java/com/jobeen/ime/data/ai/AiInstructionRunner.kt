@@ -26,6 +26,21 @@ data class AiInstructionContext(
     val selectedText: String = "",
 )
 
+/**
+ * 去重建上下文（纯函数，可单测）：调用方只传实际用的那一份——
+ * context 里与 `input` 相同那段文字不重复传，否则模板会把同一段
+ * 文字拼两遍（如 input 已是剪贴板时 `{{input}}\n\n{{pasteboardContent}}`
+ * 会发成“文字\n\n文字”）。与 input 不同的那份原样保留。
+ */
+fun dedupInstructionContext(
+    input: String,
+    pasteboardContent: String = "",
+    selectedText: String = "",
+): AiInstructionContext = AiInstructionContext(
+    pasteboardContent = pasteboardContent.takeIf { it.isNotEmpty() && it != input }.orEmpty(),
+    selectedText = selectedText.takeIf { it.isNotEmpty() && it != input }.orEmpty(),
+)
+
 /** 指令执行结果：流式事件原样透传；`resolved` 记录实际用到的三方行（供调用方存对话快照）。 */
 data class AiInstructionRun(
     val instruction: AIInstruction,

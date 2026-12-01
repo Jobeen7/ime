@@ -42,10 +42,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jobeen.ime.R
-import com.jobeen.ime.data.ai.AiInstructionContext
 import com.jobeen.ime.data.ai.AiInstructionRunner
 import com.jobeen.ime.data.ai.AiRepository
 import com.jobeen.ime.data.ai.AiStreamEvent
+import com.jobeen.ime.data.ai.dedupInstructionContext
 import com.jobeen.ime.data.ai.isAllowedBaseUrl
 import com.jobeen.ime.data.database.AIProvider
 import com.jobeen.ime.data.database.AIProviderModel
@@ -522,7 +522,8 @@ fun AiSettingsScreen(
                     val run = runner.run(
                         instructionId = instruction.id,
                         input = text,
-                        context = AiInstructionContext(
+                        context = dedupInstructionContext(
+                            input = text,
                             pasteboardContent = text,
                         ),
                     )

@@ -8,6 +8,7 @@ import com.jobeen.ime.data.ai.AiDataSource
 import com.jobeen.ime.data.ai.AiInstructionContext
 import com.jobeen.ime.data.ai.AiInstructionRunner
 import com.jobeen.ime.data.ai.AiStreamEvent
+import com.jobeen.ime.data.ai.dedupInstructionContext
 import com.jobeen.ime.data.ai.renderUserPromptTemplate
 import com.jobeen.ime.data.database.AIInstruction
 import com.jobeen.ime.data.database.AIProvider
@@ -118,6 +119,49 @@ class AiInstructionRunnerTest {
             assertEquals("user", messages[1].role)
             assertEquals("$clipboard\n\n$clipboard", messages[1].content)
         }
+    }
+
+    @Test
+    fun dedupInstructionContext_dropsDuplicatesOfInput() {
+        // 没选中：input 已是剪贴板，pasteboard 不重复传
+        assertEquals(
+            AiInstructionContext(pasteboardContent = "", selectedText = ""),
+            dedupInstructionContext(input = "Hello", pasteboardContent = "Hello"),
+        )
+        // 有选中：input＝选中，剪贴板是另一份、留着；选中本身不重复传
+        assertEquals(
+            AiInstructionContext(pasteboardContent = "clip", selectedText = ""),
+            dedupInstructionContext(input = "sel", pasteboardContent = "clip", selectedText = "sel"),
+        )
+        // 三份各不相同：原样保留
+        assertEquals(
+            AiInstructionContext(pasteboardContent = "b", selectedText = "c"),
+            dedupInstructionContext(input = "a", pasteboardContent = "b", selectedText = "c"),
+        )
+        // 全空：原样
+        assertEquals(
+            AiInstructionContext(pasteboardContent = "", selectedText = ""),
+            dedupInstructionContext(input = ""),
+        )
+    }
+
+    @Test
+    fun runWithDedupedContext_sendsInputOnce() = runBlocking {
+        val client = CapturingClient()
+        val runner = AiInstructionRunner(FakeSource(), client)
+        val clipboard = "Hello world"
+        val run = runner.run(
+            instructionId = AiSeeds.instructions.first { it.name == "翻译" }.id,
+            input = clipboard,
+            context = dedupInstructionContext(input = clipboard, pasteboardContent = clipboard),
+        )
+        checkNotNull(run)
+        run.events.toList()
+        val messages = client.lastMessages!!
+        assertEquals(2, messages.size)
+        assertEquals("user", messages[1].role)
+        // 同一段只发一次（不再是 "Hello world\n\nHello world"）
+        assertEquals("$clipboard\n\n", messages[1].content)
     }
 
     @Test

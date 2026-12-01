@@ -6,10 +6,10 @@ import android.content.ClipboardManager as SystemClipboardManager
 import android.content.Context
 import com.jobeen.ime.R
 import com.jobeen.ime.base.feedback.InputFeedbacks
-import com.jobeen.ime.data.ai.AiInstructionContext
 import com.jobeen.ime.data.ai.AiInstructionRunner
 import com.jobeen.ime.data.ai.AiRepository
 import com.jobeen.ime.data.ai.AiStreamEvent
+import com.jobeen.ime.data.ai.dedupInstructionContext
 import com.jobeen.ime.data.database.AIInstruction
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.data.database.ClipboardGroup
@@ -1525,7 +1525,8 @@ class KawaiiPanel(
                     aiRunner.run(
                         instructionId = instruction.id,
                         input = input,
-                        context = AiInstructionContext(
+                        context = dedupInstructionContext(
+                            input = input,
                             pasteboardContent = clipboardText,
                             selectedText = selectedText,
                         ),
