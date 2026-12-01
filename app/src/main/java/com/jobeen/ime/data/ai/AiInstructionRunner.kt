@@ -45,14 +45,16 @@ data class AiInstructionContext(
  * context 里与 `input` 相同那段文字不重复传，否则模板会把同一段
  * 文字拼两遍（如 input 已是剪贴板时 `{{input}}\n\n{{pasteboardContent}}`
  * 会发成“文字\n\n文字”）。与 input 不同的那份原样保留。
+ * 比较先做空白归一化：只差首尾空白（如尾部换行）也判重；
+ * 判重后丢的是重复那份本身，不同的那份仍发原文。
  */
 fun dedupInstructionContext(
     input: String,
     pasteboardContent: String = "",
     selectedText: String = "",
 ): AiInstructionContext = AiInstructionContext(
-    pasteboardContent = pasteboardContent.takeIf { it.isNotEmpty() && it != input }.orEmpty(),
-    selectedText = selectedText.takeIf { it.isNotEmpty() && it != input }.orEmpty(),
+    pasteboardContent = pasteboardContent.takeIf { it.isNotEmpty() && it.trim() != input.trim() }.orEmpty(),
+    selectedText = selectedText.takeIf { it.isNotEmpty() && it.trim() != input.trim() }.orEmpty(),
 )
 
 /** 指令执行结果：流式事件原样透传；`resolved` 记录实际用到的三方行（供调用方存对话快照）。 */

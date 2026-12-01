@@ -73,4 +73,17 @@ class CommandPanelLogicTest {
         // 原文为空 → 不删
         assertFalse(CommandPanelView.shouldReplaceSourceBeforeCursor("", "", ""))
     }
+
+    @Test
+    fun shouldReplaceSourceBeforeCursor_matchesIgnoringEdgeWhitespace() {
+        // 光标前只差尾部换行 → 判替换
+        assertTrue(CommandPanelView.shouldReplaceSourceBeforeCursor("", "原文\n", "原文"))
+        assertTrue(CommandPanelView.shouldReplaceSourceBeforeCursor("", "原文", "原文\n"))
+        // 只差空白但内容不同 → 直接插入
+        assertFalse(CommandPanelView.shouldReplaceSourceBeforeCursor("", "别的文字\n", "原文"))
+        // 光标前只有原文的一部分（即使去空白后仍是部分）→ 直接插入
+        assertFalse(CommandPanelView.shouldReplaceSourceBeforeCursor("", "原\n", "原文"))
+        // 光标前读不到 → 直接插入
+        assertFalse(CommandPanelView.shouldReplaceSourceBeforeCursor("", null, "原文\n"))
+    }
 }

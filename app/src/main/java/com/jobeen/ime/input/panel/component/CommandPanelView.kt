@@ -327,6 +327,8 @@ class CommandPanelView(
          * 没选中就润色的走法），先删原文再放结果，输入框里只剩润色
          * 结果；有选区（提交会替换选区）／光标前不是原文（从别处复制
          * 来、输入框里没有这段）／原文为空时不删，保持直接插入。
+         * 比较先做空白归一化：光标前与原文只差首尾空白（如尾部换行）
+         * 也判替换；判替换后删的仍是原文长度那段（调用方按原文长度删）。
          */
         fun shouldReplaceSourceBeforeCursor(
             selectedText: String?,
@@ -334,6 +336,6 @@ class CommandPanelView(
             source: String,
         ): Boolean = source.isNotEmpty() &&
             selectedText.isNullOrEmpty() &&
-            beforeCursor == source
+            beforeCursor?.trim() == source.trim()
     }
 }

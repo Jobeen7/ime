@@ -147,6 +147,25 @@ class AiInstructionRunnerTest {
     }
 
     @Test
+    fun dedupInstructionContext_treatsWhitespaceOnlyDifferenceAsDuplicate() {
+        // 剪贴板只差尾部换行 → 判重，不重复传
+        assertEquals(
+            AiInstructionContext(pasteboardContent = "", selectedText = ""),
+            dedupInstructionContext(input = "Hello", pasteboardContent = "Hello\n"),
+        )
+        // 选中只差首尾空白 → 判重；剪贴板是另一份、原样保留
+        assertEquals(
+            AiInstructionContext(pasteboardContent = "clip", selectedText = ""),
+            dedupInstructionContext(input = "sel", pasteboardContent = "clip", selectedText = "  sel  "),
+        )
+        // 只差空白但内容不同 → 原样保留（发原文）
+        assertEquals(
+            AiInstructionContext(pasteboardContent = "b ", selectedText = "c"),
+            dedupInstructionContext(input = "a", pasteboardContent = "b ", selectedText = "c"),
+        )
+    }
+
+    @Test
     fun runWithDedupedContext_sendsInputOnce() = runBlocking {
         val client = CapturingClient()
         val runner = AiInstructionRunner(FakeSource(), client)
