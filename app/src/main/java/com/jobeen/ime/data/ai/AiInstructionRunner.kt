@@ -20,6 +20,20 @@ fun renderUserPromptTemplate(
     .replace("{{pasteboardContent}}", pasteboardContent)
     .replace("{{selectedText}}", selectedText)
 
+/**
+ * 去首尾空行（纯函数，可单测）：模板空变量会在渲染结果首尾留下空行
+ * （空剪贴板时 `{{input}}\n\n{{pasteboardContent}}` 渲成“文字\n\n”，
+ * 空输入时渲成“\n\n文字”），发给模型前去掉；中间的分隔空行原样保留。
+ * 空行指空串或只含空白字符的行。
+ */
+fun trimBlankEdgeLines(text: String): String {
+    val lines = text.split('\n')
+    val first = lines.indexOfFirst { it.isNotBlank() }
+    if (first == -1) return ""
+    val last = lines.indexOfLast { it.isNotBlank() }
+    return lines.subList(first, last + 1).joinToString("\n")
+}
+
 /** 指令执行上下文：UI／调用方提供剪贴板与选中文本，执行器本身不碰系统服务。 */
 data class AiInstructionContext(
     val pasteboardContent: String = "",
@@ -83,11 +97,13 @@ class AiInstructionRunner(
             })
         val messages = buildList {
             systemPrompt?.body?.takeIf { it.isNotBlank() }?.let { add(AiChatMessage("system", it)) }
-            val userText = renderUserPromptTemplate(
-                template = userPrompt?.templateBody ?: "{{input}}",
-                input = input,
-                pasteboardContent = context.pasteboardContent,
-                selectedText = context.selectedText,
+            val userText = trimBlankEdgeLines(
+                renderUserPromptTemplate(
+                    template = userPrompt?.templateBody ?: "{{input}}",
+                    input = input,
+                    pasteboardContent = context.pasteboardContent,
+                    selectedText = context.selectedText,
+                ),
             )
             add(AiChatMessage("user", userText))
         }

@@ -10,6 +10,7 @@ import com.jobeen.ime.data.ai.AiInstructionRunner
 import com.jobeen.ime.data.ai.AiStreamEvent
 import com.jobeen.ime.data.ai.dedupInstructionContext
 import com.jobeen.ime.data.ai.renderUserPromptTemplate
+import com.jobeen.ime.data.ai.trimBlankEdgeLines
 import com.jobeen.ime.data.database.AIInstruction
 import com.jobeen.ime.data.database.AIProvider
 import com.jobeen.ime.data.database.AIProviderModel
@@ -160,8 +161,50 @@ class AiInstructionRunnerTest {
         val messages = client.lastMessages!!
         assertEquals(2, messages.size)
         assertEquals("user", messages[1].role)
-        // 同一段只发一次（不再是 "Hello world\n\nHello world"）
-        assertEquals("$clipboard\n\n", messages[1].content)
+        // 同一段只发一次（不再是 "Hello world\n\nHello world"），
+        // 且去重后空剪贴板留下的尾部空行也去掉（不再是 "Hello world\n\n"）
+        assertEquals(clipboard, messages[1].content)
+    }
+
+    @Test
+    fun userMessageTrimsBlankEdgeLines() {
+        // 空剪贴板：渲染出 "a\n\n"，发出去是 "a"（无尾部空行）
+        assertEquals(
+            "a",
+            trimBlankEdgeLines(renderUserPromptTemplate("{{input}}\n\n{{pasteboardContent}}", "a")),
+        )
+        // 空输入：渲染出 "\n\nx"，发出去是 "x"（无头部空行）
+        assertEquals(
+            "x",
+            trimBlankEdgeLines(
+                renderUserPromptTemplate("{{input}}\n\n{{pasteboardContent}}", "", pasteboardContent = "x"),
+            ),
+        )
+        // 两者都有：中间分隔保留
+        assertEquals(
+            "a\n\nb",
+            trimBlankEdgeLines(
+                renderUserPromptTemplate("{{input}}\n\n{{pasteboardContent}}", "a", pasteboardContent = "b"),
+            ),
+        )
+    }
+
+    @Test
+    fun runWithEmptyInput_sendsNoLeadingBlankLine() = runBlocking {
+        val client = CapturingClient()
+        val runner = AiInstructionRunner(FakeSource(), client)
+        val run = runner.run(
+            instructionId = AiSeeds.instructions.first { it.name == "翻译" }.id,
+            input = "",
+            context = AiInstructionContext(pasteboardContent = "x"),
+        )
+        checkNotNull(run)
+        run.events.toList()
+        val messages = client.lastMessages!!
+        assertEquals(2, messages.size)
+        assertEquals("user", messages[1].role)
+        // 渲染出 "\n\nx"，发出去是 "x"（无头部空行）
+        assertEquals("x", messages[1].content)
     }
 
     @Test
