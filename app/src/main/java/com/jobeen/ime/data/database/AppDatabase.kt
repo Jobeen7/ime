@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AIProvider::class, AIProviderModel::class, AISystemPrompt::class, AIUserPrompt::class,
         AIInstruction::class, AIConversation::class, AIMessage::class,
     ],
-    version = 21,
+    version = 22,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -65,7 +65,7 @@ abstract class AppDatabase : RoomDatabase() {
 
         private fun build(context: Context, name: String): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22)
                 .addCallback(VACUUM_CALLBACK)
                 .addCallback(AI_SEED_CALLBACK)
                 .build()
@@ -477,6 +477,25 @@ abstract class AppDatabase : RoomDatabase() {
         ) { _ -> }
 
         // v21：AI 指令换 GLM（2026-11-30 他令）。无结构变更（列名／
+        // v22：4 条系统提示词种子换成元书原文（2026-12-01 他令）。先跑
+        // AiSeeds.insertAll（INSERT OR IGNORE：缺行的库补种新版种子，
+        // 已有行跳过），再把 4 条种子行按 id 直接覆盖 purpose 与 body——
+        // 设置页里提示词只读展示，用户改不了种子行，无须守卫。无 System
+        // Prompt 空行（body 为空）跳过。无结构变更。
+        private val MIGRATION_21_22: Migration = Migration(
+            startVersion = 21,
+            endVersion = 22,
+        ) { db ->
+            AiSeeds.insertAll(db)
+            for (sp in AiSeeds.systemPrompts) {
+                if (sp.body.isEmpty()) continue
+                db.execSQL(
+                    "UPDATE `AISystemPrompt` SET `purpose` = ?, `body` = ? WHERE `id` = ?",
+                    arrayOf<Any?>(sp.purpose, sp.body, sp.id),
+                )
+            }
+        }
+
         // 类型不变，Room 身份哈希与 v20 相同）。先跑 AiSeeds.insertAll
         // （INSERT OR IGNORE：GLM 服务商＋模型是新行，落库；已有的
         // DeepSeek／提示词／指令行跳过，用户改过的数据不动），再把

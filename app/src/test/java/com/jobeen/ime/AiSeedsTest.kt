@@ -9,8 +9,9 @@ import org.junit.Test
 
 /**
  * AI 种子数据单测（WO52 9.1）：数量／名称／关键值／引用闭合。
- * 种子措辞为 Jime 自写（B-C-1）；本单测只断关键字段与引用关系，
- * 不全文比对正文。
+ * 4 条系统提示词（翻译／润色／改语气／回复）正文与 purpose 为元书原文
+ * （2026-12-01 他令换成元书原文）；其余种子措辞为 Jime 自写（B-C-1）。
+ * 本单测只断关键字段与引用关系，不全文比对正文。
  */
 class AiSeedsTest {
 
@@ -88,7 +89,7 @@ class AiSeedsTest {
         assertEquals(listOf("无 System Prompt"), defaults.map { it.name })
         assertTrue(AiSeeds.systemPrompts.first { it.name == "无 System Prompt" }.body.isEmpty())
         val translate = AiSeeds.systemPrompts.first { it.name == "翻译" }
-        assertTrue(translate.body.startsWith("你来负责翻译"))
+        assertTrue(translate.body.startsWith("你是一名专业翻译"))
         assertTrue(translate.purpose.contains("互译"))
     }
 

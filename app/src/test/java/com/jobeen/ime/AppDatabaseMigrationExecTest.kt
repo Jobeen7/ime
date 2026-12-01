@@ -3,6 +3,7 @@
 package com.jobeen.ime
 
 import androidx.room.migration.Migration
+import com.jobeen.ime.data.database.AiSeeds
 import com.jobeen.ime.data.database.AppDatabase
 import java.io.File
 import kotlinx.serialization.json.Json
@@ -428,6 +429,64 @@ class AppDatabaseMigrationExecTest {
         )
         // 无结构变更：结构与 21.json 一致。
         assertSchemaMatches(db, 21)
+        assertTrue(db.isDatabaseIntegrityOk)
+    }
+
+    @Test
+    fun migrate_21to22_systemPromptsReplacedWithHamster() {
+        // v22：4 条系统提示词种子换成元书原文（2026-12-01 他令）。v21 旧库
+        // 里 4 行还是 Jime 自写旧正文；迁移后 purpose 与 body 须与新种子
+        // （AiSeeds.systemPrompts）逐字一致；无 System Prompt 空行不动。
+        val db = buildDbAtVersion(21)
+        val oldRows = listOf(
+            Triple("00000000-0000-4000-8000-000000000003", "翻译", "你来负责翻译。旧正文"),
+            Triple("00000000-0000-4000-8000-000000000004", "润色", "你来负责润色。旧正文"),
+            Triple("00000000-0000-4000-8000-000000000005", "改语气", "你来负责改语气。旧正文"),
+            Triple("00000000-0000-4000-8000-000000000006", "回复", "用户发来的是别人写给他的消息。旧正文"),
+        )
+        for ((i, row) in oldRows.withIndex()) {
+            db.execSQL(
+                "INSERT INTO `AISystemPrompt` (`id`,`name`,`iconName`,`purpose`,`body`," +
+                    "`generationOverridesJSON`,`sort`,`isDefault`,`isEnabled`,`isBuiltIn`," +
+                    "`builtInCanBeDelete`) VALUES ('${row.first}','${row.second}','none'," +
+                    "'旧用途$i','${row.third}',NULL,${-2147483647 + i},0,1,1,1)",
+            )
+        }
+        db.execSQL(
+            "INSERT INTO `AISystemPrompt` (`id`,`name`,`iconName`,`purpose`,`body`," +
+                "`generationOverridesJSON`,`sort`,`isDefault`,`isEnabled`,`isBuiltIn`," +
+                "`builtInCanBeDelete`) VALUES ('00000000-0000-4000-8000-000000000001'," +
+                "'无 System Prompt','none','','',NULL,-2147483648,1,1,1,0)",
+        )
+        migrate(db, 21, 22)
+        // 4 条种子行的 purpose 与 body 与新种子逐字一致。
+        for (sp in AiSeeds.systemPrompts) {
+            if (sp.body.isEmpty()) continue
+            assertEquals(
+                sp.purpose,
+                db.scalar("SELECT `purpose` FROM `AISystemPrompt` WHERE `id`='${sp.id}';"),
+            )
+            assertEquals(
+                sp.body,
+                db.scalar("SELECT `body` FROM `AISystemPrompt` WHERE `id`='${sp.id}';"),
+            )
+        }
+        // 无 System Prompt 空行不动（行在，body 仍为空串；scalar 空值回 null）。
+        assertEquals(
+            "无 System Prompt",
+            db.scalar(
+                "SELECT `name` FROM `AISystemPrompt` " +
+                    "WHERE `id`='00000000-0000-4000-8000-000000000001';",
+            ),
+        )
+        assertTrue(
+            db.scalar(
+                "SELECT `body` FROM `AISystemPrompt` " +
+                    "WHERE `id`='00000000-0000-4000-8000-000000000001';",
+            ).isNullOrEmpty(),
+        )
+        // 无结构变更：结构与 22.json 一致。
+        assertSchemaMatches(db, 22)
         assertTrue(db.isDatabaseIntegrityOk)
     }
 

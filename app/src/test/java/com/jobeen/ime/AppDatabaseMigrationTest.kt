@@ -19,7 +19,8 @@ import org.junit.Test
 /**
  * AppDatabase 迁移链单测（WO52 6.1 v14→15；9.1 v15→16；L-33 v17→18；
  * 脚本功能删除：v16→17 与 v18→19 为空迁移；AI apiToken 加密：
- * v19→20 为空迁移（列名／类型不变，身份哈希与 v19 相同），库版本现为 20）。
+ * v19→20 为空迁移（列名／类型不变，身份哈希与 v19 相同），库版本现为 22
+ * （v21：AI 指令换 GLM；v22：4 条系统提示词种子换成元书原文，数据迁移）。
  *
  * 本文件只验静态面：Room 编译期生成的 schema JSON（app/schemas
  * 下，用 kotlinx.serialization 解析——org.json 在主机单测里是桩）、
@@ -100,7 +101,18 @@ class AppDatabaseMigrationTest {
     }
 
     @Test
-    fun migrationChain_covers14to21() {
+    fun databaseVersion_is22() {
+        // v22：4 条系统提示词种子换成元书原文只改种子数据，无结构变更，
+        // schema JSON 与 v21 除版本号外一字相同（含身份哈希）。
+        assertEquals(22, schemaDb(22)["version"]!!.jsonPrimitive.int)
+        assertEquals(
+            schemaDb(21)["identityHash"]!!.jsonPrimitive.content,
+            schemaDb(22)["identityHash"]!!.jsonPrimitive.content,
+        )
+    }
+
+    @Test
+    fun migrationChain_covers14to22() {
         val pairs = migrationPairs()
         assertTrue("迁移链应含 14→15（WO52 6.1），实际：$pairs", pairs.contains(14 to 15))
         assertTrue("迁移链应含 15→16（WO52 9.1），实际：$pairs", pairs.contains(15 to 16))
@@ -109,8 +121,9 @@ class AppDatabaseMigrationTest {
         assertTrue("迁移链应含 18→19（脚本功能删除，空迁移），实际：$pairs", pairs.contains(18 to 19))
         assertTrue("迁移链应含 19→20（AI apiToken 加密，空迁移），实际：$pairs", pairs.contains(19 to 20))
         assertTrue("迁移链应含 20→21（AI 指令换 GLM，数据迁移），实际：$pairs", pairs.contains(20 to 21))
-        // 链连续：1→21 每一步都有迁移（无断链、无跳号）
-        for (v in 1 until 21) {
+        assertTrue("迁移链应含 21→22（系统提示词换元书原文，数据迁移），实际：$pairs", pairs.contains(21 to 22))
+        // 链连续：1→22 每一步都有迁移（无断链、无跳号）
+        for (v in 1 until 22) {
             assertTrue("迁移链缺 $v→${v + 1}", pairs.contains(v to v + 1))
         }
     }
