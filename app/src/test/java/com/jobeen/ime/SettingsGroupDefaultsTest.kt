@@ -3,7 +3,6 @@
 package com.jobeen.ime
 
 import com.jobeen.ime.ui.screen.GROUP_AI_INSTRUCTIONS
-import com.jobeen.ime.ui.screen.GROUP_AI_PREFIX
 import com.jobeen.ime.ui.screen.GROUP_AI_PROVIDERS
 import com.jobeen.ime.ui.screen.GROUP_AI_SYSTEM_PROMPTS
 import com.jobeen.ime.ui.screen.GROUP_AI_USER_PROMPTS
@@ -44,11 +43,6 @@ class SettingsGroupDefaultsTest {
     @Test
     fun aiUserPromptsGroup_defaultsExpanded() {
         assertTrue(defaultExpanded(GROUP_AI_USER_PROMPTS))
-    }
-
-    @Test
-    fun aiPrefixGroup_defaultsExpanded() {
-        assertTrue(defaultExpanded(GROUP_AI_PREFIX))
     }
 
     @Test

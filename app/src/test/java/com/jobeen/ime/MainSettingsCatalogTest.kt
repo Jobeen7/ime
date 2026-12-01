@@ -203,7 +203,7 @@ class MainSettingsCatalogTest {
         assertEquals(4, rows.count { it.pageKey == "toolbar" })
         assertEquals(1, rows.count { it.pageKey == "symbol_bar" })
         assertEquals(3, rows.count { it.pageKey == "phrase" })
-        assertEquals(5, rows.count { it.pageKey == "ai" })
+        assertEquals(4, rows.count { it.pageKey == "ai" })
         assertEquals(2, rows.count { it.pageKey == "backup" })
     }
 

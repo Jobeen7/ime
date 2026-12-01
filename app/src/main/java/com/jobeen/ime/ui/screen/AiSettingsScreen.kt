@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import com.jobeen.ime.R
 import com.jobeen.ime.data.ai.AiInstructionContext
 import com.jobeen.ime.data.ai.AiInstructionRunner
-import com.jobeen.ime.data.ai.AiPrefs
 import com.jobeen.ime.data.ai.AiRepository
 import com.jobeen.ime.data.ai.AiStreamEvent
 import com.jobeen.ime.data.ai.isAllowedBaseUrl
@@ -104,9 +103,6 @@ fun AiSettingsScreen(
     var running by remember { mutableStateOf(false) }
     val aiRunFailedText = stringResource(R.string.ai_run_failed)
     val aiMissingTokenText = stringResource(R.string.ai_missing_token)
-    var aiPrefix by rememberSaveable { mutableStateOf(AiPrefs.getCommandViewAiPrefix(context)) }
-    var aiHistoryPrefix by rememberSaveable { mutableStateOf(AiPrefs.getCommandViewAiHistoryPrefix(context)) }
-    var historyLimit by rememberSaveable { mutableStateOf(AiPrefs.getConversationHistoryLimit(context).toString()) }
 
     // UI-1／L-37：Room 事务（ensureSeeded 内的 withTransaction）与 DAO
     // 读移出主线程——reload 改 suspend，直挂 LaunchedEffect，不再包 scope.launch。
@@ -467,44 +463,6 @@ fun AiSettingsScreen(
                     }
                 }
             }
-        }
-        SettingsGroup(
-            title = stringResource(R.string.ai_prefix_title),
-            defaultExpanded = defaultExpanded(GROUP_AI_PREFIX),
-        ) {
-            OutlinedTextField(
-                shape = MaterialTheme.shapes.medium,
-                value = aiPrefix,
-                onValueChange = {
-                    aiPrefix = it
-                    AiPrefs.setCommandViewAiPrefix(context, it)
-                },
-                label = { Text(stringResource(R.string.ai_prefix)) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                shape = MaterialTheme.shapes.medium,
-                value = aiHistoryPrefix,
-                onValueChange = {
-                    aiHistoryPrefix = it
-                    AiPrefs.setCommandViewAiHistoryPrefix(context, it)
-                },
-                label = { Text(stringResource(R.string.ai_history_prefix)) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                shape = MaterialTheme.shapes.medium,
-                value = historyLimit,
-                onValueChange = {
-                    historyLimit = it.filter { c -> c.isDigit() }
-                    historyLimit.toIntOrNull()?.let { n ->
-                        AiPrefs.setConversationHistoryLimit(context, n)
-                    }
-                },
-                label = { Text(stringResource(R.string.ai_history_limit)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
 
