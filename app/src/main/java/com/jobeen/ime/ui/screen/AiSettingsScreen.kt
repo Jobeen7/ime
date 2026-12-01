@@ -59,15 +59,13 @@ import java.util.UUID
 
 /**
  * 命令面板管理页（WO52 9.1，设置一级入口 `ai`，标题“命令面板”）：
- * 服务商（自填 API Token）＋指令（直达剪贴板文本＋重置模板）＋
- * 提示词列表＋命令面板前缀配置。
+ * 服务商（自填 API Token）＋指令（直达剪贴板文本＋重置模板）。
  *
  * 411dp 排布：沿用 PhraseSettingsScreen 的家规——标题＋副标题行
  * （16sp／14sp，省略），开关行“标题＋一行说明＋右侧 Switch”，
  * 文本框全宽，无横向溢出。
  *
- * 已知范围：提示词只列不改（增删改提示词不在 9.1 单子内）；
- * 对话历史只存不聊（无完整对话 UI，数据层＋指令直达已接好）。
+ * 已知范围：对话历史只存不聊（无完整对话 UI，数据层＋指令直达已接好）。
  */
 @Composable
 fun AiSettingsScreen(
@@ -81,8 +79,6 @@ fun AiSettingsScreen(
     var providers by remember { mutableStateOf<List<AIProvider>>(emptyList()) }
     var models by remember { mutableStateOf<Map<String, AIProviderModel?>>(emptyMap()) }
     var instructions by remember { mutableStateOf(AiSeeds.instructions) }
-    var systemPrompts by remember { mutableStateOf(AiSeeds.systemPrompts) }
-    var userPrompts by remember { mutableStateOf(AiSeeds.userPrompts) }
     var refreshTick by remember { mutableStateOf(0) }
     // UI-2：自定义类型只存 saveable id，再由列表派生（旋转不丢正在编的条目）。
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -120,8 +116,6 @@ fun AiSettingsScreen(
             }
             providers = loadedProviders
             instructions = repository.getInstructions()
-            systemPrompts = repository.getSystemPrompts()
-            userPrompts = repository.getUserPrompts()
         }
     }
 
@@ -428,40 +422,6 @@ fun AiSettingsScreen(
             }
             TextButton(onClick = { confirmReset = true }) {
                 Text(stringResource(R.string.ai_reset_instructions))
-            }
-        }
-        SettingsGroup(
-            title = stringResource(R.string.ai_system_prompts),
-            defaultExpanded = defaultExpanded(GROUP_AI_SYSTEM_PROMPTS),
-        ) {
-            for (prompt in systemPrompts) {
-                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    Text(text = prompt.name, style = MaterialTheme.typography.bodyLarge)
-                    if (prompt.purpose.isNotEmpty()) {
-                        Text(
-                            text = prompt.purpose,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-        SettingsGroup(
-            title = stringResource(R.string.ai_user_prompts),
-            defaultExpanded = defaultExpanded(GROUP_AI_USER_PROMPTS),
-        ) {
-            for (prompt in userPrompts) {
-                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    Text(text = prompt.name, style = MaterialTheme.typography.bodyLarge)
-                    if (prompt.purpose.isNotEmpty()) {
-                        Text(
-                            text = prompt.purpose,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
             }
         }
     }

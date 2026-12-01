@@ -203,7 +203,8 @@ class MainSettingsCatalogTest {
         assertEquals(4, rows.count { it.pageKey == "toolbar" })
         assertEquals(1, rows.count { it.pageKey == "symbol_bar" })
         assertEquals(3, rows.count { it.pageKey == "phrase" })
-        assertEquals(4, rows.count { it.pageKey == "ai" })
+        // ai 页：2026-12-01 他令删系统提示词／用户提示词两组，行数 4→2。
+        assertEquals(2, rows.count { it.pageKey == "ai" })
         assertEquals(2, rows.count { it.pageKey == "backup" })
     }
 

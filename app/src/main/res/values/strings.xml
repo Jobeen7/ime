@@ -499,8 +499,6 @@
     <string name="ai_empty_result">没有生成结果</string>
     <string name="ai_reset_instructions">重置指令模板</string>
     <string name="ai_reset_instructions_confirm">4 条指令将改回初始定义，你改过的指令会被覆盖。确定要重置吗？</string>
-    <string name="ai_system_prompts">系统提示词</string>
-    <string name="ai_user_prompts">用户提示词</string>
 
     <!-- Menu Grid -->
     <string name="menu_emoji">表情</string>
