@@ -43,9 +43,10 @@ class QwertyLayout26KeyTest {
 
     @Test
     fun defaultRowWidthsMatchFactory() {
-        // N4 行和不变量（2026-11-16）：第 2 行 A/L 各 0.15、中间 7 键
-        // 各 0.1，行和 1.0——旧口径 9 键各 0.1＝0.9 是违反（行内键被
-        // spanScale 拉伸 11%，A 行键比 Q 行宽），已按 A②／元书口径修。
+        // N4 行和不变量：A 行 9 键等宽各 1/9，行和 1.0（2026-11-29
+        // 改等宽；旧口径首尾 0.15、中间 0.1 虽行和 1.0，但 A/L 比
+        // 同行键宽 1.5 倍；更旧口径 9 键各 0.1＝0.9 是违反，行内键
+        // 被 spanScale 拉伸 11%，见 N4）。
         assertRowWidth(defaultLayout, 0, 1.0f)
         assertRowWidth(defaultLayout, 1, 1.0f)
         assertRowWidth(defaultLayout, 2, 1.0f)

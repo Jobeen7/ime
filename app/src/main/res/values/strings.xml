@@ -767,9 +767,6 @@
     <string name="theme_in_use">使用中</string>
     <string name="theme_default_desc">跟随系统，深浅自动切换</string>
     <string name="keyboard_theme_custom">自定义主题</string>
-    <string name="keyboard_theme_import">导入</string>
-    <string name="theme_scan">扫码导入</string>
-    <string name="theme_scan_prompt">扫描主题二维码</string>
     <string name="theme_qr_invalid_title">主题二维码无效</string>
     <string name="theme_qr_invalid_body">该二维码不是有效的主题配色码。</string>
     <string name="theme_imported_title">已导入主题</string>

@@ -307,7 +307,7 @@ fun BuiltinThemeScreen(
                     onDismissRequest = { showTopMenu = false },
                 ) {
                     // 1. 扫码导入（原库页 :699-704 原样；字串用
-                    // skin_lib_scan_import“扫码导入”，不用 theme_scan）。
+                    // skin_lib_scan_import“扫码导入”）。
                     // 点按先弹来源选择（相机／相册，简意 :525-549），
                     // 不直接进相机——菜单里仍只有 7 项，不加入口。
                     DropdownMenuItem(
