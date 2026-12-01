@@ -20,13 +20,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  *   DeepSeek 仍为默认服务商（isDefault true），GLM 不是默认——4 条
  *   指令显式绑 GLM，运行器只在指令无 providerID 时才回落默认；
  * - 系统提示词 5 条、用户提示词 3 条、指令 4 条：其中 4 条系统提示词
- *   （翻译／润色／改语气／回复）的正文与 purpose 是元书原文（2026-12-01
- *   他令换成元书原文；来源：他 iPhone 元书 App 截图逐字转录，核对见
- *   ~/workspace/system/hamster-prompts-20261201.md；已装机由
+ *   （翻译／润色／改语气／回复）的正文与 purpose 是原文（2026-12-01
+ *   他令换成原文；来源：他 iPhone 端截图逐字转录；已装机由
  *   MIGRATION_21_22 按 id 覆盖），其余措辞均为 Jime 自写；例外：润色
- *   正文第 2 条 2026-12-01 他令补“并补全缺失的标点”（元书原文只说
+ *   正文第 2 条 2026-12-01 他令补“并补全缺失的标点”（原文只说
  *   “修正标点错误”，没写补标点；无标点的原文润色后要补上标点），
- *   此句已偏离元书原文，已装机由 MIGRATION_22_23 按 id 覆盖；4 条指令
+ *   此句已偏离原文，已装机由 MIGRATION_22_23 按 id 覆盖；4 条指令
  *   各配剪贴板或选中文本模板，
  *   4 条指令的 providerID 均指向 GLM（2026-11-30 他令换 GLM；
  *   已装机由 MIGRATION_20_21 按“仍绑 DeepSeek 的 4 条种子指令”

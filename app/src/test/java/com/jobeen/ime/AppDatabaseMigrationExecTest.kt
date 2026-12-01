@@ -433,8 +433,8 @@ class AppDatabaseMigrationExecTest {
     }
 
     @Test
-    fun migrate_21to22_systemPromptsReplacedWithHamster() {
-        // v22：4 条系统提示词种子换成元书原文（2026-12-01 他令）。v21 旧库
+    fun migrate_21to22_systemPromptsReplacedWithUpstream() {
+        // v22：4 条系统提示词种子换成原文（2026-12-01 他令）。v21 旧库
         // 里 4 行还是 Jime 自写旧正文；迁移后 purpose 与 body 须与新种子
         // （AiSeeds.systemPrompts）逐字一致；无 System Prompt 空行不动。
         val db = buildDbAtVersion(21)
@@ -493,7 +493,7 @@ class AppDatabaseMigrationExecTest {
     @Test
     fun migrate_22to23_polishPromptAddsPunctuation() {
         // v23：润色系统提示词正文第 2 条补“并补全缺失的标点”（2026-12-01
-        // 他令）。v22 旧库里润色行还是元书原文；迁移后 body 须与新种子
+        // 他令）。v22 旧库里润色行还是原文；迁移后 body 须与新种子
         // 逐字一致；其余系统提示词行不动。
         val db = buildDbAtVersion(22)
         val polish = AiSeeds.systemPrompts.first { it.name == "润色" }
