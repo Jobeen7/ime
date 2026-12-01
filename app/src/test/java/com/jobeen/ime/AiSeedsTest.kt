@@ -11,6 +11,8 @@ import org.junit.Test
  * AI 种子数据单测（WO52 9.1）：数量／名称／关键值／引用闭合。
  * 4 条系统提示词（翻译／润色／改语气／回复）正文与 purpose 为元书原文
  * （2026-12-01 他令换成元书原文）；其余种子措辞为 Jime 自写（B-C-1）。
+ * 例外：润色正文第 2 条 2026-12-01 他令补“并补全缺失的标点”，已偏离
+ * 元书原文（见 AiSeeds.kt 头注释）。
  * 本单测只断关键字段与引用关系，不全文比对正文。
  */
 class AiSeedsTest {
@@ -91,6 +93,10 @@ class AiSeedsTest {
         val translate = AiSeeds.systemPrompts.first { it.name == "翻译" }
         assertTrue(translate.body.startsWith("你是一名专业翻译"))
         assertTrue(translate.purpose.contains("互译"))
+        val polish = AiSeeds.systemPrompts.first { it.name == "润色" }
+        assertTrue(polish.body.startsWith("你是一名写作编辑"))
+        // 润色正文已偏离元书原文：2026-12-01 他令，第 2 条补“并补全缺失的标点”。
+        assertTrue(polish.body.contains("并补全缺失的标点"))
     }
 
     @Test

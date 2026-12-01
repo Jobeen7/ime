@@ -320,5 +320,20 @@ class CommandPanelView(
 
         /** 跑完是否值得回填（纯函数，可单测）：空白结果不回填。 */
         fun shouldCommit(result: String): Boolean = result.isNotBlank()
+
+        /**
+         * 回填是否先删光标前原文（纯函数，可单测）：命令面板跑完回填
+         * 结果时，无选区且光标前正好是刚跑的那段原文（粘贴进输入框
+         * 没选中就润色的走法），先删原文再放结果，输入框里只剩润色
+         * 结果；有选区（提交会替换选区）／光标前不是原文（从别处复制
+         * 来、输入框里没有这段）／原文为空时不删，保持直接插入。
+         */
+        fun shouldReplaceSourceBeforeCursor(
+            selectedText: String?,
+            beforeCursor: String?,
+            source: String,
+        ): Boolean = source.isNotEmpty() &&
+            selectedText.isNullOrEmpty() &&
+            beforeCursor == source
     }
 }

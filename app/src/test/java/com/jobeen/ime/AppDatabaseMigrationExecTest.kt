@@ -491,6 +491,42 @@ class AppDatabaseMigrationExecTest {
     }
 
     @Test
+    fun migrate_22to23_polishPromptAddsPunctuation() {
+        // v23：润色系统提示词正文第 2 条补“并补全缺失的标点”（2026-12-01
+        // 他令）。v22 旧库里润色行还是元书原文；迁移后 body 须与新种子
+        // 逐字一致；其余系统提示词行不动。
+        val db = buildDbAtVersion(22)
+        val polish = AiSeeds.systemPrompts.first { it.name == "润色" }
+        val translate = AiSeeds.systemPrompts.first { it.name == "翻译" }
+        db.execSQL(
+            "INSERT INTO `AISystemPrompt` (`id`,`name`,`iconName`,`purpose`,`body`," +
+                "`generationOverridesJSON`,`sort`,`isDefault`,`isEnabled`,`isBuiltIn`," +
+                "`builtInCanBeDelete`) VALUES ('${polish.id}','润色','polish'," +
+                "'改进表达，保持原意与语种','你来负责润色。旧正文',NULL,-2147483646,0,1,1,1)",
+        )
+        db.execSQL(
+            "INSERT INTO `AISystemPrompt` (`id`,`name`,`iconName`,`purpose`,`body`," +
+                "`generationOverridesJSON`,`sort`,`isDefault`,`isEnabled`,`isBuiltIn`," +
+                "`builtInCanBeDelete`) VALUES ('${translate.id}','翻译','translate'," +
+                "'中英互译，只输出译文','你来负责翻译。旧正文',NULL,-2147483647,0,1,1,1)",
+        )
+        migrate(db, 22, 23)
+        // 润色行 body 与新种子逐字一致（补了“并补全缺失的标点”）。
+        assertEquals(
+            polish.body,
+            db.scalar("SELECT `body` FROM `AISystemPrompt` WHERE `id`='${polish.id}';"),
+        )
+        // 翻译行不动。
+        assertEquals(
+            "你来负责翻译。旧正文",
+            db.scalar("SELECT `body` FROM `AISystemPrompt` WHERE `id`='${translate.id}';"),
+        )
+        // 无结构变更：结构与 23.json 一致。
+        assertSchemaMatches(db, 23)
+        assertTrue(db.isDatabaseIntegrityOk)
+    }
+
+    @Test
     fun migrate_17to18_rebuildsAiMessageDeferred_preservesRows() {
         val db = buildDbAtVersion(17)
         db.execSQL(

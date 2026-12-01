@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AIProvider::class, AIProviderModel::class, AISystemPrompt::class, AIUserPrompt::class,
         AIInstruction::class, AIConversation::class, AIMessage::class,
     ],
-    version = 22,
+    version = 23,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -65,7 +65,7 @@ abstract class AppDatabase : RoomDatabase() {
 
         private fun build(context: Context, name: String): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23)
                 .addCallback(VACUUM_CALLBACK)
                 .addCallback(AI_SEED_CALLBACK)
                 .build()
@@ -482,6 +482,21 @@ abstract class AppDatabase : RoomDatabase() {
         // 已有行跳过），再把 4 条种子行按 id 直接覆盖 purpose 与 body——
         // 设置页里提示词只读展示，用户改不了种子行，无须守卫。无 System
         // Prompt 空行（body 为空）跳过。无结构变更。
+        // v23：润色系统提示词正文第 2 条补“并补全缺失的标点”（2026-12-01
+        // 他令：无标点的原文润色后要补上标点；元书原文只说“修正标点错误”，
+        // 没写补标点，故此句已偏离元书原文）。只改润色这一行（按 id），
+        // 其余 3 条与 purpose 一律不动；无结构变更。
+        private val MIGRATION_22_23: Migration = Migration(
+            startVersion = 22,
+            endVersion = 23,
+        ) { db ->
+            val polish = AiSeeds.systemPrompts.first { it.name == "润色" }
+            db.execSQL(
+                "UPDATE `AISystemPrompt` SET `body` = ? WHERE `id` = ?",
+                arrayOf<Any?>(polish.body, polish.id),
+            )
+        }
+
         private val MIGRATION_21_22: Migration = Migration(
             startVersion = 21,
             endVersion = 22,

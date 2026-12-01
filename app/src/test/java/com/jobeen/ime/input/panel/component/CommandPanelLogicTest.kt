@@ -10,7 +10,8 @@ import org.junit.Test
 
 /**
  * 命令面板纯逻辑单测：输入取数口径（选中优先）／流错误文案口径
- * （与设置页同款）／空白结果不回填。
+ * （与设置页同款）／空白结果不回填／回填先删光标前原文口径
+ * （无选区且光标前是刚跑的原文时删原文再放结果）。
  */
 class CommandPanelLogicTest {
 
@@ -55,5 +56,21 @@ class CommandPanelLogicTest {
         assertTrue(CommandPanelView.shouldCommit("润色后"))
         assertFalse(CommandPanelView.shouldCommit(""))
         assertFalse(CommandPanelView.shouldCommit("   "))
+    }
+
+    @Test
+    fun shouldReplaceSourceBeforeCursor_onlyWhenNoSelectionAndBeforeMatches() {
+        // 光标前是原文、无选区 → 删原文再放结果
+        assertTrue(CommandPanelView.shouldReplaceSourceBeforeCursor("", "原文", "原文"))
+        assertTrue(CommandPanelView.shouldReplaceSourceBeforeCursor(null, "原文", "原文"))
+        // 光标前不是原文 → 直接插入
+        assertFalse(CommandPanelView.shouldReplaceSourceBeforeCursor("", "别的文字", "原文"))
+        assertFalse(CommandPanelView.shouldReplaceSourceBeforeCursor("", null, "原文"))
+        // 光标前只有原文的一部分 → 直接插入（删一半比不删更糟）
+        assertFalse(CommandPanelView.shouldReplaceSourceBeforeCursor("", "原", "原文"))
+        // 有选区 → 提交替换选区，不删
+        assertFalse(CommandPanelView.shouldReplaceSourceBeforeCursor("原文", "原文", "原文"))
+        // 原文为空 → 不删
+        assertFalse(CommandPanelView.shouldReplaceSourceBeforeCursor("", "", ""))
     }
 }

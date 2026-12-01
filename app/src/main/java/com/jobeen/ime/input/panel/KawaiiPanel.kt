@@ -1570,9 +1570,30 @@ class KawaiiPanel(
                 showGroupToast(context.getString(R.string.ai_empty_result))
                 return@launch
             }
-            listener?.onCommandResultCommit(result)
+            commitCommandResult(result, input)
             returnToKeyboard()
         }
+    }
+
+    /**
+     * 命令面板结果回填（润色去重提交）：无选区且光标前正好是刚跑
+     * 的那段原文时，先删掉原文再放结果——粘贴进输入框没选中就
+     * 润色的走法，否则结果插在原文旁边、看着重复了一遍；读不到
+     * 光标前文字（某些应用不给）或对不上时保持原样直接插入，
+     * 不丢结果、不崩。选中时提交本身替换选区，不删。
+     */
+    private fun commitCommandResult(result: String, source: String) {
+        val ic = runCatching {
+            (context as? ImeInputMethodService)?.activeInputConnection()
+        }.getOrNull()
+        val selected = runCatching { ic?.getSelectedText(0)?.toString() }.getOrNull()
+        val before = runCatching {
+            if (source.isEmpty()) null else ic?.getTextBeforeCursor(source.length, 0)?.toString()
+        }.getOrNull()
+        if (CommandPanelView.shouldReplaceSourceBeforeCursor(selected, before, source)) {
+            runCatching { ic?.deleteSurroundingText(source.length, 0) }
+        }
+        listener?.onCommandResultCommit(result)
     }
 
     /**
