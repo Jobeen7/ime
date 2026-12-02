@@ -208,7 +208,12 @@ class OkHttpAiChatClient(
             val response = call.execute()
             response.use { resp ->
                 if (!resp.isSuccessful) {
-                    val body = resp.body?.string().orEmpty()
+                    // 错误体最多读 4KB：网关出错时可能返回整页 HTML，全量读入是无谓的内存分配。
+                    // request(4096) 到流末尾返回 false 不抛错，再按实际缓冲长度读；
+                    // 直接 readUtf8(4096) 会在体长不足时抛 EOF。
+                    val body = resp.body?.source()?.let { src ->
+                        runCatching { src.request(4096); src.buffer.readUtf8(src.buffer.size) }.getOrNull()
+                    }.orEmpty()
                     val detail = runCatching {
                         Json.parseToJsonElement(body).jsonObject["error"]
                             ?.jsonObject?.get("message")?.jsonPrimitive?.contentOrNull
