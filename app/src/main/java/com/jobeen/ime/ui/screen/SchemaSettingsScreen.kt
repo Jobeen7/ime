@@ -1,12 +1,14 @@
 package com.jobeen.ime.ui.screen
 
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -20,13 +22,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,14 +48,18 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
 import com.jobeen.ime.base.ngram.DownloadGate
+import com.jobeen.ime.base.ngram.DownloadResult
 import com.jobeen.ime.base.ngram.GramModelDownloader
 import com.jobeen.ime.base.ngram.UpdateImportGate
 import com.jobeen.ime.base.util.appScope
@@ -80,6 +87,7 @@ import com.jobeen.ime.base.util.ToastUtil
 import com.jobeen.ime.engine.RimeEngine
 import com.jobeen.ime.engine.EngineFactory
 import com.jobeen.ime.engine.rime.core.SchemaItem
+import com.jobeen.ime.ui.RimeActivity
 import com.jobeen.ime.ui.screen.ScreenComponent.rowSubFontSize
 import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
@@ -107,6 +115,11 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
     var currentSchemaName by remember { mutableStateOf("") }
     var editMode by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
+    // v3 S2：方案更新菜单与旧更新页共用同一份更新状态（检查／开始更新／
+    // 下载语法模型／本地-远程信息的逻辑见 SchemeUpdateState.kt，
+    // 此处只读状态、不另写一套）。
+    val updateState = rememberSchemeUpdateState()
+    var updateDetailOpen by remember { mutableStateOf(false) }
     var currentSchemeId by remember { mutableStateOf("") }
     // 多目录模型：当前目录名（引擎 user 目录 = 根 / 此名）；目录切换、
     // 导入新目录后随之更新，管理页与启用表一律按此目录读写。
@@ -115,6 +128,14 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
     var dirDetail by remember { mutableStateOf<String?>(null) }
     var dirSwitching by remember { mutableStateOf(false) }
     val deployRunning by EngineDeployState.running.collectAsStateWithLifecycle()
+    // 更新菜单行内实时态（检查／更新／语法下载的进行态与进度，守门
+    // 口径与旧更新页一致：部署进行中时三项更新动作全禁用）。
+    val updateRunning by WanxiangUpdateManager.isRunning.collectAsStateWithLifecycle()
+    val updateProgress by WanxiangUpdateManager.progress.collectAsStateWithLifecycle()
+    val grammarDownloading by GramModelDownloader.isRunning.collectAsStateWithLifecycle()
+    val grammarResult by GramModelDownloader.lastResult.collectAsStateWithLifecycle()
+    val orphanDeployRunning by EngineDeployState.orphanRunning.collectAsStateWithLifecycle()
+    val updateDeployBusy = deployRunning || orphanDeployRunning
     var schemasEmpty by remember { mutableStateOf(false) }
     var manageDeploying by remember { mutableStateOf(false) }
     var manageDeployError by remember { mutableStateOf<String?>(null) }
@@ -909,12 +930,16 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
             } else if (inImportFlow || inDownloadFlow || dirBrowser) {
                 // 导入 / 下载流程页与目录浏览页不给菜单与编辑入口，
                 // 防流程中途切走状态。
-            } else if (!editMode) {
-                IconButton(onClick = { menuExpanded = true }) {
+            } else {
+                // v3 S1：顶栏右上角圆钮（44dp 玻璃圆钮，mockup topbar_sub_menu
+                // 样式；圆钮边框先行、液态玻璃 blur 由脚手架玻璃化统一给）。
+                // 管理页（editMode）也给圆钮——更新菜单就长在这里。
+                GlassCircleButton(onClick = { menuExpanded = true }) {
                     Icon(
-                        Icons.Filled.MoreVert,
+                        FeatherIcons.moreVertical,
                         contentDescription = stringResource(R.string.schema_menu_more),
                         tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
                 DropdownMenu(
@@ -923,52 +948,263 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     // 菜单卡面＝莫奈色（2026-10-30 莫奈色轮）。
                     containerColor = LocalMonetCardColor.current,
                 ) {
-                    // 第三期新增「下载方案」：打开已保存下载条目列表。
-                    // 切换 / 部署 / 导入校验 / 下载进行中禁用。
+                    // v3 S2 方案更新菜单：头行＋常驻 3 行（检查更新／开始
+                    // 更新／下载语法模型）；「查看版本详情」只在查出远程
+                    // 信息后出现。检查／更新／下载点按后菜单不自动收起
+                    // （进行态与结果都在菜单内实时可见），点菜单外任意处
+                    // 收起；查看详情点按后关菜单、开详情对话框。
+                    // 管理页（editMode）只给更新区，不给下载／导入／编辑／
+                    // 目录切换（防中途切走未保存的草稿）。
+                    val updateInfo = updateState.updateInfo
+                    val localVersion = updateState.localInfo?.schemaVersion
+                        ?.takeIf { it.isNotEmpty() } ?: "—"
+                    val checkingUpdate = updateState.checkingUpdate
+                    val updatePending = updateState.updatePending
+                    val grammarPending = updateState.grammarPending
+                    val grammarLanguage = updateState.grammarLanguage
+                    val grammarReady = updateState.grammarReady
+                    val shownGrammarResult = grammarResult?.takeIf {
+                        it.finishedAtMs > updateState.grammarResultSeenAtMs
+                    }
+                    val grammarFailed = !grammarReady && !grammarDownloading &&
+                        shownGrammarResult?.result == DownloadResult.FAILED
+                    val updateStageText = when (updateProgress?.stage) {
+                        WanxiangUpdateManager.UpdateProgress.Stage.SCHEMA_DOWNLOAD ->
+                            stringResource(R.string.schema_update_downloading_schema)
+                        WanxiangUpdateManager.UpdateProgress.Stage.DICTS_EXTRACT ->
+                            stringResource(R.string.schema_update_extracting)
+                        WanxiangUpdateManager.UpdateProgress.Stage.GRAM_DOWNLOAD ->
+                            stringResource(R.string.schema_update_downloading_gram)
+                        null -> ""
+                    }
+                    val updatePct = updateProgress?.let {
+                        if (it.total > 0L) (it.downloaded * 100 / it.total).toInt() else 0
+                    } ?: 0
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                            .padding(top = 14.dp, bottom = 10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.schema_update_title),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = stringResource(
+                                R.string.ui_scheme_update_current_version,
+                                localVersion,
+                            ),
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.schema_download)) },
-                        enabled = !dirSwitching && !deployRunning && !importBusy &&
-                            !downloadRunning,
+                        text = {
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.schema_update_check),
+                                    fontSize = 16.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = when {
+                                        checkingUpdate -> stringResource(
+                                            R.string.schema_update_checking,
+                                        )
+                                        updateState.updateCheckFailed -> stringResource(
+                                            R.string.schema_update_check_failed,
+                                        )
+                                        else -> stringResource(
+                                            R.string.ui_scheme_update_check_desc,
+                                        )
+                                    },
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        },
+                        leadingIcon = {
+                            Icon(
+                                FeatherIcons.rotateCw,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        },
+                        enabled = updateState.updateSource is
+                            WanxiangUpdateManager.UpdateSource.Wanxiang &&
+                            !updatePending && !checkingUpdate &&
+                            !updateRunning && !updateDeployBusy,
+                        onClick = { updateState.checkWanxiangUpdate() },
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.schema_update_start),
+                                    fontSize = 16.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = if (updateRunning) {
+                                        "$updateStageText $updatePct%"
+                                    } else {
+                                        stringResource(R.string.ui_scheme_update_start_desc)
+                                    },
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        },
+                        leadingIcon = {
+                            Icon(
+                                FeatherIcons.download,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        },
+                        enabled = updateInfo?.hasUpdate == true &&
+                            !updatePending && !grammarPending &&
+                            !updateRunning && !grammarDownloading && !updateDeployBusy,
                         onClick = {
-                            menuExpanded = false
-                            loadDownloadEntries()
-                            downloadPage = true
+                            updateInfo?.let { updateState.startWanxiangUpdate(it) }
                         },
                     )
-                    // 第二期新增「导入方案」：SAF 选 zip，走暂存校验流程。
-                    // 切换 / 部署进行中禁用（维护期守卫与一期同口径）。
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.schema_import)) },
-                        enabled = !dirSwitching && !deployRunning && !importBusy &&
-                            !downloadRunning,
+                        text = {
+                            Column {
+                                Text(
+                                    text = stringResource(
+                                        R.string.ui_scheme_update_download_grammar,
+                                    ),
+                                    fontSize = 16.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = when {
+                                        updateState.updateSource !is
+                                            WanxiangUpdateManager.UpdateSource.Wanxiang ->
+                                            stringResource(
+                                                R.string.schema_grammar_model_unavailable,
+                                            )
+                                        grammarLanguage == null -> stringResource(
+                                            R.string.schema_grammar_model_unavailable,
+                                        )
+                                        grammarReady -> stringResource(
+                                            R.string.schema_grammar_model_ready,
+                                        )
+                                        grammarFailed -> stringResource(
+                                            R.string.schema_grammar_model_failed,
+                                        )
+                                        grammarDownloading -> stringResource(
+                                            R.string.schema_update_downloading_gram,
+                                        )
+                                        else -> stringResource(
+                                            R.string.schema_grammar_model_desc,
+                                        )
+                                    },
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        },
+                        leadingIcon = {
+                            Icon(
+                                FeatherIcons.book,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        },
+                        enabled = updateState.updateSource is
+                            WanxiangUpdateManager.UpdateSource.Wanxiang &&
+                            grammarLanguage != null && !grammarReady &&
+                            !grammarPending && !updatePending &&
+                            !grammarDownloading && !updateRunning && !updateDeployBusy,
                         onClick = {
-                            menuExpanded = false
-                            // MIME 放宽到 */*：部分文件管理器给 zip
-                            // 标别的类型会拦选；非 zip 由复制后的
-                            // magic 校验拦（NOT_ZIP），.cskin 本身
-                            // 是 zip、过 magic 后走正常校验流程。
-                            importLauncher.launch(arrayOf("*/*"))
+                            grammarLanguage?.let { updateState.downloadGrammar(it) }
                         },
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.schema_list_edit)) },
-                        onClick = {
-                            menuExpanded = false
-                            editMode = true
-                        },
-                    )
-                    // 多目录新增「方案目录切换」：浏览根下各方案目录，
-                    // 点“使用此文件夹”整套切换并重新部署。
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.schema_dir_switch)) },
-                        enabled = !dirSwitching && !deployRunning && !importBusy &&
-                            !downloadRunning,
-                        onClick = {
-                            menuExpanded = false
-                            dirDetail = null
-                            dirBrowser = true
-                        },
-                    )
+                    if (updateInfo != null) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = stringResource(
+                                        R.string.ui_scheme_update_view_details,
+                                    ),
+                                    fontSize = 16.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    FeatherIcons.info,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                updateDetailOpen = true
+                            },
+                        )
+                    }
+                    if (!editMode) {
+                        HorizontalDivider()
+                        // 第三期新增「下载方案」：打开已保存下载条目列表。
+                        // 切换 / 部署 / 导入校验 / 下载进行中禁用。
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.schema_download)) },
+                            enabled = !dirSwitching && !deployRunning && !importBusy &&
+                                !downloadRunning,
+                            onClick = {
+                                menuExpanded = false
+                                loadDownloadEntries()
+                                downloadPage = true
+                            },
+                        )
+                        // 第二期新增「导入方案」：SAF 选 zip，走暂存校验流程。
+                        // 切换 / 部署进行中禁用（维护期守卫与一期同口径）。
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.schema_import)) },
+                            enabled = !dirSwitching && !deployRunning && !importBusy &&
+                                !downloadRunning,
+                            onClick = {
+                                menuExpanded = false
+                                // MIME 放宽到 */*：部分文件管理器给 zip
+                                // 标别的类型会拦选；非 zip 由复制后的
+                                // magic 校验拦（NOT_ZIP），.cskin 本身
+                                // 是 zip、过 magic 后走正常校验流程。
+                                importLauncher.launch(arrayOf("*/*"))
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.schema_list_edit)) },
+                            onClick = {
+                                menuExpanded = false
+                                editMode = true
+                            },
+                        )
+                        // 多目录新增「方案目录切换」：浏览根下各方案目录，
+                        // 点“使用此文件夹”整套切换并重新部署。
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.schema_dir_switch)) },
+                            enabled = !dirSwitching && !deployRunning && !importBusy &&
+                                !downloadRunning,
+                            onClick = {
+                                menuExpanded = false
+                                dirDetail = null
+                                dirBrowser = true
+                            },
+                        )
+                    }
                 }
             }
         },
@@ -1057,6 +1293,9 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 SchemaManageContent(
                     allItems = enabledSchemas + availableSchemas,
                     initialEnabled = enabledSchemas.toList(),
+                    onOpenRime = {
+                        context.startActivity(Intent(context, RimeActivity::class.java))
+                    },
                     onSave = { newEnabled ->
                         val prevEnabled = enabledSchemas.toList()
                         val all = enabledSchemas + availableSchemas
@@ -1279,6 +1518,82 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
             text = manageDeployError!!,
             confirmText = stringResource(R.string.schema_banner_close),
             onConfirm = { manageDeployError = null },
+        )
+    }
+
+    // v3 S2「查看版本详情」：本地与远程对照（与旧更新页同口径，
+    // 差异值标主色）；只在检查更新查出远程信息后才从菜单进得来。
+    if (updateDetailOpen) {
+        val info = updateState.updateInfo
+        val local = updateState.localInfo
+        SettingsDialog(
+            onDismissRequest = { updateDetailOpen = false },
+            title = stringResource(R.string.ui_scheme_update_view_details),
+            body = {
+                Column {
+                    UpdateInfoRow(
+                        label = stringResource(R.string.schema_update_current_schema),
+                        value = updateState.currentSchemaName.ifEmpty { "—" },
+                    )
+                    UpdateInfoRow(
+                        label = stringResource(R.string.schema_update_local_schema),
+                        value = local?.schemaVersion?.takeIf { it.isNotEmpty() } ?: "—",
+                    )
+                    UpdateInfoRow(
+                        label = stringResource(R.string.schema_update_local_dict),
+                        value = local?.dictFingerprint?.takeIf { it.isNotEmpty() }?.let {
+                            WanxiangUpdateManager.shortFingerprint(it)
+                        } ?: "—",
+                    )
+                    if (updateState.updateSource is
+                        WanxiangUpdateManager.UpdateSource.Wanxiang
+                    ) {
+                        UpdateInfoRow(
+                            label = stringResource(R.string.schema_update_local_gram),
+                            value = local?.gramFingerprint?.let {
+                                WanxiangUpdateManager.shortFingerprint(it)
+                            } ?: stringResource(R.string.schema_update_no_gram),
+                        )
+                    }
+                    if (info != null) {
+                        val diffColor = MaterialTheme.colorScheme.primary
+                        val darkColor = MaterialTheme.colorScheme.onSurface
+                        val schemaDiff = local != null &&
+                            local.schemaVersion != info.schemaRemoteVersion
+                        val dictDiff = info.dictRemoteFingerprint != null &&
+                            local?.dictFingerprint?.isNotEmpty() == true &&
+                            info.dictRemoteFingerprint != local.dictFingerprint
+                        val gramDiff = info.gramRemoteFingerprint != null &&
+                            local?.gramFingerprint != null &&
+                            info.gramRemoteFingerprint != local.gramFingerprint
+                        UpdateInfoRow(
+                            label = stringResource(R.string.schema_update_remote_schema),
+                            value = info.schemaRemoteVersion,
+                            valueColor = if (schemaDiff) diffColor else darkColor,
+                        )
+                        UpdateInfoRow(
+                            label = stringResource(R.string.schema_update_remote_dict),
+                            value = info.dictRemoteFingerprint?.let {
+                                WanxiangUpdateManager.shortFingerprint(it)
+                            } ?: "—",
+                            valueColor = if (dictDiff) diffColor else darkColor,
+                        )
+                        UpdateInfoRow(
+                            label = stringResource(R.string.schema_update_remote_gram),
+                            value = info.gramRemoteFingerprint?.let {
+                                WanxiangUpdateManager.shortFingerprint(it)
+                            } ?: "—",
+                            valueColor = if (gramDiff) diffColor else darkColor,
+                        )
+                    }
+                }
+            },
+            actions = listOf(
+                SettingsDialogAction(
+                    text = stringResource(R.string.schema_banner_close),
+                    onClick = { updateDetailOpen = false },
+                ),
+            ),
         )
     }
 }

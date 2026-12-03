@@ -3,17 +3,13 @@ package com.jobeen.ime.ui.screen
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,17 +19,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -46,11 +37,13 @@ import com.jobeen.ime.base.speech.SherpaSpeechClient
 import com.jobeen.ime.base.speech.VoiceInputSwitchStore
 import com.jobeen.ime.base.speech.cloud.BuiltinPlugins
 import com.jobeen.ime.base.speech.cloud.KeystoreSecretStore
+import com.jobeen.ime.base.speech.cloud.PluginMeta
 import com.jobeen.ime.base.speech.cloud.PluginStore
 import com.jobeen.ime.base.speech.cloud.SharedPrefsStore
 import com.jobeen.ime.base.util.ToastUtil
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
+import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
 import java.io.File
 import com.jobeen.ime.ui.screen.ScreenComponent.rowSubFontSize
@@ -118,7 +111,8 @@ fun VoiceSettingsScreen(
     var secretsMissingIds by remember {
         mutableStateOf(pluginSecretsMissingIds(plugins) { id, field -> secretStore.has(id, field) })
     }
-    var providerDialog by remember { mutableStateOf(false) }
+    // P1：首选页是语音页内的子屏（对话框改整页），旋转不丢页态。
+    var showProviderList by rememberSaveable { mutableStateOf(false) }
     var optInConfirmTarget by remember { mutableStateOf<String?>(null) }
 
     fun refreshProviderState() {
@@ -221,18 +215,50 @@ fun VoiceSettingsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // 首选列表页是语音页内的子屏（P1：对话框改整页）：
+    // 同 Activity 内状态切换，不另建 Activity；系统返回键先回语音页，
+    // 顶栏返回同理；点行行为与原对话框一字不动，见 VoiceProviderListPage。
+    BackHandler(enabled = showProviderList) { showProviderList = false }
+    if (showProviderList) {
+        VoiceProviderListPage(
+            modelReady = modelReady,
+            plugins = plugins,
+            preferredId = preferred,
+            secretsMissingIds = secretsMissingIds,
+            onBack = { showProviderList = false },
+            onRowClick = { row ->
+                if (row.isLocal) {
+                    pluginStore.setPreferred(null)
+                    refreshProviderState()
+                    showProviderList = false
+                } else if (row.selected) {
+                    // 已选在线行：点按即进该插件页（输 key／改设置）。
+                    showProviderList = false
+                    onOpenCloudVoicePlugins(row.pluginId)
+                } else if (!optIn) {
+                    // 选云端插件且开启开关关着：先经隐私确认再同时开开关＋设首选，
+                    // 不静默改动用户未确认过的云端 consent；确认后进插件页。
+                    optInConfirmTarget = row.pluginId
+                    showProviderList = false
+                } else {
+                    pluginStore.setPreferred(row.pluginId)
+                    refreshProviderState()
+                    showProviderList = false
+                    onOpenCloudVoicePlugins(row.pluginId)
+                }
+            },
+        )
+    } else {
     SettingsPageScaffold(
         title = stringResource(R.string.voice_settings),
         onBack = onBack,
     ) {
-        // Hub（2026-10-29 22:04 Lee 口述）：识别服务与模型卡＋
-        // “语音输入”小标题＋首选语音输入法卡；点识别服务与模型
-        // 卡进细则页（不再直接进对话框），点首选卡进对话框。
-        // 顶部两张卡（参考结构）：识别服务与模型、首选语音输入法；
-        // 均取现有首选服务商状态（两态共用，故定义在分支外）。
+        // v3 方向 B：一张大卡 5 行（总开关＋4 导航行），无左侧图标、无波形预览；
+        // 首选行点按进首选列表页（P1，原对话框改整页）。
+        // 首选服务商状态在主副标题与列表页打勾处共用，故定义在分支外。
         val preferredId = preferred
         val preferredMeta = preferredId?.let { id -> plugins.singleOrNull { it.id == id } }
-        // 首选副标题与对话框打勾同源：null＝本地离线模型，不再显示“未设置”
+        // 首选副标题与列表页打勾同源：null＝本地离线模型，不再显示“未设置”
         // （显示名来源见 preferredProviderDisplay 纯函数）；
         // 首选指向已不在列表的插件时显示“未知插件”，不露原始插件 id。
         val providerDisplay = when (val display = preferredProviderDisplay(preferredId, preferredMeta)) {
@@ -268,9 +294,6 @@ fun VoiceSettingsScreen(
                     voiceEnabled = voiceSwitchStore.enabled
                 },
             )
-        }
-        Spacer(Modifier.height(12.dp))
-        GroupCard {
             // 麦克风行始终是 NavRow：已授权时副标题写“已授权”，
             // 未授权点行进权限页；已授权点行同样进权限页查看。
             // 回来刷新不变（ON_RESUME 的 refreshProviderState 已覆盖）。
@@ -294,7 +317,7 @@ fun VoiceSettingsScreen(
             NavRow(
                 title = stringResource(R.string.voice_preferred_input),
                 subtitle = providerDisplay,
-                onClick = { providerDialog = true },
+                onClick = { showProviderList = true },
             )
         // 本地语音模型行：点按即原模型卡动作（未下载／有新版→下载，
         // 未设值／检查失败／未验证→检查更新，下载中／检查中／已是最新
@@ -340,7 +363,7 @@ fun VoiceSettingsScreen(
             onClick = { onOpenCloudVoicePlugins(null) },
         )
         }
-        // 条件提示／错误文本移出卡外、放卡下方：卡内只剩 4 行，行数不再随状态跳动。
+        // 条件提示／错误文本移出卡外、放卡下方：卡内 5 行，行数不再随状态跳动。
         // 卡外文本左右各缩进 16dp，与卡内文字左缘对齐。
         val providerHint = voiceProviderHint(
             preferredId = preferredId,
@@ -397,170 +420,27 @@ fun VoiceSettingsScreen(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
-            if (providerDialog) {
-                // 服务商选择对话框：Jime 通用对话框样式（深色跟随 Jime 深色主题），
-                // 在线／本地离线两组（本地只放自带模型＋远程三家）；行副标题＝状态＋真实能力标签（不搬对方标签集）。
-                SettingsDialog(
-                    onDismissRequest = { providerDialog = false },
-                    title = stringResource(R.string.voice_provider),
-                    body = {
-                        // 标签文案先在组合作用域解析成表（变换 lambda 内
-                        // 不可调组合函数），行内只做纯查表拼接。
-                        val tagStrings = mapOf(
-                            VoiceProviderTag.LOCAL to
-                                stringResource(R.string.voice_tag_local),
-                            VoiceProviderTag.ONLINE to
-                                stringResource(R.string.voice_tag_online),
-                            VoiceProviderTag.STREAMING to
-                                stringResource(R.string.voice_tag_streaming),
-                            VoiceProviderTag.BUILTIN to
-                                stringResource(R.string.cloud_voice_builtin),
-                            VoiceProviderTag.CUSTOM to
-                                stringResource(R.string.voice_tag_custom),
-                        )
-                        val allProviderRows = voiceProviderRows(
-                            modelReady = modelReady,
-                            plugins = plugins,
-                            preferredId = preferred,
-                            secretsMissingIds = secretsMissingIds,
-                        )
-                        // 展示名先在组合作用域解析成表（变换 lambda 内
-                        // 不可调组合函数），排序只做纯查表。
-                        val providerDisplayNames = allProviderRows
-                            .mapNotNull { row ->
-                                builtinDisplayName(row.key)?.let { row.key to stringResource(it) }
-                            }
-                            .toMap()
-                        val (onlineProviderRows, localProviderRows) =
-                            partitionProviderDialogRows(allProviderRows) { key ->
-                                providerDisplayNames[key] ?: key
-                            }
-                        @Composable
-                        fun ProviderRow(row: VoiceProviderRow) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            if (row.isLocal) {
-                                                pluginStore.setPreferred(null)
-                                                refreshProviderState()
-                                                providerDialog = false
-                                            } else if (row.selected) {
-                                                // 已选在线行：点按即进该插件页（输 key／改设置）。
-                                                providerDialog = false
-                                                onOpenCloudVoicePlugins(row.pluginId)
-                                            } else if (!optIn) {
-                                                // 选云端插件且开启开关关着：先经隐私确认再同时开开关＋设首选，
-                                                // 不静默改动用户未确认过的云端 consent；确认后进插件页。
-                                                optInConfirmTarget = row.pluginId
-                                                providerDialog = false
-                                            } else {
-                                                pluginStore.setPreferred(row.pluginId)
-                                                refreshProviderState()
-                                                providerDialog = false
-                                                onOpenCloudVoicePlugins(row.pluginId)
-                                            }
-                                        }
-                                        .semantics {
-                                            selected = row.selected
-                                            role = Role.Button
-                                        }
-                                        .padding(vertical = 12.dp),
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            text = if (row.isLocal) {
-                                                stringResource(R.string.voice_provider_local)
-                                            } else {
-                                                builtinDisplayName(row.key)?.let {
-                                                    stringResource(it)
-                                                } ?: row.key
-                                            },
-                                            style = MaterialTheme.typography.bodyLarge,
-                                        )
-                                        val tagText = voiceProviderTags(
-                                            isLocal = row.isLocal,
-                                            isBuiltin = !row.isLocal &&
-                                                BuiltinPlugins.isBuiltin(row.key),
-                                        ).joinToString(" · ") { tag -> tagStrings.getValue(tag) }
-                                        Text(
-                                            text = stringResource(
-                                                when (row.status) {
-                                                    VoiceProviderStatus.LOCAL_READY ->
-                                                        R.string.voice_model_ready
-                                                    VoiceProviderStatus.LOCAL_NOT_DOWNLOADED ->
-                                                        R.string.voice_model_not_ready
-                                                    VoiceProviderStatus.PLUGIN_READY ->
-                                                        R.string.voice_provider_plugin_ready
-                                                    VoiceProviderStatus.PLUGIN_SECRETS_MISSING ->
-                                                        R.string.cloud_voice_secret_missing
-                                                },
-                                            ) + " · " + tagText,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                    if (row.selected) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Check,
-                                            contentDescription = stringResource(R.string.cloud_voice_preferred),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                }
-                        }
-                        Column {
-                            if (onlineProviderRows.isNotEmpty()) {
-                                Text(
-                                    text = stringResource(R.string.voice_tag_online),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
-                                )
-                                onlineProviderRows.forEach { ProviderRow(it) }
-                            }
-                            if (localProviderRows.isNotEmpty()) {
-                                Text(
-                                    text = stringResource(R.string.voice_dialog_group_local),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
-                                )
-                                localProviderRows.forEach { ProviderRow(it) }
-                            }
-                        }
-                    },
-                    actions = listOf(
-                        SettingsDialogAction(
-                            text = stringResource(R.string.cancel),
-                            onClick = { providerDialog = false },
-                        ),
-                    ),
-                )
-            }
-            val confirmTarget = optInConfirmTarget
-            if (confirmTarget != null) {
-                SettingsConfirmDialog(
-                    onDismissRequest = { optInConfirmTarget = null },
-                    title = stringResource(R.string.voice_provider_cloud_confirm_title),
-                    text = stringResource(R.string.voice_provider_cloud_confirm_text),
-                    confirmText = stringResource(R.string.voice_provider_cloud_confirm_ok),
-                    onConfirm = {
-                        optInConfirmTarget = null
-                        pluginStore.setOptIn(true)
-                        pluginStore.setPreferred(confirmTarget)
-                        refreshProviderState()
-                        onOpenCloudVoicePlugins(confirmTarget)
-                    },
-                    dismissText = stringResource(R.string.cancel),
-                    onDismiss = { optInConfirmTarget = null },
-                )
-            }
+    }
+    }
+    // 隐私确认框（首选列表页点云端行且 optIn 关时弹出）：放在两页之外，
+    // 列表页已关、确认后直接进插件页，行为与原对话框接线一字不动。
+    val confirmTarget = optInConfirmTarget
+    if (confirmTarget != null) {
+        SettingsConfirmDialog(
+            onDismissRequest = { optInConfirmTarget = null },
+            title = stringResource(R.string.voice_provider_cloud_confirm_title),
+            text = stringResource(R.string.voice_provider_cloud_confirm_text),
+            confirmText = stringResource(R.string.voice_provider_cloud_confirm_ok),
+            onConfirm = {
+                optInConfirmTarget = null
+                pluginStore.setOptIn(true)
+                pluginStore.setPreferred(confirmTarget)
+                refreshProviderState()
+                onOpenCloudVoicePlugins(confirmTarget)
+            },
+            dismissText = stringResource(R.string.cancel),
+            onDismiss = { optInConfirmTarget = null },
+        )
     }
 }
 
@@ -576,9 +456,6 @@ private fun VoiceStaticRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            // U-M3：静态行同样登记定位锚点——模型未就绪时模型行是静态行，
-            // 不登记则搜索“本地语音模型”在该状态下定位失败。
-            .rowAnchor(title)
             .padding(vertical = 12.dp),
     ) {
         Text(
@@ -598,6 +475,103 @@ private fun VoiceStaticRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
+        }
+    }
+}
+
+/**
+ * 首选语音输入法列表页（P1：原 providerDialog 对话框改整页）：
+ * 在线云端组（已装插件：内置在前、自定义在后，组内按展示名排序）
+ * ＋本地离线组（本地离线模型）。行副标题＝状态＋能力标签：
+ * 在线行“需填密钥／已安装 · 云端”，本地行“已就绪／未下载 · 本地 · 流式”
+ * （方向稿三行全是未填态，故写“需填密钥 · 云端”；已填齐时状态如实报“已安装”，
+ * 与原对话框同口径，不把填好的报成未填）。内置行挂内置小药丸；
+ * 选中行打勾，未选在线行给 ›，未选本地行不给 ›（点按只设首选，不进页）。
+ * 点按行为与原对话框一字不动，见调用方 onRowClick。
+ */
+@Composable
+private fun VoiceProviderListPage(
+    modelReady: Boolean,
+    plugins: List<PluginMeta>,
+    preferredId: String?,
+    secretsMissingIds: Set<String>,
+    onBack: () -> Unit,
+    onRowClick: (VoiceProviderRow) -> Unit,
+) {
+    SettingsPageScaffold(
+        title = stringResource(R.string.voice_preferred_input),
+        onBack = onBack,
+    ) {
+        val cloudWord = stringResource(R.string.ui_voice_provider_cloud)
+        val localWord = stringResource(R.string.voice_tag_local)
+        val streamingWord = stringResource(R.string.voice_tag_streaming)
+        val builtinWord = stringResource(R.string.cloud_voice_builtin)
+        // 状态文案先在组合作用域解析成表，行内只做纯查表拼接（与原对话框同款做法）。
+        val statusTexts = mapOf(
+            VoiceProviderStatus.LOCAL_READY to
+                stringResource(R.string.voice_model_ready),
+            VoiceProviderStatus.LOCAL_NOT_DOWNLOADED to
+                stringResource(R.string.voice_model_not_ready),
+            VoiceProviderStatus.PLUGIN_READY to
+                stringResource(R.string.voice_provider_plugin_ready),
+            VoiceProviderStatus.PLUGIN_SECRETS_MISSING to
+                stringResource(R.string.cloud_voice_secret_missing),
+        )
+        val allProviderRows = voiceProviderRows(
+            modelReady = modelReady,
+            plugins = plugins,
+            preferredId = preferredId,
+            secretsMissingIds = secretsMissingIds,
+        )
+        val providerDisplayNames = allProviderRows
+            .mapNotNull { row ->
+                builtinDisplayName(row.key)?.let { row.key to stringResource(it) }
+            }
+            .toMap()
+        val (onlineProviderRows, localProviderRows) =
+            partitionProviderDialogRows(allProviderRows) { key ->
+                providerDisplayNames[key] ?: key
+            }
+        if (onlineProviderRows.isNotEmpty()) {
+            SettingsGroup(title = stringResource(R.string.ui_voice_provider_group_online)) {
+                onlineProviderRows.forEach { row ->
+                    VoiceIconRow(
+                        icon = FeatherIcons.server,
+                        title = providerDisplayNames[row.key] ?: row.key,
+                        subtitle = statusTexts.getValue(row.status) + " · " + cloudWord,
+                        pillBelow = if (BuiltinPlugins.isBuiltin(row.key)) {
+                            {
+                                VoicePill(
+                                    text = builtinWord,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        trailing = {
+                            if (row.selected) VoiceCheckIcon() else VoiceChevron()
+                        },
+                        onClick = { onRowClick(row) },
+                    )
+                }
+            }
+        }
+        if (localProviderRows.isNotEmpty()) {
+            SettingsGroup(title = stringResource(R.string.voice_dialog_group_local)) {
+                localProviderRows.forEach { row ->
+                    VoiceIconRow(
+                        icon = FeatherIcons.mic,
+                        title = stringResource(R.string.voice_provider_local),
+                        subtitle = statusTexts.getValue(row.status) +
+                            " · " + localWord + " · " + streamingWord,
+                        trailing = {
+                            if (row.selected) VoiceCheckIcon()
+                        },
+                        onClick = { onRowClick(row) },
+                    )
+                }
+            }
         }
     }
 }

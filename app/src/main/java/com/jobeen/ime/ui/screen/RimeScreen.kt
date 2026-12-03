@@ -153,7 +153,6 @@ fun RimeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { if (!deployRunning) onDeploy() }
-                        .rowAnchor(stringResource(R.string.rime_deploy)),
                 ) {
                     ActionRow(
                         title = stringResource(R.string.rime_deploy),
@@ -173,7 +172,6 @@ fun RimeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { if (!syncRunning) onSync() }
-                        .rowAnchor(stringResource(R.string.rime_sync)),
                 ) {
                     ActionRow(
                         title = stringResource(R.string.rime_sync),

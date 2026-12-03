@@ -2,8 +2,10 @@ package com.jobeen.ime.ui.screen
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,9 +15,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,12 +37,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
 import com.jobeen.ime.base.speech.cloud.BuiltinPlugins
 import com.jobeen.ime.base.speech.cloud.CloudVoiceGate
@@ -317,11 +326,10 @@ fun CloudVoicePluginsScreen(
             SettingsGroup(
                 title = stringResource(R.string.menu_settings),
             ) {
-                // 详情页顶部“域名 · 版本”收进设置卡内作副标题，不再裸挂卡外。
+                // 设置组首行纯文字“域名 · 版本”（方向稿样式：无“域名：”前缀，
+                // 多域名只写首个＋等 N 个，版本加 v 前缀），再按 plugin.js 声明逐条画行。
                 Text(
-                    text = stringResource(R.string.cloud_voice_hosts) + "：" +
-                        detail.hosts.joinToString("、") +
-                        " · " + detail.version,
+                    text = pluginHostsSummary(detail.hosts, detail.version),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -329,7 +337,8 @@ fun CloudVoicePluginsScreen(
                         when (decl.type) {
                             SettingType.SECRET -> {
                                 val filled = secrets.has(detail.id, decl.key)
-                                NavRow(
+                                VoiceIconRow(
+                                    icon = FeatherIcons.key,
                                     title = decl.label,
                                     subtitle = stringResource(
                                         if (filled) {
@@ -338,6 +347,13 @@ fun CloudVoicePluginsScreen(
                                             R.string.cloud_voice_key_empty
                                         },
                                     ),
+                                    // 未填副标题红色（NavRow 副标题单色装不下，故走图标行）。
+                                    subtitleColor = if (filled) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    } else {
+                                        MaterialTheme.colorScheme.error
+                                    },
+                                    trailing = { VoiceChevron() },
                                     onClick = { keysTarget = detail },
                                 )
                             }
@@ -352,11 +368,13 @@ fun CloudVoicePluginsScreen(
                             }
                             SettingType.SELECT -> {
                                 val value = detailSettings[decl.key] ?: decl.defaultValue
-                                NavRow(
+                                VoiceIconRow(
+                                    icon = FeatherIcons.list,
                                     title = decl.label,
                                     subtitle = value.ifBlank {
                                         stringResource(R.string.cloud_voice_not_set)
                                     },
+                                    trailing = { VoiceChevron() },
                                     onClick = { selectDecl = decl },
                                 )
                             }
@@ -376,16 +394,18 @@ fun CloudVoicePluginsScreen(
             SettingsGroup(
                 title = stringResource(R.string.ui_cloud_detail_group_test),
             ) {
-                    NavRow(
+                    VoiceIconRow(
+                        icon = FeatherIcons.terminal,
                         title = stringResource(R.string.cloud_voice_test_interface),
                         subtitle = if (testRunning) {
                             stringResource(R.string.cloud_voice_test_testing)
                         } else {
                             stringResource(R.string.ui_cloud_test_desc)
                         },
+                        trailing = { VoiceChevron() },
                         onClick = {
-                            if (testRunning) return@NavRow
-                            val detail = detailPlugin ?: return@NavRow
+                            if (testRunning) return@VoiceIconRow
+                            val detail = detailPlugin ?: return@VoiceIconRow
                             val testedId = detail.id
                             testRunning = true
                             testResult = null
@@ -465,9 +485,11 @@ fun CloudVoicePluginsScreen(
                 title = stringResource(R.string.ui_cloud_detail_group_actions),
             ) {
                     if (!isPreferred) {
-                        NavRow(
+                        VoiceIconRow(
+                            icon = FeatherIcons.check,
                             title = stringResource(R.string.cloud_voice_set_preferred),
                             subtitle = stringResource(R.string.ui_cloud_set_preferred_desc),
+                            trailing = { VoiceChevron() },
                             onClick = {
                                 if (missingKeys) {
                                     keysTarget = detail
@@ -484,13 +506,15 @@ fun CloudVoicePluginsScreen(
                     } else {
                         // 清除首选副标题用展示名：内置取展示名，自定义无展示名时 id 即展示名。
                         val clearDisplayNameRes = builtinDisplayName(detail.id)
-                        NavRow(
+                        VoiceIconRow(
+                            icon = FeatherIcons.check,
                             title = stringResource(R.string.cloud_voice_clear_preferred),
                             subtitle = if (clearDisplayNameRes != null) {
                                 stringResource(clearDisplayNameRes)
                             } else {
                                 detail.id
                             },
+                            trailing = { VoiceChevron() },
                             onClick = {
                                 store.setPreferred(null)
                                 showStatus(
@@ -510,8 +534,11 @@ fun CloudVoicePluginsScreen(
                         )
                     }
                     if (!BuiltinPlugins.isBuiltin(detail.id)) {
-                        NavRow(
+                        VoiceIconRow(
+                            icon = FeatherIcons.trash,
                             title = stringResource(R.string.cloud_voice_delete),
+                            // 删除行标题红色（方向稿样式），行尾无 ›。
+                            titleColor = MaterialTheme.colorScheme.error,
                             onClick = { deleteTarget = detail },
                         )
                     }
@@ -529,8 +556,10 @@ fun CloudVoicePluginsScreen(
                         store.setOptIn(it)
                     },
                 )
-                NavRow(
+                VoiceIconRow(
+                    icon = FeatherIcons.download,
                     title = stringResource(R.string.cloud_voice_import),
+                    trailing = { VoiceChevron() },
                     onClick = { importLauncher.launch("*/*") },
                 )
                 if (status != null) {
@@ -588,36 +617,42 @@ fun CloudVoicePluginsScreen(
                     } else {
                         plugin.id
                     }
-                    // 状态两段并列显示，不再互斥：首选进标题后缀，缺密钥优先于
-                    // 已停用进副标题后缀；缺密钥时标题取错误色（文字照常显示，
-                    // 颜色只是补充）。NavRow 副标题单色，密钥未填的红色只能
-                    // 落在标题色上，见汇报。
-                    NavRow(
+                    // v3：副标题只放“域名 · 版本”，状态移到行右药丸
+                    // （需填密钥红／已停用灰，缺密钥优先于已停用），
+                    // 内置放副标题下小药丸；标题不再因缺密钥变红。
+                    // 首选仍留标题后缀“ · 已选”（方向稿未画首选标记，
+                    // 去掉会丢信息，故保留）。
+                    VoiceIconRow(
+                        icon = FeatherIcons.terminal,
                         title = displayName + if (isPreferred) {
                             " · " + stringResource(R.string.cloud_voice_preferred)
                         } else {
                             ""
                         },
-                        titleColor = if (missingKeys) {
-                            MaterialTheme.colorScheme.error
+                        subtitle = pluginHostsSummary(plugin.hosts, plugin.version),
+                        pillBelow = if (BuiltinPlugins.isBuiltin(plugin.id)) {
+                            {
+                                VoicePill(
+                                    text = stringResource(R.string.cloud_voice_builtin),
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
                         } else {
-                            MaterialTheme.colorScheme.onSurface
+                            null
                         },
-                        subtitle = stringResource(R.string.cloud_voice_hosts) + "：" +
-                            plugin.hosts.joinToString("、") +
-                            " · " + plugin.version +
-                            if (BuiltinPlugins.isBuiltin(plugin.id)) {
-                                " · " + stringResource(R.string.cloud_voice_builtin)
-                            } else {
-                                ""
-                            } +
-                            if (missingKeys) {
-                                " · " + stringResource(R.string.cloud_voice_secret_missing)
-                            } else if (budgetDisabled) {
-                                " · " + stringResource(R.string.cloud_voice_budget_disabled)
-                            } else {
-                                ""
-                            },
+                        trailing = {
+                            when {
+                                missingKeys -> VoicePill(
+                                    text = stringResource(R.string.cloud_voice_secret_missing),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                                budgetDisabled -> VoicePill(
+                                    text = stringResource(R.string.cloud_voice_budget_disabled),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                else -> VoiceChevron()
+                            }
+                        },
                         onClick = { openDetail(plugin) },
                     )
                 }
@@ -1019,6 +1054,154 @@ private fun SecretFieldRow(
                 Text(stringResource(R.string.cloud_voice_clear))
             }
         }
+    }
+}
+
+/**
+ * v3 语音行：左侧 48dp 圆形图标底（方向稿 .icirc）＋标题＋副标题，
+ * 副标题下可挂小药丸（内置），行尾可挂状态药丸／打勾／›。
+ * 与 NavRow 同一套字号／纵向留白（16sp 标题、14sp 副标题、纵向 14dp），
+ * 仅 NavRow 装不下的图标圆圈＋药丸才用本行；开关行仍用 SwitchRow。
+ * 颜色全取主题 token（主色浅底圆圈、状态色浅底药丸），不写死方向稿深色值。
+ * VoiceSettingsScreen 的首选列表页共用本行（同包 internal）。
+ */
+@Composable
+internal fun VoiceIconCircle(icon: ImageVector) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .background(
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                CircleShape,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
+/** 小药丸（方向稿 .pill）：7dp 圆点＋12sp 文字，浅底随主题走。 */
+@Composable
+internal fun VoicePill(text: String, color: Color) {
+    Row(
+        modifier = Modifier
+            .background(color.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
+            .padding(horizontal = 9.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .background(color, CircleShape),
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = text,
+            fontSize = 12.sp,
+            color = color,
+        )
+    }
+}
+
+/** 行尾 ›（与 SliderRow 同款 20dp 箭头）；选中行的打勾见 [VoiceCheckIcon]。 */
+@Composable
+internal fun VoiceChevron() {
+    Icon(
+        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(20.dp),
+    )
+}
+
+/** 行尾选中打勾（主色 24dp，与方向稿首选列表页的打勾同款）。 */
+@Composable
+internal fun VoiceCheckIcon() {
+    Icon(
+        imageVector = FeatherIcons.check,
+        contentDescription = stringResource(R.string.cloud_voice_preferred),
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.size(24.dp),
+    )
+}
+
+@Composable
+internal fun VoiceIconRow(
+    icon: ImageVector,
+    title: String,
+    onClick: () -> Unit,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    subtitle: String? = null,
+    subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    pillBelow: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        VoiceIconCircle(icon)
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 16.sp,
+                lineHeight = 21.sp,
+                fontWeight = FontWeight.Normal,
+                color = titleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = subtitleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (pillBelow != null) {
+                Spacer(Modifier.height(6.dp))
+                Row { pillBelow() }
+            }
+        }
+        if (trailing != null) {
+            Spacer(Modifier.width(8.dp))
+            trailing()
+        }
+    }
+}
+
+/**
+ * “域名 · 版本”一行：单域名直接写，多域名写“首域名 等 N 个域名 · vX.Y”
+ *（N＝域名总数，方向稿阿里云行即 2 个域名写“等 2 个域名”）；版本统一加 v 前缀
+ *（plugin.js 里版本是 1.4，方向稿写 v1.4）。
+ */
+@Composable
+private fun pluginHostsSummary(hosts: List<String>, version: String): String {
+    return if (hosts.size > 1) {
+        stringResource(
+            R.string.ui_voice_hosts_more_version,
+            hosts.first(),
+            hosts.size,
+            version,
+        )
+    } else {
+        stringResource(
+            R.string.ui_voice_hosts_version,
+            hosts.firstOrNull().orEmpty(),
+            version,
+        )
     }
 }
 

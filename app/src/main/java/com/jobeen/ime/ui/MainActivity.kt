@@ -21,6 +21,7 @@ import com.jobeen.ime.ImeApplication
 import com.jobeen.ime.data.manager.KeyboardManager
 import com.jobeen.ime.input.ImeInputMethodService
 import com.jobeen.ime.ui.screen.MainScreen
+import com.jobeen.ime.ui.screen.MainTab
 
 class MainActivity : ImeActivity() {
     private val initLauncher = registerForActivityResult(
@@ -59,6 +60,9 @@ class MainActivity : ImeActivity() {
     /** deep link 待导航页键（WO52 4.2）：MainScreen 消费后清掉。 */
     private var pendingDeepLinkPageKey = mutableStateOf<String?>(null)
 
+    /** v3 deep link 待选 tab（N5）：MainScreen 消费后清掉。 */
+    private var pendingInitialTab = mutableStateOf<MainTab?>(null)
+
     /**
      * jime:// 路由（WO52 4.2）：onCreate 与 onNewIntent 均走此处。
      * phrase 带 id 时直接起 PhraseActivity（EXTRA_PHRASE_ID）；
@@ -67,6 +71,11 @@ class MainActivity : ImeActivity() {
      */
     private fun handleDeepLink(intent: Intent?) {
         val target = DeepLinkRouter.resolve(intent?.action, intent?.dataString) ?: return
+        // v3（N5）："about" 键不再起 AboutActivity，改选中关于 tab。
+        if (target.pageKey == "about") {
+            pendingInitialTab.value = MainTab.ABOUT
+            return
+        }
         if (target.pageKey == "phrase") {
             val phraseIntent = Intent(this, PhraseActivity::class.java)
             target.params["id"]?.toLongOrNull()?.let { id ->
@@ -151,14 +160,12 @@ class MainActivity : ImeActivity() {
     private fun openSettingsPage(pageKey: String) {
         when (pageKey) {
             "schema" -> startActivity(Intent(this, SchemaSettingsActivity::class.java))
-            "scheme_update" -> startActivity(Intent(this, SchemeUpdateActivity::class.java))
             "rime" -> startActivity(Intent(this, RimeActivity::class.java))
             "candidates" -> startActivity(Intent(this, PredictionSettingsActivity::class.java))
             "keyboard" -> startActivity(Intent(this, KeyboardSettingsActivity::class.java))
             "skin" -> startActivity(Intent(this, KeyboardThemeActivity::class.java))
             "keyboardMenu" -> startActivity(Intent(this, KeyboardMenuSettingsActivity::class.java))
             "toolbar" -> startActivity(Intent(this, ToolbarActivity::class.java))
-            "symbol_bar" -> startActivity(Intent(this, SymbolBarSettingsActivity::class.java))
             "appearance" -> startActivity(Intent(this, AppearanceActivity::class.java))
             "clipboard" -> startActivity(Intent(this, ClipboardActivity::class.java))
             "phrase" -> startActivity(Intent(this, PhraseActivity::class.java))
@@ -176,7 +183,8 @@ class MainActivity : ImeActivity() {
                     ),
                 ),
             )
-            "about" -> startActivity(Intent(this, AboutActivity::class.java))
+            // "about" 键不走这里（N5）：MainScreen 的 openCatalogPage
+            // 与 handleDeepLink 直接选中关于 tab，AboutActivity 已删。
             else -> error("未知设置页键：$pageKey")
         }
     }
@@ -188,11 +196,6 @@ class MainActivity : ImeActivity() {
         // 应用主题已删除：恒跟随系统（迁移见
         // KeyboardManager.Theme.migrateToSystem / getMode）。
         MainScreen(
-            onOpenImeSetup = {
-                setupImeLauncher.launch(
-                    Intent(this@MainActivity, SetupActivity::class.java)
-                )
-            },
             onOpenPage = ::openSettingsPage,
             isImeConfigured = imeConfiguredState.value,
             onOpenImePicker = { showImePicker() },
@@ -213,6 +216,8 @@ class MainActivity : ImeActivity() {
             syncRunning = syncRunning,
             deepLinkPageKey = pendingDeepLinkPageKey.value,
             onDeepLinkConsumed = { pendingDeepLinkPageKey.value = null },
+            initialTab = pendingInitialTab.value,
+            onInitialTabConsumed = { pendingInitialTab.value = null },
         )
     }
 

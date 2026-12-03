@@ -62,8 +62,6 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
     SettingsPageScaffold(
         title = stringResource(R.string.clipboard_manager),
         onBack = onBack,
-        // 目标行经 rowAnchor 注册同名锚点，脚手架等锚点出现后滚到该条。
-        focusTitle = if (targetIndex >= 0) "clipboard_entry_$initialClipboardId" else null,
     ) {
         SettingsGroup(title = stringResource(R.string.clipboard_listening)) {
                 SwitchRow(
@@ -188,7 +186,6 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                                     modifier = if (isTarget) {
                                         Modifier
                                             .fillMaxWidth()
-                                            .rowAnchor("clipboard_entry_$initialClipboardId")
                                             .background(
                                                 MaterialTheme.colorScheme.primaryContainer,
                                             )

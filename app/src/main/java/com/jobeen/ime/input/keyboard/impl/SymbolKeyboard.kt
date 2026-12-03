@@ -48,7 +48,7 @@ import com.jobeen.ime.skin.symbol.SymbolGridSpec
 import com.jobeen.ime.skin.symbol.SymbolParentCategory
 import com.jobeen.ime.skin.symbol.SymbolSubCategory
 import com.jobeen.ime.skin.symbol.UserSymbolBarStore
-import com.jobeen.ime.ui.SymbolBarSettingsActivity
+import com.jobeen.ime.ui.KeyboardSettingsActivity
 import splitties.dimensions.dp
 import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.matchParent
@@ -257,7 +257,7 @@ class SymbolKeyboard(
             if (action is KeyboardAction.OpenSymbolBarSettingsAction) {
                 // “自定义”入口就地处理：直接起符号设置页，不下发引擎、
                 // 不进服务分发（与 T9Keyboard.onAction 同口径）。
-                val intent = Intent(context, SymbolBarSettingsActivity::class.java)
+                val intent = Intent(context, KeyboardSettingsActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 runCatching { context.startActivity(intent) }
             } else if (action is KeyboardAction.CommitAction) {

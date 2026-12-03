@@ -1,6 +1,7 @@
 package com.jobeen.ime.input
 
 import android.content.Intent
+import android.net.Uri
 import com.jobeen.ime.data.manager.CandidateManager
 import com.jobeen.ime.data.manager.ClipboardManager
 import com.jobeen.ime.data.manager.DeletedWordsStore
@@ -14,7 +15,6 @@ import com.jobeen.ime.input.keyboard.key.KeyboardAction
 import com.jobeen.ime.input.panel.PanelAction
 import com.jobeen.ime.input.panel.PanelListener
 import com.jobeen.ime.input.panel.component.TextEditView
-import com.jobeen.ime.ui.AboutActivity
 import com.jobeen.ime.ui.MainActivity
 import com.jobeen.ime.ui.SchemaSettingsActivity
 import com.jobeen.ime.base.speech.SherpaSpeechClient
@@ -112,7 +112,11 @@ class PanelActionListener(
                 })
 
             PanelAction.About -> service.startActivity(
-                Intent(service, AboutActivity::class.java).apply {
+                // v3（N5）：AboutActivity 已删，关于页是 MainActivity 的
+                // 关于 tab；显式 Intent 带 jime 深链，MainActivity
+                // handleDeepLink 收到后选中关于 tab。
+                Intent(Intent.ACTION_VIEW, Uri.parse("jime://com.jobeen.ime/about")).apply {
+                    setClass(service, MainActivity::class.java)
                     addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or
                             Intent.FLAG_ACTIVITY_CLEAR_TOP or

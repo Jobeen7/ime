@@ -159,7 +159,6 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
                     onClick = { persist(KeyboardMenuConfigOps.defaultIds()) },
                     modifier = Modifier
                         .padding(top = 8.dp)
-                        .rowAnchor(stringResource(R.string.reset_default))
                         .heightIn(min = 48.dp),
                 ) {
                     Text(stringResource(R.string.reset_default))

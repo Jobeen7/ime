@@ -140,7 +140,7 @@ class DeepLinkRouterTest {
             "fonts" to "appearance",
             "keyboardSkins" to "skin",
             "toolbar" to "toolbar",
-            "symbolBar" to "symbol_bar",
+            "symbolBar" to "keyboard",
             "phrase" to "phrase",
             "clipboard" to "clipboard",
             "rime" to "rime",
@@ -176,10 +176,12 @@ class DeepLinkRouterTest {
 
     @Test
     fun `catalog keys route directly`() {
-        // S1 单源化：深链键表由设置目录派生，与目录 19 键一致；
+        // S1 单源化：深链键表由设置目录派生，与目录 17 键一致；
         // 已删的 scripts／skin_editor 两键不再路由（见下）。
+        // v3 S3/K3：scheme_update 与 symbol_bar 已从目录删，
+        // 19 键→17 键。
         val keys = catalogPages().map { it.key }
-        assertEquals(19, keys.size)
+        assertEquals(17, keys.size)
         for (key in keys) {
             assertEquals(key, pageOf("jime://com.jobeen.ime/$key"))
         }

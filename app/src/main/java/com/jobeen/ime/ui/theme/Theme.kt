@@ -120,14 +120,18 @@ private val ExpressiveShapesScheme = Shapes(
 )
 
 /**
- * 莫奈色卡片面：全部设置页的分组卡片用此色（＝colorScheme.surface）
- * （2026-10-30 莫奈色轮）。与页面主题的动态取色开关解耦：
- * 不跟随壁纸动态取色，始终取当前色阶的 surface。
+ * 莫奈色卡片面（2026-10-30 莫奈色轮）：v3 起 GroupCard 已改真液态玻璃，
+ * 不再用此色；此处保留只因皮肤页（BuiltinThemeScreen）与其余遗留卡面
+ * 仍在用——那些地方改玻璃之前不许删此定义与下方的 provides。
+ * （G5：用完确认零引用再删；截至 v3 本批，剩余引用见报告。）
  * 未被 ImeTheme 包裹时默认浅色静态色（安全值，永不透明）。
  * 弹出卡片（SettingsDialog）不用此色，改用 surfaceContainerHigh，
  * 与框内分区卡（surface）分两层色阶。
  */
 val LocalMonetCardColor = compositionLocalOf { SurfaceContainerLight }
+
+/** 当前设置页深浅档：ImeTheme 按 themeMode（跟随系统／深／浅）算出后下发；供玻璃边框／高光／页底渐变取档。 */
+val LocalImeDarkTheme = compositionLocalOf { false }
 
 /**
  * 莫奈色卡片面取值（纯函数，可 JVM 单测）：动态容器色优先，
@@ -158,9 +162,13 @@ fun ImeTheme(
         else -> LightColorScheme
     }
 
-    // 卡片面：分组卡＝colorScheme.surface，弹出卡＝surfaceContainerHigh；
-    // 页面用 background，靠色阶分层，不跟随壁纸取色。
-    CompositionLocalProvider(LocalMonetCardColor provides colorScheme.surface) {
+    // 卡片面：分组卡已改玻璃，不再取此色；皮肤页等遗留卡面仍取
+    // colorScheme.surface，弹出卡＝surfaceContainerHigh；
+    // 页面用 background（＝页底渐变上端色），靠色阶分层，不跟随壁纸取色。
+    CompositionLocalProvider(
+        LocalMonetCardColor provides colorScheme.surface,
+        LocalImeDarkTheme provides darkTheme,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,

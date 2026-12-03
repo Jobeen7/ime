@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  v3 设置页重做新增字符串（2026-12-04，G10：ui_ 前缀；文案只用 mockup/md 里
+  他看过的句子，不自编）。tab 标题与主页 7 行副标题先查 strings.xml 与
+  catalogPages() 的 subtitleRes：有现成的复用，只补 mockup 文案与目录副标题
+  不同的两行（输入方案“万象”、键盘皮肤“默认 · 莫奈色”）与无现成文案的
+  tab 标题／文件组头／关于行标题。
+-->
+<resources>
+    <!-- v3 底栏 4 组标题（N1） -->
+    <string name="ui_tab_home">主页</string>
+    <string name="ui_tab_files">文件</string>
+    <string name="ui_tab_tools">工具</string>
+    <string name="ui_tab_about">关于</string>
+
+    <!-- 主页 tab：mockup 副标题（与目录 subtitleRes 不同才新增） -->
+    <string name="ui_home_schema_sub">万象</string>
+    <string name="ui_home_skin_sub">默认 · 莫奈色</string>
+
+    <!-- 文件 tab：卡外纯文字组头（F） -->
+    <string name="ui_files_transfer">文件与传输</string>
+    <string name="ui_files_data">数据管理</string>
+
+    <!-- 关于 tab：主题行与应用信息行标题（A） -->
+    <string name="ui_about_theme">主题</string>
+    <string name="ui_about_app_info">应用信息</string>
+</resources>

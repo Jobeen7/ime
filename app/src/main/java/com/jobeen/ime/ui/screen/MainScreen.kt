@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,43 +34,22 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Backup
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Keyboard
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Style
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import com.jobeen.ime.ui.theme.FabBlue
 import com.jobeen.ime.ui.theme.FabCream
-import com.jobeen.ime.ui.theme.LocalMonetCardColor
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -82,59 +60,51 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
-import com.jobeen.ime.base.util.TraditionalConverter
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.style.TextAlign
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
 
 // FAB 实心色见 ui/theme/Color.kt 的 FabBlue／FabCream（2026-11-12 他定，主钮与动作钮两处共用）。
 
 /**
- * 设置 home（Lee 2026-10-29 开工，分组重组）：顶栏（返回＋Jime＋
- * 键盘图标）＋搜索框＋“设置”区 6 组卡片（图标＋标题＋副标题），
- * 点组进分组子页（顶栏返回＋组标题，行＝标题＋副标题，返回回主页）；
- * 搜索按行标题＋副标题过滤，无匹配的组自动隐藏。
- * 应用外观（Lee 2026-10-29 定，2026-11-01 默认改跟随系统）：
- * 跟随系统／莫奈色／亮色／暗色，只影响设置页，与皮肤颜色模式独立。
- * FAB 只放在主页：辅助触控式玻璃圆钮，可拖动、松手贴边；
+ * 设置主页 v3（2026-12-04 重做）：底栏 4 tab（主页／文件／工具／关于），
+ * tab 切换只换本屏内容，不重建 Activity；tab 顶栏只剩居中标题；
+ * 搜索、分组子页、顶栏返回与测试输入面板已删（G3/N2）。
+ * FAB 只放在主页 tab：辅助触控式玻璃圆钮，可拖动、松手贴边；
  * 展开时部署、同步两动作自钮位扇出（圆形玻璃钮＋onSurface 图标）。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
-    onOpenImeSetup: () -> Unit,
     /** 单页导航回调：入参为目录页键（见 catalogPages），分发由调用方接。 */
     onOpenPage: (String) -> Unit,
     isImeConfigured: Boolean = true,
@@ -146,45 +116,27 @@ fun MainScreen(
     /** deep link 待导航页键（WO52 4.2）：MainActivity 置入，消费后清掉。 */
     deepLinkPageKey: String? = null,
     onDeepLinkConsumed: () -> Unit = {},
+    /** v3 deep link 待选 tab（N5）：MainActivity 置入，消费后清掉。 */
+    initialTab: MainTab? = null,
+    onInitialTabConsumed: () -> Unit = {},
 ) {
-    // U-M1：页内态用 rememberSaveable——旋转／recreate 不丢展开态、
-    // 搜索词与打开的分组。枚举 MainSettingGroup 可进 Bundle
-    //（Serializable），无需自定义 Saver。
+    // 页内态用 rememberSaveable——旋转／recreate 不丢展开态与当前 tab。
+    // v3 底栏 tab 态（N1）：枚举 MainTab 可进 Bundle（Serializable），
+    // 无需自定义 Saver。
+    var selectedTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
     var fabExpanded by rememberSaveable { mutableStateOf(false) }
     // 空白点按收起 FAB 的指示源（W14-1）：无指示、无涟漪。
     // 必须无条件 remember——不可放在条件分支里。
     val fabDismissInteraction = remember { MutableInteractionSource() }
-    // 分组重组：主页只列 6 组卡片，点组进子页；搜索按行标题＋副标题
-    // 过滤，无匹配的组自动隐藏；子页只列本组过滤后的行。
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    var openGroup by rememberSaveable { mutableStateOf<MainSettingGroup?>(null) }
-    var searchOpen by rememberSaveable { mutableStateOf(false) }
     // 星芒旋转角度（U-L4）：必须在 FAB 覆盖层条件之外持有——覆盖层只在
-    // 主页组合，进组页／搜索页即离开组合，角度放钮内会归零；旋转进度
-    // 随页内态保存，点按后未转完就离页再回来继续转完。
+    // 主页 tab 组合，角度放钮内会归零；旋转进度随页内态保存，
+    // 点按后未转完就切 tab 再回来继续转完。
     var spinDegrees by rememberSaveable { mutableFloatStateOf(0f) }
     val homeScroll = rememberScrollState()
-    val subScroll = rememberScrollState()
-    val searchScroll = rememberScrollState()
+    val filesScroll = rememberScrollState()
+    val toolsScroll = rememberScrollState()
+    val aboutScroll = rememberScrollState()
     val fabAnyRunning = deployRunning || syncRunning
-
-    // 测试输入面板：只属于主页；图标点按打开覆盖式底部面板，
-    // 面板自身处理返回／下滑收起，进分组子页时收起。
-    val testInputState = remember { TestInputPanelState() }
-    val keyboardController = LocalSoftwareKeyboardController.current
-
-    // 独立搜索页：打开即聚焦输入框并调键盘；搜索页内不做主页过滤，
-    // 主页恒列全部 6 组（过滤只发生在搜索页结果里）。
-    val searchFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(searchOpen) {
-        if (searchOpen) {
-            // U-S8：进搜索页即收起 FAB 扇出——覆盖层在搜索期间不渲染，
-            // 展开态原样保留会让退出搜索后扇出无故重现。
-            fabExpanded = false
-            searchFocusRequester.requestFocus()
-            keyboardController?.show()
-        }
-    }
 
     // 辅助触控式悬浮钮（仅设置页内）：可拖动、松手左右贴边、
     // 闲置 3 秒变淡、扇出方向跟随钮的位置（上半屏向下展开）。
@@ -302,146 +254,82 @@ fun MainScreen(
     check(rowClicks.size == catalog.size) { "设置目录页键重复" }
     /** 目录内页键的点击：键均来自目录派生数据，取不到即开发期不一致。 */
     fun openCatalogPage(key: String) {
+        // "about" 键不走 Activity（N5）：直接选中关于 tab。
+        if (key == "about") {
+            selectedTab = MainTab.ABOUT
+            return
+        }
         val click = rowClicks[key]
         check(click != null) { "设置目录缺点击回调：$key" }
         click()
     }
     // deep link 导航（WO52 4.2）：页键到即走 rowClicks 的同一回调，
     // 消费一次；未知键由路由层先拦，此处找不到即跳过。
+    // "about" 键不走 Activity（N5）：直接选中关于 tab。
     LaunchedEffect(deepLinkPageKey) {
         val key = deepLinkPageKey ?: return@LaunchedEffect
-        rowClicks[key]?.invoke()
+        if (key == "about") selectedTab = MainTab.ABOUT else rowClicks[key]?.invoke()
         onDeepLinkConsumed()
     }
-    val allEntries = catalog.map { page ->
-        MainSettingEntry(
-            page.key,
-            stringResource(page.titleRes),
-            page.subtitleRes?.let { stringResource(it) },
-            page.group,
-        )
+    // v3 deep link 待选 tab（N5）：MainActivity 置入，消费一次。
+    LaunchedEffect(initialTab) {
+        val tab = initialTab ?: return@LaunchedEffect
+        selectedTab = tab
+        onInitialTabConsumed()
     }
-    val visibleGroups = groupMainSettings(allEntries)
-    val openRows = openGroup?.let { g -> allEntries.filter { it.group == g } }.orEmpty()
+    // v3 底栏玻璃（G4）：一屏只建一个 LayerBackdrop，内容列经
+    // layerBackdrop 录进该层，底栏玻璃经 drawBackdrop 折射＋模糊。
+    val screenBackdrop = rememberLayerBackdrop()
+    val tabTitleRes = when (selectedTab) {
+        MainTab.HOME -> R.string.ui_tab_home
+        MainTab.FILES -> R.string.ui_tab_files
+        MainTab.TOOLS -> R.string.ui_tab_tools
+        MainTab.ABOUT -> R.string.ui_tab_about
+    }
 
-    // 搜索页解析：目录页＋行一次解析成字符串，纯搜索函数在其上跑；
-    // 行定位标题：缺省行标题，键盘行定位到所在分类行。
-    val resolvedPages = catalog.map { page ->
-        ResolvedPage(
-            page.key,
-            stringResource(page.titleRes),
-            page.subtitleRes?.let { stringResource(it) },
-            groupTitle(page.group),
-        )
-    }
-    val resolvedRows = catalogRows().map { row ->
-        val page = resolvedPages.first { it.key == row.pageKey }
-        ResolvedRow(
-            title = stringResource(row.titleRes),
-            pageKey = row.pageKey,
-            pageTitle = page.title,
-            groupTitle = page.groupTitle,
-            sectionTitle = row.sectionRes?.let { stringResource(it) },
-            focusTitle = row.focusTitleRes?.let { stringResource(it) },
-        )
-    }
-    val searchResults = searchCatalog(
-        searchQuery,
-        resolvedPages,
-        resolvedRows,
-        TraditionalConverter::toSimplified,
+    // v3 页底纵向渐变（G5）：顶栏区与内容列各画一份；内容列那份在
+    // layerBackdrop 之后，进共享记录层，卡片玻璃采到渐变底色。
+    val pageGradient = Brush.verticalGradient(
+        if (isSystemInDarkTheme()) listOf(Color(0xFF34373C), Color(0xFF141518))
+        else listOf(Color(0xFFF2F3F5), Color(0xFFD2D4D7)),
     )
 
     Scaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(pageGradient),
         topBar = {
-            val open = openGroup
-            if (searchOpen) {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = stringResource(R.string.ui_main_search_title),
-                            fontSize = ScreenComponent.barFontSize,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                    ),
-                    navigationIcon = {
-                        IconButton(onClick = { searchOpen = false }) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.back),
-                                modifier = Modifier.scale(0.8f),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    },
+            // tab 顶栏（N2）：只剩居中标题，左右 44dp 占位，无按钮。
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(Modifier.width(44.dp))
+                Text(
+                    text = stringResource(tabTitleRes),
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    fontSize = ScreenComponent.barFontSize,
+                    fontWeight = FontWeight.Medium,
                 )
-            } else if (open == null) {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = stringResource(R.string.hero_app_name),
-                            fontSize = ScreenComponent.barFontSize,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                    ),
-                    navigationIcon = {
-                        IconButton(onClick = onOpenImeSetup) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.ime_setup_title),
-                                modifier = Modifier.scale(0.8f),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    },
-                    actions = {
-                        // 键盘图标：打开测试输入面板（设置页内试打）。
-                        // 原系统输入法选择器动作不再挂在这里，改由红条
-                        // 与面板内切换入口承担。
-                        IconButton(onClick = { testInputState.open() }) {
-                            Icon(
-                                Icons.Filled.Keyboard,
-                                contentDescription = stringResource(R.string.test_input_title),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        // 2026-11-12 Jobeen 明说去掉：右上角 ⋮ 菜单整个删除——
-                        // 菜单里只有同步／部署两项，与 FAB 的同步／部署完全重叠；
-                        // 键盘图标保留，同步／部署只走 FAB。
-                    },
-                )
-            } else {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = groupTitle(open),
-                            fontSize = ScreenComponent.barFontSize,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                    ),
-                    navigationIcon = {
-                        IconButton(onClick = { openGroup = null }) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.back),
-                                modifier = Modifier.scale(0.8f),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    },
-                )
+                Spacer(Modifier.width(44.dp))
             }
         },
+        bottomBar = {
+            MainTabBar(
+                selectedTab = selectedTab,
+                onSelect = { selectedTab = it },
+                backdrop = screenBackdrop,
+            )
+        },
+        containerColor = Color.Transparent,
     ) { padding ->
+        // v3 玻璃接线（G4）：与 SettingsPageScaffold 同款——内容列录进
+        // 共享层，卡片从 Local 里取层变玻璃；底栏玻璃另由 MainTabBar
+        // 直接拿 screenBackdrop，不走 Local。
+        CompositionLocalProvider(LocalGlassBackdrop provides screenBackdrop) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -452,18 +340,23 @@ fun MainScreen(
             // 此前收起层放在内容列之下，Compose 点按不落到下面的
             // 兄弟层，该层自始至终收不到点按（已删）。列级点按只
             // 在无子项消费时触发：设置行点按仍导航，拖动仍滚动；
-            // 仅主页展开时生效（子页／搜索页不在本次范围）。
+            // 仅主页 tab 展开时生效。
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .layerBackdrop(screenBackdrop)
+                    .background(pageGradient)
                     .verticalScroll(
-                        if (searchOpen) searchScroll
-                        else if (openGroup == null) homeScroll
-                        else subScroll,
+                        when (selectedTab) {
+                            MainTab.HOME -> homeScroll
+                            MainTab.FILES -> filesScroll
+                            MainTab.TOOLS -> toolsScroll
+                            MainTab.ABOUT -> aboutScroll
+                        },
                     )
                     .padding(horizontal = 16.dp)
                     .then(
-                        if (fabExpanded && openGroup == null && !searchOpen) {
+                        if (fabExpanded && selectedTab == MainTab.HOME) {
                             Modifier.clickable(
                                 interactionSource = fabDismissInteraction,
                                 indication = null,
@@ -476,212 +369,159 @@ fun MainScreen(
             ) {
             Spacer(Modifier.height(4.dp))
 
-            // 切换输入法红条：仅当 Jime 不是当前输入法时出现；已是当前时
-            // 整条不存在（不是隐藏占位）。点按调出系统输入法选择器。
-            // 搜索页不带红条（专注搜索）。
-            if (!isImeConfigured && !searchOpen) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                    ),
-                    onClick = onOpenImePicker,
-                ) {
-                    Text(
-                        text = stringResource(R.string.ime_not_current_switch),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
+            // 行标题／副标题：目录 subtitleRes 有现成的就复用（G10）；
+            // mockup 文案与目录副标题不同的两行（输入方案“万象”、
+            // 键盘皮肤“默认 · 莫奈色”）用新增 ui_ 字符串。
+            val titles = catalog.associate { it.key to stringResource(it.titleRes) }
+            val subtitles = catalog.associate {
+                it.key to it.subtitleRes?.let { res -> stringResource(res) }
             }
 
-            // 搜索页：输入框＋跨目录结果（标题＋面包屑路径），点结果
-            // 打开目标页并定位到项（键盘行定位到所在分类行）。
-            // 主页：搜索卡＋“设置”区一张卡含 6 组；子页：本组行。
-            // FAB 只在主页出现。
-            if (searchOpen) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(searchFocusRequester),
-                    placeholder = { Text(stringResource(R.string.main_search_hint)) },
-                    leadingIcon = {
-                        Icon(Icons.Filled.Search, contentDescription = null)
-                    },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(
-                                    Icons.Filled.Clear,
-                                    contentDescription = stringResource(R.string.cancel),
-                                )
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                )
-                Spacer(Modifier.height(12.dp))
-                if (searchQuery.isNotBlank()) {
-                    if (searchResults.isEmpty()) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 32.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+            when (selectedTab) {
+                MainTab.HOME -> {
+                    // 切换输入法红条：仅当 Jime 不是当前输入法时出现；
+                    // 已是当前时整条不存在（不是隐藏占位）。
+                    // 点按调出系统输入法选择器。
+                    if (!isImeConfigured) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                            ),
+                            onClick = onOpenImePicker,
                         ) {
                             Text(
-                                text = stringResource(R.string.main_search_empty),
+                                text = stringResource(R.string.ime_not_current_switch),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = stringResource(R.string.main_search_empty_hint),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                             )
                         }
-                    } else {
-                        GroupCard {
-                            searchResults.forEach { result ->
-                                NavRow(
-                                    title = result.title,
-                                    subtitle = result.path,
-                                    onClick = {
-                                        searchOpen = false
-                                        // U-M4：只给真正消费定位请求的页写标题——
-                                        // 不消费的页（皮肤编辑器等无脚手架页）会让
-                                        // 标题残留到下一个设置页；不消费时清掉残留标题。
-                                        PendingFocus.title =
-                                            if (result.focusTitle != null &&
-                                                result.pageKey in FOCUS_CONSUMING_PAGE_KEYS
-                                            ) {
-                                                result.focusTitle
-                                            } else {
-                                                null
-                                            }
-                                        openCatalogPage(result.pageKey)
-                                    },
-                                )
-                            }
-                        }
+                        Spacer(Modifier.height(12.dp))
                     }
-                }
-                Spacer(Modifier.height(16.dp))
-            } else if (openGroup == null) {
-                // 搜索胶囊：圆角胶囊＋放大镜＋提示文，点按进独立搜索页
-                // （进页时收起测试面板，与进子页一致）；搜索逻辑本身
-                // 不变（独立搜索页＋目录过滤），胶囊只是入口形态。
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.extraLarge)
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                        .clickable {
-                            testInputState.onNavigateAway()
-                            searchOpen = true
-                        }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Filled.Search,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.main_search_hint),
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                // 测试输入面板：覆盖式底部面板（不占主页布局），打开即聚焦并调键盘。
-                if (testInputState.isOpen) {
-                    TestInputPanelSheet(
-                        isImeConfigured = isImeConfigured,
-                        mode = testInputState.mode,
-                        onModeChange = { testInputState.mode = it },
-                        onSwitchIme = onOpenImePicker,
-                        onClose = {
-                            keyboardController?.hide()
-                            testInputState.close()
-                        },
-                    )
-                }
-                // “设置”区：一张卡含全部 6 组（分类行带图标、无箭头、
-                // 无分隔线）；组行点按走单页组直达通用规则（见组行 onClick）。
-                Text(
-                    text = stringResource(R.string.main_settings_header),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 8.dp),
-                )
-                GroupCard {
-                    visibleGroups.forEach { (group, _) ->
-                        NavRow(
-                            title = groupTitle(group),
-                            subtitle = groupSubtitle(group),
-                            icon = groupIcon(group),
-                            onClick = {
-                                fabExpanded = false
-                                testInputState.onNavigateAway()
-                                // 单页组直达（通用规则，替代原先仅关于组的特判）：
-                                // 组内仅 1 页时直接进页，不经过只剩自己一行的
-                                // 组页（外观组即此 bug：组页只剩外观自己一行）；
-                                // 多页组仍置 openGroup 进组页。详情页返回时
-                                // openGroup 从未被单页组置位，故落回主页组列，
-                                // 不再落回单行组页。测试输入面板只属于主页，
-                                // 离页联动收起不变。
-                                val direct = directPageForGroup(allEntries, group)
-                                if (direct != null) {
-                                    openCatalogPage(direct.key)
-                                } else {
-                                    openGroup = group
-                                }
-                            },
-                        )
-                    }
-                }
-
-                // 底部留白 96dp：悬浮 FAB 区（60dp 钮＋16dp 边距）上方
-                // 不遮挡末行，滚动到底时末行仍可完整点按。
-                Spacer(Modifier.height(96.dp))
-            } else {
-                val group = openGroup
-                if (group != null) {
-                    // 组页行：标题＋副标题，无图标、无箭头，无分隔线。
+                    // 主页 tab（H）：一张玻璃大卡、7 行平铺、不分组。
                     GroupCard {
-                        openRows.forEachIndexed { index, row ->
-                            NavRow(
-                                title = row.title,
-                                subtitle = row.subtitle,
-                                onClick = { openCatalogPage(row.key) },
-                            )
-                            if (index < openRows.lastIndex) {
-                            }
-                        }
+                        NavRow(
+                            title = titles.getValue("schema"),
+                            subtitle = stringResource(R.string.ui_home_schema_sub),
+                            icon = FeatherIcons.folder,
+                            onClick = { openCatalogPage("schema") },
+                        )
+                        NavRow(
+                            title = titles.getValue("skin"),
+                            subtitle = stringResource(R.string.ui_home_skin_sub),
+                            icon = FeatherIcons.image,
+                            onClick = { openCatalogPage("skin") },
+                        )
+                        NavRow(
+                            title = titles.getValue("keyboard"),
+                            subtitle = subtitles.getValue("keyboard"),
+                            icon = FeatherIcons.sliders,
+                            onClick = { openCatalogPage("keyboard") },
+                        )
+                        NavRow(
+                            title = titles.getValue("candidates"),
+                            subtitle = subtitles.getValue("candidates"),
+                            icon = FeatherIcons.type,
+                            onClick = { openCatalogPage("candidates") },
+                        )
+                        NavRow(
+                            title = titles.getValue("keyboardMenu"),
+                            subtitle = subtitles.getValue("keyboardMenu"),
+                            icon = FeatherIcons.menu,
+                            onClick = { openCatalogPage("keyboardMenu") },
+                        )
+                        NavRow(
+                            title = titles.getValue("toolbar"),
+                            subtitle = subtitles.getValue("toolbar"),
+                            icon = FeatherIcons.grid,
+                            onClick = { openCatalogPage("toolbar") },
+                        )
+                        NavRow(
+                            title = titles.getValue("voice"),
+                            subtitle = subtitles.getValue("voice"),
+                            icon = FeatherIcons.mic,
+                            onClick = { openCatalogPage("voice") },
+                        )
                     }
-                    Spacer(Modifier.height(16.dp))
+                    // 底部留白 96dp：悬浮 FAB 区（60dp 钮＋16dp 边距）上方
+                    // 不遮挡末行，滚动到底时末行仍可完整点按。只留主页 tab。
+                    Spacer(Modifier.height(96.dp))
+                }
+                MainTab.FILES -> {
+                    // 文件 tab（F）：组头纯文字在卡外（灰字，不用蓝字
+                    // SettingsGroup 标题），卡片玻璃（GroupCard）。
+                    FilesSectionLabel(stringResource(R.string.ui_files_transfer))
+                    GroupCard {
+                        NavRow(
+                            title = titles.getValue("files"),
+                            subtitle = subtitles.getValue("files"),
+                            icon = FeatherIcons.folder,
+                            onClick = { openCatalogPage("files") },
+                        )
+                    }
+                    FilesSectionLabel(stringResource(R.string.ui_files_data))
+                    GroupCard {
+                        NavRow(
+                            title = titles.getValue("userdict"),
+                            subtitle = subtitles.getValue("userdict"),
+                            icon = FeatherIcons.book,
+                            onClick = { openCatalogPage("userdict") },
+                        )
+                        NavRow(
+                            title = titles.getValue("backup"),
+                            subtitle = subtitles.getValue("backup"),
+                            icon = FeatherIcons.rotate,
+                            onClick = { openCatalogPage("backup") },
+                        )
+                    }
+                    // 底栏避让：末行滚动到底时不被底栏遮挡。
+                    Spacer(Modifier.height(88.dp))
+                }
+                MainTab.TOOLS -> {
+                    // 工具 tab（T）：一张玻璃大卡、4 行平铺。
+                    GroupCard {
+                        NavRow(
+                            title = titles.getValue("phrase"),
+                            subtitle = subtitles.getValue("phrase"),
+                            icon = FeatherIcons.message,
+                            onClick = { openCatalogPage("phrase") },
+                        )
+                        NavRow(
+                            title = titles.getValue("clipboard"),
+                            subtitle = subtitles.getValue("clipboard"),
+                            icon = FeatherIcons.clipboard,
+                            onClick = { openCatalogPage("clipboard") },
+                        )
+                        NavRow(
+                            title = titles.getValue("ai"),
+                            subtitle = subtitles.getValue("ai"),
+                            icon = FeatherIcons.terminal,
+                            onClick = { openCatalogPage("ai") },
+                        )
+                        NavRow(
+                            title = titles.getValue("stats"),
+                            subtitle = subtitles.getValue("stats"),
+                            icon = FeatherIcons.chart,
+                            onClick = { openCatalogPage("stats") },
+                        )
+                    }
+                    // 底栏避让：末行滚动到底时不被底栏遮挡。
+                    Spacer(Modifier.height(88.dp))
+                }
+                MainTab.ABOUT -> {
+                    // 关于 tab（A）：关于内容本身，不跳子页。
+                    AboutContent(onOpenAppearance = { openCatalogPage("appearance") })
+                    // 底栏避让：末行滚动到底时不被底栏遮挡。
+                    Spacer(Modifier.height(88.dp))
                 }
             }
             }
 
             // 悬浮钮覆盖层（内容之上）：扇出在钮的上方或下方，
             // 钮本身可拖动；收起层在内容之下，不影响钮的点按。
-            if (openGroup == null && !searchOpen && containerSize != IntSize.Zero) {
+            if (selectedTab == MainTab.HOME && containerSize != IntSize.Zero) {
                 val fanoutX = displayX + (fabSizePx - with(density) { 52.dp.toPx() }) / 2
                 val fanoutY = if (expandDown) {
                     displayY + fabSizePx + with(density) { 12.dp.toPx() }
@@ -844,136 +684,14 @@ fun MainScreen(
                 }
             }
         }
-    }
-
-    // 面板为底部面板时由面板自身处理返回（下滑／返回收起），主页返回链不再收面板。
-    BackHandler(enabled = searchOpen || openGroup != null || fabExpanded) {
-        if (searchOpen) searchOpen = false
-        else if (openGroup != null) openGroup = null else fabExpanded = false
-    }
-}
-
-/**
- * 测试输入面板：覆盖式底部面板，样式走 Jime 自身外观体系（MaterialTheme 配色）。
- * 打开即聚焦输入框并调起键盘；关闭按钮、下滑与返回键均收起面板（面板自身处理返回）。
- * 三 chip 切输入类型（文本／数字／密码），键盘布局跟随当前布局与输入类型；
- * 当前输入法不是 Jime 时，面板内给一行提示＋切换入口，不静默
- * 假装调起的是 Jime。
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TestInputPanelSheet(
-    isImeConfigured: Boolean,
-    mode: TestInputMode,
-    onModeChange: (TestInputMode) -> Unit,
-    onSwitchIme: () -> Unit,
-    onClose: () -> Unit,
-) {
-    val focusRequester = remember { FocusRequester() }
-    val keyboardController = LocalSoftwareKeyboardController.current
-    var text by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-        keyboardController?.show()
-    }
-    ModalBottomSheet(
-        onDismissRequest = {
-            keyboardController?.hide()
-            onClose()
-        },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        // 底部面板卡面＝莫奈色（2026-10-30 莫奈色轮）。
-        containerColor = LocalMonetCardColor.current,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .imePadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.test_input_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = {
-                    keyboardController?.hide()
-                    onClose()
-                }) {
-                    Icon(
-                        Icons.Filled.Close,
-                        contentDescription = stringResource(R.string.test_input_close),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.ui_main_input_type_title),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (entry in TestInputMode.entries) {
-                    FilterChip(
-                        selected = mode == entry,
-                        onClick = { onModeChange(entry) },
-                        label = {
-                            Text(
-                                stringResource(
-                                    when (entry) {
-                                        TestInputMode.TEXT -> R.string.test_input_mode_text
-                                        TestInputMode.NUMBER -> R.string.test_input_mode_number
-                                        TestInputMode.PASSWORD -> R.string.test_input_mode_password
-                                    },
-                                ),
-                            )
-                        },
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                label = { Text(stringResource(R.string.ui_main_test_input_label)) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester),
-                placeholder = { Text(stringResource(R.string.test_input_hint)) },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = when (mode) {
-                        TestInputMode.TEXT -> KeyboardType.Text
-                        TestInputMode.NUMBER -> KeyboardType.Number
-                        TestInputMode.PASSWORD -> KeyboardType.Password
-                    },
-                ),
-                visualTransformation = if (mode == TestInputMode.PASSWORD) {
-                    PasswordVisualTransformation()
-                } else {
-                    VisualTransformation.None
-                },
-            )
-            if (!isImeConfigured) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.test_input_not_current),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(onClick = onSwitchIme) {
-                    Text(stringResource(R.string.test_input_switch_ime))
-                }
-            }
-            Spacer(Modifier.height(16.dp))
         }
+    }
+
+    // 返回键（N4）：FAB 展开时先收 FAB；非主页 tab 回主页 tab；
+    // 主页 tab 不拦截，交给 Activity（退出）。
+    BackHandler(enabled = fabExpanded || selectedTab != MainTab.HOME) {
+        if (fabExpanded) fabExpanded = false
+        else selectedTab = MainTab.HOME
     }
 }
 
@@ -1076,35 +794,95 @@ private fun FabAction(
     }
 }
 
-/** 主页组卡片标题（与子页顶栏标题同一文案）。 */
+
+/** v3 底栏 4 组（G1/N1）：tab 切换只换 MainScreen 内内容，不重建 Activity。 */
+enum class MainTab(
+    val titleRes: Int,
+    val icon: ImageVector,
+) {
+    HOME(R.string.ui_tab_home, FeatherIcons.home),
+    FILES(R.string.ui_tab_files, FeatherIcons.fileText),
+    TOOLS(R.string.ui_tab_tools, FeatherIcons.grid),
+    ABOUT(R.string.ui_tab_about, FeatherIcons.info),
+}
+
+/** 文件 tab 组头（F）：纯文字在卡外，灰字，不用蓝字 SettingsGroup 标题。 */
 @Composable
-private fun groupTitle(group: MainSettingGroup): String = when (group) {
-    MainSettingGroup.INPUT_CANDIDATE -> stringResource(R.string.main_group_input_candidate)
-    MainSettingGroup.KEYBOARD -> stringResource(R.string.main_group_keyboard)
-    MainSettingGroup.APPEARANCE -> stringResource(R.string.main_group_appearance)
-    MainSettingGroup.CONVENIENCE -> stringResource(R.string.main_group_convenience)
-    MainSettingGroup.DATA_BACKUP -> stringResource(R.string.main_group_data_backup)
-    MainSettingGroup.ADVANCED_ABOUT -> stringResource(R.string.main_group_advanced_about)
+private fun FilesSectionLabel(text: String) {
+    Text(
+        text = text,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 8.dp),
+    )
 }
 
-/** 主页组卡片副标题：一目了然写清该组管什么；关于组无副标题（null）。 */
+/**
+ * v3 底栏（N1，mockup .tabbar）：悬浮玻璃圆角条，不用 M3 全宽 NavigationBar。
+ * 选中＝中性灰半透明 pill（深 rgba(128,128,128,.32)、浅 rgba(0,0,0,.08)）
+ * ＋蓝图标（深 #5AADEB、浅 #2F7DE1，G5 控件色）。
+ * 玻璃本身无色（无 tint、无 saturate），只留 1px 中性边框＋顶部高光；
+ * blur(24px)（G4）。
+ */
 @Composable
-private fun groupSubtitle(group: MainSettingGroup): String? = when (group) {
-    MainSettingGroup.INPUT_CANDIDATE -> stringResource(R.string.main_group_input_candidate_desc)
-    MainSettingGroup.KEYBOARD -> stringResource(R.string.main_group_keyboard_desc)
-    MainSettingGroup.APPEARANCE -> stringResource(R.string.main_group_appearance_desc)
-    MainSettingGroup.CONVENIENCE -> stringResource(R.string.main_group_convenience_desc)
-    MainSettingGroup.DATA_BACKUP -> stringResource(R.string.main_group_data_backup_desc)
-    MainSettingGroup.ADVANCED_ABOUT -> null
+private fun MainTabBar(
+    selectedTab: MainTab,
+    onSelect: (MainTab) -> Unit,
+    backdrop: LayerBackdrop,
+) {
+    val isDark = isSystemInDarkTheme()
+    val selectedBg = if (isDark) Color(0x52808080) else Color(0x14000000)
+    val selectedBlue = if (isDark) Color(0xFF5AADEB) else Color(0xFF2F7DE1)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+            .drawBackdrop(
+                backdrop = backdrop,
+                // 圆角 999dp 即 pill；lens 只支持 CornerBasedShape，
+                // RoundedCornerShape 是 CornerBasedShape，可用。
+                shape = { RoundedCornerShape(999.dp) },
+                effects = {
+                    blur(24.dp.toPx())
+                    lens(12.dp.toPx(), 24.dp.toPx())
+                },
+            )
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                RoundedCornerShape(999.dp),
+            )
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+    ) {
+        MainTab.entries.forEach { tab ->
+            val selected = tab == selectedTab
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(999.dp))
+                    .then(
+                        if (selected) Modifier.background(selectedBg)
+                        else Modifier,
+                    )
+                    .clickable { onSelect(tab) }
+                    .padding(vertical = 7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    imageVector = tab.icon,
+                    contentDescription = null,
+                    tint = if (selected) selectedBlue
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(21.dp),
+                )
+                Text(
+                    text = stringResource(tab.titleRes),
+                    fontSize = 11.sp,
+                    color = if (selected) selectedBlue
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
 }
-
-/** 主页组卡片图标：Jime 自身图标体系，不引新图标。 */
-private fun groupIcon(group: MainSettingGroup): ImageVector = when (group) {
-    MainSettingGroup.INPUT_CANDIDATE -> Icons.Filled.Tune
-    MainSettingGroup.KEYBOARD -> Icons.Filled.Keyboard
-    MainSettingGroup.APPEARANCE -> Icons.Filled.Style
-    MainSettingGroup.CONVENIENCE -> Icons.Filled.AutoAwesome
-    MainSettingGroup.DATA_BACKUP -> Icons.Filled.Backup
-    MainSettingGroup.ADVANCED_ABOUT -> Icons.Filled.Info
-}
-

@@ -1,26 +1,23 @@
 package com.jobeen.ime.ui.screen
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import com.jobeen.ime.ui.theme.LocalMonetCardColor
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,12 +26,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jobeen.ime.BuildConfig
@@ -56,9 +51,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/**
+ * 关于 tab 内容（v3，A）：关于 tab 就是关于内容本身，不跳子页，
+ * 由 MainScreen 的关于 tab 直接组合（SettingsPageScaffold 外壳、
+ * logo 大卡与简介文字、顶栏已删；AboutActivity 已删）。
+ * 内容：主题行（值＝当前生效主题深色／浅色，点行进外观页）
+ * ＋应用信息玻璃卡一卡 5 行：应用信息（值 v1.1.21，点行＝检查更新，
+ * 行为与改前版本号行完全一致，含 debug 下不可点）、诊断导出、
+ * 重置（红字＋二次确认 ResetConfirmDialogs 不动）、开源库列表。
+ * RIME 版本行不画（他定不要；现状也没有）。
+ * 查到新版后的行内更新卡＋下载／安装逻辑与改前一致。
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutContent(onOpenAppearance: () -> Unit) {
     val context = LocalContext.current
     val versionName = remember {
         try {
@@ -66,19 +72,6 @@ fun AboutScreen(onBack: () -> Unit) {
             info.versionName ?: "1.0"
         } catch (_: Exception) {
             "1.0"
-        }
-    }
-    val versionCode = remember {
-        try {
-            val info = context.packageManager.getPackageInfo(context.packageName, 0)
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-                info.longVersionCode
-            } else {
-                @Suppress("DEPRECATION")
-                info.versionCode.toLong()
-            }
-        } catch (_: Exception) {
-            0L
         }
     }
     var checkingUpdate by remember { mutableStateOf(false) }
@@ -249,7 +242,7 @@ fun AboutScreen(onBack: () -> Unit) {
         downloading = false
     }
 
-    /** 检查更新（版本号文字点按触发；行内逻辑与旧版一致）。 */
+    /** 检查更新（应用信息行点按触发；行内逻辑与旧版一致）。 */
     fun checkUpdate() {
         if (BuildConfig.DEBUG) {
             toast(msgDebugUnsupported)
@@ -291,216 +284,134 @@ fun AboutScreen(onBack: () -> Unit) {
         }
     }
 
-    SettingsPageScaffold(
-        title = stringResource(R.string.about_us),
-        onBack = onBack,
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = LocalMonetCardColor.current,
+        // 主题行＋应用信息卡（mockup 屏 7–8）：一卡 5 行。
+        // 主题值＝当前生效主题：应用恒跟随系统（getMode 恒 SYSTEM），
+        // 深浅即系统深浅。
+        GroupCard {
+            ValueRow(
+                title = stringResource(R.string.ui_about_theme),
+                value = stringResource(
+                    if (isSystemInDarkTheme()) R.string.color_mode_dark
+                    else R.string.color_mode_light,
                 ),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 28.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    // logo 不再点按进日志：页内已有「导出诊断日志」行，
-                    // 日志入口只留那一行，logo 只作展示。
-                    Box(
-                        modifier = Modifier
-                            .size(100.dp)
-                            .clip(RoundedCornerShape(2.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        androidx.compose.foundation.Image(
-                            painter = painterResource(R.drawable.ic_about_logo),
-                            contentDescription = stringResource(R.string.app_name),
-                            modifier = Modifier.size(100.dp),
-                        )
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        text = stringResource(R.string.hero_app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    // 版本号行：48dp 高的可点行，点按检查更新（2026-11-16 定，
-                    // 检查更新按钮已删，入口即此行）；副标题说明可点。
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clickable(
-                                enabled = !checkingUpdate && !BuildConfig.DEBUG,
-                                role = Role.Button,
-                            ) { checkUpdate() }
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(
-                                    R.string.about_version_pill,
-                                    versionName,
-                                    versionCode,
-                                ),
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = stringResource(R.string.ui_about_check_update_desc),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Text(
-                            text = stringResource(R.string.schema_update_check),
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    // 顶部：简介行；版本号点按检查更新（2026-11-16 定，检查更新按钮已删）。
-                    // logo 保持现有透明底（ic_about_logo 本身无底卡，不加实色底）。
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.about_description_text),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
-                    if (BuildConfig.DEBUG) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = msgDebugUnsupported,
-                            fontSize = rowSubFontSize,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            // 查到新版后在行内内联展开（随版本号点按触发，逻辑不变）：
-            // 一行版本信息 + 操作按钮，下载中时下方再出一行进度条。
-            // 只有点「检查更新」才会走到这里。
-            updateInfo?.let { info ->
-                Spacer(Modifier.height(16.dp))
-                GroupCard {
-                    ActionRow(
-                        title = stringResource(R.string.update_found_version, info.version),
-                        subtitle = stringResource(
-                            R.string.update_package_size,
-                            android.text.format.Formatter.formatFileSize(context, info.apkSize),
-                        ),
-                        trailing = {
-                            when {
-                                downloading -> Text(
-                                    stringResource(R.string.update_downloading, downloadPercent),
-                                    fontSize = rowSubFontSize,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                downloadedFile != null -> Button(
-                                    onClick = { tryInstall() },
-                                    shape = MaterialTheme.shapes.small,
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                        horizontal = 10.dp,
-                                        vertical = 8.dp,
-                                    ),
-                                ) {
-                                    Text(
-                                        stringResource(R.string.update_install_now),
-                                        fontSize = rowSubFontSize,
-                                    )
-                                }
-                                else -> Button(
-                                    onClick = { startDownload() },
-                                    shape = MaterialTheme.shapes.small,
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                        horizontal = 10.dp,
-                                        vertical = 8.dp,
-                                    ),
-                                ) {
-                                    Text(
-                                        stringResource(R.string.update_download_install),
-                                        fontSize = rowSubFontSize,
-                                    )
-                                }
-                            }
-                        },
-                    )
-                    if (downloading) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            androidx.compose.material3.LinearProgressIndicator(
-                                progress = { downloadPercent / 100f },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
-                            ) {
-                                androidx.compose.material3.TextButton(
-                                    onClick = { cancelDownload() },
-                                ) {
-                                    Text(
-                                        stringResource(R.string.update_cancel_download),
-                                        fontSize = rowSubFontSize,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(20.dp))
-
-            // 操作组：分组标题＋一张卡内依次为导出诊断日志、
-            // 重置应用设置、开源许可。重置行无副文、页底无脚注；
-            // 点击后弹出的二次确认警告保留（ResetConfirmDialogs）。
-            // 运行日志组已按 B 删掉，只留导出诊断日志。
-            Text(
-                text = stringResource(R.string.ui_about_actions_title),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 8.dp),
+                onClick = onOpenAppearance,
             )
-            Spacer(Modifier.height(6.dp))
-            GroupCard {
-                NavRow(
-                    title = stringResource(R.string.about_diag_export),
-                    onClick = { scope.launch { exportDiag() } },
-                )
-                NavRow(
-                    title = stringResource(R.string.about_reset),
-                    onClick = { if (!resetting) resetStep = 1 },
-                    titleColor = MaterialTheme.colorScheme.error,
-                )
-                NavRow(
-                    title = stringResource(R.string.licenses_index),
-                    onClick = { showLicenses = true },
-                )
-            }
-            if (resetting) {
-                Text(
-                    text = stringResource(R.string.about_reset_busy),
-                    fontSize = rowSubFontSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
-            }
+            ValueRow(
+                title = stringResource(R.string.ui_about_app_info),
+                value = "v$versionName",
+                // debug 下不可点（与改前版本号行一致）；点按即检查更新
+                //（2026-11-16 定，检查更新按钮已删，入口即此行）。
+                enabled = !checkingUpdate && !BuildConfig.DEBUG,
+                onClick = { checkUpdate() },
+            )
+            NavRow(
+                title = stringResource(R.string.about_diag_export),
+                onClick = { scope.launch { exportDiag() } },
+            )
+            NavRow(
+                title = stringResource(R.string.about_reset),
+                onClick = { if (!resetting) resetStep = 1 },
+                titleColor = MaterialTheme.colorScheme.error,
+            )
+            NavRow(
+                title = stringResource(R.string.licenses_index),
+                onClick = { showLicenses = true },
+            )
+        }
 
+        // 查到新版后在行内内联展开（随应用信息行点按触发，逻辑不变）：
+        // 一行版本信息 + 操作按钮，下载中时下方再出一行进度条。
+        // 只有点「检查更新」才会走到这里。
+        updateInfo?.let { info ->
+            GroupCard {
+                ActionRow(
+                    title = stringResource(R.string.update_found_version, info.version),
+                    subtitle = stringResource(
+                        R.string.update_package_size,
+                        android.text.format.Formatter.formatFileSize(context, info.apkSize),
+                    ),
+                    trailing = {
+                        when {
+                            downloading -> Text(
+                                stringResource(R.string.update_downloading, downloadPercent),
+                                fontSize = rowSubFontSize,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            downloadedFile != null -> Button(
+                                onClick = { tryInstall() },
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                    horizontal = 10.dp,
+                                    vertical = 8.dp,
+                                ),
+                            ) {
+                                Text(
+                                    stringResource(R.string.update_install_now),
+                                    fontSize = rowSubFontSize,
+                                )
+                            }
+                            else -> Button(
+                                onClick = { startDownload() },
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                    horizontal = 10.dp,
+                                    vertical = 8.dp,
+                                ),
+                            ) {
+                                Text(
+                                    stringResource(R.string.update_download_install),
+                                    fontSize = rowSubFontSize,
+                                )
+                            }
+                        }
+                    },
+                )
+                if (downloading) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { downloadPercent / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            androidx.compose.material3.TextButton(
+                                onClick = { cancelDownload() },
+                            ) {
+                                Text(
+                                    stringResource(R.string.update_cancel_download),
+                                    fontSize = rowSubFontSize,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (BuildConfig.DEBUG) {
+            Text(
+                text = msgDebugUnsupported,
+                fontSize = rowSubFontSize,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
+        if (resetting) {
+            Text(
+                text = stringResource(R.string.about_reset_busy),
+                fontSize = rowSubFontSize,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
     }
 
     // 重置二次确认：两次都只有取消 / 继续，绝不加“不再询问”。
@@ -509,5 +420,49 @@ fun AboutScreen(onBack: () -> Unit) {
         onStepChange = { resetStep = it },
         onConfirmed = { doReset() },
     )
+}
 
+/**
+ * 值行（A）：标题在左、值在右＋›，点行进子页。
+ * NavRow 无值槽，故单立一行；› 与 NavRow 的 chevron（G7，玻璃组加）
+ * 同形，此处先用 Material 箭头顶上，FeatherIcons.chevronRight
+ * 落地后可换。
+ */
+@Composable
+private fun ValueRow(
+    title: String,
+    value: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            fontSize = 16.sp,
+            lineHeight = 21.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = value,
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+        Spacer(Modifier.width(4.dp))
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+    }
 }

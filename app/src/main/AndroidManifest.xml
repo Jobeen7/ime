@@ -100,13 +100,6 @@
             android:theme="@style/Theme.Ime" />
 
         <activity
-            android:name=".ui.SymbolBarSettingsActivity"
-            android:exported="false"
-            android:label="@string/symbol_bar_title"
-            android:launchMode="singleTop"
-            android:theme="@style/Theme.Ime" />
-
-        <activity
             android:name=".ui.KeyboardMenuSettingsActivity"
             android:exported="false"
             android:label="@string/keyboard_menu_title"
@@ -166,13 +159,6 @@
             android:theme="@style/Theme.Ime" />
 
         <activity
-            android:name=".ui.SchemeUpdateActivity"
-            android:exported="false"
-            android:label="@string/schema_update_title"
-            android:launchMode="singleTop"
-            android:theme="@style/Theme.Ime" />
-
-        <activity
             android:name=".ui.RimeActivity"
             android:exported="false"
             android:label="@string/rime_title"
@@ -217,13 +203,6 @@
             android:name=".ui.WordCreationActivity"
             android:exported="false"
             android:label="@string/word_creation_title"
-            android:launchMode="singleTop"
-            android:theme="@style/Theme.Ime" />
-
-        <activity
-            android:name=".ui.AboutActivity"
-            android:exported="false"
-            android:label="@string/about_us"
             android:launchMode="singleTop"
             android:theme="@style/Theme.Ime" />
 

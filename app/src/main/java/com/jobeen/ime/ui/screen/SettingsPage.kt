@@ -2,6 +2,7 @@
 
 package com.jobeen.ime.ui.screen
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -13,155 +14,139 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.jobeen.ime.R
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
+import com.jobeen.ime.ui.theme.LocalImeDarkTheme
+import com.jobeen.ime.ui.theme.PageGradientBottomDark
+import com.jobeen.ime.ui.theme.PageGradientBottomLight
+import com.jobeen.ime.ui.theme.PageGradientTopDark
+import com.jobeen.ime.ui.theme.PageGradientTopLight
 
 /**
- * 行定位注册表：通用渲染器的搜索定位用。
- * 行组件在布局时把标题→根坐标 Y 登记进来；页脚手架按标题滚动到该行。
- * 标题重复时后登记的覆盖先登记的；标题不在本页时定位静默放弃。
+ * v3 子页顶栏（mockup topbar_sub）：左 44dp 玻璃圆钮（‹ 返回）＋
+ * 居中标题（22sp）＋右 44dp 槽位。左右各 44dp，标题严格居中。
+ * 右槽位：actions 为空（默认）时是 44dp 占位；传入内容时请用
+ * [GlassCircleButton] 包一层（如输入方案页的 ⋮ 菜单钮），右槽位
+ * 即一个玻璃圆钮。
  */
-class RowAnchorRegistry {
-    val offsets = mutableStateMapOf<String, Float>()
-    var columnY by mutableStateOf(0f)
-}
-
-val LocalRowAnchors = compositionLocalOf<RowAnchorRegistry?> { null }
-
-/**
- * 搜索定位目标标题：脚手架下发，折叠分组据此自展开（S11）；
- * 无定位请求时为 null。见 [SettingsPageScaffold]。
- */
-val LocalFocusTitle = compositionLocalOf<String?> { null }
-
-/** 行定位锚点：无脚手架提供注册表时为空操作，可安全用在任何行上。 */
-fun Modifier.rowAnchor(title: String): Modifier = composed {
-    val registry = LocalRowAnchors.current
-    if (registry == null) {
-        this
-    } else {
-        onGloballyPositioned { coords: LayoutCoordinates ->
-            registry.offsets[title] = coords.positionInRoot().y
+@Composable
+private fun SettingsTopBar(
+    title: String,
+    onBack: () -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GlassCircleButton(onClick = onBack) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                contentDescription = stringResource(R.string.back),
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Text(
+            text = title,
+            fontSize = ScreenComponent.barFontSize,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 8.dp),
+        )
+        Row(
+            modifier = Modifier.size(44.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            actions()
         }
     }
 }
 
-/**
- * 跨页定位请求：搜索页设置后打开目标页，目标页脚手架首次组合时消费一次。
- * 尽力而为：进程重建、标题不在本页时静默放弃，不报错、不阻塞。
- */
-object PendingFocus {
-    var title: String? = null
+/** v3 页底纵向渐变（深 #34373C→#141518、浅 #F2F3F5→#D2D4D7）。 */
+@Composable
+private fun pageGradientBrush(): Brush {
+    val dark = LocalImeDarkTheme.current
+    return Brush.verticalGradient(
+        listOf(
+            if (dark) PageGradientTopDark else PageGradientTopLight,
+            if (dark) PageGradientBottomDark else PageGradientBottomLight,
+        ),
+    )
 }
 
 /**
  * 通用设置页脚手架：所有设置页共用同一结构，不再各写 Scaffold。
- * 顶栏＝返回＋标题＋可选操作；内容＝纵向滚动列，左右 16dp 页边距；
- * focusTitle（或 PendingFocus）命中时滚动定位到该标题行。
+ * 顶栏＝玻璃圆钮返回＋居中标题＋可选操作；内容＝纵向滚动列，左右 16dp 页边距。
+ *
+ * v3 玻璃接线（见 ScreenComponent.kt 文件头）：每屏一个共享背景层，
+ * 内容列挂 .glassBackdropSource 再画页底渐变，LocalGlassBackdrop
+ * 包住整屏（含 topBar），卡片从 Local 里取层变玻璃。
+ * MainScreen 也要同款接线（见报告；MainScreen.kt 归另一组，
+ * 此处只留要求，不改那文件）。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsPageScaffold(
     title: String,
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
-    focusTitle: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scrollState = rememberScrollState()
-    val registry = remember { RowAnchorRegistry() }
-    val pendingTitle = remember {
-        PendingFocus.title.also { PendingFocus.title = null }
-    }
-    val targetTitle = focusTitle ?: pendingTitle
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = title,
-                        fontSize = ScreenComponent.barFontSize,
-                        fontWeight = FontWeight.Medium,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
-                        )
-                    }
-                },
-                actions = actions,
-                // 顶栏不设背景，透出窗口底色；
-                // TopAppBar 默认用 surface，比列表底色更亮，会把顶栏和内容切成两块。
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                ),
-            )
-        },
-    ) { padding ->
-        CompositionLocalProvider(
-            LocalRowAnchors provides registry,
-            LocalFocusTitle provides targetTitle,
-        ) {
+    val glassBackdrop = rememberGlassBackdrop()
+    val pageGradient = pageGradientBrush()
+    CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
+        Scaffold(
+            topBar = {
+                SettingsTopBar(title = title, onBack = onBack, actions = actions)
+            },
+            // 顶栏与页面都不另设底色：透出窗口底色（＝渐变上端色），
+            // 内容列的纵向渐变与之首尾相接，不断档。
+            containerColor = Color.Transparent,
+        ) { padding ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
+                    .glassBackdropSource(glassBackdrop)
+                    .background(pageGradient)
                     .verticalScroll(scrollState)
-                    .padding(horizontal = 16.dp)
-                    .onGloballyPositioned { coords: LayoutCoordinates ->
-                        registry.columnY = coords.positionInRoot().y
-                    },
+                    .padding(horizontal = 16.dp),
                 content = content,
             )
-        }
-        LaunchedEffect(targetTitle) {
-            val wanted = targetTitle ?: return@LaunchedEffect
-            val absoluteY = withTimeoutOrNull(3000) {
-                snapshotFlow { registry.offsets[wanted] }.filterNotNull().first()
-            } ?: return@LaunchedEffect
-            val top = (absoluteY - registry.columnY).toInt().coerceAtLeast(0)
-            scrollState.animateScrollTo(top)
         }
     }
 }
@@ -170,8 +155,8 @@ fun SettingsPageScaffold(
  * 懒列设置页脚手架：与通用脚手架同一顶栏与页边距，但内容自身滚动
  * （LazyColumn 等懒列不能嵌进纵向滚动列）。搜索定位不适用此类页
  * （仅页级结果，无行级定位），故不提供注册表与定位逻辑。
+ * 玻璃接线与 [SettingsPageScaffold] 同款（共享背景层＋页底渐变）。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsPageLazyScaffold(
     title: String,
@@ -179,40 +164,25 @@ fun SettingsPageLazyScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = title,
-                        fontSize = ScreenComponent.barFontSize,
-                        fontWeight = FontWeight.Medium,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
-                        )
-                    }
-                },
-                actions = actions,
-                // 顶栏不设背景，透出窗口底色；
-                // TopAppBar 默认用 surface，比列表底色更亮，会把顶栏和内容切成两块。
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                ),
+    val glassBackdrop = rememberGlassBackdrop()
+    val pageGradient = pageGradientBrush()
+    CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
+        Scaffold(
+            topBar = {
+                SettingsTopBar(title = title, onBack = onBack, actions = actions)
+            },
+            containerColor = Color.Transparent,
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .glassBackdropSource(glassBackdrop)
+                    .background(pageGradient)
+                    .padding(horizontal = 16.dp),
+                content = { content() },
             )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 16.dp),
-            content = { content() },
-        )
+        }
     }
 }
 

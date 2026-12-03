@@ -14,7 +14,7 @@ import com.jobeen.ime.skin.runtime.KeyActionMapping
 import com.jobeen.ime.skin.symbol.SharedPrefsUserSymbolBarStore
 import com.jobeen.ime.skin.symbol.UserSymbolBarOps
 import com.jobeen.ime.skin.symbol.UserSymbolBarStore
-import com.jobeen.ime.ui.SymbolBarSettingsActivity
+import com.jobeen.ime.ui.KeyboardSettingsActivity
 
 /**
  * 通用布局键盘（B3 详设 §3.1/§3.3）：自创布局的运行时载体，
@@ -103,7 +103,7 @@ class GenericLayoutKeyboard(
     /** “自定义”入口就地处理：直接起符号设置页，不下发引擎、不进服务分发（与 T9Keyboard 同款）。 */
     override fun onAction(action: KeyboardAction) {
         if (action is KeyboardAction.OpenSymbolBarSettingsAction) {
-            val intent = Intent(context, SymbolBarSettingsActivity::class.java)
+            val intent = Intent(context, KeyboardSettingsActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { context.startActivity(intent) }
             return

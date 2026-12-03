@@ -191,7 +191,8 @@ sealed class KeyboardAction {
     /**
      * 打开自定义符号栏设置页（2026-11-12 九宫格左竖栏“自定义”入口）：
      * 仅由 T9 左竖栏底部固定入口发出；T9Keyboard.onAction 就地拦截、
-     * 直接起 SymbolBarSettingsActivity，不下发引擎、不进服务分发。
+     * 直接起 KeyboardSettingsActivity（符号栏已收进键盘布局页末尾，
+     * v3 K3），不下发引擎、不进服务分发。
      */
     data object OpenSymbolBarSettingsAction : KeyboardAction()
 

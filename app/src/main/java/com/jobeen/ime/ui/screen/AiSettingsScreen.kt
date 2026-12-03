@@ -5,6 +5,8 @@ package com.jobeen.ime.ui.screen
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,9 +19,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,6 +43,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -61,7 +66,6 @@ import com.jobeen.ime.data.database.AIProvider
 import com.jobeen.ime.data.database.AIProviderModel
 import com.jobeen.ime.data.database.AIInstruction
 import com.jobeen.ime.data.database.AiSeeds
-import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -168,7 +172,7 @@ fun AiSettingsScreen(
                 for (provider in providers) {
                     // 列表上直接可见启用状态：副标题＝模型／地址 · 已启用／已停用；
                     // 点行进编辑，删除收进编辑卡，不再行内并排编辑／删除钮。
-                    NavRow(
+                    ProviderRow(
                         title = provider.name,
                         subtitle = (models[provider.id]?.modelID ?: provider.baseURL) +
                             " · " + if (provider.isEnabled) {
@@ -176,14 +180,16 @@ fun AiSettingsScreen(
                             } else {
                                 providerDisabledText
                             },
+                        icon = FeatherIcons.server,
                         onClick = { editingId = provider.id },
                     )
                 }
             }
             val newProviderName = stringResource(R.string.ai_new_provider)
-            NavRow(
+            ProviderRow(
                 title = stringResource(R.string.ai_provider_add),
-                icon = Icons.Filled.Add,
+                subtitle = null,
+                icon = FeatherIcons.plus,
                 onClick = {
                     val fresh = AIProvider(
                         id = UUID.randomUUID().toString(),
@@ -656,6 +662,70 @@ fun AiSettingsScreen(
                 }
             },
             dismissText = stringResource(R.string.cancel),
+        )
+    }
+}
+
+/**
+ * 服务商行（v3 方向稿 .icirc）：左侧 48dp 图标圆圈＋标题＋副标题＋尾部 ›。
+ * NavRow 只画 20dp 裸图标、画不出圆圈，故此处自画行（只改呈现）；
+ * 点行进编辑卡的行为与副标题口径（模型／地址 · 已启用／已停用）不变。
+ * 圆圈配色取主题 primaryContainer／primary，随 G5 配色重做自动变蓝。
+ */
+@Composable
+private fun ProviderRow(
+    title: String,
+    subtitle: String?,
+    icon: ImageVector,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 16.sp,
+                lineHeight = 21.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
         )
     }
 }

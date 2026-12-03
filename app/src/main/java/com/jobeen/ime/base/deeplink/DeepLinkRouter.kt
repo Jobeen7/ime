@@ -55,7 +55,8 @@ object DeepLinkRouter {
         "fonts" to "appearance",
         "keyboardSkins" to "skin",
         "toolbar" to "toolbar",
-        "symbolBar" to "symbol_bar",
+        // v3（K3）：符号栏已收进键盘布局页末尾，旧别名改落键盘页。
+        "symbolBar" to "keyboard",
         "phrase" to "phrase",
         "clipboard" to "clipboard",
         "rime" to "rime",

@@ -5,6 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
@@ -38,7 +39,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -64,8 +66,127 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
-import com.jobeen.ime.data.keyboard.theme.KeyboardTheme
-import com.jobeen.ime.ui.theme.LocalMonetCardColor
+import com.jobeen.ime.ui.theme.GlassBorderDark
+import com.jobeen.ime.ui.theme.GlassBorderLight
+import com.jobeen.ime.ui.theme.GlassHighlightDark
+import com.jobeen.ime.ui.theme.GlassHighlightLight
+import com.jobeen.ime.ui.theme.LocalImeDarkTheme
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.highlight.HighlightStyle
+
+/**
+ * v3 真液态玻璃共享层（G4）：每屏一个 [LayerBackdrop]，全屏玻璃共用。
+ *
+ * 接线（三步，缺一不可——MainScreen 与各 SettingsPageScaffold 子页同款）：
+ * 1. 屏顶 `val glassBackdrop = rememberGlassBackdrop()`；
+ * 2. 屏内容列（滚动列本身）依次加 `.glassBackdropSource(glassBackdrop)`
+ *    再 `.background(页底渐变)`——顺序不能反：背景必须画在记录层子树
+ *    里，渐变才会进背景层；记录层必须在 verticalScroll 外侧，
+ *    层尺寸才是视口（写进滚动列里侧会录成整条内容高）；
+ *    顶栏在 Scaffold 的 topBar 里，不在记录层子树内，故顶栏圆钮
+ *    采到的只是渐变上端纯色——与 mockup 一致（顶栏区本就是纯色）。
+ * 3. `CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop)`
+ *    包住整屏（含 topBar），[ScreenComponent.GroupCard] 与
+ *    [GlassCircleButton] 从 Local 里取层，不再逐个传参。
+ * （旧 FAB 同款做法：88d4b04b 的 MainScreen 在内容列挂 layerBackdrop，
+ * 钮用 drawBackdrop 采样。）
+ *
+ * 为什么 GroupCard 不传 drawBackdrop 的 exportedBackdrop：
+ * exportedBackdrop 是“嵌套玻璃”机制——外层玻璃把自己渲染好的背景层
+ * 导出，供内层玻璃子元素采样、避免重复模糊；它通过 recordLayer
+ * 覆盖式写入目标层。把全屏共享层同时当 backdrop 与 exportedBackdrop
+ * 传给卡片，卡片会在绘制时用自己的玻璃输出覆盖共享源，排在后面的
+ * 兄弟卡片采到的就是上一张卡片而不是页面——v3 没有玻璃套玻璃的
+ * 嵌套结构，故此处不用该参数；将来某张卡内再嵌玻璃子元素时，
+ * 另建一个 LayerBackdrop 传给那张卡的 exportedBackdrop 即可。
+ *
+ * 已知局限：记录层是上一帧录好的内容（滚动时滞后一帧，模糊后不可见）；
+ * 卡片自身的玻璃输出也在记录层里（库的 layerBackdrop 按子树整录，
+ * 做不到只录卡片背后的内容），24px 模糊下收敛稳定，不会越叠越糊；
+ * 不支持 RenderEffect／RuntimeShader 的设备上 blur/lens 自动空操作，
+ * 卡片只剩透明底＋边框＋高光（真玻璃不可用时不造假毛玻璃）。
+ */
+val LocalGlassBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+
+/** 每屏一个共享玻璃背景层（rememberLayerBackdrop 的别名，见上文接线）。 */
+@Composable
+fun rememberGlassBackdrop(): LayerBackdrop = rememberLayerBackdrop()
+
+/**
+ * 把一层画成共享玻璃背景源：挂在屏内容列上（见上文接线第 2 步）。
+ * 只许挂在“背景＋内容”的根元素上，不许挂在单张卡片上。
+ */
+fun Modifier.glassBackdropSource(backdrop: LayerBackdrop): Modifier =
+    layerBackdrop(backdrop)
+
+/** v3 玻璃卡圆角（mockup .glass：24px）。 */
+val GlassCardShape = RoundedCornerShape(24.dp)
+
+/** v3 玻璃 blur（mockup blur(24px)；Compose 里取 24.dp 换算，效果以真机为准）。 */
+const val GlassBlurRadiusDp = 24f
+
+/** v3 玻璃 lens（旧 FAB 实测值 12/24 直接复用；真机效果待验）。 */
+const val GlassLensHeightDp = 12f
+const val GlassLensAmountDp = 24f
+
+/**
+ * 玻璃圆钮（44dp，v3 topbar_sub 的 tbtn 同款）：顶栏返回钮、actions ⋮ 钮、
+ * 以后各屏的圆钮共用。无共享层时退化成透明底＋边框的 plain 圆钮
+ * （不是毛玻璃近似）。圆角用 RoundedCornerShape(50) 而不用
+ * CircleShape——lens 只支持 CornerBasedShape，CircleShape 会抛异常
+ * （旧 FAB 同款做法）。
+ */
+@Composable
+fun GlassCircleButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val backdrop = LocalGlassBackdrop.current
+    val dark = LocalImeDarkTheme.current
+    val density = LocalDensity.current
+    val blurPx = with(density) { GlassBlurRadiusDp.dp.toPx() }
+    val lensHeightPx = with(density) { GlassLensHeightDp.dp.toPx() }
+    val lensAmountPx = with(density) { GlassLensAmountDp.dp.toPx() }
+    val borderColor = if (dark) GlassBorderDark else GlassBorderLight
+    val highlightColor = if (dark) GlassHighlightDark else GlassHighlightLight
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier = modifier
+            .size(44.dp)
+            .then(
+                if (backdrop != null) {
+                    Modifier.drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { shape },
+                        effects = {
+                            blur(blurPx)
+                            lens(lensHeightPx, lensAmountPx)
+                        },
+                        highlight = {
+                            Highlight(style = HighlightStyle.Default(color = highlightColor))
+                        },
+                        shadow = null,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .border(1.dp, borderColor, shape)
+            .clip(shape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
+}
 
 object ScreenComponent {
     val barFontSize = 22.sp
@@ -124,9 +245,6 @@ object ScreenComponent {
      * rememberSaveable(key = title) 存，旋转不丢（同一页内同名组
      * 须 key 唯一）。defaultExpanded＝true 的组行为与以前完全一致
      * （标题不可点、无箭头、恒展开）。
-     * focusTitles＝组内可定位的行标题集：搜索定位目标（LocalFocusTitle）
-     * 等于组标题或在此集内时，组先自展开再定位——收起组的内容不组合、
-     * 行锚点不登记，否则定位 3 秒超时静默放弃（S2 冲突）。
      */
     @Composable
     fun SettingsGroup(
@@ -134,19 +252,10 @@ object ScreenComponent {
         icon: ImageVector? = null,
         titleColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
         defaultExpanded: Boolean = true,
-        focusTitles: Set<String> = emptySet(),
         content: @Composable () -> Unit,
     ) {
-        val focusTitle = LocalFocusTitle.current
         var expanded by rememberSaveable(key = title) {
-            mutableStateOf(
-                defaultExpanded || focusTitle == title || (focusTitle != null && focusTitle in focusTitles),
-            )
-        }
-        LaunchedEffect(focusTitle) {
-            if (focusTitle != null && (focusTitle == title || focusTitle in focusTitles)) {
-                expanded = true
-            }
+            mutableStateOf(defaultExpanded)
         }
         Column(modifier = Modifier.fillMaxWidth()) {
             // 分组标题
@@ -154,7 +263,6 @@ object ScreenComponent {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .rowAnchor(title)
                     .heightIn(min = 40.dp)
                     .then(
                         if (!defaultExpanded) {
@@ -198,24 +306,65 @@ object ScreenComponent {
     }
 
     /**
-     * 分组卡片：一张卡片装多行，行之间无分隔线、靠行内纵向留白区分。
-     * 卡片即“一页中的一组”；卡内横向 16dp、纵向 8dp 留白由卡片统一提供，
-     * 行自身不再加横向边距（此前各行各自加边距、有的加有的不加，是外观页
-     * 内容贴屏边的根因之一）。
+     * 分组卡片（v3 G4：真液态玻璃）：一张卡片装多行，行之间无分隔线、
+     * 靠行内纵向留白区分。卡片即“一页中的一组”；卡内横向 16dp、纵向 8dp
+     * 留白由卡片统一提供，行自身不再加横向边距。
+     *
+     * 玻璃做法：底透明、无 tint、无 saturate；1px 中性边框＋顶部高光；
+     * blur(24.dp)＋lens；圆角 24dp。背景层取屏共享的
+     * [LocalGlassBackdrop]（屏按文件头接线提供，每屏一个），签名不变——
+     * 全仓调用点自动变玻璃。无共享层时（如预览／单测／未接线的屏）
+     * 退化成 surfaceContainer 纯色卡——是 plain 卡，不是毛玻璃近似。
+     * 无 drop shadow（mockup .glass 只有 inset 顶部高光）。
      */
     @Composable
     fun GroupCard(
         modifier: Modifier = Modifier,
         content: @Composable ColumnScope.() -> Unit,
     ) {
-        Card(
-            modifier = modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(
-                // 分组卡片面＝莫奈色（2026-10-30 莫奈色轮，浅／深两模式皆然）。
-                containerColor = LocalMonetCardColor.current,
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        val backdrop = LocalGlassBackdrop.current
+        val dark = LocalImeDarkTheme.current
+        val density = LocalDensity.current
+        val blurPx = with(density) { GlassBlurRadiusDp.dp.toPx() }
+        val lensHeightPx = with(density) { GlassLensHeightDp.dp.toPx() }
+        val lensAmountPx = with(density) { GlassLensAmountDp.dp.toPx() }
+        val borderColor = if (dark) GlassBorderDark else GlassBorderLight
+        val highlightColor = if (dark) GlassHighlightDark else GlassHighlightLight
+        if (backdrop == null) {
+            Card(
+                modifier = modifier.fillMaxWidth(),
+                shape = GlassCardShape,
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    content()
+                }
+            }
+            return
+        }
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .drawBackdrop(
+                    backdrop = backdrop,
+                    shape = { GlassCardShape },
+                    effects = {
+                        blur(blurPx)
+                        lens(lensHeightPx, lensAmountPx)
+                    },
+                    highlight = {
+                        Highlight(style = HighlightStyle.Default(color = highlightColor))
+                    },
+                    shadow = null,
+                )
+                .border(1.dp, borderColor, GlassCardShape),
         ) {
             Column(
                 modifier = Modifier
@@ -228,8 +377,8 @@ object ScreenComponent {
     }
 
     /**
-     * 导航行：图标（可选）＋标题＋副标题，无箭头（可点性由整行点按承担）。
-     * 须放在卡片内：横向留白由卡片提供，行自身只留纵向 14dp。
+     * 导航行：图标（可选）＋标题＋副标题＋行尾 ›（20dp，onSurfaceVariant，
+     * v3 G7 全仓统一）。须放在卡片内：横向留白由卡片提供，行自身只留纵向 14dp。
      * 图标只用于主页组行；组页与详情页行不传图标（标题＋副标题）。
      */
     @Composable
@@ -244,7 +393,6 @@ object ScreenComponent {
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
-                .rowAnchor(title)
                 .padding(vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -278,6 +426,13 @@ object ScreenComponent {
                     )
                 }
             }
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 
@@ -321,7 +476,6 @@ object ScreenComponent {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .rowAnchor(title)
                 .then(
                     if (enabled) {
                         Modifier.clickable(role = Role.Switch) { onCheckedChange(!checked) }
@@ -370,7 +524,6 @@ object ScreenComponent {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .rowAnchor(title)
                 .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -422,7 +575,6 @@ object ScreenComponent {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .rowAnchor(title)
                 .then(
                     if (enabled) {
                         Modifier.clickable {

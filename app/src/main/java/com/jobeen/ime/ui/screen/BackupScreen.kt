@@ -157,7 +157,6 @@ fun BackupScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .rowAnchor(stringResource(R.string.backup_create)),
                 ) {
                     Text(stringResource(R.string.backup_create))
                 }
@@ -168,7 +167,6 @@ fun BackupScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .rowAnchor(stringResource(R.string.backup_restore_from_file)),
                 ) {
                     Text(stringResource(R.string.backup_restore_from_file))
                 }
