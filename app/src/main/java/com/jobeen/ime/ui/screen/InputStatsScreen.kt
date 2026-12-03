@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,9 +25,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,8 +33,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.jobeen.ime.R
-import com.jobeen.ime.ui.theme.LocalMonetCardColor
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,12 +47,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.jobeen.ime.input.stats.InputStats
+import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
+import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
+import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -112,6 +113,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
     var showShareDialog by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showSchemeDialog by remember { mutableStateOf(false) }
+    var showPeriodDialog by remember { mutableStateOf(false) }
     var showBackupDialog by remember { mutableStateOf(false) }
     var shareOption by remember { mutableStateOf(ShareOption.SHORT) }
     // S10 一图分享：图片模块多选，记住上次勾选（旋转保留；存枚举名，
@@ -134,6 +136,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
     val rank = InputStats.rank()
     val fastest = InputStats.fastestDaySpeed()
     val schemes = InputStats.schemeIds(period)
+    val text = statsText()
 
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent(),
@@ -189,7 +192,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
     fun shareImage() {
         scope.launch {
             val file = withContext(Dispatchers.IO) {
-                InputStatsImage.renderToFile(context, period, heroStats, rank, fastest, selectedModules)
+                InputStatsImage.renderToFile(context, period, heroStats, rank, fastest, selectedModules, text)
             }
             if (file == null) {
                 toast(context.getString(R.string.stats_share_image_failed))
@@ -231,8 +234,8 @@ fun InputStatsScreen(onBack: () -> Unit) {
             DropdownMenu(
                 expanded = showMenu,
                 onDismissRequest = { showMenu = false },
-                // 菜单卡面＝莫奈色（2026-10-30 莫奈色轮）。
-                containerColor = LocalMonetCardColor.current,
+                // 菜单卡面与对话框一致：surfaceContainerHigh。
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.stats_clear_data)) },
@@ -260,7 +263,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
 
             item {
@@ -315,7 +318,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                             trackColor = onHero.copy(alpha = 0.25f),
                         )
                         Text(
-                            stageExpText(rank),
+                            stageExpText(rank, text),
                             fontSize = 13.sp,
                             color = onHero,
                         )
@@ -329,99 +332,75 @@ fun InputStatsScreen(onBack: () -> Unit) {
                                     fontWeight = FontWeight.Bold,
                                     color = onHero,
                                 )
-                                Text(stringResource(R.string.stats_total_input), fontSize = 12.sp, color = onHero)
+                                Text(stringResource(R.string.stats_total_input), fontSize = 13.sp, color = onHero)
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    stringResource(R.string.stats_speed_rating, speedRating(fastest)),
+                                    stringResource(R.string.stats_speed_rating, speedRating(fastest, text.stageNames)),
                                     fontWeight = FontWeight.Bold,
                                     color = onHero,
                                 )
                                 Text(
-                                    formatSpeed(fastest),
-                                    fontSize = 12.sp,
+                                    formatSpeed(fastest, text.speedFormat),
+                                    fontSize = 13.sp,
                                     color = onHero,
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    stringResource(R.string.stats_accuracy_rating, accuracyRating(yearStats.accuracy)),
+                                    stringResource(R.string.stats_accuracy_rating, accuracyRating(yearStats.accuracy, text.stageNames)),
                                     fontWeight = FontWeight.Bold,
                                     color = onHero,
                                 )
                                 Text(
                                     formatAccuracy(yearStats.accuracy),
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     color = onHero,
                                 )
                             }
                         }
                         Text(
                             stringResource(R.string.stats_accuracy_note),
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             color = onHero.copy(alpha = 0.8f),
                         )
                     }
                 }
             }
+            item { Spacer(Modifier.height(20.dp)) }
             item {
-                // 方案行：单行＋点按开方案选择对话框（图示为纯文本行，
-                // 此处为功能保留的呈现偏离，等否决）。
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showSchemeDialog = true }
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(
-                            R.string.stats_scheme_line,
-                            scheme?.ifBlank { stringResource(R.string.stats_unknown_scheme) }
-                                ?: stringResource(R.string.schema_manage_all),
-                            if (period == InputStats.Period.DAY &&
-                                stats.total.chars == 0L
-                            ) {
-                                stringResource(R.string.stats_just_started)
-                            } else {
-                                ""
-                            },
-                        ),
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (p in InputStats.Period.entries) {
-                        val label = segmentLabel(p)
-                        if (p == period) {
-                            Button(onClick = {}) { Text(label) }
+                // 方案行：NavRow（标题＋当前方案灰色摘要），整行可点，
+                // 高度走共享行口径。
+                NavRow(
+                    title = stringResource(R.string.stats_choose_scheme),
+                    subtitle = (scheme?.ifBlank { stringResource(R.string.stats_unknown_scheme) }
+                        ?: stringResource(R.string.schema_manage_all)) +
+                        if (period == InputStats.Period.DAY &&
+                            stats.total.chars == 0L
+                        ) {
+                            stringResource(R.string.stats_just_started)
                         } else {
-                            OutlinedButton(
-                                onClick = { period = p; scheme = null },
-                            ) { Text(label) }
-                        }
-                    }
-                }
+                            ""
+                        },
+                    onClick = { showSchemeDialog = true },
+                )
             }
+            item { Spacer(Modifier.height(20.dp)) }
+            item {
+                // 周期：NavRow（标题＋当前周期灰色摘要），点行弹单选对话框。
+                NavRow(
+                    title = stringResource(R.string.ui_stats_period_desc),
+                    subtitle = segmentLabel(period, text),
+                    onClick = { showPeriodDialog = true },
+                )
+            }
+            item { Spacer(Modifier.height(20.dp)) }
             item {
                 // 分段四项：上屏次数／输入字数／击键次数／误触率；
                 // 0 值显“—”（与图示零数据态一致）。
                 val t = stats.total
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = LocalMonetCardColor.current,
-                    ),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(segmentLabel(period), fontWeight = FontWeight.Bold)
+                SettingsGroup(title = segmentLabel(period, text)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             StatMetric(
                                 stringResource(R.string.stats_commits),
@@ -452,27 +431,17 @@ fun InputStatsScreen(onBack: () -> Unit) {
             item {
                 // 速度卡：极速（全局最快单日）／均速（本期全局均速，
                 // 不受方案过滤影响，与 hero 同口径）。
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = LocalMonetCardColor.current,
-                    ),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(stringResource(R.string.stats_input_speed), fontWeight = FontWeight.Bold)
+                SettingsGroup(title = stringResource(R.string.stats_input_speed)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             StatMetric(
                                 stringResource(R.string.stats_fastest),
-                                formatSpeed(fastest),
+                                formatSpeed(fastest, text.speedFormat),
                                 Modifier.weight(1f),
                             )
                             StatMetric(
                                 stringResource(R.string.stats_avg_speed),
-                                formatSpeed(heroStats.avgSpeed),
+                                formatSpeed(heroStats.avgSpeed, text.speedFormat),
                                 Modifier.weight(1f),
                             )
                         }
@@ -487,18 +456,8 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 val double = wl.wordLen2
                 val multi = wl.wordLen3 + wl.wordLen4plus
                 val wlTotal = single + double + multi
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = LocalMonetCardColor.current,
-                    ),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(stringResource(R.string.stats_word_len_dist), fontWeight = FontWeight.Bold)
+                SettingsGroup(title = stringResource(R.string.stats_word_len_dist)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         for ((label, count) in listOf(
                             stringResource(R.string.stats_word_len_1) to single,
                             stringResource(R.string.stats_word_len_2) to double,
@@ -510,7 +469,12 @@ fun InputStatsScreen(onBack: () -> Unit) {
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Text(label, fontSize = 13.sp, modifier = Modifier.width(76.dp))
+                                Text(
+                                    label,
+                                    fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.width(76.dp),
+                                )
                                 DistributionBar(fraction, Modifier.weight(1f))
                                 Text(
                                     if (wlTotal > 0L) {
@@ -536,24 +500,12 @@ fun InputStatsScreen(onBack: () -> Unit) {
             }
             item {
                 // 码长分布卡：无干净采集源，只留空态（不建脏近似采集）。
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = LocalMonetCardColor.current,
-                    ),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(stringResource(R.string.stats_code_len_dist), fontWeight = FontWeight.Bold)
-                        Text(
-                            stringResource(R.string.stats_no_data),
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                SettingsGroup(title = stringResource(R.string.stats_code_len_dist)) {
+                    Text(
+                        stringResource(R.string.stats_no_data),
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             item {
@@ -561,18 +513,8 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 // 过滤影响；历史为 0%，向前采集）。
                 val heat = heroStats.heat
                 val heatTotal = heat.values.sum()
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = LocalMonetCardColor.current,
-                    ),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(stringResource(R.string.stats_keyboard_heat), fontWeight = FontWeight.Bold)
+                SettingsGroup(title = stringResource(R.string.stats_keyboard_heat)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         for (rowKeys in InputStats.HEAT_GRID) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -592,7 +534,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                                         Text(key, fontSize = 13.sp)
                                         Text(
                                             pct,
-                                            fontSize = 11.sp,
+                                            fontSize = 13.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
@@ -612,7 +554,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
             item {
                 Text(
                     stringResource(R.string.stats_privacy_note),
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -648,6 +590,20 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 toast(context.getString(R.string.stats_fastest_cleared))
             },
             dismissText = stringResource(R.string.cancel),
+        )
+    }
+
+    if (showPeriodDialog) {
+        SingleChoiceDialog(
+            title = stringResource(R.string.ui_stats_period_desc),
+            options = InputStats.Period.entries.map { segmentLabel(it, text) },
+            selectedIndex = period.ordinal,
+            onSelect = {
+                period = InputStats.Period.entries[it]
+                scheme = null
+                showPeriodDialog = false
+            },
+            onDismiss = { showPeriodDialog = false },
         )
     }
 
@@ -721,8 +677,8 @@ fun InputStatsScreen(onBack: () -> Unit) {
     }
 
     if (showShareDialog) {
-        val shortText = shortStatsReport(rank, stats, fastest)
-        val longText = longStatsReport(segmentLabel(period), rank, stats, fastest)
+        val shortText = shortStatsReport(rank, stats, fastest, text)
+        val longText = longStatsReport(segmentLabel(period, text), rank, stats, fastest, text)
         SettingsDialog(
             onDismissRequest = { showShareDialog = false },
             title = stringResource(R.string.stats_share_title),
@@ -833,6 +789,7 @@ private fun CheckRow(label: String, selected: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .semantics { this.selected = selected }
             .clickable { onClick() }
             .padding(vertical = 12.dp),
     ) {
@@ -844,7 +801,7 @@ private fun CheckRow(label: String, selected: Boolean, onClick: () -> Unit) {
         if (selected) {
             Icon(
                 imageVector = Icons.Filled.Check,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.toolbar_icon_selected),
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
@@ -860,7 +817,7 @@ private fun StatMetric(label: String, value: String, modifier: Modifier = Modifi
         Text(value, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Text(
             label,
-            fontSize = 12.sp,
+            fontSize = 14.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -889,3 +846,37 @@ private fun DistributionBar(fraction: Float, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/**
+ * 资源解析结果：纯函数层（InputStatsFormat）只收已解析的文案，
+ * 不直接碰资源；周期标签只有这一份映射，屏幕与分享图共用。
+ */
+@Composable
+private fun statsText(): StatsText = StatsText(
+    periodDay = stringResource(R.string.ui_stats_period_day_desc),
+    periodWeek = stringResource(R.string.ui_stats_period_week_desc),
+    periodMonth = stringResource(R.string.ui_stats_period_month_desc),
+    periodYear = stringResource(R.string.ui_stats_period_year_desc),
+    speedFormat = stringResource(R.string.stats_speed_format),
+    stageNames = listOf(
+        stringResource(R.string.ui_stats_stage_1_desc),
+        stringResource(R.string.ui_stats_stage_2_desc),
+        stringResource(R.string.ui_stats_stage_3_desc),
+        stringResource(R.string.ui_stats_stage_4_desc),
+        stringResource(R.string.ui_stats_stage_5_desc),
+    ),
+    stageMax = stringResource(R.string.ui_stats_stage_max_desc),
+    stageExpFormat = stringResource(R.string.ui_stats_stage_exp_desc),
+    reportTitle = stringResource(R.string.input_stats_title),
+    reportRankFormat = stringResource(R.string.ui_stats_report_rank_desc),
+    reportTotalsFormat = stringResource(R.string.stats_img_totals),
+    reportAvgSpeedFormat = stringResource(R.string.stats_img_avg_speed),
+    reportFastestFormat = stringResource(R.string.ui_stats_report_fastest_desc),
+    reportAccuracyFormat = stringResource(R.string.stats_img_accuracy),
+    reportPeriodFormat = stringResource(R.string.ui_stats_report_period_desc),
+    reportWordLenFormat = stringResource(R.string.ui_stats_report_word_len_desc),
+    reportMistouchFormat = stringResource(R.string.ui_stats_report_mistouch_desc),
+    reportHeatFormat = stringResource(R.string.ui_stats_report_heat_desc),
+    reportHeatEmpty = stringResource(R.string.ui_stats_report_heat_empty_desc),
+    noData = stringResource(R.string.stats_no_data),
+)

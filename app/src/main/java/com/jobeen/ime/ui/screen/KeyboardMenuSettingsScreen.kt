@@ -3,13 +3,16 @@
 package com.jobeen.ime.ui.screen
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -56,19 +59,21 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
         store.save(ids)
     }
 
-    SettingsPageScaffold(
+    SettingsPageLazyScaffold(
         title = stringResource(R.string.keyboard_menu_title),
         onBack = onBack,
     ) {
-        Text(
-            text = stringResource(R.string.keyboard_menu_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp, top = 4.dp),
-        )
-        Spacer(Modifier.height(8.dp))
-        Column {
-            ids.forEachIndexed { index, id ->
+        LazyColumn(modifier = Modifier.fillMaxSize()) {
+            item {
+                Text(
+                    text = stringResource(R.string.keyboard_menu_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            item { Spacer(Modifier.height(8.dp)) }
+            itemsIndexed(ids) { index, id ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -112,44 +117,55 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
                     HorizontalDivider()
                 }
             }
-        }
-        val addable = KeyboardMenuConfigOps.defaultIds().filter { it !in ids }
-        if (addable.isNotEmpty()) {
-            Text(
-                text = stringResource(R.string.keyboard_menu_addable),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, top = 16.dp),
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 4.dp, top = 8.dp),
-            ) {
-                addable.forEach { id ->
-                    TextButton(
-                        onClick = { persist(KeyboardMenuConfigOps.add(ids, id)) },
+            val addable = KeyboardMenuConfigOps.defaultIds().filter { it !in ids }
+            if (addable.isNotEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.keyboard_menu_addable),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
+                }
+                item {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
                     ) {
-                        Text(stringResource(KeyboardMenuEntries.labelRes(id)))
+                        addable.forEach { id ->
+                            TextButton(
+                                onClick = { persist(KeyboardMenuConfigOps.add(ids, id)) },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text(stringResource(KeyboardMenuEntries.labelRes(id)))
+                            }
+                        }
                     }
                 }
             }
+            item {
+                Text(
+                    text = stringResource(R.string.keyboard_menu_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+            }
+            // C-L-40：恢复默认入口（删光后菜单为空，点此回 16 项默认菜单）。
+            item {
+                TextButton(
+                    onClick = { persist(KeyboardMenuConfigOps.defaultIds()) },
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .rowAnchor(stringResource(R.string.reset_default))
+                        .heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.reset_default))
+                }
+            }
+            item { Spacer(Modifier.height(20.dp)) }
         }
-        Text(
-            text = stringResource(R.string.keyboard_menu_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp, top = 16.dp),
-        )
-        // C-L-40：恢复默认入口（删光后菜单为空，点此回 16 项默认菜单）。
-        TextButton(
-            onClick = { persist(KeyboardMenuConfigOps.defaultIds()) },
-            modifier = Modifier.padding(start = 4.dp, top = 8.dp)
-                .rowAnchor(stringResource(R.string.reset_default)),
-        ) {
-            Text(stringResource(R.string.reset_default))
-        }
-        Spacer(Modifier.height(20.dp))
     }
 }

@@ -2,16 +2,16 @@ package com.jobeen.ime.ui.screen
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,9 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jobeen.ime.ImeApplication
 import com.jobeen.ime.R
@@ -44,6 +43,7 @@ import com.jobeen.ime.data.manager.SchemeDirs
 import com.jobeen.ime.engine.rime.core.Rime
 import com.jobeen.ime.engine.rime.core.RimeConfig
 import com.jobeen.ime.engine.rime.data.DataManager
+import com.jobeen.ime.ui.screen.ScreenComponent.ActionRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.ProgressButton
 import com.jobeen.ime.ui.screen.ScreenComponent.rowSubFontSize
@@ -275,52 +275,38 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
             // 语法模型是万象专属：非万象目录不显示模型区（含下载按钮）。
             if (updateSource is WanxiangUpdateManager.UpdateSource.Wanxiang) {
             SettingsGroup(title = stringResource(R.string.schema_model_grammar)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .rowAnchor(stringResource(R.string.schema_model_grammar))
-                        .padding(vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            stringResource(R.string.schema_model_grammar),
-                            fontSize = 16.sp,
-                            lineHeight = 21.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            when {
-                                grammarLanguage == null ->
-                                    stringResource(R.string.schema_grammar_model_unavailable)
-                                grammarReady ->
-                                    stringResource(R.string.schema_grammar_model_ready)
-                                grammarFailed ->
-                                    stringResource(R.string.schema_grammar_model_failed)
-                                else -> stringResource(R.string.schema_grammar_model_desc)
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    when {
-                        grammarReady -> Icon(
-                            imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp),
-                        )
-                        grammarDownloading -> ProgressButton(grammarProgress)
-                        grammarLanguage != null -> Button(
-                            onClick = { downloadGrammar(grammarLanguage!!) },
-                            enabled = !updating && !updatePending && !deployBusy,
-                            shape = MaterialTheme.shapes.large,
-                        ) {
-                            Text(stringResource(R.string.download), fontSize = rowSubFontSize)
+                ActionRow(
+                    title = stringResource(R.string.schema_model_grammar),
+                    subtitle = when {
+                        grammarLanguage == null ->
+                            stringResource(R.string.schema_grammar_model_unavailable)
+                        grammarReady ->
+                            stringResource(R.string.schema_grammar_model_ready)
+                        grammarFailed ->
+                            stringResource(R.string.schema_grammar_model_failed)
+                        else -> stringResource(R.string.schema_grammar_model_desc)
+                    },
+                    trailing = {
+                        when {
+                            grammarReady -> Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = stringResource(
+                                    R.string.schema_grammar_model_ready,
+                                ),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            grammarDownloading -> ProgressButton(grammarProgress)
+                            grammarLanguage != null -> Button(
+                                onClick = { downloadGrammar(grammarLanguage!!) },
+                                enabled = !updating && !updatePending && !deployBusy,
+                                shape = MaterialTheme.shapes.large,
+                            ) {
+                                Text(stringResource(R.string.download), fontSize = rowSubFontSize)
+                            }
                         }
-                    }
-                }
+                    },
+                )
             }
             }
 
@@ -416,7 +402,7 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                     updateDone -> stringResource(R.string.schema_update_success)
                     updateFailed -> stringResource(R.string.schema_update_failed)
                     checkingUpdate -> stringResource(R.string.schema_update_checking)
-                    info == null -> ""
+                    info == null -> stringResource(R.string.ui_schemeupdate_check_hint)
                     info.schemaUpdateAvailable ->
                         "${stringResource(R.string.schema_update_available)} " +
                             info.schemaRemoteVersion
@@ -433,6 +419,8 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
+                // 底部按钮宽度固定（112dp），状态切换时不跳变；检查中
+                // 给转圈而不是禁用空点按按钮。
                 when {
                     updateDone -> Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -440,13 +428,16 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                     ) {
                         Icon(
                             imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = null,
+                            contentDescription = stringResource(
+                                R.string.schema_update_success,
+                            ),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(22.dp),
                         )
                         Button(
                             onClick = { checkWanxiangUpdate() },
                             shape = MaterialTheme.shapes.large,
+                            modifier = Modifier.width(112.dp),
                         ) {
                             Text(
                                 stringResource(R.string.schema_update_check),
@@ -459,26 +450,24 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                         progress = updateProgress?.let {
                             if (it.total > 0L) it.downloaded.toFloat() / it.total.toFloat() else 0f
                         } ?: 0f,
+                        width = 112.dp,
                     )
-                    checkingUpdate -> Button(
-                        onClick = {},
-                        enabled = false,
-                        shape = MaterialTheme.shapes.large,
+                    checkingUpdate -> Box(
+                        modifier = Modifier.width(112.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            stringResource(R.string.schema_update_checking),
-                            fontSize = rowSubFontSize,
-                            maxLines = 1,
-                        )
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
                     }
                     info?.hasUpdate == true -> Button(
                         onClick = { startWanxiangUpdate(info) },
                         enabled = !grammarDownloading && !grammarPending && !deployBusy,
                         shape = MaterialTheme.shapes.large,
+                        modifier = Modifier.width(112.dp),
                     ) {
                         Text(
                             stringResource(R.string.schema_update_start),
                             fontSize = rowSubFontSize,
+                            maxLines = 1,
                         )
                     }
                     // 无官方源时不提供检查按钮（状态区已说明原因）。
@@ -486,6 +475,7 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                     else -> Button(
                         onClick = { checkWanxiangUpdate() },
                         shape = MaterialTheme.shapes.large,
+                        modifier = Modifier.width(112.dp),
                     ) {
                         Text(
                             stringResource(R.string.schema_update_check),
@@ -519,9 +509,10 @@ private fun UpdateInfoRow(
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
             color = valueColor,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

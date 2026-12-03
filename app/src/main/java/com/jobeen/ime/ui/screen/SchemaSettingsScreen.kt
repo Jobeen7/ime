@@ -6,59 +6,33 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.jobeen.ime.ui.theme.LocalMonetCardColor
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,24 +45,12 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import com.jobeen.ime.R
 import com.jobeen.ime.base.ngram.DownloadGate
 import com.jobeen.ime.base.ngram.GramModelDownloader
@@ -118,11 +80,7 @@ import com.jobeen.ime.base.util.ToastUtil
 import com.jobeen.ime.engine.RimeEngine
 import com.jobeen.ime.engine.EngineFactory
 import com.jobeen.ime.engine.rime.core.SchemaItem
-import com.jobeen.ime.ui.screen.ScreenComponent.barFontSize
-import com.jobeen.ime.ui.screen.ScreenComponent.GroupDivider
-import com.jobeen.ime.ui.screen.ScreenComponent.rowFontSize
 import com.jobeen.ime.ui.screen.ScreenComponent.rowSubFontSize
-import kotlin.math.roundToInt
 import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -215,6 +173,13 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
     var downloadError by remember { mutableStateOf<DownloadErrorState?>(null) }
     var downloadJob by remember { mutableStateOf<Job?>(null) }
     var downloadCall by remember { mutableStateOf<Call?>(null) }
+    // 重试下载用：上次下载的名 / URL / Header（Header 不持久化，
+    // 只活在本次组合里，重进页面后重试入口不再出现）。
+    var lastDownloadName by remember { mutableStateOf("") }
+    var lastDownloadUrl by remember { mutableStateOf("") }
+    var lastDownloadHeaders by remember {
+        mutableStateOf<List<Pair<String, String>>>(emptyList())
+    }
     // URL 来源方案 id 集（登记里 source=URL 的方案，列表来源处显示 URL）。
     var urlSourceIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     // 整包下载专用 client：连接 15s / 读取 120s；callTimeout 300s
@@ -349,13 +314,6 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
     }
 
 
-
-    fun formatSize(bytes: Long): String = when {
-        bytes <= 0L -> ""
-        bytes >= 1024L * 1024L -> "%.1f MB".format(bytes / 1024.0 / 1024.0)
-        bytes >= 1024L -> "%.0f KB".format(bytes / 1024.0)
-        else -> "$bytes B"
-    }
 
     // ---- 第一期方案切换：部署 / 回退（状态机见协调器） ----
 
@@ -796,6 +754,9 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
         downloadProgressBytes = 0L
         downloadProgressTotal = -1L
         downloadProgressName = entryName
+        lastDownloadName = entryName
+        lastDownloadUrl = url
+        lastDownloadHeaders = headers
         val job = appScope.launch {
             try {
                 val tmpZip = File(context.cacheDir, IMPORT_TMP_ZIP_NAME)
@@ -893,154 +854,129 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
         if (uri != null) runImportPick(uri)
     }
 
-    Scaffold(
-        topBar = {
-            // 导入进行中顶栏跟随流程态：标题为导入方案（下载交接的导入
-            // 进行中标题为下载方案）；返回在导入进行中禁用（导入跑完
-            // 才落盘收尾，关页不中断它）。其余为原顶栏。
-            val inImportFlow = importBusy
-            val inDownloadFlow = downloadPage || downloadFormOpen ||
-                downloadRunning || downloadError != null
-            TopAppBar(
-                title = {
-                    Text(
-                        stringResource(
-                            when {
-                                inImportFlow ->
-                                    if (downloadPage) R.string.schema_download
-                                    else R.string.schema_import
-                                dirBrowser -> R.string.schema_dir_switch
-                                inDownloadFlow -> R.string.schema_download
-                                else -> R.string.schema_settings
-                            },
-                        ),
-                        fontSize = barFontSize,
-                        fontWeight = FontWeight.Bold,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = {
-                            when {
-                                downloadFormOpen -> {
-                                    downloadFormOpen = false
-                                    downloadFormError = null
-                                }
-                                // 下载进行中返回即取消（尚未安装，取消安全）。
-                                downloadRunning -> cancelDownload()
-                                downloadError != null -> downloadError = null
-                                downloadPage -> downloadPage = false
-                                // 目录浏览：详情先回列表，列表再关浏览页。
-                                dirDetail != null -> dirDetail = null
-                                dirBrowser -> dirBrowser = false
-                                // 管理页返回即放弃草稿（保存 pill 才是提交口）。
-                                editMode -> editMode = false
-                                else -> {
-                                    saveOrder(prefs, currentDir, enabledSchemas)
-                                    onBack()
-                                }
-                            }
-                        },
-                        enabled = !importBusy && !dirSwitching,
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
-                            modifier = Modifier.scale(0.8f),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                },
-                actions = {
-                    // 下载列表页右上角 ＋：新增下载条目（表单页 / 进行中 /
-                    // 错误页不给，防流程中途切走）。
-                    if (downloadPage && !importBusy &&
-                        !downloadFormOpen &&
-                        !downloadRunning && downloadError == null
-                    ) {
-                        IconButton(onClick = { openDownloadForm(null) }) {
-                            Icon(
-                                Icons.Filled.Add,
-                                contentDescription = stringResource(R.string.schema_download_add),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    } else if (inImportFlow || inDownloadFlow || dirBrowser) {
-                        // 导入 / 下载流程页与目录浏览页不给菜单与编辑入口，
-                        // 防流程中途切走状态。
-                    } else if (!editMode) {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(
-                                Icons.Filled.MoreVert,
-                                contentDescription = stringResource(R.string.schema_menu_more),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                            // 菜单卡面＝莫奈色（2026-10-30 莫奈色轮）。
-                            containerColor = LocalMonetCardColor.current,
-                        ) {
-                            // 第三期新增「下载方案」：打开已保存下载条目列表。
-                            // 切换 / 部署 / 导入校验 / 下载进行中禁用。
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.schema_download)) },
-                                enabled = !dirSwitching && !deployRunning && !importBusy &&
-                                    !downloadRunning,
-                                onClick = {
-                                    menuExpanded = false
-                                    loadDownloadEntries()
-                                    downloadPage = true
-                                },
-                            )
-                            // 第二期新增「导入方案」：SAF 选 zip，走暂存校验流程。
-                            // 切换 / 部署进行中禁用（维护期守卫与一期同口径）。
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.schema_import)) },
-                                enabled = !dirSwitching && !deployRunning && !importBusy &&
-                                    !downloadRunning,
-                                onClick = {
-                                    menuExpanded = false
-                                    // MIME 放宽到 */*：部分文件管理器给 zip
-                                    // 标别的类型会拦选；非 zip 由复制后的
-                                    // magic 校验拦（NOT_ZIP），.cskin 本身
-                                    // 是 zip、过 magic 后走正常校验流程。
-                                    importLauncher.launch(arrayOf("*/*"))
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.schema_list_edit)) },
-                                onClick = {
-                                    menuExpanded = false
-                                    editMode = true
-                                },
-                            )
-                            // 多目录新增「方案目录切换」：浏览根下各方案目录，
-                            // 点“使用此文件夹”整套切换并重新部署。
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.schema_dir_switch)) },
-                                enabled = !dirSwitching && !deployRunning && !importBusy &&
-                                    !downloadRunning,
-                                onClick = {
-                                    menuExpanded = false
-                                    dirDetail = null
-                                    dirBrowser = true
-                                },
-                            )
-                        }
-                    }
-                },
-            )
+    // 顶栏标题／返回／菜单随子页状态走（与旧自写 TopAppBar 同口径，
+    // 标题字重改 Medium、返回图标不再 scale(0.8f)，走脚手架）。
+    val inImportFlow = importBusy
+    val inDownloadFlow = downloadPage || downloadFormOpen ||
+        downloadRunning || downloadError != null
+    SettingsPageLazyScaffold(
+        title = stringResource(
+            when {
+                inImportFlow ->
+                    if (downloadPage) R.string.schema_download
+                    else R.string.schema_import
+                dirBrowser -> R.string.schema_dir_switch
+                inDownloadFlow -> R.string.schema_download
+                else -> R.string.schema_settings
+            },
+        ),
+        onBack = {
+            if (importBusy || dirSwitching) return@SettingsPageLazyScaffold
+            when {
+                downloadFormOpen -> {
+                    downloadFormOpen = false
+                    downloadFormError = null
+                }
+                // 下载进行中返回即取消（尚未安装，取消安全）。
+                downloadRunning -> cancelDownload()
+                downloadError != null -> downloadError = null
+                downloadPage -> downloadPage = false
+                // 目录浏览：详情先回列表，列表再关浏览页。
+                dirDetail != null -> dirDetail = null
+                dirBrowser -> dirBrowser = false
+                // 管理页返回即放弃草稿（保存才是提交口）。
+                editMode -> editMode = false
+                else -> {
+                    saveOrder(prefs, currentDir, enabledSchemas)
+                    onBack()
+                }
+            }
         },
-    ) { padding ->
-        // 导入等待页整体替换列表内容（无确认页、无错误页，失败只 toast）。
+        actions = {
+            // 下载列表页右上角 ＋：新增下载条目（表单页 / 进行中 /
+            // 错误页不给，防流程中途切走）。
+            if (downloadPage && !importBusy &&
+                !downloadFormOpen &&
+                !downloadRunning && downloadError == null
+            ) {
+                IconButton(onClick = { openDownloadForm(null) }) {
+                    Icon(
+                        Icons.Filled.Add,
+                        contentDescription = stringResource(R.string.schema_download_add),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            } else if (inImportFlow || inDownloadFlow || dirBrowser) {
+                // 导入 / 下载流程页与目录浏览页不给菜单与编辑入口，
+                // 防流程中途切走状态。
+            } else if (!editMode) {
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(
+                        Icons.Filled.MoreVert,
+                        contentDescription = stringResource(R.string.schema_menu_more),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                    // 菜单卡面＝莫奈色（2026-10-30 莫奈色轮）。
+                    containerColor = LocalMonetCardColor.current,
+                ) {
+                    // 第三期新增「下载方案」：打开已保存下载条目列表。
+                    // 切换 / 部署 / 导入校验 / 下载进行中禁用。
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.schema_download)) },
+                        enabled = !dirSwitching && !deployRunning && !importBusy &&
+                            !downloadRunning,
+                        onClick = {
+                            menuExpanded = false
+                            loadDownloadEntries()
+                            downloadPage = true
+                        },
+                    )
+                    // 第二期新增「导入方案」：SAF 选 zip，走暂存校验流程。
+                    // 切换 / 部署进行中禁用（维护期守卫与一期同口径）。
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.schema_import)) },
+                        enabled = !dirSwitching && !deployRunning && !importBusy &&
+                            !downloadRunning,
+                        onClick = {
+                            menuExpanded = false
+                            // MIME 放宽到 */*：部分文件管理器给 zip
+                            // 标别的类型会拦选；非 zip 由复制后的
+                            // magic 校验拦（NOT_ZIP），.cskin 本身
+                            // 是 zip、过 magic 后走正常校验流程。
+                            importLauncher.launch(arrayOf("*/*"))
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.schema_list_edit)) },
+                        onClick = {
+                            menuExpanded = false
+                            editMode = true
+                        },
+                    )
+                    // 多目录新增「方案目录切换」：浏览根下各方案目录，
+                    // 点“使用此文件夹”整套切换并重新部署。
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.schema_dir_switch)) },
+                        enabled = !dirSwitching && !deployRunning && !importBusy &&
+                            !downloadRunning,
+                        onClick = {
+                            menuExpanded = false
+                            dirDetail = null
+                            dirBrowser = true
+                        },
+                    )
+                }
+            }
+        },
+    ) {
+        // 导入等待页：失败只 toast；导入不可取消，文案明示。
         if (importBusy) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(
@@ -1050,329 +986,59 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 )
                 Spacer(Modifier.height(8.dp))
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-            return@Scaffold
-        }
-        // 第三期下载页整体替换列表内容（表单 / 进度 / 错误 / 条目列表）。
-        // 导入等待分支在前：下载成功后的导入仍走等待页。
-        if (downloadFormOpen) {
-            // 新增表单：分组卡片形态——标签卡片 + 卡内输入框，
-            // HTTP 请求头区 + 添加 Header、深色保存钮。保存即保存条目
-            // 并立即用本次 Header 下载（Phase 3 逻辑不变）。
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(padding)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Spacer(Modifier.height(4.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = LocalMonetCardColor.current,
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                ) {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        InCardTextField(
-                            label = stringResource(R.string.schema_download_name),
-                            value = downloadFormName,
-                            onValueChange = { downloadFormName = it },
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        InCardTextField(
-                            label = stringResource(R.string.schema_download_url),
-                            value = downloadFormUrl,
-                            onValueChange = { downloadFormUrl = it },
-                            keyboardType = KeyboardType.Uri,
-                        )
-                    }
-                }
                 Spacer(Modifier.height(12.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = LocalMonetCardColor.current,
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                ) {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                stringResource(R.string.schema_download_header),
-                                fontSize = 14.sp,
-                                lineHeight = 20.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Spacer(Modifier.weight(1f))
-                            TextButton(
-                                onClick = { downloadFormHeaders.add("" to "") },
-                            ) {
-                                Text(stringResource(R.string.schema_download_add_header))
-                            }
-                        }
-                        downloadFormHeaders.forEachIndexed { index, header ->
-                            if (index > 0) {
-                                Spacer(Modifier.height(8.dp))
-                                HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outlineVariant
-                                        .copy(alpha = 0.5f),
-                                )
-                                Spacer(Modifier.height(8.dp))
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    InCardTextField(
-                                        label = stringResource(
-                                            R.string.schema_download_header_name,
-                                        ),
-                                        value = header.first,
-                                        onValueChange = { value ->
-                                            downloadFormHeaders[index] = value to header.second
-                                        },
-                                    )
-                                }
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    InCardTextField(
-                                        label = stringResource(
-                                            R.string.schema_download_header_value,
-                                        ),
-                                        value = header.second,
-                                        onValueChange = { value ->
-                                            downloadFormHeaders[index] =
-                                                header.first to value
-                                        },
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { downloadFormHeaders.removeAt(index) },
-                                    enabled = downloadFormHeaders.size > 1,
-                                    modifier = Modifier.size(40.dp),
-                                ) {
-                                    Icon(
-                                        Icons.Filled.Close,
-                                        contentDescription = stringResource(
-                                            R.string.schema_download_header_remove,
-                                        ),
-                                        modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                if (downloadFormError != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        downloadFormErrorText(downloadFormError!!),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = { submitDownloadForm() },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.inverseSurface,
-                        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                    ),
-                ) {
-                    Text(stringResource(R.string.schema_download_save))
-                }
-                TextButton(
-                    onClick = {
-                        downloadFormOpen = false
-                        downloadFormError = null
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.schema_download_cancel))
-                }
-                Spacer(Modifier.height(16.dp))
-            }
-            return@Scaffold
-        }
-        if (downloadRunning) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.Center,
-            ) {
                 Text(
-                    downloadProgressName,
-                    fontSize = rowFontSize,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.schema_download_downloading),
-                    fontSize = rowSubFontSize,
+                    stringResource(R.string.ui_schema_import_waiting_note),
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(8.dp))
-                if (downloadProgressTotal > 0) {
-                    LinearProgressIndicator(
-                        progress = {
-                            (downloadProgressBytes.toFloat() / downloadProgressTotal.toFloat())
-                                .coerceIn(0f, 1f)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        formatSize(downloadProgressBytes) + " / " +
-                            formatSize(downloadProgressTotal),
-                        fontSize = rowSubFontSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        formatSize(downloadProgressBytes),
-                        fontSize = rowSubFontSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.height(16.dp))
-                Button(onClick = { cancelDownload() }) {
-                    Text(stringResource(R.string.schema_download_cancel_download))
-                }
             }
-            return@Scaffold
-        }
-        if (downloadError != null) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(padding)
-                    .padding(horizontal = 16.dp),
-            ) {
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    downloadErrorText(downloadError!!),
-                    fontSize = rowFontSize,
-                    color = MaterialTheme.colorScheme.error,
-                )
-                Spacer(Modifier.height(16.dp))
-                Button(onClick = { downloadError = null }) {
-                    Text(stringResource(R.string.schema_banner_close))
-                }
-            }
-            return@Scaffold
-        }
-        if (downloadPage) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(padding)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Spacer(Modifier.height(4.dp))
-                if (downloadEntries.isEmpty()) {
-                    Text(
-                        stringResource(R.string.schema_download_empty),
-                        fontSize = rowSubFontSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    // 下载列表：一张分组卡片，行 = 名 + 中间截断 URL +
-                    // 蓝色下载圆钮；行点按与圆钮同义（打开预填表单补 Header
-                    // 后下载——Header 从不持久化，故重下载必经表单）。
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(
-                            containerColor = LocalMonetCardColor.current,
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    ) {
-                        Column {
-                            downloadEntries.forEachIndexed { index, entry ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { openDownloadForm(entry) }
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            entry.name,
-                                            fontSize = 16.sp,
-                                            lineHeight = 21.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Spacer(Modifier.height(4.dp))
-                                        Text(
-                                            entry.url,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.MiddleEllipsis,
-                                        )
-                                    }
-                                    Spacer(Modifier.width(12.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary)
-                                            .clickable { openDownloadForm(entry) },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.Download,
-                                            contentDescription = stringResource(
-                                                R.string.schema_download_row_download,
-                                            ),
-                                            modifier = Modifier.size(20.dp),
-                                            tint = MaterialTheme.colorScheme.onPrimary,
-                                        )
-                                    }
-                                    IconButton(onClick = { deleteDownloadEntry(entry) }) {
-                                        Icon(
-                                            Icons.Filled.Delete,
-                                            contentDescription = null,
-                                            modifier = Modifier.scale(0.8f),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                                if (index < downloadEntries.lastIndex) {
-                                    GroupDivider()
-                                }
-                            }
-                        }
+        } else if (downloadFormOpen) {
+            DownloadFormContent(
+                name = downloadFormName,
+                url = downloadFormUrl,
+                headers = downloadFormHeaders,
+                error = downloadFormError,
+                onNameChange = { downloadFormName = it },
+                onUrlChange = { downloadFormUrl = it },
+                onHeaderChange = { index, value -> downloadFormHeaders[index] = value },
+                onAddHeader = { downloadFormHeaders.add("" to "") },
+                onRemoveHeader = { downloadFormHeaders.removeAt(it) },
+                onSubmit = { submitDownloadForm() },
+                onCancel = {
+                    downloadFormOpen = false
+                    downloadFormError = null
+                },
+            )
+        } else if (downloadRunning) {
+            DownloadProgressContent(
+                name = downloadProgressName,
+                bytes = downloadProgressBytes,
+                total = downloadProgressTotal,
+                onCancel = { cancelDownload() },
+            )
+        } else if (downloadError != null) {
+            DownloadErrorContent(
+                error = downloadError!!,
+                onRetry = {
+                    if (lastDownloadUrl.isNotEmpty()) {
+                        downloadError = null
+                        startDownload(
+                            lastDownloadName,
+                            lastDownloadUrl,
+                            lastDownloadHeaders,
+                        )
                     }
-                }
-                Spacer(Modifier.height(16.dp))
-            }
-            return@Scaffold
-        }
-        // 多目录浏览页：根下目录列表 / 目录详情（方案表）+ 底部使用栏。
-        if (dirBrowser) {
+                },
+                onClose = { downloadError = null },
+            )
+        } else if (downloadPage) {
+            DownloadListContent(
+                entries = downloadEntries,
+                onDownload = { openDownloadForm(it) },
+                onDelete = { deleteDownloadEntry(it) },
+            )
+        } else if (dirBrowser) {
             SchemeDirBrowserContent(
                 currentDir = currentDir,
                 detailDir = dirDetail,
@@ -1380,74 +1046,14 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 onBackToList = { dirDetail = null },
                 switching = dirSwitching,
                 onUseDir = { switchDirectory(it) },
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (editMode) {
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
-                    .padding(horizontal = 16.dp),
-            )
-            return@Scaffold
-        }
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(padding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Spacer(Modifier.height(4.dp))
-            // 迁移失败卡（W1 接口）：非 null 时显示原因 + 重试（重跑
-            // ensureMigrated 后刷新显示；成功时偏好里的原因已被清除，
-            // 卡片随之消失）。最小 UI，不另起页面。
-            val migrationError = migrationErrorText
-            if (migrationError != null) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                    ),
-                ) {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        Text(
-                            stringResource(R.string.schema_dir_migration_failed),
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                        Text(
-                            DeepErrorMapper.userMessageForMessage(context, migrationError),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                        TextButton(onClick = {
-                            scope.launch {
-                                withContext(Dispatchers.IO) {
-                                    SchemeDirs.ensureMigrated(
-                                        DataManager.schemeDirsRoot,
-                                        context,
-                                    )
-                                }
-                                migrationErrorText = SchemeDirs.migrationError(context)
-                            }
-                        }) {
-                            Text(stringResource(R.string.schema_switch_retry))
-                        }
-                    }
-                }
-            }
-            if (schemasEmpty) {
-                Text(
-                    stringResource(R.string.schema_dir_empty_schemes),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (editMode) {
-                // 管理页：已选卡（勾选 + 拖拽合一）+ 全部方案区；草稿只在
-                // 保存时提交，返回放弃。保存 = 写启用表（custom＋镜像）后走
-                // 部署，部署失败恢复原顺序并明示。
+                    .verticalScroll(rememberScrollState()),
+            ) {
                 SchemaManageContent(
                     allItems = enabledSchemas + availableSchemas,
                     initialEnabled = enabledSchemas.toList(),
@@ -1543,72 +1149,106 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                         }
                     },
                 )
-            } else {
-                // 已启用列表：一张分组卡片，行只留名 + 灰字 id，无芯片、
-                // 无默认标记；行不可点按、仅展示，勾选与排序都在方案
-                // 列表编辑页确认。当前方案排首位（loadSchemas 已把
-                // 当前方案移到首位），无障碍状态描述标明，不用底色
-                // 高亮区分。
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = LocalMonetCardColor.current,
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                ) {
-                    Column {
-                        enabledSchemas.forEachIndexed { index, schema ->
-                            val isCurrentRow = index == 0
-                            val schemaCurrentText = stringResource(R.string.schema_current)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .semantics(mergeDescendants = true) {
-                                        if (isCurrentRow) {
-                                            stateDescription = schemaCurrentText
-                                        }
-                                    }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        schema.name.ifBlank { schema.id },
-                                        fontSize = 16.sp,
-                                        lineHeight = 21.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    if (schema.name.isNotBlank()) {
-                                        Spacer(Modifier.height(4.dp))
-                                        Text(
-                                            schema.id,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+            }
+        } else {
+            // 主列表：LazyColumn＋items；已启用行逐行懒组合，
+            // 首／尾行圆角拼成一张卡的视觉。
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                val migrationError = migrationErrorText
+                if (migrationError != null) {
+                    item {
+                        SchemaErrorCard(
+                            title = stringResource(R.string.schema_dir_migration_failed),
+                            message = DeepErrorMapper.userMessageForMessage(
+                                context, migrationError,
+                            ),
+                            onRetry = {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        SchemeDirs.ensureMigrated(
+                                            DataManager.schemeDirsRoot,
+                                            context,
                                         )
                                     }
+                                    migrationErrorText = SchemeDirs.migrationError(context)
+                                }
+                            },
+                            retryText = stringResource(R.string.schema_switch_retry),
+                        )
+                        Spacer(Modifier.height(20.dp))
+                    }
+                }
+                if (schemasEmpty) {
+                    item {
+                        Text(
+                            stringResource(R.string.schema_dir_empty_schemes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                itemsIndexed(enabledSchemas) { index, schema ->
+                    val isCurrentRow = index == 0
+                    val schemaCurrentText = stringResource(R.string.schema_current)
+                    val shape = when {
+                        enabledSchemas.size == 1 -> MaterialTheme.shapes.large
+                        index == 0 -> RoundedCornerShape(
+                            topStart = 16.dp, topEnd = 16.dp,
+                        )
+                        index == enabledSchemas.lastIndex -> RoundedCornerShape(
+                            bottomStart = 16.dp, bottomEnd = 16.dp,
+                        )
+                        else -> RoundedCornerShape(0.dp)
+                    }
+                    // “当前”方案在副标题灰字处写明，不只靠首位位置。
+                    val subText = when {
+                        schema.name.isBlank() && isCurrentRow -> schemaCurrentText
+                        schema.name.isBlank() -> null
+                        isCurrentRow -> "${schema.id} · $schemaCurrentText"
+                        else -> schema.id
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(LocalMonetCardColor.current, shape)
+                            .semantics(mergeDescendants = true) {
+                                if (isCurrentRow) {
+                                    stateDescription = schemaCurrentText
                                 }
                             }
-                            if (index < enabledSchemas.lastIndex) {
-                                GroupDivider()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = schema.name.ifBlank { schema.id },
+                                style = MaterialTheme.typography.bodyLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            if (subText != null) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = subText,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.schema_enabled_only_footnote),
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                item {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.schema_enabled_only_footnote),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-
         }
     }
 
@@ -1643,301 +1283,6 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
     }
 }
 
-/** 分组卡片内的输入框：上方小字标签 + 无框输入行（表单卡片语言）。 */
-@Composable
-private fun InCardTextField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    keyboardType: KeyboardType = KeyboardType.Text,
-) {
-    Column {
-        Text(
-            text = label,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(2.dp))
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            textStyle = TextStyle(
-                fontSize = 16.sp,
-                lineHeight = 21.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-            ),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-/**
- * 方案列表管理页内容：已选卡 = 勾选 + 拖拽合一（行 = 蓝勾选圈
- * + 名 + 拖拽柄，长按拖动排序，点圈取消勾选）；全部方案区 = 未选方案，
- * 点圈即回已选末尾。草稿只活在本页，保存才提交；返回放弃。
- * 当前方案不锁：取消勾选当前方案后首位剩余方案接任当前；草稿为空时
- * 保存禁用（至少保留一个方案，不可出现无当前方案状态）。
- */
-@Composable
-private fun SchemaManageContent(
-    allItems: List<SchemaItem>,
-    initialEnabled: List<SchemaItem>,
-    onSave: (List<SchemaItem>) -> Unit,
-) {
-    // 草稿按 initialEnabled 重建：RIME 页直达管理页时，列表可能在
-    // 首次合成后才加载完；无 key 的 remember 会把空列表锁成草稿。
-    // （initialEnabled 只在加载/保存时变，编辑中途不会变，故不丢用户编辑。）
-    val draftEnabled = remember(initialEnabled) {
-        mutableStateListOf<SchemaItem>().apply { addAll(initialEnabled) }
-    }
-    val draftIds = draftEnabled.map { it.id }.toSet()
-    val draftAvailable = allItems.filter { it.id !in draftIds }
-
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.schema_manage_selected),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.weight(1f))
-            Button(
-                onClick = { onSave(draftEnabled.toList()) },
-                enabled = draftEnabled.isNotEmpty(),
-                shape = MaterialTheme.shapes.large,
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
-            ) {
-                Text(stringResource(R.string.schema_manage_save), fontSize = 14.sp)
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(
-                containerColor = LocalMonetCardColor.current,
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        ) {
-            ManageEnabledList(
-                items = draftEnabled,
-                onUncheck = { item -> draftEnabled.removeAll { it.id == item.id } },
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = stringResource(R.string.schema_manage_all),
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-        Spacer(Modifier.height(4.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(
-                containerColor = LocalMonetCardColor.current,
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        ) {
-            Column {
-                draftAvailable.forEachIndexed { index, item ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { draftEnabled.add(item) }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .border(
-                                    1.5.dp,
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                    CircleShape,
-                                ),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                item.name.ifBlank { item.id },
-                                fontSize = 16.sp,
-                                lineHeight = 21.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (item.name.isNotBlank()) {
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    item.id,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                    if (index < draftAvailable.lastIndex) {
-                        GroupDivider()
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.schema_manage_footnote),
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/**
- * 已选卡的拖拽列表：行 = 蓝勾选圈（点按取消勾选）+ 名 + 拖拽柄
- * （长按拖动排序）。拖拽机制与旧 ReorderableSchemaList 同款
- * （长按后跟手位移、落点按行高取整、拖动时微放大 + 阴影）。
- */
-@Composable
-private fun ManageEnabledList(
-    items: MutableList<SchemaItem>,
-    onUncheck: (SchemaItem) -> Unit,
-) {
-    val dragState = remember { DragReorderState() }
-
-    Column {
-        items.forEachIndexed { index, schema ->
-            val isDragging = dragState.dragIndex == index
-            val dragScale by animateFloatAsState(
-                targetValue = if (isDragging) 1.03f else 1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-                label = "dragScale",
-            )
-
-            Box(
-                modifier = Modifier
-                    .zIndex(if (isDragging) 1f else 0f)
-                    .offset { IntOffset(0, if (isDragging) dragState.dragOffset.roundToInt() else 0) }
-                    .scale(dragScale)
-                    .graphicsLayer {
-                        this.shadowElevation = if (isDragging) 8f else 0f
-                    }
-                    .onGloballyPositioned {
-                        if (dragState.itemHeight == 0f) {
-                            dragState.itemHeight = it.size.height.toFloat()
-                        }
-                    }
-                    .pointerInput(index) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = { dragState.onDragStart(index) },
-                            onDragEnd = {
-                                dragState.onDragEnd(items.size)?.let { (from, target) ->
-                                    val item = items.removeAt(from)
-                                    items.add(target, item)
-                                }
-                            },
-                            // U-S7：取消同样复位拖拽态，否则被打断的行永久卡在
-                            // 放大＋阴影＋偏移态。
-                            onDragCancel = { dragState.onDragCancel() },
-                            onDrag = { change, amount ->
-                                if (!dragState.isDragging) return@detectDragGesturesAfterLongPress
-                                change.consume()
-                                dragState.onDrag(amount.y)
-                            },
-                        )
-                    },
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .clickable { onUncheck(schema) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Filled.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                schema.name.ifBlank { schema.id },
-                                fontSize = 16.sp,
-                                lineHeight = 21.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (schema.name.isNotBlank()) {
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    schema.id,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(MaterialTheme.shapes.small)
-                                .background(
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Default.DragHandle,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    if (index < items.lastIndex) {
-                        GroupDivider()
-                    }
-                }
-            }
-        }
-    }
-}
-
-
 private fun saveOrder(prefs: SharedPreferences, dir: String, schemas: List<SchemaItem>) {
     val ids = schemas.map { it.id }
     SchemeEnabled.writeEnabledCustomFile(
@@ -1945,52 +1290,6 @@ private fun saveOrder(prefs: SharedPreferences, dir: String, schemas: List<Schem
         ids
     )
     SchemeEnabled.writeEnabledMirror(prefs, ids)
-}
-
-// ---- 远程下载：结果与错误类型（界面层） ----
-
-/** 下载阶段结果：成功即已落到临时 zip；失败带口径与 HTTP 状态码。 */
-private sealed interface DownloadOutcome {
-    data object Success : DownloadOutcome
-    data class Failed(
-        val kind: SchemeDownload.DownloadErrorKind,
-        val httpCode: Int,
-    ) : DownloadOutcome
-}
-
-/** 下载错误页状态。 */
-private data class DownloadErrorState(
-    val kind: SchemeDownload.DownloadErrorKind,
-    val httpCode: Int,
-)
-
-/** 下载表单校验错误（界面据此映射文案，不直接拼字符串进状态）。 */
-private enum class DownloadFormError {
-    EMPTY_NAME,
-    BAD_URL,
-    BAD_HEADER,
-}
-
-@Composable
-private fun downloadFormErrorText(error: DownloadFormError): String = when (error) {
-    DownloadFormError.EMPTY_NAME -> stringResource(R.string.schema_download_error_empty_name)
-    DownloadFormError.BAD_URL -> stringResource(R.string.schema_download_error_url)
-    DownloadFormError.BAD_HEADER -> stringResource(R.string.schema_download_error_header)
-}
-
-@Composable
-private fun downloadErrorText(error: DownloadErrorState): String = when (error.kind) {
-    SchemeDownload.DownloadErrorKind.NETWORK ->
-        stringResource(R.string.schema_download_error_network)
-    SchemeDownload.DownloadErrorKind.HTTP_STATUS ->
-        stringResource(R.string.schema_download_error_http, error.httpCode)
-    SchemeDownload.DownloadErrorKind.REDIRECT_DOWNGRADE ->
-        stringResource(R.string.schema_download_error_redirect)
-    // 体积上限与导入同口径、同文案（zip ≤ 256MiB）。
-    SchemeDownload.DownloadErrorKind.TOO_LARGE ->
-        stringResource(R.string.schema_import_error_too_large)
-    SchemeDownload.DownloadErrorKind.INCOMPLETE ->
-        stringResource(R.string.schema_download_error_incomplete)
 }
 
 /** SAF 选包后复制到的临时 zip 文件名（cacheDir 下，用完即删）。 */
@@ -2009,195 +1308,3 @@ internal fun isImportCopyNoSpace(e: java.io.IOException): Boolean =
 
 /** 有界复制中超限的内部信号（与 IOException 分开映射为 TOO_LARGE）。 */
 private class ZipTooLargeException : Exception()
-
-@Composable
-private fun dirDisplayName(name: String): String =
-    if (name == SchemeDirs.INITIAL_DIR) {
-        stringResource(R.string.schema_dir_default_name)
-    } else {
-        name
-    }
-
-/**
- * 方案目录浏览页（本页只做目录级操作）：
- * 列表 = 根下各方案目录（名 + 方案数 + 当前标识），点行进详情；
- * 详情 = 面包屑 + 该目录方案表 + 底部栏（当前方案目录 + 使用此文件夹）。
- * 使用 = 整套切换并重新部署（调用方 switchDirectory，失败自动回滚）。
- */
-@Composable
-private fun SchemeDirBrowserContent(
-    currentDir: String,
-    detailDir: String?,
-    onOpenDetail: (String) -> Unit,
-    onBackToList: () -> Unit,
-    switching: Boolean,
-    onUseDir: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val root = DataManager.schemeDirsRoot
-    // 浏览器每次打开都是新组合；切换成功即关页，失败时列表不变，无需动态刷新。
-    val dirs = remember { SchemeDirs.listDirs(root) }
-    Column(modifier = modifier) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Spacer(Modifier.height(4.dp))
-            if (detailDir == null) {
-                if (dirs.isEmpty()) {
-                    Text(
-                        stringResource(R.string.schema_dir_empty),
-                        fontSize = rowSubFontSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(
-                            containerColor = LocalMonetCardColor.current,
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    ) {
-                        Column {
-                            dirs.forEachIndexed { index, dir ->
-                                val name = dir.name
-                                val count = SchemeDirs.schemesInDir(dir).size
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { onOpenDetail(name) }
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        Icons.Filled.Folder,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            dirDisplayName(name),
-                                            fontSize = 16.sp,
-                                            lineHeight = 21.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Spacer(Modifier.height(4.dp))
-                                        Text(
-                                            stringResource(R.string.schema_dir_schemes, count),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    if (name == currentDir) {
-                                        Text(
-                                            stringResource(R.string.schema_dir_current_badge),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                    }
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                            .copy(alpha = 0.3f),
-                                    )
-                                }
-                                if (index < dirs.lastIndex) {
-                                    GroupDivider()
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                val schemes = SchemeDirs.schemesInDir(File(root, detailDir))
-                Text(
-                    stringResource(R.string.schema_dir_breadcrumb, dirDisplayName(detailDir)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
-                Spacer(Modifier.height(8.dp))
-                if (schemes.isEmpty()) {
-                    Text(
-                        stringResource(R.string.schema_dir_empty_schemes),
-                        fontSize = rowSubFontSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(
-                            containerColor = LocalMonetCardColor.current,
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    ) {
-                        Column {
-                            schemes.forEachIndexed { index, id ->
-                                Text(
-                                    id,
-                                    fontSize = 16.sp,
-                                    lineHeight = 21.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                                )
-                                if (index < schemes.lastIndex) {
-                                    GroupDivider()
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        // 底部栏：当前方案目录 + 使用此文件夹；列表层
-        // 无选中目标时按钮置灰，详情层选中非当前目录时可用。
-        if (switching) {
-            Text(
-                stringResource(R.string.schema_dir_switching),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(4.dp))
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                stringResource(R.string.schema_dir_current, dirDisplayName(currentDir)),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-            )
-            Button(
-                onClick = {
-                    val target = detailDir ?: return@Button
-                    onUseDir(target)
-                },
-                enabled = detailDir != null && detailDir != currentDir && !switching,
-            ) {
-                Text(stringResource(R.string.schema_dir_use))
-            }
-        }
-    }
-}
-
-

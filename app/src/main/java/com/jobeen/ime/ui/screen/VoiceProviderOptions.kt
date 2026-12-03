@@ -2,7 +2,10 @@
 
 package com.jobeen.ime.ui.screen
 
+import com.jobeen.ime.base.speech.cloud.BuiltinPlugins
 import com.jobeen.ime.base.speech.cloud.PluginMeta
+import java.text.Collator
+import java.util.Locale
 
 /**
  * 语音服务商选项纯逻辑：服务商对话框行＋页内提示判定，不含 Android API，可单测。
@@ -35,7 +38,7 @@ enum class VoiceProviderHint {
     PLUGIN_SECRETS_MISSING,
 }
 
-/** 对话框行：本地行在首，其后为调用方传入顺序的已装插件。 */
+/** 对话框行（数据层顺序）：本地行在首，其后为调用方传入顺序的已装插件；呈现层顺序见 [partitionProviderDialogRows]（在线组在前）。 */
 fun voiceProviderRows(
     modelReady: Boolean,
     plugins: List<PluginMeta>,
@@ -66,13 +69,20 @@ fun voiceProviderRows(
 }
 
 /**
- * 对话框分组：在线组在前、本地离线组在后（参考对话框的分组顺序），
- * 组内保持 voiceProviderRows 的原顺序；数据层顺序本身不变，只影响呈现。
+ * 对话框分组：数据层本地在首，呈现层在线在前；
+ * 在线组内内置插件在前、自定义插件在后，组内按展示名排序（中文按拼音序）。
+ * displayName 只用于排序：对话框传已解析的展示名，其余调用方默认用 key。
+ * 数据层顺序本身不变，只影响呈现；工具栏轮换不走本函数，顺序不受影响。
  */
 fun partitionProviderDialogRows(
     rows: List<VoiceProviderRow>,
+    displayName: (String) -> String = { it },
 ): Pair<List<VoiceProviderRow>, List<VoiceProviderRow>> {
-    val online = rows.filter { !it.isLocal }
+    val collator = Collator.getInstance(Locale.CHINESE)
+    val online = rows.filter { !it.isLocal }.sortedWith(
+        compareBy<VoiceProviderRow> { !BuiltinPlugins.isBuiltin(it.key) }
+            .thenBy(collator) { displayName(it.key) },
+    )
     val local = rows.filter { it.isLocal }
     return online to local
 }

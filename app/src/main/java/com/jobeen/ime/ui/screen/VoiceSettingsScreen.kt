@@ -28,7 +28,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -228,88 +233,69 @@ fun VoiceSettingsScreen(
         val preferredId = preferred
         val preferredMeta = preferredId?.let { id -> plugins.singleOrNull { it.id == id } }
         // 首选副标题与对话框打勾同源：null＝本地离线模型，不再显示“未设置”
-        // （显示名来源见 preferredProviderDisplay 纯函数）。
+        // （显示名来源见 preferredProviderDisplay 纯函数）；
+        // 首选指向已不在列表的插件时显示“未知插件”，不露原始插件 id。
         val providerDisplay = when (val display = preferredProviderDisplay(preferredId, preferredMeta)) {
             PreferredProviderDisplay.Local -> stringResource(R.string.voice_provider_local)
             is PreferredProviderDisplay.BuiltinName -> stringResource(display.resId)
-            is PreferredProviderDisplay.RawId -> display.id
+            is PreferredProviderDisplay.RawId -> stringResource(R.string.ui_voice_unknown_plugin)
         }
         // 语音页（2026-10-29 23:52 视频行结构，hub／细则替掉后）：
-        // 单页行结构，顺序＝启用开关（裸行）→麦克风权限行→
+        // 单页行结构，顺序＝启用开关（卡内开关行）→麦克风权限行→
         // 首选语音输入行→本地语音模型行→JS语音插件行。
         // 行在同一张 GroupCard 内（标题＋副标题行式，分隔线按
         // Jime 统一装饰系统不画）；提示小字与用法说明保留在行间／页底。
 
-        // 裸行（2026-10-29 23:00 Lee 裁图）：标题＋开关，无卡片、无行内说明。
-        SwitchRow(
-            title = stringResource(R.string.voice_input_enable),
-            checked = voiceEnabled,
-            onCheckedChange = {
-                // V-低1（WO36）：落盘失败时给 toast 明示，不再静默回弹；
-                // toast 做法与相邻设置页同款（ToastUtil.showToast）。
-                // 回弹逻辑本身不动：UI 永远显示 store 真值。
-                if (voiceSwitchSaveFailed(voiceSwitchStore.setEnabled(it))) {
-                    ToastUtil.showToast(
-                        context,
-                        context.getString(R.string.voice_input_switch_save_failed),
-                    )
-                }
-                // V-低1：UI 永远显示 store 真值——写盘失败时 setEnabled
-                // 不翻内存，重读回滚本地态，不无条件跟随拨动值。
-                voiceEnabled = voiceSwitchStore.enabled
-            },
-        )
+        // 语音总开关：卡内开关行＋一行说明（2026-12-03 改：2026-10-29
+        // 裁图的裸行例外取消，与其他开关行一致收进 GroupCard）。
+        GroupCard {
+            SwitchRow(
+                title = stringResource(R.string.voice_input_enable),
+                subtitle = stringResource(R.string.ui_voice_input_enable_desc),
+                checked = voiceEnabled,
+                onCheckedChange = {
+                    // V-低1（WO36）：落盘失败时给 toast 明示，不再静默回弹；
+                    // toast 做法与相邻设置页同款（ToastUtil.showToast）。
+                    // 回弹逻辑本身不动：UI 永远显示 store 真值。
+                    if (voiceSwitchSaveFailed(voiceSwitchStore.setEnabled(it))) {
+                        ToastUtil.showToast(
+                            context,
+                            context.getString(R.string.voice_input_switch_save_failed),
+                        )
+                    }
+                    // V-低1：UI 永远显示 store 真值——写盘失败时 setEnabled
+                    // 不翻内存，重读回滚本地态，不无条件跟随拨动值。
+                    voiceEnabled = voiceSwitchStore.enabled
+                },
+            )
+        }
         Spacer(Modifier.height(12.dp))
         GroupCard {
-            // 麦克风权限行（2026-10-29 23:37 推导）：无副标题，状态进标题
-            // 文字；未授权点行进权限页，已授权不点按；回来刷新不变
-            // （ON_RESUME 的 refreshProviderState 已覆盖）。
-            if (micGranted) {
-                VoiceStaticRow(title = stringResource(R.string.voice_mic_on))
-            } else {
-                NavRow(
-                    title = stringResource(R.string.voice_mic_grant),
-                    onClick = {
-                        val intent = Intent(
-                            context,
-                            com.jobeen.ime.base.speech.SpeechPermissionActivity::class.java,
-                        )
-                        runCatching { context.startActivity(intent) }
-                    },
-                )
-            }
+            // 麦克风行始终是 NavRow：已授权时副标题写“已授权”，
+            // 未授权点行进权限页；已授权点行同样进权限页查看。
+            // 回来刷新不变（ON_RESUME 的 refreshProviderState 已覆盖）。
+            NavRow(
+                title = stringResource(
+                    if (micGranted) R.string.voice_mic_on else R.string.voice_mic_grant,
+                ),
+                subtitle = if (micGranted) {
+                    stringResource(R.string.ui_voice_mic_granted)
+                } else {
+                    null
+                },
+                onClick = {
+                    val intent = Intent(
+                        context,
+                        com.jobeen.ime.base.speech.SpeechPermissionActivity::class.java,
+                    )
+                    runCatching { context.startActivity(intent) }
+                },
+            )
             NavRow(
                 title = stringResource(R.string.voice_preferred_input),
                 subtitle = providerDisplay,
                 onClick = { providerDialog = true },
             )
-        val providerHint = voiceProviderHint(
-            preferredId = preferredId,
-            modelReady = modelReady,
-            optIn = optIn,
-            secretsMissingIds = secretsMissingIds,
-            preferredInstalled = preferredId == null || preferredMeta != null,
-        )
-        if (providerHint != VoiceProviderHint.NONE) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(
-                    when (providerHint) {
-                        VoiceProviderHint.NO_USABLE_ENGINE -> R.string.voice_provider_hint_no_engine
-                        VoiceProviderHint.PLUGIN_UNAVAILABLE -> R.string.voice_provider_hint_unavailable
-                        VoiceProviderHint.CLOUD_NOT_ENABLED -> R.string.voice_provider_hint_not_enabled
-                        VoiceProviderHint.PLUGIN_SECRETS_MISSING -> R.string.voice_provider_hint_keys
-                        VoiceProviderHint.NONE -> R.string.voice_provider_hint_no_engine
-                    },
-                ),
-                fontSize = rowSubFontSize,
-                color = if (providerHint == VoiceProviderHint.CLOUD_NOT_ENABLED) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.error
-                },
-            )
-        }
         // 本地语音模型行：点按即原模型卡动作（未下载／有新版→下载，
         // 未设值／检查失败／未验证→检查更新，下载中／检查中／已是最新
         // →无动作）；状态放副标题。
@@ -348,35 +334,68 @@ fun VoiceSettingsScreen(
                 onClick = { modelClick() },
             )
         }
-        if (downloadState is DownloadUiState.Failed) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(R.string.voice_model_download_failed),
-                fontSize = rowSubFontSize,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-        if (updateCheckState is UpdateCheckState.CheckFailed) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(R.string.update_check_failed),
-                fontSize = rowSubFontSize,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-        if (updateCheckState is UpdateCheckState.Unverified) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(R.string.voice_model_update_unverified),
-                fontSize = rowSubFontSize,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         NavRow(
             title = stringResource(R.string.voice_js_plugins),
             subtitle = stringResource(R.string.cloud_voice_plugins_desc),
             onClick = { onOpenCloudVoicePlugins(null) },
         )
+        }
+        // 条件提示／错误文本移出卡外、放卡下方：卡内只剩 4 行，行数不再随状态跳动。
+        // 卡外文本左右各缩进 16dp，与卡内文字左缘对齐。
+        val providerHint = voiceProviderHint(
+            preferredId = preferredId,
+            modelReady = modelReady,
+            optIn = optIn,
+            secretsMissingIds = secretsMissingIds,
+            preferredInstalled = preferredId == null || preferredMeta != null,
+        )
+        if (providerHint != VoiceProviderHint.NONE) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(
+                    when (providerHint) {
+                        VoiceProviderHint.NO_USABLE_ENGINE -> R.string.voice_provider_hint_no_engine
+                        VoiceProviderHint.PLUGIN_UNAVAILABLE -> R.string.voice_provider_hint_unavailable
+                        VoiceProviderHint.CLOUD_NOT_ENABLED -> R.string.voice_provider_hint_not_enabled
+                        VoiceProviderHint.PLUGIN_SECRETS_MISSING -> R.string.voice_provider_hint_keys
+                        VoiceProviderHint.NONE -> R.string.voice_provider_hint_no_engine
+                    },
+                ),
+                fontSize = rowSubFontSize,
+                color = if (providerHint == VoiceProviderHint.CLOUD_NOT_ENABLED) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.error
+                },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
+        if (downloadState is DownloadUiState.Failed) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.voice_model_download_failed),
+                fontSize = rowSubFontSize,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
+        if (updateCheckState is UpdateCheckState.CheckFailed) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.update_check_failed),
+                fontSize = rowSubFontSize,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
+        if (updateCheckState is UpdateCheckState.Unverified) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.voice_model_update_unverified),
+                fontSize = rowSubFontSize,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
             if (providerDialog) {
                 // 服务商选择对话框：Jime 通用对话框样式（深色跟随 Jime 深色主题），
@@ -405,8 +424,17 @@ fun VoiceSettingsScreen(
                             preferredId = preferred,
                             secretsMissingIds = secretsMissingIds,
                         )
+                        // 展示名先在组合作用域解析成表（变换 lambda 内
+                        // 不可调组合函数），排序只做纯查表。
+                        val providerDisplayNames = allProviderRows
+                            .mapNotNull { row ->
+                                builtinDisplayName(row.key)?.let { row.key to stringResource(it) }
+                            }
+                            .toMap()
                         val (onlineProviderRows, localProviderRows) =
-                            partitionProviderDialogRows(allProviderRows)
+                            partitionProviderDialogRows(allProviderRows) { key ->
+                                providerDisplayNames[key] ?: key
+                            }
                         @Composable
                         fun ProviderRow(row: VoiceProviderRow) {
                                 Row(
@@ -433,6 +461,10 @@ fun VoiceSettingsScreen(
                                                 providerDialog = false
                                                 onOpenCloudVoicePlugins(row.pluginId)
                                             }
+                                        }
+                                        .semantics {
+                                            selected = row.selected
+                                            role = Role.Button
                                         }
                                         .padding(vertical = 12.dp),
                                 ) {
@@ -467,12 +499,14 @@ fun VoiceSettingsScreen(
                                             ) + " · " + tagText,
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                     if (row.selected) {
                                         Icon(
                                             imageVector = Icons.Filled.Check,
-                                            contentDescription = null,
+                                            contentDescription = stringResource(R.string.cloud_voice_preferred),
                                             tint = MaterialTheme.colorScheme.primary,
                                         )
                                     }
@@ -482,9 +516,9 @@ fun VoiceSettingsScreen(
                             if (onlineProviderRows.isNotEmpty()) {
                                 Text(
                                     text = stringResource(R.string.voice_tag_online),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
                                 )
                                 onlineProviderRows.forEach { ProviderRow(it) }
@@ -492,9 +526,9 @@ fun VoiceSettingsScreen(
                             if (localProviderRows.isNotEmpty()) {
                                 Text(
                                     text = stringResource(R.string.voice_dialog_group_local),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
                                 )
                                 localProviderRows.forEach { ProviderRow(it) }
@@ -532,8 +566,7 @@ fun VoiceSettingsScreen(
 
 /**
  * 不可点按的行（与 NavRow 同一套字号／纵向留白，仅无点按）：
- * 用于已授权的权限行（状态即标题）与无动作的本地模型行，
- * 避免出现点按无反应的死涟漪。
+ * 用于无动作的本地模型行，避免出现点按无反应的死涟漪。
  */
 @Composable
 private fun VoiceStaticRow(
@@ -560,7 +593,7 @@ private fun VoiceStaticRow(
             Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
-                // 14sp/20sp/常规字重，与 bodyMedium 全等（NavRow 副标题是 13sp，不可混用）。
+                // 14sp/20sp/常规字重，与 bodyMedium 全等（与 NavRow 副标题同为 14sp）。
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

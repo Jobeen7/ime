@@ -118,30 +118,30 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
             ) {
                 SwitchRow(
                     title = stringResource(R.string.model_prediction_enable),
+                    subtitle = stringResource(R.string.ui_candidate_prediction_desc),
                     checked = predictionEnabled,
                     onCheckedChange = {
                         predictionEnabled = it
                         CandidateManager.setPredictionEnabled(context, it)
                     },
-                    showDivider = true,
                 )
                 SwitchRow(
                     title = stringResource(R.string.model_rerank_enable),
+                    subtitle = stringResource(R.string.ui_candidate_rerank_desc),
                     checked = rerankEnabled,
                     onCheckedChange = {
                         rerankEnabled = it
                         CandidateManager.setRerankEnabled(context, it)
                     },
-                    showDivider = true,
                 )
                 SwitchRow(
                     title = stringResource(R.string.email_suffix_enable),
+                    subtitle = stringResource(R.string.ui_candidate_email_suffix_desc),
                     checked = emailSuffixEnabled,
                     onCheckedChange = {
                         emailSuffixEnabled = it
                         CandidateManager.setEmailSuffixEnabled(context, it)
                     },
-                    showDivider = true,
                 )
                 SwitchRow(
                     title = stringResource(R.string.rare_characters_enable),
@@ -155,54 +155,61 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
             }
 
             SettingsGroup(
-                title = stringResource(R.string.candidate_window),
+                title = stringResource(R.string.ui_candidate_group_display),
                 defaultExpanded = defaultExpanded(GROUP_CANDIDATE_WINDOW),
                 focusTitles = windowFocusTitles,
             ) {
                 SwitchRow(
                     title = stringResource(R.string.candidate_show_index),
+                    subtitle = stringResource(R.string.ui_candidate_show_index_desc),
                     checked = showIndex,
                     onCheckedChange = {
                         showIndex = it
                         CandidateManager.setShowIndex(context, it)
                     },
-                    showDivider = true,
                 )
                 SwitchRow(
                     title = stringResource(R.string.candidate_show_comment),
+                    subtitle = stringResource(R.string.ui_candidate_show_comment_desc),
                     checked = showComment,
                     onCheckedChange = {
                         showComment = it
                         CandidateManager.setShowComment(context, it)
                     },
-                    showDivider = true,
                 )
                 SwitchRow(
                     title = stringResource(R.string.candidate_inline_input_mode),
+                    subtitle = stringResource(R.string.ui_candidate_inline_input_desc),
                     checked = inlineInputModeEnabled,
                     onCheckedChange = {
                         inlineInputModeEnabled = it
                         CandidateManager.setInlineInputModeEnabled(context, it)
                     },
-                    showDivider = true,
                 )
                 SwitchRow(
                     title = stringResource(R.string.candidate_border),
+                    subtitle = stringResource(R.string.ui_candidate_border_desc),
                     checked = borderEnabled,
                     onCheckedChange = {
                         borderEnabled = it
                         CandidateManager.setBorderEnabled(context, it)
                     },
-                    showDivider = true,
                 )
+            }
+
+            SettingsGroup(
+                title = stringResource(R.string.ui_candidate_group_lines),
+                defaultExpanded = defaultExpanded(GROUP_CANDIDATE_WINDOW),
+                focusTitles = windowFocusTitles,
+            ) {
                 SwitchRow(
                     title = stringResource(R.string.candidate_line_limit),
+                    subtitle = stringResource(R.string.ui_candidate_line_limit_desc),
                     checked = lineLimitEnabled,
                     onCheckedChange = {
                         lineLimitEnabled = it
                         CandidateManager.setLineLimitEnabled(context, it)
                     },
-                    showDivider = true,
                 )
                 SliderRow(
                     title = stringResource(R.string.candidate_max_lines),
@@ -215,7 +222,6 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
                         maxLines = it
                         CandidateManager.setMaxLines(context, it.toInt())
                     },
-                    showDivider = true,
                 )
                 SliderRow(
                     title = stringResource(R.string.candidate_spacing),
@@ -228,7 +234,6 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
                         spacing = it
                         CandidateManager.setCandidateSpacingDp(context, it)
                     },
-                    showDivider = true,
                     steps = 23,
                 )
                 SliderRow(
@@ -242,9 +247,40 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
                         candidateScale = it
                         CandidateManager.setCandidateScale(context, it)
                     },
-                    showDivider = true,
                     steps = 13,
                 )
+            }
+
+            SettingsGroup(
+                title = stringResource(R.string.ui_candidate_group_paging),
+                defaultExpanded = defaultExpanded(GROUP_CANDIDATE_WINDOW),
+                focusTitles = windowFocusTitles,
+            ) {
+                SwitchRow(
+                    title = stringResource(R.string.candidate_swipe_paging),
+                    subtitle = stringResource(R.string.candidate_swipe_paging_desc),
+                    checked = swipePagingEnabled,
+                    onCheckedChange = {
+                        swipePagingEnabled = it
+                        CandidateManager.setSwipePagingEnabled(context, it)
+                    },
+                )
+                SwitchRow(
+                    title = stringResource(R.string.candidate_manual_paging_button),
+                    subtitle = stringResource(R.string.ui_candidate_manual_paging_desc),
+                    checked = manualPagingButtonEnabled,
+                    onCheckedChange = {
+                        manualPagingButtonEnabled = it
+                        CandidateManager.setManualPagingButtonEnabled(context, it)
+                    },
+                )
+            }
+
+            SettingsGroup(
+                title = stringResource(R.string.ui_candidate_group_fill),
+                defaultExpanded = defaultExpanded(GROUP_CANDIDATE_WINDOW),
+                focusTitles = windowFocusTitles,
+            ) {
                 // S7：候选栏填充三档（横条药丸拉伸方式），整行点按弹三选。
                 Box(
                     modifier = Modifier
@@ -272,57 +308,34 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
                                 )
                             }
                         },
-                        showDivider = true,
                     )
                 }
                 SwitchRow(
                     title = stringResource(R.string.candidate_auto_shrink),
+                    subtitle = stringResource(R.string.ui_candidate_auto_shrink_desc),
                     checked = autoShrinkEnabled,
                     onCheckedChange = {
                         autoShrinkEnabled = it
                         CandidateManager.setAutoShrinkEnabled(context, it)
                     },
-                    showDivider = true,
                 )
                 SwitchRow(
                     title = stringResource(R.string.candidate_full_display),
+                    subtitle = stringResource(R.string.ui_candidate_full_display_desc),
                     checked = fullDisplayEnabled,
                     onCheckedChange = {
                         fullDisplayEnabled = it
                         CandidateManager.setFullDisplayEnabled(context, it)
                     },
-                    showDivider = true,
                 )
                 SwitchRow(
                     title = stringResource(R.string.candidate_inline_suggestion),
+                    subtitle = stringResource(R.string.candidate_inline_suggestion_note),
                     checked = inlineSuggestionEnabled,
                     onCheckedChange = {
                         inlineSuggestionEnabled = it
                         CandidateManager.setInlineSuggestionEnabled(context, it)
                     },
-                    showDivider = true,
-                )
-                SwitchRow(
-                    title = stringResource(R.string.candidate_swipe_paging),
-                    subtitle = stringResource(R.string.candidate_swipe_paging_desc),
-                    checked = swipePagingEnabled,
-                    onCheckedChange = {
-                        swipePagingEnabled = it
-                        CandidateManager.setSwipePagingEnabled(context, it)
-                    },
-                )
-                SwitchRow(
-                    title = stringResource(R.string.candidate_manual_paging_button),
-                    checked = manualPagingButtonEnabled,
-                    onCheckedChange = {
-                        manualPagingButtonEnabled = it
-                        CandidateManager.setManualPagingButtonEnabled(context, it)
-                    },
-                )
-                Text(
-                    text = stringResource(R.string.candidate_inline_suggestion_note),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
     }

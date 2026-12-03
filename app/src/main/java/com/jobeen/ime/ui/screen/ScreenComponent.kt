@@ -76,15 +76,6 @@ object ScreenComponent {
     val rowSubFontSize = 14.sp
     const val SWITCH_SCALE = 1f
 
-    /**
-     * 行间分隔：同组各行连成一整块 20dp 圆角面，视觉上就是「没有分隔线」。
-     * 保留此函数只为兼容既有调用点，不绘制任何内容。
-     */
-    @Composable
-    fun GroupDivider() {
-        // 有意留空：无分隔线列表。
-    }
-
     @Composable
     fun ProgressButton(progress: Float, extracting: Boolean = false, width: Dp = 72.dp) {
         val fraction = progress.coerceIn(0f, 1f)
@@ -123,7 +114,7 @@ object ScreenComponent {
 
     /**
      * 分组：组标题＋卡片一体（统一装饰系统）。
-     * 组标题与组行标题同色（onSurface，深色白、浅色黑）、14sp；
+     * 组标题 13sp Bold 主色；
      * 标题与卡间距 6dp；卡后留 20dp 组末间距。
      * 卡内横向留白由卡片提供，行自身不再加横向边距。
      *
@@ -271,7 +262,7 @@ object ScreenComponent {
                     text = title,
                     fontSize = 16.sp,
                     lineHeight = 21.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Normal,
                     color = titleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -280,8 +271,7 @@ object ScreenComponent {
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = subtitle,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -319,14 +309,12 @@ object ScreenComponent {
      * 开关行：标题 16sp＋一行说明（14sp 灰色，有则显示）＋右侧 M3 Switch；
      * 须放在卡片内，横向留白由卡片提供。整行可点即切换（点 Switch 本身亦然，
      * 内层点按优先消费，不会双重切换）；enabled＝false 时整行置灰不可点。
-     * showDivider 保留参数以兼容调用点，按对齐要求不再绘制分隔线。
      */
     @Composable
     fun SwitchRow(
         title: String,
         checked: Boolean,
         onCheckedChange: (Boolean) -> Unit,
-        showDivider: Boolean = false,
         enabled: Boolean = true,
         subtitle: String? = null,
     ) {
@@ -372,14 +360,12 @@ object ScreenComponent {
 
     /**
      * 操作行：标题 16sp、副标题 14sp，纵向 12dp；须放在卡片内。
-     * showDivider 保留参数以兼容调用点，按对齐要求不再绘制分隔线。
      */
     @Composable
     fun ActionRow(
         title: String,
         subtitle: String? = null,
         trailing: @Composable () -> Unit,
-        showDivider: Boolean = false,
     ) {
         Row(
             modifier = Modifier
@@ -414,7 +400,6 @@ object ScreenComponent {
      * 取消把打开时的原值写回，确定才调 onValueChangeFinished 落盘
      * （如剪贴板上限：拖动只改本地显示，确定才按新上限裁剪历史）。
      * defaultValue＝null 时不显示「默认值」钮（默认值未核实的项不猜）。
-     * showDivider 保留参数以兼容调用点，按对齐要求不再绘制分隔线。
      */
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
@@ -424,7 +409,6 @@ object ScreenComponent {
         valueLabel: String,
         range: ClosedFloatingPointRange<Float>,
         onValueChange: (Float) -> Unit,
-        showDivider: Boolean = false,
         enabled: Boolean = true,
         onValueChangeFinished: (() -> Unit)? = null,
         // 滑块调用都传了 stepSize（0.5 / 1 / 0.1），轨道上因此有一排刻度点。
@@ -619,7 +603,7 @@ object ScreenComponent {
                                     if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
                                     else Color.Transparent
                                 )
-                                .padding(vertical = 10.dp, horizontal = 4.dp),
+                                .padding(vertical = 12.dp, horizontal = 4.dp),
                         ) {
                             RadioButton(
                                 selected = isSelected,

@@ -1,6 +1,5 @@
 package com.jobeen.ime.ui.screen
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -151,23 +150,34 @@ fun UserDictScreen(
                     }
                 }
                 dicts == null -> {
-                    CircularProgressIndicator(
+                    Column(
                         modifier = Modifier
-                            .padding(32.dp)
-                            .align(Alignment.CenterHorizontally),
-                    )
-                }
-                dicts.isEmpty() -> {
-                    Text(
-                        text = stringResource(R.string.user_dict_no_dict),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
-                    )
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        CircularProgressIndicator()
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = stringResource(R.string.ui_userdict_loading),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 else -> {
+                    // 空词典不是死胡同：空态只多一行提示，下面的
+                    // WebDAV / 导入 / 造词组照常渲染，可由此导入词典。
+                    if (dicts.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.user_dict_no_dict),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
                     if (dicts.size > 1) {
-                        GroupCard {
+                        SettingsGroup(title = stringResource(R.string.ui_userdict_current_dict)) {
                             NavRow(
                                 title = state.selectedDict.orEmpty(),
                                 subtitle = stringResource(R.string.user_dict_switch_dict),
@@ -176,13 +186,15 @@ fun UserDictScreen(
                         }
                     }
 
-                    SettingsGroup(title = stringResource(R.string.word_creation_title)) {
+                    // 组标题与行标题去重：去组标题、留行标题。
+                    GroupCard {
                         NavRow(
                             title = stringResource(R.string.word_creation_title),
                             subtitle = stringResource(R.string.word_creation_desc),
                             onClick = { if (!state.busy) onOpenWordCreation() },
                         )
                     }
+                    Spacer(Modifier.height(20.dp))
 
                     SettingsGroup(title = stringResource(R.string.user_dict_manual_backup)) {
                         NavRow(
@@ -211,7 +223,7 @@ fun UserDictScreen(
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
                                 shape = MaterialTheme.shapes.medium,
                                 value = usernameText,
@@ -221,7 +233,7 @@ fun UserDictScreen(
                                 enabled = !state.busy,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
                                 shape = MaterialTheme.shapes.medium,
                                 value = passwordText,
@@ -237,7 +249,7 @@ fun UserDictScreen(
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
                                 shape = MaterialTheme.shapes.medium,
                                 value = syncPathText,
@@ -249,34 +261,38 @@ fun UserDictScreen(
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            Spacer(Modifier.height(8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                            Spacer(Modifier.height(12.dp))
+                            Button(
+                                onClick = { onSaveWebDav(serverText, usernameText, passwordText, syncPathText) },
+                                enabled = !state.busy,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp),
                             ) {
-                                OutlinedButton(
-                                    onClick = onTestConnection,
-                                    enabled = !state.busy,
-                                ) {
-                                    Text(stringResource(R.string.user_dict_test_connection))
-                                }
-                                Button(
-                                    onClick = { onSaveWebDav(serverText, usernameText, passwordText, syncPathText) },
-                                    enabled = !state.busy,
-                                ) {
-                                    Text(stringResource(R.string.user_dict_save))
-                                }
+                                Text(stringResource(R.string.user_dict_save))
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = onTestConnection,
+                                enabled = !state.busy,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp),
+                            ) {
+                                Text(stringResource(R.string.user_dict_test_connection))
                             }
                         }
                     }
 
 
-                    SettingsGroup(title = stringResource(R.string.user_dict_periodic_sync)) {
+                    // 组标题与行标题去重：去组标题、留行标题。
+                    GroupCard {
                         SwitchRow(
                             title = stringResource(R.string.user_dict_periodic_sync),
+                            subtitle = stringResource(R.string.ui_userdict_periodic_desc),
                             checked = state.periodicSyncEnabled,
                             onCheckedChange = onPeriodicSyncEnabledChange,
-                            showDivider = true,
+                            enabled = !state.busy,
                         )
                         NavRow(
                             title = stringResource(R.string.user_dict_periodic_interval),
@@ -284,7 +300,7 @@ fun UserDictScreen(
                                 R.string.user_dict_periodic_every_hours,
                                 state.periodicIntervalHours,
                             ),
-                            onClick = { showIntervalDialog = true },
+                            onClick = { if (!state.busy) showIntervalDialog = true },
                         )
                         val lastSyncText = if (state.lastPeriodicSync <= 0L) {
                             formatTime(0L, stringResource(R.string.user_dict_never))
@@ -308,25 +324,20 @@ fun UserDictScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    Spacer(Modifier.height(20.dp))
 
 
                     SettingsGroup(title = stringResource(R.string.user_dict_advanced)) {
-                        Column(Modifier.padding(vertical = 8.dp)) {
-                            SwitchRow(
-                                title = stringResource(R.string.user_dict_allow_http),
-                                checked = state.webdavAllowHttp,
-                                onCheckedChange = { wantOn ->
-                                    // 开启必须先弹风险确认；关闭直接生效
-                                    if (wantOn) showHttpRiskConfirm = true else onAllowHttpChange(false)
-                                },
-                                enabled = !state.busy,
-                            )
-                            Text(
-                                text = stringResource(R.string.user_dict_allow_http_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        SwitchRow(
+                            title = stringResource(R.string.user_dict_allow_http),
+                            subtitle = stringResource(R.string.user_dict_allow_http_desc),
+                            checked = state.webdavAllowHttp,
+                            onCheckedChange = { wantOn ->
+                                // 开启必须先弹风险确认；关闭直接生效
+                                if (wantOn) showHttpRiskConfirm = true else onAllowHttpChange(false)
+                            },
+                            enabled = !state.busy,
+                        )
                         NavRow(
                             title = stringResource(R.string.user_dict_upload),
                             subtitle = stringResource(R.string.user_dict_last_upload, formatTime(state.lastUpload, stringResource(R.string.user_dict_never))),
@@ -407,7 +418,9 @@ fun UserDictScreen(
                     LazyColumn(Modifier.heightIn(max = 320.dp)) {
                         items(deletedWords) { word ->
                             Row(
-                                Modifier.fillMaxWidth(),
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(word, Modifier.weight(1f))

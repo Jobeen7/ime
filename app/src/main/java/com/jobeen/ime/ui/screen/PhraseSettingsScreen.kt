@@ -2,20 +2,23 @@
 
 package com.jobeen.ime.ui.screen
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material3.Switch
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -66,7 +69,6 @@ fun PhraseSettingsScreen(
     var refreshTick by remember { mutableStateOf(0) }
     var editing by remember { mutableStateOf<PhraseManager.Phrase?>(null) }
     var creating by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf<PhraseManager.Phrase?>(null) }
 
     // L-37：删内层 scope.launch，reload 改 suspend 直挂 LaunchedEffect。
     // DB 调用本身已在 PhraseManager.db() 内切 Dispatchers.IO。
@@ -102,13 +104,17 @@ fun PhraseSettingsScreen(
             value = query,
             onValueChange = { query = it },
             singleLine = true,
-            placeholder = { Text(stringResource(R.string.phrase_search_hint)) },
+            label = { Text(stringResource(R.string.phrase_search_hint)) },
+            leadingIcon = {
+                Icon(Icons.Filled.Search, contentDescription = null)
+            },
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(12.dp))
         ScreenComponent.GroupCard {
             ScreenComponent.SwitchRow(
                 title = stringResource(R.string.phrase_shortcut_title),
+                subtitle = stringResource(R.string.ui_phrase_shortcut_desc),
                 checked = shortcutEnabled,
                 onCheckedChange = {
                     shortcutEnabled = it
@@ -117,6 +123,7 @@ fun PhraseSettingsScreen(
             )
             ScreenComponent.SwitchRow(
                 title = stringResource(R.string.phrase_auto_sort_title),
+                subtitle = stringResource(R.string.ui_phrase_auto_sort_desc),
                 checked = autoSortEnabled,
                 onCheckedChange = {
                     autoSortEnabled = it
@@ -126,18 +133,13 @@ fun PhraseSettingsScreen(
             )
         }
         Spacer(Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(
+        // “新建”收进卡片做 NavRow（不做卡外裸 TextButton）。
+        ScreenComponent.GroupCard {
+            ScreenComponent.NavRow(
+                title = stringResource(R.string.phrase_add),
                 onClick = { creating = true },
-                modifier = Modifier.rowAnchor(stringResource(R.string.phrase_add)),
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = null)
-                Spacer(Modifier.width(4.dp))
-                Text(stringResource(R.string.phrase_add))
-            }
+                icon = Icons.Filled.Add,
+            )
         }
         if (phrases.isEmpty()) {
             Text(
@@ -151,10 +153,14 @@ fun PhraseSettingsScreen(
         } else {
             ScreenComponent.GroupCard {
                 phrases.forEach { phrase ->
+                    // 三个操作收成一个：点行进编辑页（删除在编辑页内），
+                    // 行上只留置顶快切；置顶态用实心/描边两种图标区分，
+                    // 不只靠颜色（与浮窗置顶表达统一：实心＝已置顶）。
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 8.dp),
+                            .clickable { editing = phrase }
+                            .padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -183,17 +189,14 @@ fun PhraseSettingsScreen(
                             }
                         }) {
                             Icon(
-                                Icons.Filled.PushPin,
-                                contentDescription = null,
+                                if (phrase.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                contentDescription = stringResource(
+                                    if (phrase.pinned) R.string.clipboard_unpin
+                                    else R.string.clipboard_pin,
+                                ),
                                 tint = if (phrase.pinned) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                        }
-                        IconButton(onClick = { editing = phrase }) {
-                            Icon(Icons.Filled.Edit, contentDescription = null)
-                        }
-                        IconButton(onClick = { confirmDelete = phrase }) {
-                            Icon(Icons.Filled.Delete, contentDescription = null)
                         }
                     }
                 }
@@ -201,24 +204,6 @@ fun PhraseSettingsScreen(
         }
     }
 
-    val toDelete = confirmDelete
-    if (toDelete != null) {
-        SettingsConfirmDialog(
-            onDismissRequest = { confirmDelete = null },
-            title = stringResource(R.string.phrase_delete),
-            text = stringResource(R.string.phrase_delete_confirm, toDelete.label),
-            confirmText = stringResource(R.string.phrase_delete),
-            onConfirm = {
-                confirmDelete = null
-                scope.launch {
-                    PhraseManager.delete(context, toDelete.id)
-                    refreshTick++
-                }
-            },
-            dismissText = stringResource(R.string.phrase_cancel),
-            confirmColor = MaterialTheme.colorScheme.error,
-        )
-    }
 }
 
 /** 常用语编辑页（新建／编辑同一张表）：内容、标签、输入码、分类、标签、变量。 */
@@ -277,87 +262,89 @@ private fun PhraseEditPage(
         ),
         onBack = onBack,
     ) {
-        OutlinedTextField(
-            shape = MaterialTheme.shapes.medium,
-            value = text,
-            onValueChange = { text = it },
-            label = { Text(stringResource(R.string.phrase_text_hint)) },
-            placeholder = { Text(stringResource(R.string.phrase_input_hint)) },
-            minLines = 2,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            shape = MaterialTheme.shapes.medium,
-            value = label,
-            onValueChange = { label = it },
-            label = { Text(stringResource(R.string.phrase_label_hint)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            shape = MaterialTheme.shapes.medium,
-            value = shortcut,
-            onValueChange = {
-                shortcut = it.lowercase()
-                shortcutError = null
-            },
-            label = { Text(stringResource(R.string.phrase_shortcut_label)) },
-            placeholder = { Text(stringResource(R.string.phrase_shortcut_hint)) },
-            singleLine = true,
-            isError = shortcutError != null,
-            supportingText = shortcutError?.let { { Text(stringResource(it)) } },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            shape = MaterialTheme.shapes.medium,
-            value = category,
-            onValueChange = { category = it },
-            label = { Text(stringResource(R.string.phrase_category_label)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            shape = MaterialTheme.shapes.medium,
-            value = tags,
-            onValueChange = { tags = it },
-            label = { Text(stringResource(R.string.phrase_tags_label)) },
-            placeholder = { Text(stringResource(R.string.phrase_tags_hint)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = stringResource(R.string.phrase_variables_label),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-            text = stringResource(R.string.phrase_variables_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(8.dp))
-        variables.forEachIndexed { index, draft ->
-            VariableRow(
-                draft = draft,
-                onRemove = { variables.removeAt(index) },
+        // 字段按“内容／标识／变量”分三组进卡片，不再裸堆。
+        ScreenComponent.SettingsGroup(title = stringResource(R.string.ui_phrase_edit_group_content)) {
+            OutlinedTextField(
+                shape = MaterialTheme.shapes.medium,
+                value = text,
+                onValueChange = { text = it },
+                label = { Text(stringResource(R.string.phrase_text_hint)) },
+                placeholder = { Text(stringResource(R.string.phrase_input_hint)) },
+                minLines = 2,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        ScreenComponent.SettingsGroup(title = stringResource(R.string.ui_phrase_edit_group_identity)) {
+            OutlinedTextField(
+                shape = MaterialTheme.shapes.medium,
+                value = label,
+                onValueChange = { label = it },
+                label = { Text(stringResource(R.string.phrase_label_hint)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                shape = MaterialTheme.shapes.medium,
+                value = shortcut,
+                onValueChange = {
+                    shortcut = it.lowercase()
+                    shortcutError = null
+                },
+                label = { Text(stringResource(R.string.phrase_shortcut_label)) },
+                placeholder = { Text(stringResource(R.string.phrase_shortcut_hint)) },
+                singleLine = true,
+                isError = shortcutError != null,
+                supportingText = shortcutError?.let { { Text(stringResource(it)) } },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                shape = MaterialTheme.shapes.medium,
+                value = category,
+                onValueChange = { category = it },
+                label = { Text(stringResource(R.string.phrase_category_label)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                shape = MaterialTheme.shapes.medium,
+                value = tags,
+                onValueChange = { tags = it },
+                label = { Text(stringResource(R.string.phrase_tags_label)) },
+                placeholder = { Text(stringResource(R.string.phrase_tags_hint)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        ScreenComponent.SettingsGroup(title = stringResource(R.string.phrase_variables_label)) {
+            Text(
+                text = stringResource(R.string.phrase_variables_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
+            variables.forEachIndexed { index, draft ->
+                VariableRow(
+                    draft = draft,
+                    onRemove = { variables.removeAt(index) },
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+            TextButton(onClick = { variables.add(VariableDraft("", "", false)) }) {
+                Icon(Icons.Filled.Add, contentDescription = null)
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.phrase_add))
+            }
         }
-        TextButton(onClick = { variables.add(VariableDraft("", "", false)) }) {
-            Icon(Icons.Filled.Add, contentDescription = null)
-            Spacer(Modifier.width(4.dp))
-            Text(stringResource(R.string.phrase_add))
-        }
-        Spacer(Modifier.height(16.dp))
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(
+            // 保存是主操作：用 Button；删除保留文字按钮＋红色。
+            Button(
                 onClick = { save() },
                 enabled = text.isNotBlank(),
+                modifier = Modifier.heightIn(min = 48.dp),
             ) {
                 Text(stringResource(R.string.phrase_save))
             }
@@ -365,6 +352,7 @@ private fun PhraseEditPage(
             if (phrase != null) {
                 TextButton(
                     onClick = { showDeleteConfirm = true },
+                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Text(
                         stringResource(R.string.phrase_delete),
@@ -409,37 +397,41 @@ private fun VariableRow(
     draft: VariableDraft,
     onRemove: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        OutlinedTextField(
-            shape = MaterialTheme.shapes.medium,
-            value = draft.key,
-            onValueChange = { draft.key = it },
-            label = { Text("key") },
-            singleLine = true,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(8.dp))
-        OutlinedTextField(
-            shape = MaterialTheme.shapes.medium,
-            value = draft.value,
-            onValueChange = { draft.value = it },
-            label = { Text("value") },
-            singleLine = true,
-            modifier = Modifier.weight(1f),
-        )
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Switch(checked = draft.isSecure, onCheckedChange = { draft.isSecure = it })
-            Text(
-                text = stringResource(R.string.sensitive_label),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedTextField(
+                shape = MaterialTheme.shapes.medium,
+                value = draft.key,
+                onValueChange = { draft.key = it },
+                label = { Text(stringResource(R.string.ui_phrase_variable_key)) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
             )
+            Spacer(Modifier.width(8.dp))
+            OutlinedTextField(
+                shape = MaterialTheme.shapes.medium,
+                value = draft.value,
+                onValueChange = { draft.value = it },
+                label = { Text(stringResource(R.string.ui_phrase_variable_value)) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = onRemove) {
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = stringResource(R.string.phrase_delete),
+                )
+            }
         }
-        IconButton(onClick = onRemove) {
-            Icon(Icons.Filled.Delete, contentDescription = null)
-        }
+        // 敏感开关不再是裸 Switch＋小字：走 SwitchRow（标题＋一行说明）。
+        ScreenComponent.SwitchRow(
+            title = stringResource(R.string.ui_phrase_variable_secure_title),
+            subtitle = stringResource(R.string.ui_phrase_variable_secure_desc),
+            checked = draft.isSecure,
+            onCheckedChange = { draft.isSecure = it },
+        )
     }
 }

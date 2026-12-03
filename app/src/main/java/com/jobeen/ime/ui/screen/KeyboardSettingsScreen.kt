@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Gesture
@@ -199,7 +200,8 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
     BackHandler(enabled = category != null) { category = null }
 
     SettingsPageScaffold(
-        title = stringResource(R.string.keyboard_settings),
+        title = category?.let { categoryTitle(it) }
+            ?: stringResource(R.string.keyboard_settings),
         onBack = { if (category != null) category = null else onBack() },
     ) {
         val open = category
@@ -221,12 +223,12 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                         KeyboardCategory.SOUND -> {
                             SwitchRow(
                                 title = stringResource(R.string.key_sound),
+                                subtitle = stringResource(R.string.ui_keyboard_key_sound_desc),
                                 checked = keySoundEnabled,
                                 onCheckedChange = {
                                     keySoundEnabled = it
                                     KeyboardManager.Keyboard.Feedback.setSoundEnabled(context, it)
                                 },
-                                showDivider = true,
                             )
                             SliderRow(
                                 title = stringResource(R.string.key_sound_volume),
@@ -239,17 +241,16 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                                     soundVolume = it
                                     KeyboardManager.Keyboard.Feedback.setSoundVolume(context, it.toInt())
                                 },
-                                showDivider = true,
                             )
                             SwitchRow(
                                 title = stringResource(R.string.key_custom_sound),
+                                subtitle = stringResource(R.string.ui_keyboard_custom_sound_desc),
                                 checked = customSoundEnabled,
                                 enabled = keySoundEnabled,
                                 onCheckedChange = {
                                     customSoundEnabled = it
                                     KeyboardManager.Keyboard.Feedback.setCustomSoundEnabled(context, it)
                                 },
-                                showDivider = true,
                             )
                             ActionRow(
                                 title = stringResource(R.string.key_custom_sound_pick),
@@ -259,57 +260,36 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                                     stringResource(R.string.key_custom_sound_none)
                                 },
                                 trailing = {
-                                    Button(
+                                    CustomSoundButton(
+                                        text = stringResource(R.string.ui_keyboard_choose),
                                         onClick = { soundPicker.launch(arrayOf("audio/*")) },
                                         enabled = keySoundEnabled && customSoundEnabled,
-                                        shape = MaterialTheme.shapes.large,
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                    ) {
-                                        Text(
-                                            stringResource(R.string.key_custom_sound_pick),
-                                            fontSize = 13.sp,
-                                            maxLines = 1,
-                                        )
-                                    }
+                                    )
                                 },
                             )
                             if (customSoundPath.isNotEmpty()) {
                                 ActionRow(
                                     title = stringResource(R.string.key_custom_sound_clear),
                                     trailing = {
-                                        Button(
+                                        CustomSoundButton(
+                                            text = stringResource(R.string.key_custom_sound_clear),
                                             onClick = {
                                                 runCatching { java.io.File(customSoundPath).delete() }
                                                 customSoundPath = ""
                                                 KeyboardManager.Keyboard.Feedback.setCustomSoundPath(context, "")
                                             },
-                                            shape = MaterialTheme.shapes.large,
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                        ) {
-                                            Text(
-                                                stringResource(R.string.key_custom_sound_clear),
-                                                fontSize = 13.sp,
-                                                maxLines = 1,
-                                            )
-                                        }
+                                        )
                                     },
                                 )
                             }
                             ActionRow(
                                 title = stringResource(R.string.key_sound_preview),
                                 trailing = {
-                                    Button(
+                                    CustomSoundButton(
+                                        text = stringResource(R.string.key_sound_preview),
                                         onClick = { InputFeedbacks.previewSoundEffect(context) },
                                         enabled = keySoundEnabled,
-                                        shape = MaterialTheme.shapes.large,
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                    ) {
-                                        Text(
-                                            stringResource(R.string.key_sound_preview),
-                                            fontSize = 13.sp,
-                                            maxLines = 1,
-                                        )
-                                    }
+                                    )
                                 },
                             )
                             if (customSoundError) {
@@ -323,22 +303,22 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                         KeyboardCategory.HAPTICS -> {
                             SwitchRow(
                                 title = stringResource(R.string.key_vibration),
+                                subtitle = stringResource(R.string.ui_keyboard_key_vibration_desc),
                                 checked = keyVibrationEnabled,
                                 onCheckedChange = {
                                     keyVibrationEnabled = it
                                     KeyboardManager.Keyboard.Feedback.setVibrationEnabled(context, it)
                                 },
-                                showDivider = true,
                             )
                             SwitchRow(
                                 title = stringResource(R.string.key_vibration_follow_system),
+                                subtitle = stringResource(R.string.ui_keyboard_vibration_follow_system_desc),
                                 checked = vibrationFollowSystem,
                                 enabled = keyVibrationEnabled,
                                 onCheckedChange = {
                                     vibrationFollowSystem = it
                                     KeyboardManager.Keyboard.Feedback.setVibrationFollowSystem(context, it)
                                 },
-                                showDivider = true,
                             )
                             SliderRow(
                                 title = stringResource(R.string.key_vibration_amplitude),
@@ -351,7 +331,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                                     vibrationAmplitude = it
                                     KeyboardManager.Keyboard.Feedback.setVibrationAmplitude(context, it.toInt())
                                 },
-                                showDivider = true,
                             )
                             SliderRow(
                                 title = stringResource(R.string.key_vibration_duration),
@@ -364,10 +343,10 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                                     vibrationDurationMs = it
                                     KeyboardManager.Keyboard.Feedback.setVibrationDurationMs(context, it.toInt())
                                 },
-                                showDivider = true,
                             )
                             SwitchRow(
                                 title = stringResource(R.string.key_release_vibration),
+                                subtitle = stringResource(R.string.ui_keyboard_release_vibration_desc),
                                 checked = releaseVibrationEnabled,
                                 enabled = keyVibrationEnabled,
                                 onCheckedChange = {
@@ -387,7 +366,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                                     swipeThreshold = it
                                     KeyboardManager.Keyboard.SwipeThreshold.setDp(context, it)
                                 },
-                                showDivider = true,
                             )
                             SliderRow(
                                 title = stringResource(R.string.gesture_swipe_velocity),
@@ -403,7 +381,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                                     swipeVelocity = it
                                     KeyboardManager.Keyboard.Gesture.setMinSwipeVelocityPxPerSec(context, it.toInt())
                                 },
-                                showDivider = true,
                             )
                             SliderRow(
                                 title = stringResource(R.string.gesture_long_press_timeout),
@@ -415,7 +392,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                                     longPressTimeoutMs = it
                                     KeyboardManager.Keyboard.Gesture.setLongPressTimeoutMs(context, it.toInt())
                                 },
-                                showDivider = true,
                             )
                             SliderRow(
                                 title = stringResource(R.string.gesture_repeat_interval),
@@ -427,7 +403,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                                     repeatIntervalMs = it
                                     KeyboardManager.Keyboard.Gesture.setRepeatIntervalMs(context, it.toInt())
                                 },
-                                showDivider = true,
                             )
                             SliderRow(
                                 title = stringResource(R.string.gesture_double_tap_timeout),
@@ -439,7 +414,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                                     doubleTapTimeoutMs = it
                                     KeyboardManager.Keyboard.Gesture.setDoubleTapTimeoutMs(context, it.toInt())
                                 },
-                                showDivider = true,
                             )
                             SliderRow(
                                 title = stringResource(R.string.gesture_slide_step),
@@ -456,76 +430,66 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                         KeyboardCategory.DISPLAY -> {
                             SwitchRow(
                                 title = stringResource(R.string.mnemonic_hints),
+                                subtitle = stringResource(R.string.ui_keyboard_mnemonic_desc),
                                 checked = mnemonicEnabled,
                                 onCheckedChange = {
                                     mnemonicEnabled = it
                                     KeyboardManager.Keyboard.Mnemonic.setEnabled(context, it)
                                 },
-                                showDivider = true,
                             )
                             SwitchRow(
                                 title = stringResource(R.string.decoration_effects),
+                                subtitle = stringResource(R.string.ui_keyboard_decoration_desc),
                                 checked = decorationEnabled,
                                 onCheckedChange = {
                                     decorationEnabled = it
                                     KeyboardManager.Keyboard.Decoration.setEnabled(context, it)
                                 },
-                                showDivider = true,
                             )
                             SwitchRow(
                                 title = stringResource(R.string.key_ripple_effect),
+                                subtitle = stringResource(R.string.ui_keyboard_ripple_desc),
                                 checked = rippleEnabled,
                                 onCheckedChange = {
                                     rippleEnabled = it
                                     KeyboardManager.Keyboard.RippleEffect.setEnabled(context, it)
                                 },
-                                showDivider = true,
                             )
                             SwitchRow(
                                 title = stringResource(R.string.key_border_show),
+                                subtitle = stringResource(R.string.ui_keyboard_key_border_desc),
                                 checked = keyBorderEnabled,
                                 onCheckedChange = {
                                     keyBorderEnabled = it
                                     KeyboardManager.Keyboard.KeyBorderStroke.setEnabled(context, it)
                                 },
-                                showDivider = true,
                             )
                             SwitchRow(
                                 title = stringResource(R.string.expand_border),
+                                subtitle = stringResource(R.string.ui_keyboard_expand_border_desc),
                                 checked = expandBorder,
                                 onCheckedChange = {
                                     expandBorder = it
                                     KeyboardManager.Keyboard.ExpandBorder.setEnabled(context, it)
                                 },
-                                showDivider = true,
                             )
                             SwitchRow(
                                 title = stringResource(R.string.display_hide_symbol),
+                                subtitle = stringResource(R.string.display_hide_symbol_note),
                                 checked = hideSymbol,
                                 onCheckedChange = {
                                     hideSymbol = it
                                     KeyboardManager.Keyboard.Display.setHideSymbol(context, it)
                                 },
-                                showDivider = true,
                             )
                             SwitchRow(
                                 title = stringResource(R.string.display_hide_hint),
+                                subtitle = stringResource(R.string.display_hide_hint_note),
                                 checked = hideHint,
                                 onCheckedChange = {
                                     hideHint = it
                                     KeyboardManager.Keyboard.Display.setHideHint(context, it)
                                 },
-                                showDivider = true,
-                            )
-                            Text(
-                                text = stringResource(R.string.display_hide_symbol_note),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = stringResource(R.string.display_hide_hint_note),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             SliderRow(
                                 title = stringResource(R.string.key_corner_radius),
@@ -537,7 +501,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                                     keyRadius = it
                                     KeyboardManager.Keyboard.KeyRadius.setDp(context, it.toInt())
                                 },
-                                showDivider = true,
                             )
                             SliderRow(
                                 title = stringResource(R.string.key_x_gap),
@@ -549,7 +512,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                                     keyXGap = it
                                     KeyboardManager.Keyboard.Gap.setHorizontalDp(context, it.toInt())
                                 },
-                                showDivider = true,
                             )
                             SliderRow(
                                 title = stringResource(R.string.key_y_gap),
@@ -574,7 +536,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                                     keyboardHeight = it
                                     KeyboardManager.Keyboard.setHeightPercent(context, it.toInt())
                                 },
-                                showDivider = true,
                             )
                             SliderRow(
                                 title = stringResource(R.string.keyboard_height_landscape),
@@ -586,7 +547,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                                     keyboardHeightLandscape = it
                                     KeyboardManager.Keyboard.setHeightPercentLandscape(context, it.toInt())
                                 },
-                                showDivider = true,
                             )
                             SliderRow(
                                 title = stringResource(R.string.horizontal_padding),
@@ -598,7 +558,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                                     horizontalPadding = it
                                     KeyboardManager.Keyboard.Padding.setHorizontalDp(context, it.toInt())
                                 },
-                                showDivider = true,
                             )
                             SliderRow(
                                 title = stringResource(R.string.bottom_padding),
@@ -610,10 +569,10 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                                     bottomPadding = it
                                     KeyboardManager.Keyboard.Padding.setBottomDp(context, it.toInt())
                                 },
-                                showDivider = true,
                             )
                             SwitchRow(
                                 title = stringResource(R.string.ignore_system_insets),
+                                subtitle = stringResource(R.string.ui_keyboard_ignore_insets_desc),
                                 checked = ignoreInsets,
                                 onCheckedChange = {
                                     ignoreInsets = it
@@ -624,6 +583,7 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                         KeyboardCategory.BEHAVIOR -> {
                             SwitchRow(
                                 title = stringResource(R.string.symbol_pairing),
+                                subtitle = stringResource(R.string.ui_keyboard_symbol_pairing_desc),
                                 checked = symbolPairingEnabled,
                                 onCheckedChange = {
                                     symbolPairingEnabled = it
@@ -634,6 +594,24 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                     }
                 }
             }
+    }
+}
+
+/** 自定义音效行内小按钮：触摸目标不低于 48dp。 */
+@Composable
+private fun CustomSoundButton(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.large,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        modifier = Modifier.heightIn(min = 48.dp),
+    ) {
+        Text(text, fontSize = 13.sp, maxLines = 1)
     }
 }
 

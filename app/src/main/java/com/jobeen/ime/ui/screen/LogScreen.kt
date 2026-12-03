@@ -12,7 +12,6 @@ import java.io.File
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,18 +19,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,11 +38,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,7 +54,6 @@ import com.jobeen.ime.base.util.ToastUtil
 import com.jobeen.ime.skin.diag.DiagExporter
 import com.jobeen.ime.skin.diag.DiagLog
 import com.jobeen.ime.data.manager.takeCodePoints
-import com.jobeen.ime.ui.screen.ScreenComponent.barFontSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,6 +71,19 @@ fun LogScreen(onBack: () -> Unit) {
         pendingCrash = withContext(Dispatchers.IO) { CrashTrap.readPendingCrashInfo(context) }
     }
     val scope = rememberCoroutineScope()
+    var showOverflowMenu by remember { mutableStateOf(false) }
+    var showClearConfirm by remember { mutableStateOf(false) }
+
+    /** 清空日志与崩溃记录：只由二次确认对话框调起。 */
+    fun clearAll() {
+        AppLogBuffer.clear()
+        // 崩溃记录一并清除（此前只清日志：崩溃文件
+        // 只读不删、旧崩溃入口永久留在页面上）
+        pendingCrash = null
+        scope.launch(Dispatchers.IO) {
+            CrashTrap.clearPendingCrashes(context)
+        }
+    }
 
     // 跟随尾部只在用户本就在看尾部时（U-L2）：旧代码每来一条新日志就
     // 强制滚到底，正在翻旧日志也会被拽走。prevEntriesSize 是上一次的
@@ -90,20 +100,85 @@ fun LogScreen(onBack: () -> Unit) {
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.app_logs), fontSize = barFontSize, fontWeight = FontWeight.Medium) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+    val copiedCrashLabel = stringResource(R.string.crash_copied)
+    val exportFailedLabel = stringResource(R.string.diag_export_failed)
+    val logsLabel = stringResource(R.string.app_logs)
+    SettingsPageLazyScaffold(
+        title = stringResource(R.string.app_logs),
+        onBack = onBack,
+        actions = {
+            // 导出诊断日志（详设十三.5）：DiagLog 近期日志 +
+            // CrashTrap 崩溃文件打成单个 zip 走系统分享
+            IconButton(onClick = {
+                scope.launch {
+                    val zip = withContext(Dispatchers.IO) {
+                        runCatching {
+                            DiagLog.flush()
+                            DiagExporter.buildExportZip(
+                                logsDir = DiagLog.logsDir()
+                                    ?: File(context.filesDir, "logs"),
+                                // CrashTrap 的崩溃目录（filesDir/crash）
+                                crashDir = File(context.filesDir, "crash"),
+                                outDir = File(context.cacheDir, "shared"),
+                                // 性能报告目录（2026-10-29 item-1 B）
+                                performanceDir = File(
+                                    context.filesDir,
+                                    "Logs/performance",
+                                ),
+                            )
+                        }.getOrNull()
                     }
+                    if (zip == null) {
+                        ToastUtil.showToast(context, exportFailedLabel)
+                    } else {
+                        val uri = FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.fileprovider",
+                            zip,
+                        )
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/zip"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(Intent.createChooser(intent, null))
+                    }
+                }
+            }) {
+                Icon(
+                    Icons.Filled.Share,
+                    contentDescription = stringResource(R.string.export_diag_logs),
+                )
+            }
+            IconButton(
+                onClick = {
+                    copyLogs(
+                        context,
+                        entries.joinToString("\n") { "${it.time} ${it.tag} ${it.message}" },
+                        logsLabel,
+                    )
                 },
-                actions = {
-                    val crash = pendingCrash
-                    if (crash != null) {
-                        val copiedLabel = stringResource(R.string.crash_copied)
-                        IconButton(onClick = {
+                enabled = entries.isNotEmpty(),
+            ) {
+                Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.copy_logs))
+            }
+            // 其余动作收进溢出菜单：顶栏只留 2 个图标＋⋮。
+            IconButton(onClick = { showOverflowMenu = true }) {
+                Icon(
+                    Icons.Filled.MoreVert,
+                    contentDescription = stringResource(R.string.ui_log_more_actions),
+                )
+            }
+            DropdownMenu(
+                expanded = showOverflowMenu,
+                onDismissRequest = { showOverflowMenu = false },
+            ) {
+                val crash = pendingCrash
+                if (crash != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.copy_last_crash)) },
+                        onClick = {
+                            showOverflowMenu = false
                             copySensitiveClip(
                                 context,
                                 // 字素口径截断：String.take 按 UTF-16
@@ -111,86 +186,23 @@ fun LogScreen(onBack: () -> Unit) {
                                 crash.text.takeCodePoints(CrashTrap.MAX_CHARS),
                                 "Jime crash log",
                             )
-                            ToastUtil.showToast(context, copiedLabel)
-                        }) {
-                            Icon(
-                                Icons.Filled.BugReport,
-                                contentDescription = stringResource(R.string.copy_last_crash),
-                            )
-                        }
-                    }
-                    // 导出诊断日志（详设十三.5）：DiagLog 近期日志 +
-                    // CrashTrap 崩溃文件打成单个 zip 走系统分享
-                    val exportFailedLabel = stringResource(R.string.diag_export_failed)
-                    IconButton(onClick = {
-                        scope.launch {
-                            val zip = withContext(Dispatchers.IO) {
-                                runCatching {
-                                    DiagLog.flush()
-                                    DiagExporter.buildExportZip(
-                                        logsDir = DiagLog.logsDir()
-                                            ?: File(context.filesDir, "logs"),
-                                        // CrashTrap 的崩溃目录（filesDir/crash）
-                                        crashDir = File(context.filesDir, "crash"),
-                                        outDir = File(context.cacheDir, "shared"),
-                                        // 性能报告目录（2026-10-29 item-1 B）
-                                        performanceDir = File(
-                                            context.filesDir,
-                                            "Logs/performance",
-                                        ),
-                                    )
-                                }.getOrNull()
-                            }
-                            if (zip == null) {
-                                ToastUtil.showToast(context, exportFailedLabel)
-                            } else {
-                                val uri = FileProvider.getUriForFile(
-                                    context,
-                                    "${context.packageName}.fileprovider",
-                                    zip,
-                                )
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "application/zip"
-                                    putExtra(Intent.EXTRA_STREAM, uri)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                                context.startActivity(Intent.createChooser(intent, null))
-                            }
-                        }
-                    }) {
-                        Icon(
-                            Icons.Filled.Share,
-                            contentDescription = stringResource(R.string.export_diag_logs),
-                        )
-                    }
-                    val logsLabel = stringResource(R.string.app_logs)
-                    IconButton(onClick = { copyLogs(context, entries.joinToString("\n") { "${it.time} ${it.tag} ${it.message}" }, logsLabel) }, enabled = entries.isNotEmpty()) {
-                        Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.copy_logs))
-                    }
-                    IconButton(
-                        onClick = {
-                            AppLogBuffer.clear()
-                            // 崩溃记录一并清除（此前只清日志：崩溃文件
-                            // 只读不删、旧崩溃入口永久留在页面上）
-                            pendingCrash = null
-                            scope.launch(Dispatchers.IO) {
-                                CrashTrap.clearPendingCrashes(context)
-                            }
+                            ToastUtil.showToast(context, copiedCrashLabel)
                         },
-                        enabled = entries.isNotEmpty() || pendingCrash != null,
-                    ) {
-                        Icon(Icons.Filled.DeleteSweep, contentDescription = stringResource(R.string.clear_logs))
-                    }
-                },
-                
-            )
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.clear_logs)) },
+                    onClick = {
+                        showOverflowMenu = false
+                        showClearConfirm = true
+                    },
+                )
+            }
         },
-    ) { padding ->
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .padding(8.dp)
                 .background(MaterialTheme.colorScheme.surfaceContainerLowest),
         ) {
             // 最近崩溃的发生时间：记录只读不删，没有时间用户无从判断
@@ -204,23 +216,56 @@ fun LogScreen(onBack: () -> Unit) {
                 Text(
                     text = stringResource(R.string.last_crash_time, crashTimeText),
                     color = MaterialTheme.colorScheme.error,
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                itemsIndexed(entries, key = { _, entry -> entry.seq }) { _, entry ->
-                    LogLine(entry)
+            if (entries.isEmpty() && pendingCrash == null) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.ui_log_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    itemsIndexed(entries, key = { _, entry -> entry.seq }) { _, entry ->
+                        LogLine(entry)
+                    }
                 }
             }
         }
+    }
+
+    // 清空日志二次确认（与重置确认同式样 SettingsConfirmDialog）：
+    // 破坏性操作，不可撤销，确认后才清日志＋崩溃记录。
+    if (showClearConfirm) {
+        SettingsConfirmDialog(
+            onDismissRequest = { showClearConfirm = false },
+            title = stringResource(R.string.clear_logs),
+            text = stringResource(R.string.ui_log_clear_confirm),
+            confirmText = stringResource(R.string.clear_logs),
+            onConfirm = {
+                showClearConfirm = false
+                clearAll()
+            },
+            dismissText = stringResource(R.string.cancel),
+            confirmColor = MaterialTheme.colorScheme.error,
+        )
     }
 }
 

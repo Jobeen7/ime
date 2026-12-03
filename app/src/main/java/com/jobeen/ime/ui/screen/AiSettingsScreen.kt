@@ -13,14 +13,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -37,10 +42,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
 import com.jobeen.ime.data.ai.AiInstructionRunner
 import com.jobeen.ime.data.ai.AiRepository
@@ -51,6 +61,7 @@ import com.jobeen.ime.data.database.AIProvider
 import com.jobeen.ime.data.database.AIProviderModel
 import com.jobeen.ime.data.database.AIInstruction
 import com.jobeen.ime.data.database.AiSeeds
+import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -77,6 +88,7 @@ fun AiSettingsScreen(
     val runner = remember { AiInstructionRunner(repository) }
 
     var providers by remember { mutableStateOf<List<AIProvider>>(emptyList()) }
+    var providersLoading by remember { mutableStateOf(true) }
     var models by remember { mutableStateOf<Map<String, AIProviderModel?>>(emptyMap()) }
     var instructions by remember { mutableStateOf(AiSeeds.instructions) }
     var refreshTick by remember { mutableStateOf(0) }
@@ -97,12 +109,14 @@ fun AiSettingsScreen(
     var runError by remember { mutableStateOf("") }
     var runErrorEvent by remember { mutableStateOf<AiStreamEvent.Error?>(null) }
     var running by remember { mutableStateOf(false) }
+    val providerDisabledText = stringResource(R.string.ui_ai_provider_disabled)
     val aiRunFailedText = stringResource(R.string.ai_run_failed)
     val aiMissingTokenText = stringResource(R.string.ai_missing_token)
 
     // UI-1／L-37：Room 事务（ensureSeeded 内的 withTransaction）与 DAO
     // 读移出主线程——reload 改 suspend，直挂 LaunchedEffect，不再包 scope.launch。
     suspend fun reload() {
+        providersLoading = true
         withContext(Dispatchers.IO) {
             repository.ensureSeeded()
             val loadedProviders = repository.getProviders()
@@ -117,6 +131,7 @@ fun AiSettingsScreen(
             providers = loadedProviders
             instructions = repository.getInstructions()
         }
+        providersLoading = false
     }
 
     LaunchedEffect(refreshTick) { reload() }
@@ -134,60 +149,69 @@ fun AiSettingsScreen(
             title = stringResource(R.string.ai_providers),
             defaultExpanded = defaultExpanded(GROUP_AI_PROVIDERS),
         ) {
-            for (provider in providers) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = provider.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = models[provider.id]?.modelID ?: provider.baseURL,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    IconButton(onClick = { editingId = provider.id }) {
-                        Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.edit))
-                    }
-                    if (provider.builtInCanBeDelete) {
-                        IconButton(onClick = { confirmDeleteId = provider.id }) {
-                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
-                        }
-                    }
+            if (providersLoading) {
+                Text(
+                    text = stringResource(R.string.ui_ai_providers_loading),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 12.dp),
+                )
+            } else {
+                if (providers.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.ai_no_provider),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 12.dp),
+                    )
+                }
+                for (provider in providers) {
+                    // 列表上直接可见启用状态：副标题＝模型／地址 · 已启用／已停用；
+                    // 点行进编辑，删除收进编辑卡，不再行内并排编辑／删除钮。
+                    NavRow(
+                        title = provider.name,
+                        subtitle = (models[provider.id]?.modelID ?: provider.baseURL) +
+                            " · " + if (provider.isEnabled) {
+                                stringResource(R.string.enabled)
+                            } else {
+                                providerDisabledText
+                            },
+                        onClick = { editingId = provider.id },
+                    )
                 }
             }
             val newProviderName = stringResource(R.string.ai_new_provider)
-            TextButton(onClick = {
-                val fresh = AIProvider(
-                    id = UUID.randomUUID().toString(),
-                    name = newProviderName,
-                    baseURL = "https://api.openai.com",
-                    apiPath = "v1",
-                )
-                scope.launch {
-                    repository.insertProvider(fresh)
-                    refreshTick++
-                    editingId = fresh.id
-                }
-            }) {
-                Icon(Icons.Filled.Add, contentDescription = null)
-                Text(text = stringResource(R.string.ai_provider_add))
-            }
+            NavRow(
+                title = stringResource(R.string.ai_provider_add),
+                icon = Icons.Filled.Add,
+                onClick = {
+                    val fresh = AIProvider(
+                        id = UUID.randomUUID().toString(),
+                        name = newProviderName,
+                        baseURL = "https://api.openai.com",
+                        apiPath = "v1",
+                    )
+                    scope.launch {
+                        repository.insertProvider(fresh)
+                        refreshTick++
+                        editingId = fresh.id
+                    }
+                },
+            )
         }
         editing?.let { provider ->
-            ScreenComponent.GroupCard {
+            // 编辑卡拆 4 组（基本信息／凭据／模型参数／启用），每组 ≤4 项；
+            // 外层标题即 SettingsGroup 式样（13sp Bold 主色），组内小标题同款。
+            // 删除收进启用组，不再占列表行内位置。
+            SettingsGroup(
+                title = stringResource(R.string.ai_provider_edit),
+            ) {
                 Text(
-                    text = stringResource(R.string.ai_provider_edit),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(vertical = 8.dp),
+                    text = stringResource(R.string.ui_ai_edit_group_basic),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(vertical = 4.dp),
                 )
                 var name by rememberSaveable(provider.id) { mutableStateOf(provider.name) }
                 var baseUrl by rememberSaveable(provider.id) { mutableStateOf(provider.baseURL) }
@@ -204,6 +228,7 @@ fun AiSettingsScreen(
                     label = { Text(stringResource(R.string.ai_provider_name)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = baseUrl, onValueChange = { baseUrl = it; baseUrlError = false },
@@ -218,11 +243,20 @@ fun AiSettingsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
+                Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = apiPath, onValueChange = { apiPath = it },
                     label = { Text(stringResource(R.string.ai_provider_api_path)) },
                     modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.ui_ai_edit_group_credential),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(vertical = 4.dp),
                 )
                 OutlinedTextField(
                     shape = MaterialTheme.shapes.medium,
@@ -237,12 +271,21 @@ fun AiSettingsScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.ui_ai_edit_group_model),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
                 OutlinedTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = modelId, onValueChange = { modelId = it },
                     label = { Text(stringResource(R.string.ai_provider_model)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = timeout, onValueChange = { timeout = it },
@@ -250,6 +293,7 @@ fun AiSettingsScreen(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = temperature, onValueChange = { temperature = it },
@@ -257,12 +301,32 @@ fun AiSettingsScreen(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.ui_ai_edit_group_enable),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
                 ScreenComponent.SwitchRow(
                     title = stringResource(R.string.ai_provider_enabled),
+                    subtitle = stringResource(R.string.ui_ai_provider_enabled_desc),
                     checked = enabled,
                     onCheckedChange = { enabled = it },
                 )
                 Row(modifier = Modifier.fillMaxWidth()) {
+                    if (provider.builtInCanBeDelete) {
+                        TextButton(onClick = {
+                            confirmDeleteId = provider.id
+                            editingId = null
+                        }) {
+                            Text(
+                                text = stringResource(R.string.delete),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.weight(1f))
                     TextButton(onClick = { editingId = null }) {
                         Text(stringResource(R.string.cancel))
@@ -338,24 +402,76 @@ fun AiSettingsScreen(
                     // 每条指令自选服务商（2026-11-30 他令换 GLM）：
                     // 当前服务商名即按钮，点开列出全部服务商，选完即存
                     // 到该指令的 providerID；运行器按此 id 取服务商。
-                    Box {
+                    // 按钮文案＝“名称 · 模型名”（模型名灰色），带下拉箭头；
+                    // 名称列与选择器各占一份弹性宽，服务商名再长也不挤“运行”。
+                    val selectedProviderName =
+                        providers.firstOrNull { it.id == instruction.providerID }?.name
+                            ?: AiSeeds.providers.firstOrNull { it.id == instruction.providerID }?.name
+                            ?: stringResource(R.string.ai_no_provider)
+                    val selectedProviderModel = models[instruction.providerID]?.modelID
+                    Box(modifier = Modifier.weight(1f, fill = false)) {
                         TextButton(onClick = { providerMenuForId = instruction.id }) {
-                            Text(
-                                // 首帧库未读完时 providers 为空，用种子
-                                // 兜底显示名；都找不到才显示“未配置”。
-                                text = providers.firstOrNull { it.id == instruction.providerID }?.name
-                                    ?: AiSeeds.providers.firstOrNull { it.id == instruction.providerID }?.name
-                                    ?: stringResource(R.string.ai_no_provider),
-                                maxLines = 1,
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    // 首帧库未读完时 providers 为空，用种子
+                                    // 兜底显示名；都找不到才显示“未配置”。
+                                    text = buildAnnotatedString {
+                                        append(selectedProviderName)
+                                        if (selectedProviderModel != null) {
+                                            withStyle(
+                                                SpanStyle(
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                ),
+                                            ) { append(" · $selectedProviderModel") }
+                                        }
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Icon(
+                                    Icons.Filled.ArrowDropDown,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                         DropdownMenu(
                             expanded = providerMenuForId == instruction.id,
                             onDismissRequest = { providerMenuForId = null },
                         ) {
                             for (provider in providers) {
+                                val isCurrent = provider.id == instruction.providerID
+                                val providerModel = models[provider.id]?.modelID
                                 DropdownMenuItem(
-                                    text = { Text(provider.name) },
+                                    text = {
+                                        Column {
+                                            Text(
+                                                provider.name,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                text = (providerModel ?: provider.baseURL) +
+                                                    if (!provider.isEnabled) " · $providerDisabledText" else "",
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    },
+                                    trailingIcon = if (isCurrent) {
+                                        {
+                                            Icon(
+                                                Icons.Filled.Check,
+                                                contentDescription = stringResource(R.string.cloud_voice_preferred),
+                                                tint = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
                                     onClick = {
                                         providerMenuForId = null
                                         scope.launch {
@@ -396,16 +512,37 @@ fun AiSettingsScreen(
                         ?: if (ev.code == "missing_token") aiMissingTokenText else ev.message
                 } ?: runError
                 if (runErrorText.isNotEmpty()) {
-                    Text(
-                        text = runErrorText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = runErrorText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = {
+                            // 重试＝按“运行”同款流程重走一次（先弹确认框）：
+                            // 按运行记录的名字找回指令，剪贴板文本重新快照。
+                            val target = instructions.firstOrNull { it.name == runName }
+                            if (target != null) {
+                                confirmRunInput = clipboardText()
+                                confirmRunId = target.id
+                            }
+                        }) {
+                            Text(stringResource(R.string.schema_switch_retry))
+                        }
+                    }
                 } else if (runResult.isNotEmpty()) {
-                    Text(
-                        text = runResult,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 240.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        Text(
+                            text = runResult,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                     TextButton(onClick = {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                         cm?.setPrimaryClip(ClipData.newPlainText("ai", runResult))
@@ -413,11 +550,21 @@ fun AiSettingsScreen(
                         Text(stringResource(R.string.ai_copy_result))
                     }
                 } else if (running) {
-                    Text(
-                        text = stringResource(R.string.ai_running),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.ai_running),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             TextButton(onClick = { confirmReset = true }) {

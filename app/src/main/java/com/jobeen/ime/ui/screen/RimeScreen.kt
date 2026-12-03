@@ -4,13 +4,15 @@ package com.jobeen.ime.ui.screen
 
 import android.content.Context
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -38,6 +40,7 @@ import java.net.URLEncoder
 import com.jobeen.ime.engine.rime.data.userdict.UserDictPrefs
 import com.jobeen.ime.engine.rime.data.userdict.WebDavSync
 import com.jobeen.ime.error.DeepErrorMapper
+import com.jobeen.ime.ui.screen.ScreenComponent.ActionRow
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.ResetConfirmDialogs
@@ -146,24 +149,46 @@ fun RimeScreen(
         onBack = onBack,
     ) {
             GroupCard {
-                NavRow(
-                    title = stringResource(R.string.rime_deploy),
-                    subtitle = if (deployRunning) {
-                        stringResource(R.string.rime_deploy_running)
-                    } else {
-                        null
-                    },
-                    onClick = { if (!deployRunning) onDeploy() },
-                )
-                NavRow(
-                    title = stringResource(R.string.rime_sync),
-                    subtitle = if (syncRunning) {
-                        stringResource(R.string.rime_sync_running)
-                    } else {
-                        null
-                    },
-                    onClick = { if (!syncRunning) onSync() },
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { if (!deployRunning) onDeploy() }
+                        .rowAnchor(stringResource(R.string.rime_deploy)),
+                ) {
+                    ActionRow(
+                        title = stringResource(R.string.rime_deploy),
+                        subtitle = if (deployRunning) {
+                            stringResource(R.string.rime_deploy_running)
+                        } else {
+                            null
+                        },
+                        trailing = {
+                            if (deployRunning) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                            }
+                        },
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { if (!syncRunning) onSync() }
+                        .rowAnchor(stringResource(R.string.rime_sync)),
+                ) {
+                    ActionRow(
+                        title = stringResource(R.string.rime_sync),
+                        subtitle = if (syncRunning) {
+                            stringResource(R.string.rime_sync_running)
+                        } else {
+                            null
+                        },
+                        trailing = {
+                            if (syncRunning) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                            }
+                        },
+                    )
+                }
                 NavRow(
                     title = stringResource(R.string.rime_reset),
                     subtitle = if (resetting) {
@@ -171,111 +196,71 @@ fun RimeScreen(
                     } else {
                         null
                     },
+                    icon = Icons.Filled.Warning,
                     titleColor = MaterialTheme.colorScheme.error,
                     onClick = { if (!resetting) resetStep = 1 },
                 )
             }
             Spacer(modifier = Modifier.height(20.dp))
             GroupCard {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp),
-                ) {
-                    SwitchRow(
-                        title = stringResource(R.string.rime_notice),
-                        checked = noticeEnabled,
-                        onCheckedChange = {
-                            noticeEnabled = it
-                            RimeSyncPrefs.setNoticeEnabled(context, it)
-                        },
-                    )
-                    Text(
-                        text = stringResource(R.string.rime_notice_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
-                    )
-                }
+                SwitchRow(
+                    title = stringResource(R.string.rime_notice),
+                    subtitle = stringResource(R.string.rime_notice_desc),
+                    checked = noticeEnabled,
+                    onCheckedChange = {
+                        noticeEnabled = it
+                        RimeSyncPrefs.setNoticeEnabled(context, it)
+                    },
+                )
             }
             Spacer(modifier = Modifier.height(20.dp))
             GroupCard {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { uuidEdit = syncFolderUuid }
-                        .rowAnchor(stringResource(R.string.rime_sync_folder))
-                        .padding(vertical = 12.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.rime_sync_folder),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = syncFolderUuid,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Column(
-                    modifier = Modifier
-                        .clickable(enabled = webdavConfigured) {
-                            pathEdit = syncRemotePath
-                        }
-                        .rowAnchor(stringResource(R.string.rime_sync_folder_path))
-                        .padding(vertical = 12.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.rime_sync_folder_path),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Text(
-                        text = if (webdavConfigured) {
-                            syncRemotePath
-                        } else {
-                            stringResource(R.string.rime_sync_folder_unconfigured)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = webdavConfigured && !cleanupBusy) {
-                            scope.launch {
-                                cleanupBusy = true
-                                val result = WebDavSync.listUuidRootEntries(syncFolderUuid)
-                                cleanupBusy = false
-                                result.onSuccess { entries ->
-                                    if (entries.isEmpty()) {
-                                        toast(
-                                            context.getString(R.string.rime_sync_cleanup_empty)
-                                        )
-                                    } else {
-                                        cleanupEntries = entries
-                                    }
-                                }.onFailure {
-                                    // 取消不是失败（S-M1）：不报失败提示。
-                                    if (DeepErrorMapper.isCancellation(it)) return@onFailure
-                                    Timber.w(it, "Rime sync cleanup list failed")
+                NavRow(
+                    title = stringResource(R.string.rime_sync_folder),
+                    subtitle = syncFolderUuid.ifEmpty { null },
+                    onClick = { uuidEdit = syncFolderUuid },
+                )
+                NavRow(
+                    title = stringResource(R.string.rime_sync_folder_path),
+                    subtitle = if (webdavConfigured) {
+                        syncRemotePath
+                    } else {
+                        stringResource(R.string.rime_sync_folder_unconfigured)
+                    },
+                    onClick = { if (webdavConfigured) pathEdit = syncRemotePath },
+                )
+                NavRow(
+                    title = stringResource(R.string.rime_sync_cleanup_orphans),
+                    subtitle = if (cleanupBusy) {
+                        stringResource(R.string.ui_rime_cleanup_listing)
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        if (!webdavConfigured || cleanupBusy) return@NavRow
+                        scope.launch {
+                            cleanupBusy = true
+                            val result = WebDavSync.listUuidRootEntries(syncFolderUuid)
+                            cleanupBusy = false
+                            result.onSuccess { entries ->
+                                if (entries.isEmpty()) {
                                     toast(
-                                        DeepErrorMapper.userMessage(context, it),
+                                        context.getString(R.string.rime_sync_cleanup_empty)
                                     )
+                                } else {
+                                    cleanupEntries = entries
                                 }
+                            }.onFailure {
+                                // 取消不是失败（S-M1）：不报失败提示。
+                                if (DeepErrorMapper.isCancellation(it)) return@onFailure
+                                Timber.w(it, "Rime sync cleanup list failed")
+                                toast(
+                                    DeepErrorMapper.userMessage(context, it),
+                                )
                             }
                         }
-                        .rowAnchor(stringResource(R.string.rime_sync_cleanup_orphans))
-                        .padding(vertical = 12.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.rime_sync_cleanup_orphans),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                    },
+                )
             }
     }
 
@@ -297,6 +282,7 @@ fun RimeScreen(
                     shape = MaterialTheme.shapes.medium,
                     value = text,
                     onValueChange = { text = it },
+                    label = { Text(stringResource(R.string.rime_sync_folder)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -332,6 +318,7 @@ fun RimeScreen(
                     shape = MaterialTheme.shapes.medium,
                     value = text,
                     onValueChange = { text = it },
+                    label = { Text(stringResource(R.string.rime_sync_folder_path)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )

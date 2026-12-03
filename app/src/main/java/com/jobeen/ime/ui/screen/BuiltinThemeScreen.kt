@@ -22,8 +22,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -358,10 +360,20 @@ fun BuiltinThemeScreen(
                             SkinColorMode.DARK -> stringResource(R.string.color_mode_dark)
                         }
                         DropdownMenuItem(
-                            text = {
-                                Text(
-                                    (if (mode == colorMode) "✓ " else "") + label,
-                                )
+                            text = { Text(label) },
+                            // 选中态用 leadingIcon 的 Check 图标表达（不用 "✓ " 文本前缀）；
+                            // 未选中留同宽占位，文字不左右跳动。
+                            leadingIcon = {
+                                if (mode == colorMode) {
+                                    Icon(
+                                        Icons.Filled.Check,
+                                        contentDescription = stringResource(
+                                            R.string.ui_skin_color_mode_selected,
+                                        ),
+                                    )
+                                } else {
+                                    Spacer(Modifier.size(24.dp))
+                                }
                             },
                             onClick = {
                                 showTopMenu = false
@@ -464,11 +476,23 @@ fun BuiltinThemeScreen(
             onDismissRequest = { switchCheck = null },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
-            Image(
-                painter = painterResource(R.drawable.skin_switch_check),
-                contentDescription = name,
-                modifier = Modifier.size(72.dp),
-            )
+            // 切换成功绿勾不再裸贴：放进圆形容器背景里。
+            Box(
+                modifier = Modifier
+                    .size(104.dp)
+                    .background(
+                        MaterialTheme.colorScheme.primaryContainer,
+                        CircleShape,
+                    )
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.skin_switch_check),
+                    contentDescription = name,
+                    modifier = Modifier.size(72.dp),
+                )
+            }
         }
     }
     dialogText?.let { (title, body) ->
@@ -491,13 +515,13 @@ fun BuiltinThemeScreen(
             onDismissRequest = { showScanSourceDialog = false },
             title = stringResource(R.string.keyboard_theme_scan_source),
             body = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(
                         onClick = {
                             showScanSourceDialog = false
                             launchQrScan()
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.keyboard_theme_scan_camera),
@@ -509,7 +533,7 @@ fun BuiltinThemeScreen(
                             showScanSourceDialog = false
                             galleryLauncher.launch("image/*")
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.keyboard_theme_scan_gallery),
@@ -536,7 +560,7 @@ fun BuiltinThemeScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = stringResource(R.string.keyboard_theme_share_subtitle),
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
@@ -674,19 +698,21 @@ private fun BuiltinThemeCard(
     modifier: Modifier = Modifier,
     label: String? = null,
 ) {
+    // 选中态：边框固定 2dp，只换颜色（不用边框 1dp→2dp 加粗做状态，
+    // 粗细变化会让卡内预览轻微移位）。卡内留白与标题字号走 GroupCard 口径。
     val borderColor = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
     Box(
         modifier = modifier
             .clip(MaterialTheme.shapes.large)
             .background(LocalMonetCardColor.current)
             .border(
-                width = if (isActive) 2.dp else 1.dp,
+                width = 2.dp,
                 color = borderColor,
                 shape = MaterialTheme.shapes.large,
             )
             .clickable(enabled = enabled, onClick = onClick),
     ) {
-        Column(modifier = Modifier.padding(8.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Box {
                 SkinMiniPreview(
                     palette = miniPreviewPalette(theme.colors),
@@ -713,7 +739,7 @@ private fun BuiltinThemeCard(
             Text(
                 label ?: theme.name,
                 fontWeight = FontWeight.Medium,
-                fontSize = 14.sp,
+                fontSize = 16.sp,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

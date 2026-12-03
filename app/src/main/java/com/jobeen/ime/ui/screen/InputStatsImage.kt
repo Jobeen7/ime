@@ -3,7 +3,6 @@ package com.jobeen.ime.ui.screen
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import com.jobeen.ime.R
@@ -86,6 +85,12 @@ object InputStatsImage {
 
     private const val LEFT = 80f
 
+    /** 主题色：按 Material3 主题属性取色，取不到时用纸面浅色兜底。 */
+    private fun Context.themeColor(attr: Int, fallback: Int): Int {
+        val typed = android.util.TypedValue()
+        return if (theme.resolveAttribute(attr, typed, true)) typed.data else fallback
+    }
+
     /** 单个模块的绘制高度（纯函数，不碰 Canvas；两栏高度跟数据走）。 */
     fun moduleHeight(module: StatModule, stats: InputStats.PeriodStats): Float = when (module) {
         StatModule.HERO -> HERO_HEIGHT
@@ -124,38 +129,56 @@ object InputStatsImage {
         rank: InputStats.Rank,
         fastest: Double?,
         modules: Set<StatModule>,
+        text: StatsText,
     ): File? = runCatching {
         val height = imageHeight(modules, stats).toInt()
         val bitmap = Bitmap.createBitmap(WIDTH, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(Color.WHITE)
+        // 纸面与文字走主题色（深色模式下分享图亦跟主题，不再写死白底黑字）；
+        // 进度条走 colorScheme.primary。
+        canvas.drawColor(
+            context.themeColor(com.google.android.material.R.attr.colorSurface, 0xFFFFFFFF.toInt()),
+        )
+        val onSurface = context.themeColor(
+            com.google.android.material.R.attr.colorOnSurface,
+            0xFF000000.toInt(),
+        )
         val paints = Paints(
             title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.BLACK
+                color = onSurface
                 textSize = 64f
                 isFakeBoldText = true
             },
             text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.BLACK
+                color = onSurface
                 textSize = 44f
             },
             small = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.GRAY
+                color = context.themeColor(
+                    com.google.android.material.R.attr.colorOnSurfaceVariant,
+                    0xFF808080.toInt(),
+                )
                 textSize = 34f
             },
-            barBg = Paint().apply { color = Color.LTGRAY },
-            bar = Paint().apply { color = Color.rgb(46, 125, 50) },
+            barBg = Paint().apply {
+                color = context.themeColor(
+                    com.google.android.material.R.attr.colorSurfaceVariant,
+                    0xFFD3D3D3.toInt(),
+                )
+            },
+            bar = Paint().apply {
+                color = context.themeColor(
+                    androidx.appcompat.R.attr.colorPrimary,
+                    0xFF2E7D32.toInt(),
+                )
+            },
         )
         // 表头：标题＋周期（恒绘）。
         var y = 120f
         canvas.drawText(context.getString(R.string.input_stats_title), LEFT, y, paints.title)
         y += 80f
-        val periodLabel = when (period) {
-            InputStats.Period.DAY -> context.getString(R.string.stats_img_period_day)
-            InputStats.Period.WEEK -> context.getString(R.string.stats_img_period_week)
-            InputStats.Period.MONTH -> context.getString(R.string.stats_img_period_month)
-            InputStats.Period.YEAR -> context.getString(R.string.stats_img_period_year)
-        }
+        // 周期文案与屏幕共用同一份映射（segmentLabel），不再另写一份。
+        val periodLabel = segmentLabel(period, text)
         canvas.drawText(periodLabel, LEFT, y, paints.text)
         y = HEADER_HEIGHT
         // 模块：按枚举顺序拼，集合顺序不影响排版。
@@ -168,7 +191,7 @@ object InputStatsImage {
                 StatModule.HERO -> drawHero(canvas, y, context, paints, stats, rank)
                 StatModule.TOTALS -> drawTotals(canvas, y, context, paints, stats)
                 StatModule.CATEGORY_HEAT -> drawCategoryHeat(canvas, y, context, paints, stats)
-                StatModule.SPEED -> drawSpeed(canvas, y, context, paints, stats, fastest)
+                StatModule.SPEED -> drawSpeed(canvas, y, context, paints, stats, fastest, text)
                 StatModule.WORD_LEN -> drawWordLen(canvas, y, context, paints, stats)
                 StatModule.CODE_LEN -> drawCodeLen(canvas, y, context, paints)
                 StatModule.KEYBOARD_HEAT -> drawKeyboardHeat(canvas, y, context, paints, stats)
@@ -240,13 +263,14 @@ object InputStatsImage {
         paints: Paints,
         stats: InputStats.PeriodStats,
         fastest: Double?,
+        text: StatsText,
     ): Float {
         canvas.drawText(
-            "${context.getString(R.string.stats_fastest)}：${formatSpeed(fastest)}",
+            "${context.getString(R.string.stats_fastest)}：${formatSpeed(fastest, text.speedFormat)}",
             LEFT, y + 60f, paints.text,
         )
         canvas.drawText(
-            "${context.getString(R.string.stats_avg_speed)}：${formatSpeed(stats.avgSpeed)}",
+            "${context.getString(R.string.stats_avg_speed)}：${formatSpeed(stats.avgSpeed, text.speedFormat)}",
             LEFT, y + 130f, paints.text,
         )
         return y + SPEED_HEIGHT

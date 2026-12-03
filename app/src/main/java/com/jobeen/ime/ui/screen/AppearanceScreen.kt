@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.Delete
@@ -28,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,6 +44,9 @@ import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import com.jobeen.ime.ui.screen.SettingsPageScaffold
 import com.jobeen.ime.ui.theme.AppAppearanceMode
 import java.io.ByteArrayOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * 外观页：分类列表页（与键盘设置同构）。主页行＝字体／应用外观，
@@ -182,7 +183,8 @@ fun AppearanceScreen(
                     }
                 }
                 AppearanceCategory.APP -> {
-                    SettingsGroup(title = stringResource(R.string.app_appearance)) {
+                    // 组标题与行标题同为“应用外观”：只留行标题，组标题删掉。
+                    GroupCard {
                         NavRow(
                             title = stringResource(R.string.app_appearance),
                             subtitle = modeLabels[modeValues.indexOf(mode)],
@@ -191,7 +193,9 @@ fun AppearanceScreen(
                     }
                     Text(
                         text = stringResource(R.string.app_appearance_monet_note),
-                        modifier = Modifier.padding(start = 4.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, top = 8.dp),
                     )
                     Spacer(Modifier.height(20.dp))
                 }
@@ -238,7 +242,11 @@ fun AppearanceScreen(
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     Text(
-                                        text = font.fileId,
+                                        // 标题显示导入时间（可读信息），不显示内容寻址的内部 id。
+                                        text = stringResource(
+                                            R.string.ui_appearance_font_imported_time,
+                                            importedFontTime(font.lastModifiedMs),
+                                        ),
                                         style = MaterialTheme.typography.bodyLarge,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -283,7 +291,10 @@ fun AppearanceScreen(
         for (role in deleteTarget.usedBy) usedByLabels.add(fontRoleLabel(role))
         SettingsConfirmDialog(
             onDismissRequest = { fontDeleteTarget = null },
-            title = deleteTarget.fileId,
+            title = stringResource(
+                R.string.ui_appearance_font_imported_time,
+                importedFontTime(deleteTarget.lastModifiedMs),
+            ),
             text = stringResource(R.string.font_delete_confirm, deleteTarget.fileId) +
                 if (usedByLabels.isEmpty()) {
                     ""
@@ -368,6 +379,10 @@ private fun fontRoleLabel(role: FontRole): String = stringResource(
         FontRole.SIDEPANEL -> R.string.font_role_sidepanel
     },
 )
+
+/** 已导入字体文件的导入时间（管理列表标题用，可读信息）。 */
+private fun importedFontTime(lastModifiedMs: Long): String =
+    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(lastModifiedMs))
 
 /** 字体选择副标题（导入文件不显示无意义的内部 id）。 */
 @Composable

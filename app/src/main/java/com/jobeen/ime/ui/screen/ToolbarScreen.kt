@@ -15,21 +15,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -43,8 +43,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,10 +68,10 @@ import com.jobeen.ime.input.panel.toolbar.ToolbarUserStore
 import com.jobeen.ime.skin.icon.MaterialSymbols
 import com.jobeen.ime.skin.model.WhitelistAction
 import com.jobeen.ime.skin.diag.DiagLog
-import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SliderRow
+import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
 import java.io.File
 import java.util.UUID
@@ -630,6 +633,7 @@ private fun ToolbarMainPage(
         // 下次刷新时生效（与工具栏编辑同口径）。
         SwitchRow(
             title = stringResource(R.string.toolbar_hide_toolbar),
+            subtitle = stringResource(R.string.ui_toolbar_hide_desc),
             checked = hideToolbar,
             onCheckedChange = onHideChange,
         )
@@ -675,7 +679,7 @@ private fun ToolbarMainPage(
         text = stringResource(R.string.toolbar_main_note),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+        modifier = Modifier.padding(top = 4.dp),
     )
     Spacer(Modifier.height(20.dp))
 }
@@ -692,46 +696,35 @@ private fun ToolbarEditPage(
     onIconPick: (String) -> Unit,
 ) {
     var deleteIndex by remember { mutableStateOf<Int?>(null) }
-    // 编辑页标题（与分组标题同式：14sp 半粗体正文色，左 4dp、上 8dp、下 6dp）。
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 6.dp),
-    ) {
-        Text(
-            text = title,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-    }
-    if (list.isEmpty()) {
-        Text(
-            text = stringResource(R.string.toolbar_empty_note),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(vertical = 12.dp),
-        )
-    }
-    // 每钮一张卡：名·id 在上、图标行在中、控件行（开关＋上移＋下移＋删除）在下右对齐。
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        list.forEachIndexed { index, entry ->
-            val customDef = if (ToolbarUserStore.isCustomRef(entry.ref)) {
-                defOf(entry.ref)
-            } else null
-            val label = if (customDef != null) {
-                when {
-                    customDef.kind == CustomDisplayKind.IMAGE ->
-                        stringResource(R.string.toolbar_image_button)
-                    else -> customDef.display
+    // 一组按钮共用一张卡：标题走 SettingsGroup 分组标题口径
+    // （13sp Bold 主色），卡内每钮为名·id／图标／启用／移位删除四行。
+    SettingsGroup(title = title) {
+        if (list.isEmpty()) {
+            Text(
+                text = stringResource(R.string.toolbar_empty_note),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 12.dp),
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            list.forEachIndexed { index, entry ->
+                val customDef = if (ToolbarUserStore.isCustomRef(entry.ref)) {
+                    defOf(entry.ref)
+                } else null
+                val label = if (customDef != null) {
+                    when {
+                        customDef.kind == CustomDisplayKind.IMAGE ->
+                            stringResource(R.string.toolbar_image_button)
+                        else -> customDef.display
+                    }
+                } else if (ToolbarUserStore.isCustomRef(entry.ref)) {
+                    entry.ref
+                } else {
+                    ToolbarConfig.item(entry.ref)?.label ?: entry.ref
                 }
-            } else if (ToolbarUserStore.isCustomRef(entry.ref)) {
-                entry.ref
-            } else {
-                ToolbarConfig.item(entry.ref)?.label ?: entry.ref
-            }
-            GroupCard {
-                // 编辑行：名·id 在上（名上 id 下）；自定义钮
-                // 的 id 行用内部标识（custom:xxxxxxxx），同名钮可区分。
+                // 名·id（名上 id 下）；自定义钮点按进表单，
+                // 同名钮靠内部标识（custom:xxxxxxxx）区分。
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -755,44 +748,32 @@ private fun ToolbarEditPage(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                // 图标行：当前图标灰色摘要在右；池钮点开选图标，
-                // 自定义钮点开按钮表单（图标即其显示形态，在表单里改）。
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            if (customDef != null) onEditCustom(entry.ref)
-                            else onIconPick(entry.ref)
-                        }
-                        .padding(vertical = 12.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.toolbar_icon),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = iconOverrideSummary(icons[entry.ref], customDef),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                // 图标行：NavRow（标题＋当前图标灰色摘要）；池钮点开
+                // 选图标，自定义钮点开按钮表单（图标即其显示形态）。
+                NavRow(
+                    title = stringResource(R.string.toolbar_icon),
+                    subtitle = iconOverrideSummary(icons[entry.ref], customDef),
+                    onClick = {
+                        if (customDef != null) onEditCustom(entry.ref)
+                        else onIconPick(entry.ref)
+                    },
+                )
+                // 启用行：共享 SwitchRow（标题“启用”＋一行说明＋右侧 Switch）。
+                SwitchRow(
+                    title = stringResource(R.string.ai_provider_enabled),
+                    subtitle = stringResource(R.string.ui_toolbar_enable_desc),
+                    checked = entry.enabled,
+                    onCheckedChange = { checked ->
+                        val next = list.toMutableList()
+                        next[index] = entry.copy(enabled = checked)
+                        onListChange(next)
+                    },
+                )
                 Row(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Switch(
-                        checked = entry.enabled,
-                        onCheckedChange = { checked ->
-                            val next = list.toMutableList()
-                            next[index] = entry.copy(enabled = checked)
-                            onListChange(next)
-                        },
-                    )
                     IconButton(
                         onClick = {
                             if (index > 0) {
@@ -854,7 +835,7 @@ private fun ToolbarEditPage(
             text = stringResource(R.string.toolbar_full_note, ToolbarUserStore.MAX_BUTTONS),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+            modifier = Modifier.padding(top = 4.dp),
         )
     }
     Spacer(Modifier.height(20.dp))
@@ -928,6 +909,7 @@ private fun ToolbarIconPickerDialog(
 ) {
     val context = LocalContext.current
     var imageError by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
     val imagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
@@ -955,7 +937,16 @@ private fun ToolbarIconPickerDialog(
                     text = ToolbarConfig.item(ref)?.label ?: ref,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text(text = stringResource(R.string.ui_toolbar_icon_search_desc)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
                 )
                 if (current != null) {
                     ToolbarIconPickRow(
@@ -965,7 +956,11 @@ private fun ToolbarIconPickerDialog(
                     )
                 }
                 ToolbarIconSectionHeader(stringResource(R.string.toolbar_icon_builtin))
-                ToolbarConfig.POOL.forEach { item ->
+                ToolbarConfig.POOL.filter {
+                    query.isBlank() ||
+                        it.label.contains(query, ignoreCase = true) ||
+                        it.id.contains(query, ignoreCase = true)
+                }.forEach { item ->
                     ToolbarIconPickRow(
                         text = "${item.label} · ${item.id}",
                         selected = current == item.id,
@@ -973,7 +968,9 @@ private fun ToolbarIconPickerDialog(
                     )
                 }
                 ToolbarIconSectionHeader(stringResource(R.string.toolbar_icon_symbols))
-                MaterialSymbols.NAMES.keys.sorted().forEach { name ->
+                MaterialSymbols.NAMES.keys.sorted().filter {
+                    query.isBlank() || it.contains(query, ignoreCase = true)
+                }.forEach { name ->
                     ToolbarIconPickRow(
                         text = name,
                         selected = current == name,
@@ -992,7 +989,7 @@ private fun ToolbarIconPickerDialog(
                         text = stringResource(R.string.toolbar_image_error),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
             }
@@ -1008,12 +1005,13 @@ private fun ToolbarIconPickerDialog(
 
 @Composable
 private fun ToolbarIconSectionHeader(text: String) {
+    // 节标题走 SettingsGroup 分组标题口径（13sp Bold 主色）。
     Text(
         text = text,
-        fontSize = 14.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 6.dp),
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
     )
 }
 
@@ -1028,10 +1026,8 @@ private fun ToolbarIconPickRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (selected) Modifier.alpha(0.5f)
-                else Modifier.clickable { onClick() },
-            )
+            .semantics { this.selected = selected }
+            .clickable { onClick() }
             .padding(vertical = 12.dp),
     ) {
         Text(
@@ -1270,11 +1266,12 @@ private fun ToolbarColorDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .semantics { this.selected = argb == selected }
                             .clickable {
                                 onSelect(argb)
                                 onDismiss()
                             }
-                            .padding(vertical = 10.dp),
+                            .padding(vertical = 12.dp),
                     ) {
                         Text(
                             text = stringResource(nameRes),
@@ -1284,7 +1281,7 @@ private fun ToolbarColorDialog(
                         if (argb == selected) {
                             Icon(
                                 imageVector = Icons.Filled.Check,
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.toolbar_icon_selected),
                             )
                         }
                     }
@@ -1334,13 +1331,13 @@ private fun ToolbarToolbarsPage(
             val isActive = config.id == activeId
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenForm(config.id) }
+                    .padding(vertical = 12.dp),
             ) {
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { onOpenForm(config.id) }
-                        .padding(vertical = 12.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
                     Text(
                         text = config.name,
@@ -1372,6 +1369,12 @@ private fun ToolbarToolbarsPage(
                         modifier = Modifier.padding(start = 8.dp),
                     )
                 }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
     }
@@ -1417,6 +1420,7 @@ private fun ToolbarSelectDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .semantics { selected = isActive }
                             .then(
                                 if (isActive) Modifier
                                 else Modifier.clickable { onUse(config.id) },
@@ -1514,8 +1518,9 @@ private fun ToolbarAddDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .semantics { selected = row.added }
                                 .then(
-                                    if (row.added) Modifier.alpha(0.5f)
+                                    if (row.added) Modifier
                                     else Modifier.clickable { onAddPool(row.id) },
                                 )
                                 .padding(vertical = 12.dp),
@@ -1634,8 +1639,9 @@ private fun ToolbarActionSelectDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .semantics { selected = current == null }
                         .clickable { onClear() }
-                        .padding(vertical = 10.dp),
+                        .padding(vertical = 12.dp),
                 ) {
                     Text(
                         text = stringResource(R.string.toolbar_unspecified),
@@ -1645,7 +1651,7 @@ private fun ToolbarActionSelectDialog(
                     if (current == null) {
                         Icon(
                             imageVector = Icons.Filled.Check,
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.toolbar_icon_selected),
                         )
                     }
                 }
@@ -1658,6 +1664,7 @@ private fun ToolbarActionSelectDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .semantics { selected = current?.namedFunctionId == fn.id }
                                 .clickable {
                                     onPick(
                                         ToolbarActionBinding(
@@ -1667,7 +1674,7 @@ private fun ToolbarActionSelectDialog(
                                         ),
                                     )
                                 }
-                                .padding(vertical = 10.dp),
+                                .padding(vertical = 12.dp),
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(
@@ -1686,7 +1693,7 @@ private fun ToolbarActionSelectDialog(
                             if (current?.namedFunctionId == fn.id) {
                                 Icon(
                                     imageVector = Icons.Filled.Check,
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.toolbar_icon_selected),
                                 )
                             }
                         }
@@ -1700,13 +1707,17 @@ private fun ToolbarActionSelectDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .semantics {
+                                selected = current?.namedFunctionId == null &&
+                                    current?.action == action
+                            }
                             .then(
                                 if (voiceBlocked) Modifier.alpha(0.5f)
                                 else Modifier.clickable {
                                     onPick(ToolbarActionBinding(action, null))
                                 },
                             )
-                            .padding(vertical = 10.dp),
+                            .padding(vertical = 12.dp),
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -1724,7 +1735,7 @@ private fun ToolbarActionSelectDialog(
                         if (current?.namedFunctionId == null && current?.action == action) {
                             Icon(
                                 imageVector = Icons.Filled.Check,
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.toolbar_icon_selected),
                             )
                         }
                     }
@@ -1881,7 +1892,7 @@ private fun ToolbarNamedFunctionFormDialog(
                         text = errorText!!,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
                 if (existing != null) {
@@ -2007,6 +2018,7 @@ private fun ToolbarCustomFormDialog(
     var borderColorDialog by remember { mutableStateOf(false) }
     var pressedColorDialog by remember { mutableStateOf(false) }
     var appearanceDialog by remember { mutableStateOf(false) }
+    var showKindDialog by remember { mutableStateOf(false) }
     var moreExpanded by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -2044,26 +2056,11 @@ private fun ToolbarCustomFormDialog(
         },
         body = {
             Column {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                ) {
-                    CustomDisplayKind.entries.forEach { entry ->
-                        val selected = kind == entry
-                        if (selected) {
-                            Button(onClick = {}) {
-                                Text(text = customKindLabel(entry))
-                            }
-                        } else {
-                            OutlinedButton(onClick = { kind = entry }) {
-                                Text(text = customKindLabel(entry))
-                            }
-                        }
-                        Spacer(Modifier.width(8.dp))
-                    }
-                }
+                NavRow(
+                    title = stringResource(R.string.ui_toolbar_display_kind_desc),
+                    subtitle = customKindLabel(kind),
+                    onClick = { showKindDialog = true },
+                )
                 if (kind != CustomDisplayKind.IMAGE) {
                     OutlinedTextField(
                         shape = MaterialTheme.shapes.medium,
@@ -2103,7 +2100,7 @@ private fun ToolbarCustomFormDialog(
                             text = stringResource(R.string.toolbar_image_error),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(start = 4.dp),
+                            modifier = Modifier.padding(top = 4.dp),
                         )
                     }
                 }
@@ -2143,10 +2140,16 @@ private fun ToolbarCustomFormDialog(
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.weight(1f),
                     )
-                    Text(
-                        text = if (moreExpanded) "▼" else "▶",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = stringResource(
+                            if (moreExpanded) R.string.ui_toolbar_collapse_desc
+                            else R.string.ui_toolbar_expand_desc,
+                        ),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .rotate(if (moreExpanded) 90f else 0f),
                     )
                 }
                 if (moreExpanded) {
@@ -2184,7 +2187,7 @@ private fun ToolbarCustomFormDialog(
                         text = errorText!!,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
                 if (existing != null) {
@@ -2234,6 +2237,18 @@ private fun ToolbarCustomFormDialog(
             ),
         ),
     )
+    if (showKindDialog) {
+        SingleChoiceDialog(
+            title = stringResource(R.string.ui_toolbar_display_kind_desc),
+            options = CustomDisplayKind.entries.map { customKindLabel(it) },
+            selectedIndex = kind.ordinal,
+            onSelect = {
+                kind = CustomDisplayKind.entries[it]
+                showKindDialog = false
+            },
+            onDismiss = { showKindDialog = false },
+        )
+    }
     // 按钮外观子对话框：控件直写表单态（与颜色对话框同口径），完成即关闭，
     // 真正保存仍由主表单的保存按钮完成。
     if (appearanceDialog) {
@@ -2244,6 +2259,7 @@ private fun ToolbarCustomFormDialog(
                 Column {
                     SwitchRow(
                         title = stringResource(R.string.toolbar_font_follow_icon),
+                        subtitle = stringResource(R.string.ui_toolbar_font_follow_icon_desc),
                         checked = fontSizeSp == null,
                         onCheckedChange = { follow ->
                             fontSizeSp = if (follow) null else ToolbarUserStore.DEFAULT_FONT_SP
@@ -2451,7 +2467,7 @@ private fun ToolbarToolbarFormDialog(
                         text = stringResource(R.string.toolbar_image_error),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(start = 4.dp),
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
                 if (errorText != null) {
@@ -2459,7 +2475,7 @@ private fun ToolbarToolbarFormDialog(
                         text = errorText!!,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
                 if (existing != null) {
@@ -2515,11 +2531,12 @@ private fun ToolbarToolbarFormDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .semantics { selected = background is ToolbarBackground.Color }
                             .clickable {
                                 backgroundDialog = false
                                 colorDialog = true
                             }
-                            .padding(vertical = 10.dp),
+                            .padding(vertical = 12.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.toolbar_bg_color),
@@ -2529,7 +2546,7 @@ private fun ToolbarToolbarFormDialog(
                         if (background is ToolbarBackground.Color) {
                             Icon(
                                 imageVector = Icons.Filled.Check,
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.toolbar_icon_selected),
                             )
                         }
                     }
@@ -2537,11 +2554,12 @@ private fun ToolbarToolbarFormDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .semantics { selected = background is ToolbarBackground.Transparent }
                             .clickable {
                                 background = ToolbarBackground.Transparent
                                 backgroundDialog = false
                             }
-                            .padding(vertical = 10.dp),
+                            .padding(vertical = 12.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.toolbar_bg_transparent),
@@ -2551,7 +2569,7 @@ private fun ToolbarToolbarFormDialog(
                         if (background is ToolbarBackground.Transparent) {
                             Icon(
                                 imageVector = Icons.Filled.Check,
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.toolbar_icon_selected),
                             )
                         }
                     }
@@ -2559,11 +2577,12 @@ private fun ToolbarToolbarFormDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .semantics { selected = background is ToolbarBackground.Image }
                             .clickable {
                                 backgroundDialog = false
                                 imagePicker.launch(arrayOf("image/*"))
                             }
-                            .padding(vertical = 10.dp),
+                            .padding(vertical = 12.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.toolbar_bg_image),
@@ -2573,7 +2592,7 @@ private fun ToolbarToolbarFormDialog(
                         if (background is ToolbarBackground.Image) {
                             Icon(
                                 imageVector = Icons.Filled.Check,
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.toolbar_icon_selected),
                             )
                         }
                     }

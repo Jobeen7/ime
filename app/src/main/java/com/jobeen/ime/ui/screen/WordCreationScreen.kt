@@ -2,13 +2,21 @@
 
 package com.jobeen.ime.ui.screen
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -24,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.jobeen.ime.R
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
+import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 
 /** 独立造词页状态（2026-10-29 批量第 5 项）：词语＋编码 → 导入当前词典 */
@@ -50,7 +59,7 @@ fun WordCreationScreen(
         title = stringResource(R.string.word_creation_title),
         onBack = onBack,
     ) {
-            GroupCard {
+            SettingsGroup(title = stringResource(R.string.ui_wordcreation_content_group)) {
                 OutlinedTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = state.word,
@@ -71,12 +80,24 @@ fun WordCreationScreen(
                         .fillMaxWidth()
                         .padding(vertical = 8.dp),
                 )
+            }
+            SettingsGroup(title = stringResource(R.string.ui_wordcreation_dict_group)) {
                 when (val dicts = state.dicts) {
-                    null -> CircularProgressIndicator(
+                    null -> Row(
                         modifier = Modifier
-                            .padding(vertical = 16.dp)
-                            .align(Alignment.CenterHorizontally),
-                    )
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.ui_wordcreation_loading),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     else -> if (dicts.isEmpty()) {
                         Text(
                             text = stringResource(R.string.word_creation_no_dict),
@@ -91,44 +112,72 @@ fun WordCreationScreen(
                             onClick = { if (!state.busy) showDictDialog = true },
                         )
                     } else {
-                        Text(
-                            text = state.selectedDict.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 10.dp),
+                        // 单本也走 NavRow，不可点、副标题说明仅一本。
+                        NavRow(
+                            title = state.selectedDict.orEmpty(),
+                            subtitle = stringResource(R.string.ui_wordcreation_only_dict),
+                            onClick = {},
                         )
                     }
                 }
-                Button(
-                    onClick = onImport,
-                    enabled = !state.busy &&
-                        state.word.isNotBlank() &&
-                        state.code.isNotBlank() &&
-                        state.selectedDict != null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
-                ) {
-                    Text(stringResource(R.string.word_creation_import))
+            }
+            Button(
+                onClick = onImport,
+                enabled = !state.busy &&
+                    state.word.isNotBlank() &&
+                    state.code.isNotBlank() &&
+                    state.selectedDict != null,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (state.busy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(Modifier.width(8.dp))
                 }
+                Text(stringResource(R.string.word_creation_import))
             }
             state.error?.let { error ->
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = error,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
+                Spacer(Modifier.height(20.dp))
+                GroupCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.Warning,
+                            contentDescription = stringResource(R.string.word_creation_failed),
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
             state.result?.let { result ->
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = result,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
+                Spacer(Modifier.height(20.dp))
+                GroupCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = stringResource(R.string.ui_wordcreation_success_desc),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = result,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
     }
 

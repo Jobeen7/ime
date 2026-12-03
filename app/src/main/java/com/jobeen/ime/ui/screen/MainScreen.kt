@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -54,6 +53,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import com.jobeen.ime.ui.theme.FabBlue
+import com.jobeen.ime.ui.theme.FabCream
 import com.jobeen.ime.ui.theme.LocalMonetCardColor
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -64,6 +65,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -110,10 +117,9 @@ import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
 import com.jobeen.ime.base.util.TraditionalConverter
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
-import com.jobeen.ime.ui.screen.ScreenComponent.GroupDivider
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 
-// FAB 实心色见文件末 FabBlue／FabCream（2026-11-12 他定，主钮与动作钮两处共用）。
+// FAB 实心色见 ui/theme/Color.kt 的 FabBlue／FabCream（2026-11-12 他定，主钮与动作钮两处共用）。
 
 /**
  * 设置 home（Lee 2026-10-29 开工，分组重组）：顶栏（返回＋Jime＋
@@ -353,11 +359,14 @@ fun MainScreen(
                 TopAppBar(
                     title = {
                         Text(
-                            text = stringResource(R.string.main_search_hint),
+                            text = stringResource(R.string.ui_main_search_title),
                             fontSize = ScreenComponent.barFontSize,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                         )
                     },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                    ),
                     navigationIcon = {
                         IconButton(onClick = { searchOpen = false }) {
                             Icon(
@@ -375,9 +384,12 @@ fun MainScreen(
                         Text(
                             text = stringResource(R.string.hero_app_name),
                             fontSize = ScreenComponent.barFontSize,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                         )
                     },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                    ),
                     navigationIcon = {
                         IconButton(onClick = onOpenImeSetup) {
                             Icon(
@@ -410,9 +422,12 @@ fun MainScreen(
                         Text(
                             text = groupTitle(open),
                             fontSize = ScreenComponent.barFontSize,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                         )
                     },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                    ),
                     navigationIcon = {
                         IconButton(onClick = { openGroup = null }) {
                             Icon(
@@ -492,7 +507,7 @@ fun MainScreen(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -570,12 +585,12 @@ fun MainScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.extraLarge)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
                         .clickable {
                             testInputState.onNavigateAway()
                             searchOpen = true
                         }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -614,42 +629,30 @@ fun MainScreen(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 8.dp),
                 )
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = LocalMonetCardColor.current,
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        visibleGroups.forEachIndexed { index, (group, _) ->
-                            CategoryRow(
-                                title = groupTitle(group),
-                                subtitle = groupSubtitle(group),
-                                icon = groupIcon(group),
-                                onClick = {
-                                    fabExpanded = false
-                                    testInputState.onNavigateAway()
-                                    // 单页组直达（通用规则，替代原先仅关于组的特判）：
-                                    // 组内仅 1 页时直接进页，不经过只剩自己一行的
-                                    // 组页（外观组即此 bug：组页只剩外观自己一行）；
-                                    // 多页组仍置 openGroup 进组页。详情页返回时
-                                    // openGroup 从未被单页组置位，故落回主页组列，
-                                    // 不再落回单行组页。测试输入面板只属于主页，
-                                    // 离页联动收起不变。
-                                    val direct = directPageForGroup(allEntries, group)
-                                    if (direct != null) {
-                                        openCatalogPage(direct.key)
-                                    } else {
-                                        openGroup = group
-                                    }
-                                },
-                            )
-                            if (index < visibleGroups.lastIndex) {
-                                Spacer(Modifier.height(4.dp))
-                            }
-                        }
+                GroupCard {
+                    visibleGroups.forEach { (group, _) ->
+                        NavRow(
+                            title = groupTitle(group),
+                            subtitle = groupSubtitle(group),
+                            icon = groupIcon(group),
+                            onClick = {
+                                fabExpanded = false
+                                testInputState.onNavigateAway()
+                                // 单页组直达（通用规则，替代原先仅关于组的特判）：
+                                // 组内仅 1 页时直接进页，不经过只剩自己一行的
+                                // 组页（外观组即此 bug：组页只剩外观自己一行）；
+                                // 多页组仍置 openGroup 进组页。详情页返回时
+                                // openGroup 从未被单页组置位，故落回主页组列，
+                                // 不再落回单行组页。测试输入面板只属于主页，
+                                // 离页联动收起不变。
+                                val direct = directPageForGroup(allEntries, group)
+                                if (direct != null) {
+                                    openCatalogPage(direct.key)
+                                } else {
+                                    openGroup = group
+                                }
+                            },
+                        )
                     }
                 }
 
@@ -668,7 +671,6 @@ fun MainScreen(
                                 onClick = { openCatalogPage(row.key) },
                             )
                             if (index < openRows.lastIndex) {
-                                GroupDivider()
                             }
                         }
                     }
@@ -771,10 +773,20 @@ fun MainScreen(
                         animationSpec = tween(durationMillis = FAB_SPIN_DURATION_MS, easing = FastOutSlowInEasing),
                         label = "fabAsteriskSpin",
                     )
+                    val fabDesc = stringResource(R.string.ui_main_fab_desc)
+                    val fabStateDesc = stringResource(
+                        if (fabExpanded) R.string.ui_main_fab_expanded
+                        else R.string.ui_main_fab_collapsed,
+                    )
                     Box(
                         modifier = Modifier
                             .size(56.dp)
                             .background(FabBlue, CircleShape)
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = fabDesc
+                                stateDescription = fabStateDesc
+                                role = Role.Button
+                            }
                             // 去涟漪：默认涟漪按 56dp 方形裁剪，点按会在圆圈外露一圈
                             // 方形阴影；点按反馈只留星芒转一圈。
                             .clickable(
@@ -899,6 +911,13 @@ private fun TestInputPanelSheet(
                 }
             }
             Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.ui_main_input_type_title),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (entry in TestInputMode.entries) {
                     FilterChip(
@@ -922,6 +941,7 @@ private fun TestInputPanelSheet(
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
+                label = { Text(stringResource(R.string.ui_main_test_input_label)) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester),
@@ -968,9 +988,6 @@ private fun TestInputPanelSheet(
 internal const val FAB_SPIN_STEP_DEGREES = 360f
 internal const val FAB_SPIN_DURATION_MS = 600
 internal const val FAB_ASTERISK_ARM_COUNT = 8
-
-private val FabBlue = Color(0xFF54A0B8)
-private val FabCream = Color(0xFFDBD9C5)
 
 internal data class FabMainClickResult(val spinDegrees: Float, val expanded: Boolean)
 
@@ -1050,58 +1067,12 @@ private fun FabAction(
                 )
             }
         }
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             text = label,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-/** 主页分类行：图标＋粗体标题＋灰色副标题，无分隔线、无右箭头。 */
-@Composable
-private fun CategoryRow(
-    title: String,
-    subtitle: String?,
-    icon: ImageVector,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            // 最小行高 68dp＝两行行高（标题行高 20sp＋2dp＋副标题行高 18sp＋上下留白 28dp）：
-            // 无副标题行（关于）内容只剩 24dp 图标，自然行高只 52dp，以此下限与五带副标题行等高。
-            .heightIn(min = 68.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(24.dp),
-        )
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                fontSize = 16.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            if (subtitle != null) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
     }
 }
 

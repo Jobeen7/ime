@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,7 +58,7 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
+fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val versionName = remember {
         try {
@@ -307,11 +309,12 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                         .padding(horizontal = 24.dp, vertical = 28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    // logo 不再点按进日志：页内已有「导出诊断日志」行，
+                    // 日志入口只留那一行，logo 只作展示。
                     Box(
                         modifier = Modifier
                             .size(100.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .clickable(onClick = onOpenLogs),
+                            .clip(RoundedCornerShape(2.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
                         androidx.compose.foundation.Image(
@@ -329,22 +332,40 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Spacer(Modifier.height(10.dp))
-                    Box(
+                    // 版本号行：48dp 高的可点行，点按检查更新（2026-11-16 定，
+                    // 检查更新按钮已删，入口即此行）；副标题说明可点。
+                    Row(
                         modifier = Modifier
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .clickable(
                                 enabled = !checkingUpdate && !BuildConfig.DEBUG,
-                            ) { checkUpdate() },
-                        contentAlignment = Alignment.Center,
+                                role = Role.Button,
+                            ) { checkUpdate() }
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(
+                                    R.string.about_version_pill,
+                                    versionName,
+                                    versionCode,
+                                ),
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.ui_about_check_update_desc),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         Text(
-                            text = stringResource(
-                                R.string.about_version_pill,
-                                versionName,
-                                versionCode,
-                            ),
+                            text = stringResource(R.string.schema_update_check),
                             fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = MaterialTheme.colorScheme.primary,
                         )
                     }
                     // 顶部：简介行；版本号点按检查更新（2026-11-16 定，检查更新按钮已删）。
@@ -372,6 +393,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
             // 一行版本信息 + 操作按钮，下载中时下方再出一行进度条。
             // 只有点「检查更新」才会走到这里。
             updateInfo?.let { info ->
+                Spacer(Modifier.height(16.dp))
                 GroupCard {
                     ActionRow(
                         title = stringResource(R.string.update_found_version, info.version),
@@ -389,9 +411,10 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                                 downloadedFile != null -> Button(
                                     onClick = { tryInstall() },
                                     shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
                                         horizontal = 10.dp,
-                                        vertical = 2.dp,
+                                        vertical = 8.dp,
                                     ),
                                 ) {
                                     Text(
@@ -402,9 +425,10 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                                 else -> Button(
                                     onClick = { startDownload() },
                                     shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
                                         horizontal = 10.dp,
-                                        vertical = 2.dp,
+                                        vertical = 8.dp,
                                     ),
                                 ) {
                                     Text(
@@ -414,7 +438,6 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                                 }
                             }
                         },
-                        showDivider = true,
                     )
                     if (downloading) {
                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -440,12 +463,20 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(20.dp))
 
-            // 平铺列表（不分组）：一张卡内依次为导出诊断日志、
+            // 操作组：分组标题＋一张卡内依次为导出诊断日志、
             // 重置应用设置、开源许可。重置行无副文、页底无脚注；
             // 点击后弹出的二次确认警告保留（ResetConfirmDialogs）。
             // 运行日志组已按 B 删掉，只留导出诊断日志。
+            Text(
+                text = stringResource(R.string.ui_about_actions_title),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 8.dp),
+            )
+            Spacer(Modifier.height(6.dp))
             GroupCard {
                 NavRow(
                     title = stringResource(R.string.about_diag_export),

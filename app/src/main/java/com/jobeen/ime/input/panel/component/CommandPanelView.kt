@@ -5,6 +5,7 @@ package com.jobeen.ime.input.panel.component
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.text.method.ScrollingMovementMethod
 import android.view.Gravity
 import android.view.View
@@ -43,20 +44,31 @@ class CommandPanelView(
 
     private var running: Boolean = false
 
+    /** 关闭 × 用主题 error 语义色（跟随主题，不硬编码红色值）。 */
+    private fun errorColor(): Int =
+        com.google.android.material.color.MaterialColors.getColor(
+            context,
+            androidx.appcompat.R.attr.colorError,
+            colors.panel.candidateText,
+        )
+
     private val titleView = TextView(context).apply {
         text = context.getString(R.string.ai_title)
-        setTextSize(17f)
-        typeface = Typeface.DEFAULT_BOLD
+        setTextSize(22f)
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(colors.panel.candidateText)
     }
 
     private val closeView = TextView(context).apply {
         text = "✕"
         setTextSize(20f)
-        setTextColor(CLOSE_RED)
+        setTextColor(errorColor())
         contentDescription = context.getString(R.string.close)
-        val pad = (8 * context.resources.displayMetrics.density).toInt()
-        setPadding(pad, pad / 2, pad, pad / 2)
+        gravity = Gravity.CENTER
+        // 关闭热区扩到 48dp（原 padding 只有约 36dp 高）。
+        val minTouch = (48 * context.resources.displayMetrics.density).toInt()
+        minimumWidth = minTouch
+        minimumHeight = minTouch
         setOnClickListener { onClose?.invoke() }
     }
 
@@ -89,6 +101,17 @@ class CommandPanelView(
 
     /** 各行右侧的「运行」按钮：运行中一并禁点（setRunning 里切）。 */
     private val runButtons = mutableListOf<View>()
+
+    /** 「运行」按钮的圆角背景：换肤时与按钮文字一起重着色。 */
+    private val runButtonBackgrounds = mutableListOf<GradientDrawable>()
+
+    /** 「运行」真按钮背景：强调色填充＋全圆角（不用裸文字冒充按钮）。 */
+    private fun runButtonBackground(): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 24f * context.resources.displayMetrics.density
+            setColor(this@CommandPanelView.colors.accentKeyBackground)
+        }.also { runButtonBackgrounds.add(it) }
 
     private val rowsContainer = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -157,15 +180,23 @@ class CommandPanelView(
     override fun refreshTheme(newColors: KeyboardColors.ColorScheme) {
         super.refreshTheme(newColors)
         titleView.setTextColor(newColors.panel.candidateText)
+        closeView.setTextColor(errorColor())
         statusView.setTextColor(
             newColors.panel.candidateComment ?: newColors.panel.candidateIndex,
         )
         progressView.setTextColor(newColors.panel.candidateText)
+        for (background in runButtonBackgrounds) {
+            background.setColor(newColors.accentKeyBackground)
+        }
+        for (button in runButtons) {
+            (button as? TextView)?.setTextColor(newColors.accentKeyText)
+        }
     }
 
     /** 重建指令行：空表显示一行「暂无指令」（不可点）；行点按走回调。 */
     fun setInstructions(instructions: List<AIInstruction>) {
         runButtons.clear()
+        runButtonBackgrounds.clear()
         rowsContainer.removeAllViews()
         if (instructions.isEmpty()) {
             rowsContainer.addView(emptyRowView())
@@ -226,7 +257,7 @@ class CommandPanelView(
     private fun emptyRowView(): TextView =
         TextView(context).apply {
             text = context.getString(R.string.ai_no_instructions)
-            setTextSize(15f)
+            setTextSize(14f)
             setTextColor(colors.panel.candidateComment ?: colors.panel.candidateIndex)
             val vPad = (10 * context.resources.displayMetrics.density).toInt()
             setPadding(0, vPad, 0, vPad)
@@ -271,15 +302,19 @@ class CommandPanelView(
             textBlock,
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
         )
+        // 「运行」是真按钮：强调色圆角背景＋最小高 48dp（原裸文字约 23dp 高）。
         val runButton = TextView(context).apply {
             text = context.getString(R.string.ai_run)
             setTextSize(15f)
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(colors.panel.candidateText)
+            setTextColor(colors.accentKeyText)
+            background = runButtonBackground()
+            gravity = Gravity.CENTER
             isEnabled = !running
-            val hPad = (8 * context.resources.displayMetrics.density).toInt()
-            val vPad = (4 * context.resources.displayMetrics.density).toInt()
-            setPadding(hPad, vPad, hPad, vPad)
+            val hPad = (16 * context.resources.displayMetrics.density).toInt()
+            val minH = (48 * context.resources.displayMetrics.density).toInt()
+            minimumHeight = minH
+            setPadding(hPad, 0, hPad, 0)
             setOnClickListener {
                 if (!running) onInstructionClick?.invoke(instruction)
             }
@@ -296,9 +331,6 @@ class CommandPanelView(
     }
 
     companion object {
-        /** 关闭按钮红（×），与性能面板同值固定，不跟皮肤走。 */
-        private val CLOSE_RED = 0xFFF44336.toInt()
-
         /**
          * 输入取数口径（纯函数，可单测）：优先输入框选中文字，
          * 没选中才取剪贴板；两边都空返回空串（调用方弹“没有可发送的文字”，不跑）。

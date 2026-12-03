@@ -74,7 +74,7 @@ class ClipboardView(
     }
 
     private var headerH = 0f
-    private val hMargin = 10f * density
+    private val hMargin = 16f * density
     private val gap = 6f * density
     private val topPad = 6f * density
     private val listGap = 6f * density
@@ -100,10 +100,10 @@ class ClipboardView(
     var groupFilter: Long? = null
         private set
 
-    /** 分组条药丸高度（headerH 取此值或 0）。 */
-    private val groupStripH = 40f * density
+    /** 分组条药丸高度（headerH 取此值或 0）：药丸高 48dp，条高 56dp。 */
+    private val groupStripH = 56f * density
     private val chipGap = 8f * density
-    private val chipH = 28f * density
+    private val chipH = 48f * density
 
     private data class GroupChip(
         val filter: Long?,
@@ -942,6 +942,8 @@ class ClipboardView(
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val indexPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    // 常用语行第二行（标签·输入码·分类，14sp 灰色）
+    private val secondaryPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val pinBarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     // 多选勾选：圆圈描边/填充与对勾线共用（颜色随主题在 updateColors 刷新）
@@ -1020,6 +1022,7 @@ class ClipboardView(
     // 避免后台与 onDraw 共用同一个 Paint 实例）
     private val measureTextPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     private val measureIndexPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val measureSecondaryPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
 
     /** reload 的后台计算结果：成员字段回主线程后一次性赋值，避免跨线程数据竞态。 */
     private class ReloadOutcome(
@@ -1035,6 +1038,7 @@ class ClipboardView(
         val tab = clipTab
         measureTextPaint.set(textPaint)
         measureIndexPaint.set(indexPaint)
+        measureSecondaryPaint.set(secondaryPaint)
         val w = width
         reloadJob = viewScope.launch {
             // 只加载当前标签页的数据（旧实现双表全量加载，另一个标签用不到也查）；
@@ -1053,13 +1057,13 @@ class ClipboardView(
                     )
                     ReloadOutcome(
                         entries, displayed, phrases,
-                        buildRowLayouts(tab, w, measureTextPaint, measureIndexPaint, displayed, phrases),
+                        buildRowLayouts(tab, w, measureTextPaint, measureIndexPaint, measureSecondaryPaint, displayed, phrases),
                     )
                 } else {
                     val all = PhraseManager.getAll(context)
                     ReloadOutcome(
                         clipboardEntries, displayedEntries, all,
-                        buildRowLayouts(tab, w, measureTextPaint, measureIndexPaint, displayedEntries, all),
+                        buildRowLayouts(tab, w, measureTextPaint, measureIndexPaint, measureSecondaryPaint, displayedEntries, all),
                     )
                 }
             }
@@ -1121,9 +1125,11 @@ class ClipboardView(
         trackPaint.color = panel.candidateBackground
         bgPaint.color = scheme.specialKeyBackground
         textPaint.color = scheme.specialKeyText
-        textPaint.textSize = 17f * density
+        textPaint.textSize = 16f * density
         indexPaint.color = scheme.keyText
-        indexPaint.textSize = 13f * density
+        indexPaint.textSize = 14f * density
+        secondaryPaint.color = panel.candidateComment ?: panel.candidateIndex
+        secondaryPaint.textSize = 14f * density
         pressPaint.color = scheme.specialKeyPressed
         accentColor = scheme.accentKeyBackground
         accentTextColor = scheme.accentKeyText
@@ -1152,7 +1158,7 @@ class ClipboardView(
             totalContentH = 0f
             return
         }
-        rowLayouts = buildRowLayouts(clipTab, w, textPaint, indexPaint)
+        rowLayouts = buildRowLayouts(clipTab, w, textPaint, indexPaint, secondaryPaint)
         totalContentH = totalHeightOf(rowLayouts)
         // 内容变矮（退出排序/多选、条目变少）后滚动量必须跟着钳制：
         // 只在手势/自动滚动路径钳制的话，深滚动时会卡在过滚空白、
@@ -1171,6 +1177,7 @@ class ClipboardView(
         w: Int,
         tp: android.graphics.Paint,
         ip: android.graphics.Paint,
+        sp: android.graphics.Paint,
         entriesToLayout: List<ClipboardManager.Entry> = displayedEntries,
         phrasesToLayout: List<PhraseManager.Phrase> = phrases,
     ): List<RowLayout> {
@@ -1200,13 +1207,27 @@ class ClipboardView(
             val checkReserve = if (multiSelectActive) 26f * density else 0f
             val handleReserve = if (reorderActive) 26f * density else 0f
             val maxTextW = w - hMargin * 2 - pillPad * 2 - ip.measureText("9. ") - 2f * density - handleReserve - checkReserve
+            val secFm = sp.fontMetrics
+            val secLh = secFm.descent - secFm.ascent
             phrasesToLayout.map { phrase ->
                 val lines = breakText(tp, phrase.text, maxTextW, 4)
+                // 常用语行补第二行（标签·输入码·分类，14sp 灰色），
+                // 与设置页常用语行“标题＋正文·输入码·分类”的信息结构一致。
+                val secondaryText = listOfNotNull(
+                    phrase.label.takeIf { it.isNotBlank() },
+                    phrase.shortcut.takeIf { it.isNotBlank() },
+                    phrase.category.takeIf { it.isNotBlank() },
+                ).joinToString(" · ")
+                val secondaryLines = if (secondaryText.isEmpty()) {
+                    emptyList()
+                } else {
+                    breakText(sp, secondaryText, maxTextW, 1)
+                }
                 RowLayout(
-                    height = lh * lines.size + pillPad * 2,
+                    height = lh * lines.size + secLh * secondaryLines.size + pillPad * 2,
                     indexLabel = "",
                     primaryLines = lines,
-                    secondaryLines = emptyList(),
+                    secondaryLines = secondaryLines,
                     cloud = false,
                     pinned = phrase.pinned,
                     selected = multiSelectActive && phrase.id in selectedPhraseIds,
@@ -1344,10 +1365,10 @@ class ClipboardView(
         val thumbH = thumbHeight()
         val top = headerH + (viewH - thumbH) * (scrollOffsetY / maxS).coerceIn(0f, 1f)
         val right = width - 3f * density
-        thumbPaint.alpha = if (thumbScrolling) 235 else 150
+        thumbPaint.alpha = if (thumbScrolling) 235 else 200
         canvas.drawRoundRect(
-            right - 4f * density, top, right, top + thumbH,
-            2f * density, 2f * density, thumbPaint,
+            right - 6f * density, top, right, top + thumbH,
+            3f * density, 3f * density, thumbPaint,
         )
     }
 
@@ -1357,32 +1378,34 @@ class ClipboardView(
         val right = width - hMargin
         run {
             val pressed = i == pressedIndex || (reorderDragging && i == reorderDragIndex)
-            canvas.drawRoundRect(left, y, right, y + h, 8f * density, 8f * density,
+            // 行圆角与 shapes.large 对齐（16dp）。
+            canvas.drawRoundRect(left, y, right, y + h, 16f * density, 16f * density,
                 if (pressed) pressPaint else bgPaint)
             if (multiSelectActive) {
-                // 行首勾选圆：选中=强调色填充+对勾，未选=描边空心
+                // 行首勾选圆：选中=强调色填充+对勾，未选=描边空心；
+                // 直径 22dp（M3 Checkbox 档位）。
                 val ccx = left + pillPad + 8f * density
                 val ccy = y + h / 2f
-                val cr = 8f * density
+                val cr = 11f * density
                 if (row.selected) {
                     checkPaint.style = Paint.Style.FILL
                     checkPaint.color = accentColor
                     canvas.drawCircle(ccx, ccy, cr, checkPaint)
                     checkPaint.style = Paint.Style.STROKE
                     checkPaint.color = checkBgColor
-                    checkPaint.strokeWidth = 1.8f * density
+                    checkPaint.strokeWidth = 2f * density
                     canvas.drawLine(
-                        ccx - 4.2f * density, ccy + 0.2f * density,
-                        ccx - 1.4f * density, ccy + 3.2f * density, checkPaint
+                        ccx - 5.8f * density, ccy + 0.3f * density,
+                        ccx - 1.9f * density, ccy + 4.4f * density, checkPaint
                     )
                     canvas.drawLine(
-                        ccx - 1.4f * density, ccy + 3.2f * density,
-                        ccx + 4.6f * density, ccy - 3.4f * density, checkPaint
+                        ccx - 1.9f * density, ccy + 4.4f * density,
+                        ccx + 6.3f * density, ccy - 4.7f * density, checkPaint
                     )
                 } else {
                     checkPaint.style = Paint.Style.STROKE
                     checkPaint.color = emptyPaint.color
-                    checkPaint.strokeWidth = 1.4f * density
+                    checkPaint.strokeWidth = 1.6f * density
                     canvas.drawCircle(ccx, ccy, cr, checkPaint)
                 }
             }
@@ -1413,6 +1436,18 @@ class ClipboardView(
             }
             for ((li, line) in row.primaryLines.withIndex()) {
                 canvas.drawText(line, textStartX + indexW, baseline + lh * li, textPaint)
+            }
+            // 常用语第二行（标签·输入码·分类，14sp 灰色）：接在正文之后。
+            if (row.secondaryLines.isNotEmpty()) {
+                val secFm = secondaryPaint.fontMetrics
+                val secLh = secFm.descent - secFm.ascent
+                for ((si, line) in row.secondaryLines.withIndex()) {
+                    canvas.drawText(
+                        line, textStartX + indexW,
+                        baseline + lh * row.primaryLines.size + secLh * si - secFm.ascent,
+                        secondaryPaint,
+                    )
+                }
             }
             if (clipTab == ClipboardTab.CLIPBOARD) {
                 if (row.cloud && cloudDrawable != null) {
