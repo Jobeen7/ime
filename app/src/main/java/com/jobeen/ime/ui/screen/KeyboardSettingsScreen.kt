@@ -3,7 +3,6 @@ package com.jobeen.ime.ui.screen
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -210,7 +209,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
     ) {
         val open = category
         if (open == null) {
-            KeyboardPreviewCard()
             GroupCard {
                 KeyboardCategory.entries.forEach { cat ->
                     NavRow(
@@ -661,143 +659,6 @@ fun GroupHead(
                 text = subtitle,
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-/**
- * 按键样式实时预览卡（施工单 11 K1；mockup 屏 11–12 的迷你九宫格）。
- * 静态展示、不可交互：代码里没有现成的预览组件可复用（SettingsLegend
- * 不在本仓库检出内），按 mockup 的 kbd_preview() 画静态格。
- * mockup 的 CSS grid 会把“中/En”挤到第 5 行（发送键纵跨两行占了
- * 第 4 行第 5 列），这里保持 4 行：空格键在左区按 2 份宽画，
- * “中/En”留在第 4 行末尾——键一个不少，只是排布不断行。
- */
-@Composable
-private fun KeyboardPreviewCard() {
-    GroupCard {
-        Text(
-            text = stringResource(R.string.ui_kbd_preview_title),
-            fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 10.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
-        ) {
-            PreviewKeyRow(
-                listOf(
-                    PreviewKey("，", null),
-                    PreviewKey("@/.", "1"),
-                    PreviewKey("ABC", "2"),
-                    PreviewKey("DEF", "3"),
-                    PreviewKey("⌫", null),
-                ),
-            )
-            PreviewKeyRow(
-                listOf(
-                    PreviewKey("。", null),
-                    PreviewKey("GHI", "4"),
-                    PreviewKey("JKL", "5"),
-                    PreviewKey("MNO", "6"),
-                    PreviewKey("换行", null),
-                ),
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(98.dp),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
-            ) {
-                Column(
-                    modifier = Modifier.weight(4f),
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
-                ) {
-                    PreviewKeyRow(
-                        listOf(
-                            PreviewKey("？", null),
-                            PreviewKey("PQRS", "7"),
-                            PreviewKey("TUV", "8"),
-                            PreviewKey("WXYZ", "9"),
-                        ),
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
-                    ) {
-                        PreviewKeyCell(PreviewKey("123", null), Modifier.weight(1f))
-                        PreviewKeyCell(PreviewKey("，", null), Modifier.weight(1f))
-                        PreviewKeyCell(PreviewKey("jobeen", null, isSpace = true), Modifier.weight(2f))
-                        PreviewKeyCell(PreviewKey("中/En", null), Modifier.weight(1f))
-                    }
-                }
-                PreviewKeyCell(
-                    PreviewKey("发送", null),
-                    Modifier.weight(1f),
-                    height = 98.dp,
-                )
-            }
-        }
-    }
-}
-
-private data class PreviewKey(
-    val label: String,
-    val small: String?,
-    val isSpace: Boolean = false,
-)
-
-@Composable
-private fun PreviewKeyRow(keys: List<PreviewKey>) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
-    ) {
-        keys.forEach { key ->
-            PreviewKeyCell(key, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun PreviewKeyCell(
-    key: PreviewKey,
-    modifier: Modifier = Modifier,
-    height: androidx.compose.ui.unit.Dp = 46.dp,
-) {
-    Box(
-        modifier = modifier
-            .height(height)
-            .background(
-                MaterialTheme.colorScheme.surfaceContainerHigh,
-                RoundedCornerShape(8.dp),
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            if (key.small != null) {
-                Text(
-                    text = key.small,
-                    fontSize = 9.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(
-                text = key.label,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                // mockup .key.space 是绿色斜体签名（Bin 皮肤原样）。
-                color = if (key.isSpace) androidx.compose.ui.graphics.Color(0xFF58B98A)
-                else MaterialTheme.colorScheme.onSurface,
-                fontStyle = if (key.isSpace) androidx.compose.ui.text.font.FontStyle.Italic
-                else androidx.compose.ui.text.font.FontStyle.Normal,
             )
         }
     }
