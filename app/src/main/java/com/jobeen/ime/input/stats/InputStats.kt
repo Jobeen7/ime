@@ -217,12 +217,6 @@ object InputStats {
         statsEnabled = enabled
     }
 
-    /** 设置页用：写偏好并同步缓存（监听未装时也能立即生效）。 */
-    fun setStatsEnabled(context: Context, enabled: Boolean) {
-        statsEnabled = enabled
-        prefs(context).edit { putBoolean(KEY_STATS_ENABLED, enabled) }
-    }
-
     /** 绑定总开关到偏好：启动时读一次现值，之后键变化经监听刷新缓存。 */
     fun bindStatsGate(context: Context) {
         val prefs = prefs(context)
