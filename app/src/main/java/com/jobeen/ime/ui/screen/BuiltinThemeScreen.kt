@@ -30,8 +30,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,6 +61,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -327,6 +335,13 @@ fun BuiltinThemeScreen(
                     // 不直接进相机——菜单里仍只有 7 项，不加入口。
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.skin_lib_scan_import)) },
+                        // 行首图标：扫码（v5 屏 14 菜单第 1 行 qr）。
+                        leadingIcon = {
+                            Icon(
+                                Icons.Filled.QrCodeScanner,
+                                contentDescription = null,
+                            )
+                        },
                         onClick = {
                             showTopMenu = false
                             showScanSourceDialog = true
@@ -342,6 +357,13 @@ fun BuiltinThemeScreen(
                     // 系统分享面板标题（shareChooserTitleText）用。
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.share)) },
+                        // 行首图标：分享（v5 屏 14 菜单第 2 行 share）。
+                        leadingIcon = {
+                            Icon(
+                                Icons.Filled.Share,
+                                contentDescription = null,
+                            )
+                        },
                         onClick = {
                             showTopMenu = false
                             val code = ThemeCode.encode(currentTheme())
@@ -354,13 +376,20 @@ fun BuiltinThemeScreen(
                     // 对话框，框内分享／复制码／关闭见下方 showQrDialog）。
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.skin_lib_export_skin)) },
+                        // 行首图标：导出（v5 屏 14 菜单第 3 行 download）。
+                        leadingIcon = {
+                            Icon(
+                                Icons.Filled.Download,
+                                contentDescription = null,
+                            )
+                        },
                         onClick = {
                             showTopMenu = false
                             qrCodeText = ThemeCode.encode(currentTheme())
                             showQrDialog = true
                         },
                     )
-                    // 4-6. 颜色模式（三项直列，当前项打勾；顺序 LIGHT／
+                    // 4-6. 颜色模式（三项直列，当前项右侧写“默认”；顺序 LIGHT／
                     // DARK／SYSTEM，即浅色／深色／跟随系统，跟随系统紧贴
                     // 重置内置——2026-11-18 Jobeen 定，不用 entries 的
                     // SYSTEM／LIGHT／DARK 定义顺序；原库页 :759-774
@@ -374,19 +403,30 @@ fun BuiltinThemeScreen(
                         }
                         DropdownMenuItem(
                             text = { Text(label) },
-                            // 选中态用 leadingIcon 的 Check 图标表达（不用 "✓ " 文本前缀）；
-                            // 未选中留同宽占位，文字不左右跳动。
+                            // 行首图标按模式取（v5 屏 14：浅色 sun／深色 moon／
+                            // 跟随系统 half 半圆）；选中态在行右侧写“默认”
+                            // （builtinThemeDefaultText，即 R.string.builtin_theme_default，
+                            // 与默认卡同串），取代行首对勾图标。
                             leadingIcon = {
-                                if (mode == colorMode) {
-                                    Icon(
-                                        Icons.Filled.Check,
-                                        contentDescription = stringResource(
-                                            R.string.ui_skin_color_mode_selected,
-                                        ),
+                                Icon(
+                                    when (mode) {
+                                        SkinColorMode.LIGHT -> Icons.Filled.LightMode
+                                        SkinColorMode.DARK -> Icons.Filled.DarkMode
+                                        SkinColorMode.SYSTEM -> Icons.Filled.BrightnessAuto
+                                    },
+                                    contentDescription = null,
+                                )
+                            },
+                            trailingIcon = if (mode == colorMode) {
+                                {
+                                    Text(
+                                        builtinThemeDefaultText,
+                                        fontSize = 15.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                } else {
-                                    Spacer(Modifier.size(24.dp))
                                 }
+                            } else {
+                                null
                             },
                             onClick = {
                                 showTopMenu = false
@@ -407,6 +447,15 @@ fun BuiltinThemeScreen(
                             Text(
                                 stringResource(R.string.skin_lib_reset_builtin),
                                 color = MaterialTheme.colorScheme.error,
+                            )
+                        },
+                        // 行首图标：重置（v5 屏 14 菜单第 7 行 rotate-ccw），
+                        // 与红字同色。
+                        leadingIcon = {
+                            Icon(
+                                Icons.Filled.RestartAlt,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
                             )
                         },
                         onClick = {
@@ -674,7 +723,7 @@ fun BuiltinThemeScreen(
 /**
  * 内置主题卡（原库页 1739-1801，逐字取回）：与皮肤卡同形（主题跟随卡＋
  * 迷你预览＋名称，选中态绿框＋对勾——用户 21:18 纠正，不用蓝框），无 ⋮
- * 菜单、无副标题；点按即切。预览用通用示意行只呈现配色（内置主题不
+ * 菜单、无副标题；点按即切。卡下作者行 BIN（v5 屏 14）。预览用通用示意行只呈现配色（内置主题不
  * 绑定布局）；与同名皮肤卡的区别仅在于有无 ⋮ 菜单。
  */
 @Composable
@@ -689,51 +738,64 @@ private fun BuiltinThemeCard(
     // 选中态：边框固定 2dp，只换颜色（不用边框 1dp→2dp 加粗做状态，
     // 粗细变化会让卡内预览轻微移位）。卡内留白与标题字号走 GroupCard 口径。
     val borderColor = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-    Box(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.large)
-            .background(LocalMonetCardColor.current)
-            .border(
-                width = 2.dp,
-                color = borderColor,
-                shape = MaterialTheme.shapes.large,
-            )
-            .clickable(enabled = enabled, onClick = onClick),
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Box {
-                SkinMiniPreview(
-                    palette = miniPreviewPalette(theme.colors),
-                    layoutRows = genericPreviewRows(),
+    // 卡下作者行（v5 屏 14：每张卡下方居中写作者“BIN”，13sp 次要色、
+    // 上距 6dp；2026-09-27 定作者为 BIN）。外层 Column 承接调用方传的
+    // weight，卡体自身 fillMaxWidth，一行两个／落日半宽＋占位的排布不动。
+    Column(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.large)
+                .background(LocalMonetCardColor.current)
+                .border(
+                    width = 2.dp,
+                    color = borderColor,
+                    shape = MaterialTheme.shapes.large,
                 )
-                if (isActive) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(4.dp)
-                            .size(20.dp)
-                            .background(MaterialTheme.colorScheme.primary, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.Filled.Check,
-                            contentDescription = stringResource(R.string.skin_lib_active),
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(14.dp),
-                        )
+                .clickable(enabled = enabled, onClick = onClick),
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Box {
+                    SkinMiniPreview(
+                        palette = miniPreviewPalette(theme.colors),
+                        layoutRows = genericPreviewRows(),
+                    )
+                    if (isActive) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(4.dp)
+                                .size(20.dp)
+                                .background(MaterialTheme.colorScheme.primary, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Filled.Check,
+                                contentDescription = stringResource(R.string.skin_lib_active),
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
                     }
                 }
+                Text(
+                    label ?: theme.name,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
             }
-            Text(
-                label ?: theme.name,
-                fontWeight = FontWeight.Medium,
-                fontSize = 16.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 6.dp),
-            )
         }
+        Text(
+            "BIN",
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        )
     }
 }
 
