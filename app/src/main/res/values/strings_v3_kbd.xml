@@ -12,6 +12,4 @@
     <string name="ui_cand_group_lines_sub">行数限制、最大行数、间距与缩放</string>
     <string name="ui_cand_group_paging_sub">滑动翻页与手动翻页按钮</string>
     <string name="ui_cand_group_fill_sub">候选栏填充、自动收缩、完整显示与行内联想</string>
-    <string name="ui_cand_preview_title">候选栏实时预览</string>
-    <string name="ui_cand_preview_sub">序号与注释随开关实时变</string>
 </resources>

@@ -1,7 +1,5 @@
 package com.jobeen.ime.ui.screen
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,10 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,8 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
@@ -110,10 +104,6 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
         title = stringResource(R.string.prediction_candidates),
         onBack = onBack,
     ) {
-        // K2：候选栏实时预览卡——真的随开关变：序号与注释的显隐直接读
-        // 本页的 showIndex / showComment 状态（与下方开关行同一份 state），
-        // 开关一切换预览即重组，不是静态假图。
-        CandidatePreviewCard(showIndex = showIndex, showComment = showComment)
 
         // 候选页分组（2026-10-29 批量第 3 项，按参考分类重组）：
         // 候选内容（预测与增强）＋窗口显示（序号、注释、边框）。
@@ -382,119 +372,6 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
     }
 }
 
-/**
- * 候选栏实时预览（施工单 11 K2；mockup 屏 13–14 的 innerpanel）。
- * 真的随开关变：序号/注释的显隐由调用方传入的 showIndex / showComment
- * 决定，而那两个值就是“显示序列号/显示注释”开关行的 state——
- * 开关一切换，本卡即重组。首选候选带主色边框（mockup 的 .cand.sel）。
- * 拼音行与候选词是 mockup 的示例文案（ni hao／你好／你好吗／你好啊），
- * 只作预览示意，不读真实候选。
- */
-@Composable
-private fun CandidatePreviewCard(showIndex: Boolean, showComment: Boolean) {
-    GroupCard {
-        Text(
-            text = stringResource(R.string.ui_cand_preview_title) + " · " +
-                stringResource(R.string.ui_cand_preview_sub),
-            fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 10.dp),
-            textAlign = TextAlign.Center,
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp)
-                .background(
-                    MaterialTheme.colorScheme.surfaceContainer,
-                    RoundedCornerShape(16.dp),
-                )
-                .padding(14.dp),
-        ) {
-            Column {
-                Text(
-                    text = "ni hao",
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CandidateChip(
-                        number = if (showIndex) "1" else null,
-                        text = "你好",
-                        comment = if (showComment) "comment" else null,
-                        selected = true,
-                    )
-                    CandidateChip(
-                        number = if (showIndex) "2" else null,
-                        text = "你好吗",
-                        comment = null,
-                        selected = false,
-                    )
-                    CandidateChip(
-                        number = null,
-                        text = "你好啊",
-                        comment = null,
-                        selected = false,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CandidateChip(
-    number: String?,
-    text: String,
-    comment: String?,
-    selected: Boolean,
-) {
-    Row(
-        modifier = Modifier
-            .background(
-                MaterialTheme.colorScheme.surfaceContainerHigh,
-                RoundedCornerShape(10.dp),
-            )
-            .then(
-                if (selected) {
-                    Modifier.border(
-                        1.5.dp,
-                        MaterialTheme.colorScheme.primary,
-                        RoundedCornerShape(10.dp),
-                    )
-                } else {
-                    Modifier
-                },
-            )
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        if (number != null) {
-            Text(
-                text = number,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-        Text(
-            text = text,
-            fontSize = 16.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        if (comment != null) {
-            Text(
-                text = comment,
-                fontSize = 16.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
 
 private fun fillModeLabelRes(mode: CandidateFillMode): Int = when (mode) {
     CandidateFillMode.NEVER -> R.string.candidate_fill_never
