@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -492,7 +493,11 @@ private fun KeyboardHeightSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        // 玻璃：容器色透明，内容走 GlassSheetContent（教程 Glass Bottom
+        // Sheet 原值，见 ScreenComponent.kt）；scrim 不动。
+        containerColor = Color.Transparent,
     ) {
+        GlassSheetContent {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -551,6 +556,7 @@ private fun KeyboardHeightSheet(
                     Text(stringResource(R.string.settings_slider_confirm), fontSize = 13.sp, maxLines = 1)
                 }
             }
+        }
         }
     }
 }

@@ -115,6 +115,79 @@ import com.kyant.backdrop.effects.vibrancy
  */
 val LocalGlassBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 
+/**
+ * 内容层（背景＋滚动内容）：供浮在内容上的元素采样。
+ * 与 LocalGlassBackdrop 的区别：渐变层只录背景（卡片采它，层里永远
+ * 没有消费者，见上文接线）；内容层录背景＋滚动列（sheet／底栏采它）。
+ * 挂在 SettingsPageScaffold／Lazy 变体最外层 Box 上（背景盒＋滚动列
+ * 都在层内，见教程 Glass Bottom Bar 步骤 2：backdrop 既有底色、也有
+ * 内容）；层内只含卡片／行——卡片只消费渐变层、不消费内容层，内容层
+ * 的消费者（sheet 在别的窗口、底栏在列表外）都不在层内，故不构成
+ * 自引用（闪退根因是层含自己的消费者，见上文铁律）。
+ * MainScreen 的底栏不用这个 Local：它用自己的 listBackdrop 参数
+ * （同机制，主页不在 SettingsPageScaffold 里）。
+ */
+val LocalGlassContentBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+
+/**
+ * sheet 内容玻璃盒（教程 Glass Bottom Sheet 最终代码原值）：
+ * vibrancy() → blur(4dp) → lens(24, 48, depthEffect = true)，
+ * 面纱白 0.5f（教程是浅色页，无深色值；深色用上游 DialogContent 的
+ * #121212 40%，见 SettingsPage.kt SettingsDialog 注释）。
+ * 形状不用教程的 44dp 全圆角：我们的 sheet 是贴底边的 M3 sheet，
+ * 用 M3 sheet 默认形（extraLarge 上 28dp、下 0），lens 高度 24 ≤ 28。
+ * 容器色须由调用方在 ModalBottomSheet 上传 Color.Transparent，
+ * 否则 M3 实色容器盖住玻璃。scrim 不动（M3 默认遮罩仍在，sheet 内
+ * 是未遮的页面——同 iOS 的亮 sheet 观感；M3 scrim alpha 无公开
+ * 默认值可读，见 delivery-gate 已知差距）。
+ * 采样：内容层 LocalGlassContentBackdrop（背景＋滚动列，见上）；
+ * sheet 窗口是 MATCH_PARENT 全屏（material3 1.4.0 字节码核实：
+ * ModalBottomSheetDialogWrapper 调 setLayout(-1, -1)），与活动窗
+ * 同原点，positionInWindow 兜底偏移正确，故可跨窗口活采样。
+ * 层为空（不在脚手架里）时不画玻璃，只留原内容。
+ * 不用 exportedBackdrop：sheet 不在任何玻璃元素内，无玻璃嵌玻璃。
+ */
+@Composable
+fun GlassSheetContent(
+    content: @Composable () -> Unit,
+) {
+    val contentBackdrop = LocalGlassContentBackdrop.current
+    val dark = LocalImeDarkTheme.current
+    val density = LocalDensity.current
+    val sheetBlurPx = with(density) { 4.dp.toPx() }
+    val sheetLensHeightPx = with(density) { 24.dp.toPx() }
+    val sheetLensAmountPx = with(density) { 48.dp.toPx() }
+    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (contentBackdrop != null) {
+                    Modifier.drawBackdrop(
+                        backdrop = contentBackdrop,
+                        shape = { sheetShape },
+                        effects = {
+                            vibrancy()
+                            blur(sheetBlurPx)
+                            lens(sheetLensHeightPx, sheetLensAmountPx, depthEffect = true)
+                        },
+                        onDrawSurface = {
+                            drawRect(
+                                if (dark) Color(0xFF121212).copy(alpha = 0.4f)
+                                else Color.White.copy(alpha = 0.5f),
+                            )
+                        },
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .clip(sheetShape),
+    ) {
+        content()
+    }
+}
+
 /** 每屏一个共享玻璃背景层（rememberLayerBackdrop 的别名，见上文接线）。 */
 @Composable
 fun rememberGlassBackdrop(): LayerBackdrop = rememberLayerBackdrop()
