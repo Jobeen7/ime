@@ -4,19 +4,30 @@ package com.jobeen.ime.ui.screen
 
 import android.content.Context
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -40,9 +51,7 @@ import java.net.URLEncoder
 import com.jobeen.ime.engine.rime.data.userdict.UserDictPrefs
 import com.jobeen.ime.engine.rime.data.userdict.WebDavSync
 import com.jobeen.ime.error.DeepErrorMapper
-import com.jobeen.ime.ui.screen.ScreenComponent.ActionRow
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
-import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.ResetConfirmDialogs
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
 import kotlinx.coroutines.launch
@@ -148,118 +157,117 @@ fun RimeScreen(
         title = stringResource(R.string.rime_title),
         onBack = onBack,
     ) {
-            GroupCard {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { if (!deployRunning) onDeploy() }
-                ) {
-                    ActionRow(
-                        title = stringResource(R.string.rime_deploy),
-                        subtitle = if (deployRunning) {
-                            stringResource(R.string.rime_deploy_running)
-                        } else {
-                            null
-                        },
-                        trailing = {
-                            if (deployRunning) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp))
-                            }
-                        },
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { if (!syncRunning) onSync() }
-                ) {
-                    ActionRow(
-                        title = stringResource(R.string.rime_sync),
-                        subtitle = if (syncRunning) {
-                            stringResource(R.string.rime_sync_running)
-                        } else {
-                            null
-                        },
-                        trailing = {
-                            if (syncRunning) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp))
-                            }
-                        },
-                    )
-                }
-                NavRow(
-                    title = stringResource(R.string.rime_reset),
-                    subtitle = if (resetting) {
-                        stringResource(R.string.about_reset_busy)
-                    } else {
-                        null
-                    },
-                    icon = Icons.Filled.Warning,
-                    titleColor = MaterialTheme.colorScheme.error,
-                    onClick = { if (!resetting) resetStep = 1 },
-                )
-            }
-            Spacer(modifier = Modifier.height(20.dp))
-            GroupCard {
-                SwitchRow(
-                    title = stringResource(R.string.rime_notice),
-                    subtitle = stringResource(R.string.rime_notice_desc),
-                    checked = noticeEnabled,
-                    onCheckedChange = {
-                        noticeEnabled = it
-                        RimeSyncPrefs.setNoticeEnabled(context, it)
-                    },
-                )
-            }
-            Spacer(modifier = Modifier.height(20.dp))
-            GroupCard {
-                NavRow(
-                    title = stringResource(R.string.rime_sync_folder),
-                    subtitle = syncFolderUuid.ifEmpty { null },
-                    onClick = { uuidEdit = syncFolderUuid },
-                )
-                NavRow(
-                    title = stringResource(R.string.rime_sync_folder_path),
-                    subtitle = if (webdavConfigured) {
-                        syncRemotePath
-                    } else {
-                        stringResource(R.string.rime_sync_folder_unconfigured)
-                    },
-                    onClick = { if (webdavConfigured) pathEdit = syncRemotePath },
-                )
-                NavRow(
-                    title = stringResource(R.string.rime_sync_cleanup_orphans),
-                    subtitle = if (cleanupBusy) {
-                        stringResource(R.string.ui_rime_cleanup_listing)
-                    } else {
-                        null
-                    },
-                    onClick = {
-                        if (!webdavConfigured || cleanupBusy) return@NavRow
-                        scope.launch {
-                            cleanupBusy = true
-                            val result = WebDavSync.listUuidRootEntries(syncFolderUuid)
-                            cleanupBusy = false
-                            result.onSuccess { entries ->
-                                if (entries.isEmpty()) {
-                                    toast(
-                                        context.getString(R.string.rime_sync_cleanup_empty)
-                                    )
-                                } else {
-                                    cleanupEntries = entries
-                                }
-                            }.onFailure {
-                                // 取消不是失败（S-M1）：不报失败提示。
-                                if (DeepErrorMapper.isCancellation(it)) return@onFailure
-                                Timber.w(it, "Rime sync cleanup list failed")
+        // v5 屏 19：3 组＋组头在卡外。组 1 部署与同步：两行各带运行药丸，
+        // 点行本身不导航，只有药丸触发；方案重置红标题、无图标、无箭头。
+        RimeGroupHeader(
+            text = stringResource(R.string.ui_main_fab_desc),
+            first = true,
+        )
+        GroupCard {
+            RimeRunRow(
+                title = stringResource(R.string.rime_deploy),
+                subtitle = if (deployRunning) {
+                    stringResource(R.string.rime_deploy_running)
+                } else {
+                    null
+                },
+                running = deployRunning,
+                onRun = onDeploy,
+            )
+            RimeRunRow(
+                title = stringResource(R.string.rime_sync),
+                subtitle = if (syncRunning) {
+                    stringResource(R.string.rime_sync_running)
+                } else {
+                    null
+                },
+                running = syncRunning,
+                onRun = onSync,
+            )
+            RimePlainRow(
+                title = stringResource(R.string.rime_reset),
+                subtitle = if (resetting) {
+                    stringResource(R.string.about_reset_busy)
+                } else {
+                    null
+                },
+                titleColor = MaterialTheme.colorScheme.error,
+                showChevron = false,
+                onClick = { if (!resetting) resetStep = 1 },
+            )
+        }
+        // 组 2 通知：开关状态即偏好现值（默认已改关）；副标题沿用原文。
+        RimeGroupHeader(text = stringResource(R.string.rime_group_notification))
+        GroupCard {
+            SwitchRow(
+                title = stringResource(R.string.rime_notice),
+                subtitle = stringResource(R.string.rime_notice_desc),
+                checked = noticeEnabled,
+                onCheckedChange = {
+                    noticeEnabled = it
+                    RimeSyncPrefs.setNoticeEnabled(context, it)
+                },
+            )
+        }
+        // 组 3 同步文件夹：UUID 与完整远程路径作副标题，全文本展示、
+        // 不右对齐；清理旧同步残留无副标题。
+        RimeGroupHeader(text = stringResource(R.string.rime_sync_folder))
+        GroupCard {
+            RimePlainRow(
+                title = stringResource(R.string.rime_sync_folder),
+                subtitle = syncFolderUuid.ifEmpty { null },
+                onClick = { uuidEdit = syncFolderUuid },
+            )
+            RimePlainRow(
+                title = stringResource(R.string.rime_sync_folder_path),
+                subtitle = if (webdavConfigured) {
+                    syncRemotePath
+                } else {
+                    stringResource(R.string.rime_sync_folder_unconfigured)
+                },
+                onClick = { if (webdavConfigured) pathEdit = syncRemotePath },
+            )
+            RimePlainRow(
+                title = stringResource(R.string.rime_sync_cleanup_orphans),
+                subtitle = if (cleanupBusy) {
+                    stringResource(R.string.ui_rime_cleanup_listing)
+                } else {
+                    null
+                },
+                onClick = {
+                    if (!webdavConfigured || cleanupBusy) return@RimePlainRow
+                    scope.launch {
+                        cleanupBusy = true
+                        val result = WebDavSync.listUuidRootEntries(syncFolderUuid)
+                        cleanupBusy = false
+                        result.onSuccess { entries ->
+                            if (entries.isEmpty()) {
                                 toast(
-                                    DeepErrorMapper.userMessage(context, it),
+                                    context.getString(R.string.rime_sync_cleanup_empty)
                                 )
+                            } else {
+                                cleanupEntries = entries
                             }
+                        }.onFailure {
+                            // 取消不是失败（S-M1）：不报失败提示。
+                            if (DeepErrorMapper.isCancellation(it)) return@onFailure
+                            Timber.w(it, "Rime sync cleanup list failed")
+                            toast(
+                                DeepErrorMapper.userMessage(context, it),
+                            )
                         }
-                    },
-                )
-            }
+                    }
+                },
+            )
+        }
+        // 脚注：两句说明见 strings.xml（rime_sync_folder_footnote）。
+        Text(
+            text = stringResource(R.string.rime_sync_folder_footnote),
+            fontSize = 13.sp,
+            lineHeight = 20.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 16.dp),
+        )
     }
 
     // 重置二次确认：与关于页同一对话框、同一动作，绝不加“不再询问”。
@@ -394,6 +402,133 @@ fun RimeScreen(
             },
             dismissText = stringResource(R.string.cancel),
         )
+    }
+}
+
+/**
+ * v5 组头（build-v5.py glabel）：卡外纯文字，17sp/600；首组头上 10dp、
+ * 其余 24dp，下 10dp。无图标（v5r2：子页组头无图标）。
+ */
+@Composable
+private fun RimeGroupHeader(text: String, first: Boolean = false) {
+    Text(
+        text = text,
+        fontSize = 17.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(
+            start = 4.dp,
+            top = if (first) 10.dp else 24.dp,
+            bottom = 10.dp,
+        ),
+    )
+}
+
+/**
+ * v5 通用行：标题 16sp＋副标题全文本展示（不限行、不截断、不右对齐，
+ * 长 UUID／URL 按 mockup 全路径展示）＋可选行尾 ›。点行即 onClick。
+ * 不复用 ScreenComponent.NavRow：其副标题写死单行省略，装不下全文本。
+ */
+@Composable
+private fun RimePlainRow(
+    title: String,
+    subtitle: String? = null,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    showChevron: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 16.sp,
+                lineHeight = 21.sp,
+                color = titleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (showChevron) {
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/**
+ * 部署／同步行：标题＋运行药丸，点行本身不导航，只有药丸触发。
+ * 药丸按 mockup .pillbtn（build-v5.py:113–114）：实心主色、999dp 圆角、
+ * 白字 15sp/600，文案用现成串 ai_run（“运行”）。
+ * 注意：BackupScreen.kt 里并没有运行药丸——该页用的是全宽
+ * Button／OutlinedButton（创建／还原备份），无 pill 可复用；此处
+ * 按 mockup 的 pillbtn 规格画，未另造新样式。运行中时药丸禁用，
+ * 副标题沿用原“部署中…／同步中…”提示运行态。
+ */
+@Composable
+private fun RimeRunRow(
+    title: String,
+    subtitle: String?,
+    running: Boolean,
+    onRun: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 16.sp,
+                lineHeight = 21.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (subtitle != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Button(
+            onClick = { if (!running) onRun() },
+            enabled = !running,
+            shape = RoundedCornerShape(999.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+        ) {
+            Text(
+                text = stringResource(R.string.ai_run),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
     }
 }
 
