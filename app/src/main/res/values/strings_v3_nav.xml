@@ -15,7 +15,6 @@
 
     <!-- 主页 tab：mockup 副标题（与目录 subtitleRes 不同才新增） -->
     <string name="ui_home_schema_sub">万象</string>
-    <string name="ui_home_skin_sub">默认 · 莫奈色</string>
 
     <!-- 文件 tab：卡外纯文字组头（F） -->
     <string name="ui_files_transfer">文件与传输</string>

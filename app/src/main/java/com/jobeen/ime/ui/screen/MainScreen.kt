@@ -52,13 +52,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -84,6 +90,8 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
+import com.jobeen.ime.data.keyboard.theme.KeyboardColors
+import com.jobeen.ime.data.keyboard.theme.KeyboardTheme
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -143,6 +151,18 @@ fun MainScreen(
     // 辅助触控式悬浮钮（仅设置页内）：可拖动、松手左右贴边、
     // 闲置 3 秒变淡、扇出方向跟随钮的位置（上半屏向下展开）。
     val context = LocalContext.current
+    // 皮肤行副标题跟随当前生效主题：主题在皮肤页改，返回本页时
+    // onResume 自增 tick 触发重组重读（与 RimeScreen 的 ON_RESUME
+    // 重读同式；只读偏好不订阅，单靠回页不会自动重组）。
+    var skinThemeTick by remember { mutableIntStateOf(0) }
+    val skinLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(skinLifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) skinThemeTick++
+        }
+        skinLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { skinLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val fabPrefs = remember { context.getSharedPreferences("jime_fab", Context.MODE_PRIVATE) }
     val density = LocalDensity.current
     val fabSizePx = with(density) { 60.dp.toPx() }
@@ -418,12 +438,27 @@ fun MainScreen(
                             icon = FeatherIcons.folder,
                             onClick = { openCatalogPage("schema") },
                         )
-                        NavRow(
-                            title = titles.getValue("skin"),
-                            subtitle = stringResource(R.string.ui_home_skin_sub),
-                            icon = FeatherIcons.image,
-                            onClick = { openCatalogPage("skin") },
-                        )
+                        // 皮肤行副标题跟随当前生效主题：默认双槽（暗夜／素白）
+                        // 显示“默认”，固定主题显示主题名（莫奈色／落日）。
+                        // key(tick) 订阅 onResume 自增，点卡／扫码改完主题
+                        // 回本页即跟上。
+                        key(skinThemeTick) {
+                            NavRow(
+                                title = titles.getValue("skin"),
+                                subtitle = run {
+                                    val theme = KeyboardColors.themeFor(context)
+                                    if (theme.id == KeyboardTheme.DARK_DEFAULT_ID ||
+                                        theme.id == KeyboardTheme.LIGHT_DEFAULT_ID
+                                    ) {
+                                        stringResource(R.string.builtin_theme_default)
+                                    } else {
+                                        theme.name
+                                    }
+                                },
+                                icon = FeatherIcons.image,
+                                onClick = { openCatalogPage("skin") },
+                            )
+                        }
                         NavRow(
                             title = titles.getValue("keyboard"),
                             subtitle = subtitles.getValue("keyboard"),
