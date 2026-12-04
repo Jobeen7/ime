@@ -434,12 +434,13 @@ object ScreenComponent {
         icon: ImageVector? = null,
         titleColor: Color = MaterialTheme.colorScheme.onSurface,
         subtitle: String? = null,
+        verticalPadding: Dp = 14.dp,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
-                .padding(vertical = 14.dp),
+                .padding(vertical = verticalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
@@ -519,6 +520,7 @@ object ScreenComponent {
         enabled: Boolean = true,
         subtitle: String? = null,
         icon: ImageVector? = null,
+        verticalPadding: Dp = 12.dp,
     ) {
         Row(
             modifier = Modifier
@@ -530,7 +532,7 @@ object ScreenComponent {
                         Modifier
                     },
                 )
-                .padding(vertical = 12.dp),
+                .padding(vertical = verticalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {

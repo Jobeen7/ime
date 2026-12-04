@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -67,6 +68,7 @@ import com.jobeen.ime.input.panel.toolbar.ToolbarUserStore
 import com.jobeen.ime.skin.icon.MaterialSymbols
 import com.jobeen.ime.skin.model.WhitelistAction
 import com.jobeen.ime.skin.diag.DiagLog
+import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SliderRow
@@ -534,10 +536,22 @@ private fun ToolbarEditPage(
     onIconPick: (String) -> Unit,
 ) {
     var deleteIndex by remember { mutableStateOf<Int?>(null) }
-    // 一组按钮共用一张卡：标题走 SettingsGroup 分组标题口径
-    // （13sp Bold 主色），卡内每钮为名·id／图标／启用／移位删除四行。
-    SettingsGroup(title = title) {
-        if (list.isEmpty()) {
+    // 每钮一张紧凑卡：标题走 SettingsGroup 分组标题口径（13sp Bold 主色），
+    // 卡内每钮为名·id／图标／启用／移位删除四行，行距收紧。
+    Text(
+        text = title,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 40.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+    )
+    Spacer(Modifier.height(6.dp))
+    if (list.isEmpty()) {
+        GroupCard {
             Text(
                 text = stringResource(R.string.toolbar_empty_note),
                 style = MaterialTheme.typography.bodyMedium,
@@ -545,22 +559,24 @@ private fun ToolbarEditPage(
                 modifier = Modifier.padding(vertical = 12.dp),
             )
         }
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            list.forEachIndexed { index, entry ->
-                val customDef = if (ToolbarUserStore.isCustomRef(entry.ref)) {
-                    defOf(entry.ref)
-                } else null
-                val label = if (customDef != null) {
-                    when {
-                        customDef.kind == CustomDisplayKind.IMAGE ->
-                            stringResource(R.string.toolbar_image_button)
-                        else -> customDef.display
-                    }
-                } else if (ToolbarUserStore.isCustomRef(entry.ref)) {
-                    entry.ref
-                } else {
-                    ToolbarConfig.item(entry.ref)?.label ?: entry.ref
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        list.forEachIndexed { index, entry ->
+            val customDef = if (ToolbarUserStore.isCustomRef(entry.ref)) {
+                defOf(entry.ref)
+            } else null
+            val label = if (customDef != null) {
+                when {
+                    customDef.kind == CustomDisplayKind.IMAGE ->
+                        stringResource(R.string.toolbar_image_button)
+                    else -> customDef.display
                 }
+            } else if (ToolbarUserStore.isCustomRef(entry.ref)) {
+                entry.ref
+            } else {
+                ToolbarConfig.item(entry.ref)?.label ?: entry.ref
+            }
+            GroupCard {
                 // 名·id（名上 id 下）；自定义钮点按进表单，
                 // 同名钮靠内部标识（custom:xxxxxxxx）区分。
                 Column(
@@ -591,6 +607,7 @@ private fun ToolbarEditPage(
                 NavRow(
                     title = stringResource(R.string.toolbar_icon),
                     subtitle = iconOverrideSummary(icons[entry.ref], customDef),
+                    verticalPadding = 6.dp,
                     onClick = {
                         if (customDef != null) onEditCustom(entry.ref)
                         else onIconPick(entry.ref)
@@ -601,6 +618,7 @@ private fun ToolbarEditPage(
                     title = stringResource(R.string.ai_provider_enabled),
                     subtitle = stringResource(R.string.ui_toolbar_enable_desc),
                     checked = entry.enabled,
+                    verticalPadding = 6.dp,
                     onCheckedChange = { checked ->
                         val next = list.toMutableList()
                         next[index] = entry.copy(enabled = checked)
@@ -652,6 +670,7 @@ private fun ToolbarEditPage(
             }
         }
     }
+    Spacer(Modifier.height(20.dp))
     Spacer(Modifier.height(12.dp))
     val full = list.size >= ToolbarUserStore.MAX_BUTTONS
     // 添加钮：居中药丸（与参考底部悬浮药丸同形；页内居中，不做真悬浮）。
