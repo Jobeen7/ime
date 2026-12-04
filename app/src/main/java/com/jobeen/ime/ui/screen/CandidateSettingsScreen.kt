@@ -136,7 +136,6 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
             )
             SwitchRow(
                 title = stringResource(R.string.email_suffix_enable),
-                subtitle = stringResource(R.string.ui_candidate_email_suffix_desc),
                 checked = emailSuffixEnabled,
                 onCheckedChange = {
                     emailSuffixEnabled = it
@@ -145,7 +144,6 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
             )
             SwitchRow(
                 title = stringResource(R.string.rare_characters_enable),
-                subtitle = stringResource(R.string.rare_characters_enable_desc),
                 checked = rareCharactersEnabled,
                 onCheckedChange = {
                     rareCharactersEnabled = it
@@ -181,7 +179,6 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
             )
             SwitchRow(
                 title = stringResource(R.string.candidate_inline_input_mode),
-                subtitle = stringResource(R.string.ui_candidate_inline_input_desc),
                 checked = inlineInputModeEnabled,
                 onCheckedChange = {
                     inlineInputModeEnabled = it
@@ -208,7 +205,6 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
         GroupCard {
             SwitchRow(
                 title = stringResource(R.string.candidate_line_limit),
-                subtitle = stringResource(R.string.ui_candidate_line_limit_desc),
                 checked = lineLimitEnabled,
                 onCheckedChange = {
                     lineLimitEnabled = it
@@ -264,7 +260,6 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
         GroupCard {
             SwitchRow(
                 title = stringResource(R.string.candidate_swipe_paging),
-                subtitle = stringResource(R.string.candidate_swipe_paging_desc),
                 checked = swipePagingEnabled,
                 onCheckedChange = {
                     swipePagingEnabled = it
@@ -320,7 +315,6 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
             }
             SwitchRow(
                 title = stringResource(R.string.candidate_auto_shrink),
-                subtitle = stringResource(R.string.ui_candidate_auto_shrink_desc),
                 checked = autoShrinkEnabled,
                 onCheckedChange = {
                     autoShrinkEnabled = it
@@ -329,7 +323,6 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
             )
             SwitchRow(
                 title = stringResource(R.string.candidate_full_display),
-                subtitle = stringResource(R.string.ui_candidate_full_display_desc),
                 checked = fullDisplayEnabled,
                 onCheckedChange = {
                     fullDisplayEnabled = it
