@@ -954,6 +954,31 @@
     <string name="color_orange">橙色</string>
     <string name="color_custom">自定义颜色</string>
     <string name="fonts_title">字体</string>
+    <!-- v5 hub／新页标题（2026-12-04 设计图定稿；无现成串，新加） -->
+    <string name="keyboard_settings_title">键盘设置</string>
+    <string name="sound_haptics_title">按键音与震动</string>
+    <string name="keyboard_font_title">键盘字体</string>
+    <string name="toolbar_settings_title">工具栏设置</string>
+    <string name="symbol_bar_settings_title">符号栏设置</string>
+    <string name="symbol_bar_settings_desc">配置键盘下方符号栏的按键内容与符号类型</string>
+    <string name="network_storage_title">网络存储</string>
+    <string name="script_title">脚本</string>
+    <string name="font_files_title">字体文件</string>
+    <string name="enable_keyboard_font">启用键盘字体</string>
+    <string name="import_font_file">导入字体文件</string>
+    <!-- v5 整合补串（2026-12-04；工人因禁令留下的硬编码／拼接标题归口） -->
+    <string name="candidate_group">候选</string>
+    <string name="ui_candidate_group_paging_fill">翻页与填充</string>
+    <string name="rime_group_notification">通知</string>
+    <string name="rime_sync_folder_footnote">文件夹名是词典同步的远端文件夹标识，改后下次同步即以新文件夹合并；清理只删文件，不删文件夹。</string>
+    <string name="ui_voice_mic_title">麦克风权限</string>
+    <string name="ui_voice_mic_not_granted">未授权</string>
+    <string name="voice_input_enable_short">启用语音输入</string>
+    <string name="ai_provider_enabled_this">启用此服务商</string>
+    <string name="keyboard_layout_group">布局</string>
+    <string name="network_server_settings">服务器设置</string>
+    <string name="network_background_sync">后台同步</string>
+    <string name="network_last_sync">上次同步</string>
     <string name="font_import_failed">导入失败：文件无效、格式不支持或超过 32MB。</string>
     <string name="font_role_key">按键文字</string>
     <string name="font_role_candidate">候选文字</string>

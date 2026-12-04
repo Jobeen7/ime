@@ -242,6 +242,34 @@
             android:theme="@style/Theme.Ime" />
 
         <activity
+            android:name=".ui.FontSettingsActivity"
+            android:exported="false"
+            android:label="@string/keyboard_font_title"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Ime" />
+
+        <activity
+            android:name=".ui.SoundHapticsActivity"
+            android:exported="false"
+            android:label="@string/sound_haptics_title"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Ime" />
+
+        <activity
+            android:name=".ui.NetworkStorageActivity"
+            android:exported="false"
+            android:label="@string/network_storage_title"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Ime" />
+
+        <activity
+            android:name=".ui.SymbolBarActivity"
+            android:exported="false"
+            android:label="@string/symbol_bar_settings_title"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Ime" />
+
+        <activity
             android:name=".ui.CloudVoicePluginsActivity"
             android:exported="false"
             android:label="@string/cloud_voice_plugins"

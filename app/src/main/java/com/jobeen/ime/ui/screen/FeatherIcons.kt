@@ -307,6 +307,58 @@ object FeatherIcons {
         lineTo(12f, 3f)
     }
 
+    /** 上传（与 download 镜像）。Feather upload。 */
+    val upload: ImageVector = strokeIcon("upload") {
+        moveTo(21f, 15f)
+        lineTo(21f, 19f)
+        arcTo(2f, 2f, 0f, false, true, 19f, 21f)
+        lineTo(5f, 21f)
+        arcTo(2f, 2f, 0f, false, true, 3f, 19f)
+        lineTo(3f, 15f)
+        moveTo(17f, 8f)
+        lineTo(12f, 3f)
+        lineTo(7f, 8f)
+        moveTo(12f, 3f)
+        lineTo(12f, 15f)
+    }
+
+    /** 按键音与震动。Feather volume。 */
+    val volume: ImageVector = strokeIcon("volume") {
+        moveTo(11f, 5f)
+        lineTo(6f, 9f)
+        lineTo(2f, 9f)
+        lineTo(2f, 15f)
+        lineTo(6f, 15f)
+        lineTo(11f, 19f)
+        close()
+        moveTo(15.54f, 8.46f)
+        arcTo(5f, 5f, 0f, false, true, 15.54f, 15.53f)
+        moveTo(19.07f, 4.93f)
+        arcTo(10f, 10f, 0f, false, true, 19.07f, 19.07f)
+    }
+
+    /** 符号栏设置。Feather hash。 */
+    val hash: ImageVector = strokeIcon("hash") {
+        moveTo(4f, 9f)
+        lineTo(20f, 9f)
+        moveTo(4f, 15f)
+        lineTo(20f, 15f)
+        moveTo(10f, 3f)
+        lineTo(8f, 21f)
+        moveTo(16f, 3f)
+        lineTo(14f, 21f)
+    }
+
+    /** 脚本。Feather code。 */
+    val code: ImageVector = strokeIcon("code") {
+        moveTo(16f, 18f)
+        lineTo(22f, 12f)
+        lineTo(16f, 6f)
+        moveTo(8f, 6f)
+        lineTo(2f, 12f)
+        lineTo(8f, 18f)
+    }
+
     /** 常用语。Feather message-circle（生成器键名 message）。 */
     val message: ImageVector = strokeIcon("message") {
         moveTo(21f, 15f)

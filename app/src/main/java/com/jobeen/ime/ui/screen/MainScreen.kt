@@ -36,6 +36,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -44,6 +46,10 @@ import com.jobeen.ime.ui.theme.FabBlue
 import com.jobeen.ime.ui.theme.FabCream
 import com.jobeen.ime.ui.theme.GlassBorderDark
 import com.jobeen.ime.ui.theme.GlassBorderLight
+import com.jobeen.ime.ui.theme.PageGradientBottomDark
+import com.jobeen.ime.ui.theme.PageGradientBottomLight
+import com.jobeen.ime.ui.theme.PageGradientTopDark
+import com.jobeen.ime.ui.theme.PageGradientTopLight
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.Role
@@ -53,19 +59,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -75,10 +76,10 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -88,14 +89,16 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
-import com.jobeen.ime.data.keyboard.theme.KeyboardColors
-import com.jobeen.ime.data.keyboard.theme.KeyboardTheme
+import com.jobeen.ime.data.manager.AppReset
+import com.jobeen.ime.ui.MainActivity
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
+import com.jobeen.ime.ui.screen.ScreenComponent.ResetConfirmDialogs
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.text.style.TextAlign
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -153,17 +156,37 @@ fun MainScreen(
     // 辅助触控式悬浮钮（仅设置页内）：可拖动、松手左右贴边、
     // 闲置 3 秒变淡、扇出方向跟随钮的位置（上半屏向下展开）。
     val context = LocalContext.current
-    // 皮肤行副标题跟随当前生效主题：主题在皮肤页改，返回本页时
-    // onResume 自增 tick 触发重组重读（与 RimeScreen 的 ON_RESUME
-    // 重读同式；只读偏好不订阅，单靠回页不会自动重组）。
-    var skinThemeTick by remember { mutableIntStateOf(0) }
-    val skinLifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(skinLifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) skinThemeTick++
+    // 主页顶栏 ⋮ 菜单的重置（v5 屏 1）：复用关于页同一动作
+    // （AppReset.resetToInitialState＋ResetConfirmDialogs 二次确认，
+    // 见 AboutScreen.kt 的 doReset／resetStep），不另写一套。
+    val resetScope = rememberCoroutineScope()
+    val msgResetFailed = stringResource(R.string.about_reset_failed)
+    var menuExpanded by remember { mutableStateOf(false) }
+    var resetStep by remember { mutableStateOf(0) }
+    var resetting by remember { mutableStateOf(false) }
+
+    /** 重置执行：与 AboutScreen.doReset 同口径（成功重进设置 home，失败 Toast）。 */
+    fun doReset() {
+        if (resetting) return
+        resetting = true
+        resetScope.launch {
+            val result = AppReset.resetToInitialState(context)
+            resetting = false
+            result.onSuccess {
+                val intent = android.content.Intent(context, MainActivity::class.java).apply {
+                    flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                        android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
+                }
+                context.startActivity(intent)
+                (context as? android.app.Activity)?.finish()
+            }.onFailure {
+                android.widget.Toast.makeText(
+                    context,
+                    msgResetFailed,
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            }
         }
-        skinLifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { skinLifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val fabPrefs = remember { context.getSharedPreferences("jime_fab", Context.MODE_PRIVATE) }
     val density = LocalDensity.current
@@ -301,8 +324,8 @@ fun MainScreen(
         selectedTab = tab
         onInitialTabConsumed()
     }
-    // v3 底栏玻璃（G4）：一屏只建一个 LayerBackdrop，根部全屏壁纸经
-    // layerBackdrop 只录壁纸，卡片与底栏从层外经 drawBackdrop 采样。
+    // v3 底栏玻璃（G4）：一屏只建一个 LayerBackdrop，根部全屏渐变经
+    // layerBackdrop 只录渐变，卡片与底栏从层外经 drawBackdrop 采样。
     // 记录层绝不能含任何玻璃消费者（2026-12-04 启动闪退：层录整列＋
     // 卡片采同一层＝层画自己，RenderNode prepareTree 无限递归，栈溢出）。
     val screenBackdrop = rememberLayerBackdrop()
@@ -313,22 +336,33 @@ fun MainScreen(
         MainTab.ABOUT -> R.string.ui_tab_about
     }
 
-    // 根部全屏壁纸（上游 BackdropDemoScaffold 同款）：整张照片挂
-    // .layerBackdrop 作记录层，替代页底渐变；Scaffold 透明，壁纸透出。
-    // 深色无专用壁纸（catalog 只有 wallpaper_light），两档共用同一张。
+    // 根部全屏渐变（v5 屏 1）：竖向渐变挂 .layerBackdrop 作记录层，
+    // 替代整张壁纸照片；Scaffold 透明，渐变透出。浅 F2F3F5→D2D4D7、
+    // 深 34373C→141518（PageGradient* 见 ui/theme/Color.kt）。
+    // 层里只许有背景，绝不能有任何玻璃消费者（见下文 G4 注释）。
     Box(Modifier.fillMaxSize()) {
-        Image(
-            painterResource(R.drawable.wallpaper_light),
-            null,
+        Box(
             Modifier
                 .fillMaxSize()
-                .layerBackdrop(screenBackdrop),
-            contentScale = ContentScale.Crop,
+                .layerBackdrop(screenBackdrop)
+                .background(
+                    Brush.verticalGradient(
+                        colors = if (isSystemInDarkTheme()) {
+                            listOf(PageGradientTopDark, PageGradientBottomDark)
+                        } else {
+                            listOf(PageGradientTopLight, PageGradientBottomLight)
+                        },
+                    ),
+                ),
         )
+        // 共享层包住整屏（含 topBar）：顶栏的玻璃 ⋮ 钮从 Local 里取层，
+        // 不走 Local 会退化成透明底＋边框的 plain 圆钮。
+        CompositionLocalProvider(LocalGlassBackdrop provides screenBackdrop) {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
             topBar = {
-                // tab 顶栏（N2）：只剩居中标题，左右 44dp 占位，无按钮。
+                // tab 顶栏（N2）：居中标题；左 44dp 占位；右只在主页 tab
+                // 放玻璃 ⋮ 钮（v5 屏 1），其余 tab 仍是 44dp 占位。
                 // 吃状态栏内边距：标题／内容让开状态栏与前置摄像头。
                 Row(
                     modifier = Modifier
@@ -345,7 +379,39 @@ fun MainScreen(
                         fontSize = ScreenComponent.barFontSize,
                         fontWeight = FontWeight.Medium,
                     )
-                    Spacer(Modifier.width(44.dp))
+                    if (selectedTab == MainTab.HOME) {
+                        // ⋮ 菜单（v5 屏 1）：只有“重置应用设置”一行（红），
+                        // 点行进关于页同一套二次确认＋重置动作。
+                        Box {
+                            GlassCircleButton(onClick = { menuExpanded = true }) {
+                                Icon(
+                                    FeatherIcons.moreVertical,
+                                    contentDescription = stringResource(R.string.more),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = stringResource(R.string.about_reset),
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        if (!resetting) resetStep = 1
+                                    },
+                                )
+                            }
+                        }
+                    } else {
+                        Spacer(Modifier.width(44.dp))
+                    }
                 }
             },
             bottomBar = {
@@ -357,11 +423,10 @@ fun MainScreen(
             },
             containerColor = Color.Transparent,
         ) { padding ->
-            // v3 玻璃接线（G4）：与 SettingsPageScaffold 同款——根部壁纸进
+            // v3 玻璃接线（G4）：与 SettingsPageScaffold 同款——根部渐变进
             // 共享层，卡片从 Local 里取层变玻璃；底栏玻璃另由 MainTabBar
-            // 直接拿 screenBackdrop，不走 Local。层里只有壁纸，没有任何
+            // 直接拿 screenBackdrop，不走 Local。层里只有渐变，没有任何
             // drawBackdrop 消费者（见上文 G4 注释）。
-            CompositionLocalProvider(LocalGlassBackdrop provides screenBackdrop) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -430,64 +495,48 @@ fun MainScreen(
                             }
                             Spacer(Modifier.height(12.dp))
                         }
-                        // 主页 tab（H）：一张玻璃大卡、7 行平铺、不分组。
+                        // 主页 tab（H，v5 屏 1）：一张玻璃大卡、7 行平铺、不分组。
+                        // 行标题直接用 strings.xml 现成串（目录 keyboard／
+                        // toolbar 的标题是“键盘布局”／“工具栏”，与 hub 文案
+                        // 不同，不走 titles 映射）；除符号栏外无副标题。
+                        // 输入行为收进键盘设置页（v5 屏 2），故与键盘设置
+                        // 同走 "keyboard" 键。
                         GroupCard {
                             NavRow(
-                                title = titles.getValue("schema"),
-                                subtitle = stringResource(R.string.ui_home_schema_sub),
-                                icon = FeatherIcons.folder,
-                                onClick = { openCatalogPage("schema") },
-                            )
-                            // 皮肤行副标题跟随当前生效主题：默认双槽（暗夜／素白）
-                            // 显示“默认”，固定主题显示主题名（莫奈色／落日）。
-                            // key(tick) 订阅 onResume 自增，点卡／扫码改完主题
-                            // 回本页即跟上。
-                            key(skinThemeTick) {
-                                NavRow(
-                                    title = titles.getValue("skin"),
-                                    subtitle = run {
-                                        val theme = KeyboardColors.themeFor(context)
-                                        if (theme.id == KeyboardTheme.DARK_DEFAULT_ID ||
-                                            theme.id == KeyboardTheme.LIGHT_DEFAULT_ID
-                                        ) {
-                                            stringResource(R.string.builtin_theme_default)
-                                        } else {
-                                            theme.name
-                                        }
-                                    },
-                                    icon = FeatherIcons.image,
-                                    onClick = { openCatalogPage("skin") },
-                                )
-                            }
-                            NavRow(
-                                title = titles.getValue("keyboard"),
-                                subtitle = subtitles.getValue("keyboard"),
+                                title = stringResource(R.string.keyboard_settings_title),
                                 icon = FeatherIcons.sliders,
                                 onClick = { openCatalogPage("keyboard") },
                             )
                             NavRow(
-                                title = titles.getValue("candidates"),
-                                subtitle = subtitles.getValue("candidates"),
+                                title = stringResource(R.string.kb_cat_behavior),
+                                icon = FeatherIcons.edit,
+                                onClick = { openCatalogPage("keyboard") },
+                            )
+                            NavRow(
+                                title = stringResource(R.string.sound_haptics_title),
+                                icon = FeatherIcons.volume,
+                                onClick = { openCatalogPage("sound") },
+                            )
+                            NavRow(
+                                title = stringResource(R.string.keyboard_font_title),
                                 icon = FeatherIcons.type,
-                                onClick = { openCatalogPage("candidates") },
+                                onClick = { openCatalogPage("font") },
                             )
                             NavRow(
-                                title = titles.getValue("keyboardMenu"),
-                                subtitle = subtitles.getValue("keyboardMenu"),
-                                icon = FeatherIcons.menu,
-                                onClick = { openCatalogPage("keyboardMenu") },
-                            )
-                            NavRow(
-                                title = titles.getValue("toolbar"),
-                                subtitle = subtitles.getValue("toolbar"),
+                                title = stringResource(R.string.toolbar_settings_title),
                                 icon = FeatherIcons.grid,
                                 onClick = { openCatalogPage("toolbar") },
                             )
                             NavRow(
-                                title = titles.getValue("voice"),
-                                subtitle = subtitles.getValue("voice"),
-                                icon = FeatherIcons.mic,
-                                onClick = { openCatalogPage("voice") },
+                                title = stringResource(R.string.keyboard_menu_title),
+                                icon = FeatherIcons.menu,
+                                onClick = { openCatalogPage("keyboardMenu") },
+                            )
+                            NavRow(
+                                title = stringResource(R.string.symbol_bar_settings_title),
+                                subtitle = stringResource(R.string.symbol_bar_settings_desc),
+                                icon = FeatherIcons.hash,
+                                onClick = { openCatalogPage("symbolBar") },
                             )
                         }
                         // 底部留白 96dp：悬浮 FAB 区（60dp 钮＋16dp 边距）上方
@@ -525,7 +574,7 @@ fun MainScreen(
                         Spacer(Modifier.height(88.dp))
                     }
                     MainTab.TOOLS -> {
-                        // 工具 tab（T）：一张玻璃大卡、4 行平铺。
+                        // 工具 tab（T，v5 屏 11）：一张玻璃大卡、5 行平铺。
                         GroupCard {
                             NavRow(
                                 title = titles.getValue("phrase"),
@@ -538,6 +587,14 @@ fun MainScreen(
                                 subtitle = subtitles.getValue("clipboard"),
                                 icon = FeatherIcons.clipboard,
                                 onClick = { openCatalogPage("clipboard") },
+                            )
+                            // 脚本（v5 屏 11 第 3 行，新位置）：JS 语音插件
+                            // 原来只在语音页，两处进同一页（CloudVoicePluginsActivity）。
+                            NavRow(
+                                title = titles.getValue("script"),
+                                subtitle = subtitles.getValue("script"),
+                                icon = FeatherIcons.code,
+                                onClick = { openCatalogPage("script") },
                             )
                             NavRow(
                                 title = titles.getValue("ai"),
@@ -731,6 +788,12 @@ fun MainScreen(
             }
             }
         }
+        // 重置二次确认（v5 屏 1 ⋮ 菜单）：与关于页同一组对话框。
+        ResetConfirmDialogs(
+            step = resetStep,
+            onStepChange = { resetStep = it },
+            onConfirmed = { doReset() },
+        )
     }
 
     // 返回键（N4）：FAB 展开时先收 FAB；非主页 tab 回主页 tab；

@@ -163,6 +163,13 @@ class MainActivity : ImeActivity() {
             "rime" -> startActivity(Intent(this, RimeActivity::class.java))
             "candidates" -> startActivity(Intent(this, PredictionSettingsActivity::class.java))
             "keyboard" -> startActivity(Intent(this, KeyboardSettingsActivity::class.java))
+            // v5 新增页：font／sound／network／symbolBar 四 Activity 由
+            // 各页工人建，此处只写分发；script 复用云端语音插件页。
+            "font" -> startActivity(Intent(this, FontSettingsActivity::class.java))
+            "sound" -> startActivity(Intent(this, SoundHapticsActivity::class.java))
+            "network" -> startActivity(Intent(this, NetworkStorageActivity::class.java))
+            "symbolBar" -> startActivity(Intent(this, SymbolBarActivity::class.java))
+            "script" -> startActivity(Intent(this, CloudVoicePluginsActivity::class.java))
             "skin" -> startActivity(Intent(this, KeyboardThemeActivity::class.java))
             "keyboardMenu" -> startActivity(Intent(this, KeyboardMenuSettingsActivity::class.java))
             "toolbar" -> startActivity(Intent(this, ToolbarActivity::class.java))
