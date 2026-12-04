@@ -425,9 +425,10 @@ fun BuiltinThemeScreen(
         // 模式三项决定，点卡不再翻跟随开关。选中态与皮肤卡一致（绿框＋
         // 对勾）。v3 自定义皮肤已删，无生效皮肤、无多选、无忙态，故
         // revert/ busy/ multiSelect/ skinActive 四个守卫一并去掉。
-        Row(
+        // 一行两个：第 1 行 默认＋莫奈色，第 2 行 落日半宽（空位 spacer 占）。
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             val defaultTheme = KeyboardTheme.byId(
                 when (colorMode) {
@@ -440,61 +441,72 @@ fun BuiltinThemeScreen(
                     }
                 },
             )
-            BuiltinThemeCard(
-                theme = defaultTheme,
-                label = stringResource(R.string.builtin_theme_default),
-                isActive = effectiveThemeId in setOf(
-                    KeyboardTheme.DARK_DEFAULT_ID,
-                    KeyboardTheme.LIGHT_DEFAULT_ID,
-                ),
-                enabled = true,
-                onClick = {
-                    // 切默认双槽：主题 id 置入槽位对内，跟随系统下
-                    // effectiveBuiltinThemeId 即按系统取槽位。
-                    KeyboardManager.Keyboard.setThemeId(
-                        context, KeyboardTheme.DARK_DEFAULT_ID,
-                    )
-                    KeyboardManager.Keyboard.setLightThemeId(
-                        context, KeyboardTheme.LIGHT_DEFAULT_ID,
-                    )
-                    KeyboardManager.Keyboard.setDarkThemeId(
-                        context, KeyboardTheme.DARK_DEFAULT_ID,
-                    )
-                    themeId = KeyboardTheme.DARK_DEFAULT_ID
-                    themeLightId = KeyboardTheme.LIGHT_DEFAULT_ID
-                    themeDarkId = KeyboardTheme.DARK_DEFAULT_ID
-                    switchCheck = builtinThemeDefaultText
-                },
-                modifier = Modifier.weight(1f),
-            )
             val monetTheme = KeyboardTheme.byId(MonetPalette.ID)
-            BuiltinThemeCard(
-                theme = monetTheme,
-                isActive = effectiveThemeId == MonetPalette.ID,
-                enabled = true,
-                onClick = {
-                    // 切莫奈主题：经 applyFixedTheme 应用（浅色／深色下同时
-                    // 写进当前槽位，否则点卡不生效）；跟随系统下莫奈调色板
-                    // 自身按系统深浅分支。
-                    applyFixedTheme(monetTheme)
-                    switchCheck = monetTheme.name
-                },
-                modifier = Modifier.weight(1f),
-            )
             val sunsetTheme = KeyboardTheme.byId(KeyboardTheme.SUNSET_ID)
-            BuiltinThemeCard(
-                theme = sunsetTheme,
-                isActive = effectiveThemeId == KeyboardTheme.SUNSET_ID,
-                enabled = true,
-                onClick = {
-                    // 切落日主题：经 applyFixedTheme 应用（浅色／深色下同时
-                    // 写进当前槽位，否则点卡不生效）；与莫奈色同款单色板
-                    // 固定主题。
-                    applyFixedTheme(sunsetTheme)
-                    switchCheck = sunsetTheme.name
-                },
-                modifier = Modifier.weight(1f),
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                BuiltinThemeCard(
+                    theme = defaultTheme,
+                    label = stringResource(R.string.builtin_theme_default),
+                    isActive = effectiveThemeId in setOf(
+                        KeyboardTheme.DARK_DEFAULT_ID,
+                        KeyboardTheme.LIGHT_DEFAULT_ID,
+                    ),
+                    enabled = true,
+                    onClick = {
+                        // 切默认双槽：主题 id 置入槽位对内，跟随系统下
+                        // effectiveBuiltinThemeId 即按系统取槽位。
+                        KeyboardManager.Keyboard.setThemeId(
+                            context, KeyboardTheme.DARK_DEFAULT_ID,
+                        )
+                        KeyboardManager.Keyboard.setLightThemeId(
+                            context, KeyboardTheme.LIGHT_DEFAULT_ID,
+                        )
+                        KeyboardManager.Keyboard.setDarkThemeId(
+                            context, KeyboardTheme.DARK_DEFAULT_ID,
+                        )
+                        themeId = KeyboardTheme.DARK_DEFAULT_ID
+                        themeLightId = KeyboardTheme.LIGHT_DEFAULT_ID
+                        themeDarkId = KeyboardTheme.DARK_DEFAULT_ID
+                        switchCheck = builtinThemeDefaultText
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                BuiltinThemeCard(
+                    theme = monetTheme,
+                    isActive = effectiveThemeId == MonetPalette.ID,
+                    enabled = true,
+                    onClick = {
+                        // 切莫奈主题：经 applyFixedTheme 应用（浅色／深色下同时
+                        // 写进当前槽位，否则点卡不生效）；跟随系统下莫奈调色板
+                        // 自身按系统深浅分支。
+                        applyFixedTheme(monetTheme)
+                        switchCheck = monetTheme.name
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                BuiltinThemeCard(
+                    theme = sunsetTheme,
+                    isActive = effectiveThemeId == KeyboardTheme.SUNSET_ID,
+                    enabled = true,
+                    onClick = {
+                        // 切落日主题：经 applyFixedTheme 应用（浅色／深色下同时
+                        // 写进当前槽位，否则点卡不生效）；与莫奈色同款单色板
+                        // 固定主题。
+                        applyFixedTheme(sunsetTheme)
+                        switchCheck = sunsetTheme.name
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(modifier = Modifier.weight(1f))
+            }
         }
     }
 
