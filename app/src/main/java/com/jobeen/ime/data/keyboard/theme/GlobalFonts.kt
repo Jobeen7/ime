@@ -74,6 +74,8 @@ internal fun fontWeightMatches(faceWeight: Int?, bold: Boolean): Boolean =
 object GlobalFonts {
     const val PREFS_NAME = AppAppearance.PREFS_NAME
     private const val KEY_VERSION = "font.version"
+    /** “启用键盘字体”总开关（v5 屏 4 设置段；默认开，关＝全部角色回落系统默认）。 */
+    const val KEY_ENABLED = "font.enabled"
     private const val FONTS_DIR = "fonts"
     const val MAX_IMPORT_BYTES = 32L * 1024 * 1024
     val IMPORT_EXTENSIONS: Set<String> = setOf("ttf", "otf")
@@ -92,7 +94,21 @@ object GlobalFonts {
 
     /** 全部字体偏好键（服务监听路由用：字体键变化→强制刷新）。 */
     val ALL_KEYS: Set<String> =
-        FontRole.entries.map { keyFor(it) }.toSet() + KEY_VERSION
+        FontRole.entries.map { keyFor(it) }.toSet() + KEY_VERSION + KEY_ENABLED
+
+    /** “启用键盘字体”总开关现值（默认开）。 */
+    fun isEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ENABLED, true)
+
+    /** 写总开关并把版本＋1（清缓存＋键盘刷新门控与选字体同口径）。 */
+    fun setEnabled(context: Context, enabled: Boolean) {
+        val p = prefs(context)
+        p.edit {
+            putBoolean(KEY_ENABLED, enabled)
+            putInt(KEY_VERSION, p.getInt(KEY_VERSION, 0) + 1)
+        }
+        clearCaches()
+    }
 
     /** 字体版本（每次字体保存＋1；0＝未保存过）。 */
     fun version(context: Context): Int =
@@ -351,6 +367,7 @@ object GlobalFonts {
 
     /**
      * 角色字族 Typeface；null＝调用方用系统默认。
+     * 总开关关时直接返回 null（v5 屏 4 设置段），各角色选择保留、重开即恢复。
      * 分层（2026-10-29 item-1，审计 C 项扩展）：皮肤逐角色 ＞
      * 皮肤 fontFamily ＞ 全局逐角色 ＞ 系统默认；每层候选值先
      * 试内嵌字体、再试系统字族，内嵌缺失／未知族名都继续下
@@ -359,6 +376,9 @@ object GlobalFonts {
      */
     @Synchronized
     fun typefaceFor(context: Context, role: FontRole, style: Int): Typeface? {
+        // 总开关关＝全部角色回落系统默认（调用方 null 即默认）；
+        // 各角色选择原样保留在偏好里，重开即恢复。
+        if (!isEnabled(context)) return null
         val v = version(context)
         if (v != cachedVersion) {
             systemCache.clear()
