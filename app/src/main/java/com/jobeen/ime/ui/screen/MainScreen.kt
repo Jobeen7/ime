@@ -1016,14 +1016,14 @@ enum class MainTab(
     ABOUT(R.string.ui_tab_about, FeatherIcons.info),
 }
 
-/** 文件 tab 组头（F）：纯文字在卡外，灰字，不用蓝字 SettingsGroup 标题。 */
+/** 文件 tab 组头（F）：纯文字在卡外，与 SettingsGroup 分组标题口径一致（13sp Bold 主色）。 */
 @Composable
 private fun FilesSectionLabel(text: String) {
     Text(
         text = text,
         fontSize = 13.sp,
         fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 8.dp),
     )
 }

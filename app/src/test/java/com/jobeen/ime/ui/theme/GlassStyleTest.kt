@@ -51,19 +51,22 @@ class GlassStyleTest {
 
     @Test
     fun ultra_card_usesRegularFactory() {
+        // contrast 恒 1.0：对端 -0.4/+0.4 照搬会洗卡面（深色 t=51 →
+        // #464649，浅色 t=-51 → #F3F4F4），见 GlassStyle.kt 文件头注释。
         val dark = glassChainFor(LiquidGlassMode.ULTRA, GlassSurface.CARD, true)!!
         assertEquals(2.5f, dark.blurDp, 0.001f)
         assertFalse(dark.useVibrancy)
         assertEquals(2.84f, dark.saturation, 0.001f)
-        assertEquals(0.6f, dark.contrast, 0.001f)
+        assertEquals(1f, dark.contrast, 0.001f)
         val light = glassChainFor(LiquidGlassMode.ULTRA, GlassSurface.CARD, false)!!
         assertEquals(2.08f, light.saturation, 0.001f)
-        assertEquals(1.4f, light.contrast, 0.001f)
+        assertEquals(1f, light.contrast, 0.001f)
     }
 
     @Test
     fun ultra_tabBar_usesPillHazeCollapse() {
         // pill：blur 0＋haze 0.72 → _standard 折叠取 hazeBlur 15.6。
+        // 深色 contrast 0.6 有意保留：底栏采滚动列表内容，洗的是内容不是底色。
         val dark = glassChainFor(LiquidGlassMode.ULTRA, GlassSurface.TAB_BAR, true)!!
         assertEquals(15.6f, dark.blurDp, 0.001f)
         assertEquals(1.925f, dark.saturation, 0.001f)
@@ -75,17 +78,42 @@ class GlassStyleTest {
 
     @Test
     fun ultra_dialog_usesAlertFactory() {
-        // alert＝menu＋blur 16；contrast 只深色有（-0.53→0.47）。
+        // alert＝menu＋blur 16；contrast 恒 1.0：深色取对端 -0.53→0.47 时
+        // t=67.58 → 对话框面 #323233，见 GlassStyle.kt 文件头注释。
         val dark = glassChainFor(LiquidGlassMode.ULTRA, GlassSurface.DIALOG, true)!!
         assertEquals(16f, dark.blurDp, 0.001f)
         assertEquals(1.75f, dark.saturation, 0.001f)
-        assertEquals(0.47f, dark.contrast, 0.001f)
+        assertEquals(1f, dark.contrast, 0.001f)
         assertEquals(0f, dark.brightness, 0.001f)
         val light = glassChainFor(LiquidGlassMode.ULTRA, GlassSurface.DIALOG, false)!!
         assertEquals(16f, light.blurDp, 0.001f)
         assertEquals(2f, light.saturation, 0.001f)
         assertEquals(1f, light.contrast, 0.001f)
         assertEquals(0.2f, light.brightness, 0.001f)
+    }
+
+    @Test
+    fun ultra_cardAndDialog_contrastIsOneOnFlatBackground() {
+        // 回归：2026-12-05 视频实证，ultra 卡深色 contrast 0.6 把 #000000
+        // 底洗成 #464649、对话框深色 0.47 洗成 #323233；平底卡／对话框
+        // 的 contrast 必须为 1.0，底栏深色 0.6 例外（采列表内容）。
+        for (surface in listOf(GlassSurface.CARD, GlassSurface.DIALOG)) {
+            assertEquals(
+                1f,
+                glassChainFor(LiquidGlassMode.ULTRA, surface, true)!!.contrast,
+                0.001f,
+            )
+            assertEquals(
+                1f,
+                glassChainFor(LiquidGlassMode.ULTRA, surface, false)!!.contrast,
+                0.001f,
+            )
+        }
+        assertEquals(
+            0.6f,
+            glassChainFor(LiquidGlassMode.ULTRA, GlassSurface.TAB_BAR, true)!!.contrast,
+            0.001f,
+        )
     }
 
     @Test
