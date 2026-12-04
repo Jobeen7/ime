@@ -122,9 +122,6 @@ object UserFiles {
     /** QNN 时代残留清理目录（ModelDownloader；filesDir/cdsp，仅清理目标）。 */
     const val CDSP_DIR_NAME = "cdsp"
 
-    /** LogScreen 回落日志目录（filesDir/logs；与外部根 [LOGS_DIR_NAME] 不是同一位置）。 */
-    const val LOGS_FALLBACK_DIR_NAME = "logs"
-
     /** Room 库目录名（Room 默认 filesDir/databases/）。 */
     const val DATABASES_DIR_NAME = "databases"
 

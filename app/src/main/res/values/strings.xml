@@ -327,12 +327,6 @@
     <string name="debug_update_unsupported">调试版不支持应用内更新</string>
     <string name="open_source_licenses">开源许可</string>
     <string name="licenses_index">第三方组件与许可证</string>
-    <string name="app_logs">运行日志</string>
-    <string name="copy_logs">复制日志</string>
-    <string name="copy_last_crash">复制最近崩溃信息</string>
-    <string name="last_crash_time">最近一次崩溃：%1$s</string>
-    <string name="crash_copied">已复制最近崩溃信息</string>
-    <string name="clear_logs">清空日志</string>
     <string name="clipboard_history">历史记录</string>
     <string name="clipboard_max_entries">记录数量上限</string>
     <string name="clipboard_retention_days">保留天数</string>
@@ -983,8 +977,6 @@
     <string name="font_delete_used_by">以下角色正在使用该字体，删除后将改回跟随：%1$s。</string>
     <string name="font_manage_used_by">在用：%1$s</string>
     <string name="font_manage_unused">未被使用</string>
-    <string name="export_diag_logs">导出诊断日志</string>
-    <string name="diag_export_failed">诊断日志导出失败</string>
 
     <!-- WO30 §1 硬编码中文 UI 字符串扫尾（2026-11-13）：新增串。 -->
     <string name="more">更多</string>
@@ -1226,9 +1218,6 @@
     <string name="ui_license_empty">暂无许可</string>
     <string name="ui_license_index_desc">汇总全部第三方组件的许可信息</string>
     <string name="ui_license_copy">复制全文</string>
-    <string name="ui_log_more_actions">更多操作</string>
-    <string name="ui_log_clear_confirm">将清空全部运行日志与崩溃记录，此操作不可撤销。</string>
-    <string name="ui_log_empty">暂无日志</string>
     <string name="ui_keyboard_key_sound_desc">按键时播放音效</string>
     <string name="ui_keyboard_custom_sound_desc">用自选音频文件代替默认按键音</string>
     <string name="ui_keyboard_key_vibration_desc">按键时振动一下</string>

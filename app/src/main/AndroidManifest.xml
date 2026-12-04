@@ -221,13 +221,6 @@
             android:theme="@style/Theme.Ime" />
 
         <activity
-            android:name=".ui.LogActivity"
-            android:exported="false"
-            android:label="@string/app_logs"
-            android:launchMode="singleTop"
-            android:theme="@style/Theme.Ime" />
-
-        <activity
             android:name=".ui.InputStatsActivity"
             android:exported="false"
             android:label="输入统计"

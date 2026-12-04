@@ -198,35 +198,4 @@ class UiAuditFixesTest {
         state.onDrag(400f)
         assertNull(state.onDragEnd(1))
     }
-
-    // ── U-L2：shouldFollowTail ──
-
-    @Test
-    fun followTail_firstLayout_noVisibleRow_follows() {
-        assertTrue(shouldFollowTail(null, 0))
-        assertTrue(shouldFollowTail(null, 50))
-    }
-
-    @Test
-    fun followTail_atOldTail_follows() {
-        assertTrue(shouldFollowTail(49, 50))
-        assertTrue(shouldFollowTail(9, 10))
-    }
-
-    @Test
-    fun followTail_oneRowAboveTail_countsAsTail() {
-        assertTrue(shouldFollowTail(48, 50))
-    }
-
-    @Test
-    fun followTail_readingOldLogs_doesNotFollow() {
-        assertFalse(shouldFollowTail(10, 50))
-        assertFalse(shouldFollowTail(0, 50))
-        assertFalse(shouldFollowTail(47, 50))
-    }
-
-    @Test
-    fun followTail_emptyPreviousList_follows() {
-        assertTrue(shouldFollowTail(0, 0))
-    }
 }

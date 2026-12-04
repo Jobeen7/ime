@@ -8,7 +8,7 @@ import java.io.File
  *
  * 三层缺口补齐：
  * - 写侧截断：崩溃正文按字素 cap 到 [CrashTrap.MAX_CHARS]，超长时附截断标记
- *   （读侧 LogScreen 本就有显示截断，但旧写侧无上限、导出侧 AboutScreen 亦无上限）。
+ *   （旧写侧无上限、导出侧 AboutScreen 亦无上限）。
  * - 轮转：每进程崩溃文件保留最新 3 份（当前 + .1 + .2），旧文件不再被同进程
  *   下一次崩溃静默覆盖丢失。
  * - 日志 + 熔断：Java 崩溃与 Native 信号崩溃各写一行日志
