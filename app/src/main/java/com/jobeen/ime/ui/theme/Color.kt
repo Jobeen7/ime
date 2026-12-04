@@ -71,26 +71,17 @@ val SurfaceContainerLowDark = Color(0xFF1C1E21)
 val SurfaceContainerHighDark = Color(0xFF2E3136)
 val SurfaceContainerHighestDark = Color(0xFF34373C)
 
-/** 页底纵向渐变（v3 定）：深 #34373C→#141518、浅 #F2F3F5→#D2D4D7。 */
-val PageGradientTopDark = Color(0xFF34373C)
-val PageGradientBottomDark = Color(0xFF141518)
-val PageGradientTopLight = Color(0xFFF2F3F5)
-val PageGradientBottomLight = Color(0xFFD2D4D7)
-
 /**
- * 无色玻璃边框与顶部高光（v3 定，取自 build-v3.py 的 --cardbd/--cardhi）：
- * 边框 1px：深 rgba(255,255,255,.30)、浅 rgba(0,0,0,.25)；
- * 顶部高光：深 rgba(255,255,255,.25)、浅 rgba(255,255,255,.65)。
- * 玻璃本身不加任何填充 tint、不加 saturate。
+ * 无色玻璃边框（v3 定，取自 build-v3.py 的 --cardbd）：
+ * 边框 1px：深 rgba(255,255,255,.30)、浅 rgba(0,0,0,.25)。
  * 边框 alpha 由 .22/.14 提高：1dp 边框画在液态玻璃高光之下，
  * 高光是 Plus 混色的白光描边，会把边框冲淡——浅色下边框几乎看不见，
  * 真机上底栏与卡片边缘缺失；提高后边框在高光弱处仍可读，
  * 高光强处仍由高光本身勾边。
+ * 顶部高光不再自定义颜色：highlight 用 drawBackdrop 默认（Highlight.Default）。
  */
 val GlassBorderDark = Color(0x4DFFFFFF)
 val GlassBorderLight = Color(0x40000000)
-val GlassHighlightDark = Color(0x40FFFFFF)
-val GlassHighlightLight = Color(0xA6FFFFFF)
 
 /** FAB 品牌色（已定）：蓝绿主钮＋米白星芒。 */
 val FabBlue = Color(0xFF54A0B8)

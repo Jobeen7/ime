@@ -2,7 +2,7 @@
 
 package com.jobeen.ime.ui.screen
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,8 +35,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -44,11 +45,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.jobeen.ime.R
-import com.jobeen.ime.ui.theme.LocalImeDarkTheme
-import com.jobeen.ime.ui.theme.PageGradientBottomDark
-import com.jobeen.ime.ui.theme.PageGradientBottomLight
-import com.jobeen.ime.ui.theme.PageGradientTopDark
-import com.jobeen.ime.ui.theme.PageGradientTopLight
 
 /**
  * v3 子页顶栏（mockup topbar_sub）：左 44dp 玻璃圆钮（‹ 返回）＋
@@ -100,24 +96,12 @@ private fun SettingsTopBar(
     }
 }
 
-/** v3 页底纵向渐变（深 #34373C→#141518、浅 #F2F3F5→#D2D4D7）。 */
-@Composable
-private fun pageGradientBrush(): Brush {
-    val dark = LocalImeDarkTheme.current
-    return Brush.verticalGradient(
-        listOf(
-            if (dark) PageGradientTopDark else PageGradientTopLight,
-            if (dark) PageGradientBottomDark else PageGradientBottomLight,
-        ),
-    )
-}
-
 /**
  * 通用设置页脚手架：所有设置页共用同一结构，不再各写 Scaffold。
  * 顶栏＝玻璃圆钮返回＋居中标题＋可选操作；内容＝纵向滚动列，左右 16dp 页边距。
  *
  * v3 玻璃接线（见 ScreenComponent.kt 文件头）：每屏一个共享背景层，
- * 背景盒挂 .glassBackdropSource 只录页底渐变，内容列是背景盒的兄弟、
+ * 根部全屏壁纸挂 .glassBackdropSource 只录壁纸，内容列在壁纸之上、
  * 不在记录层子树里；LocalGlassBackdrop 包住整屏（含 topBar），
  * 卡片从 Local 里取层变玻璃。记录层绝不能含玻璃消费者
  * （2026-12-04 启动闪退：层录整列＋卡片采同一层＝层画自己，
@@ -133,34 +117,32 @@ fun SettingsPageScaffold(
 ) {
     val scrollState = rememberScrollState()
     val glassBackdrop = rememberGlassBackdrop()
-    val pageGradient = pageGradientBrush()
     CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
         Scaffold(
             topBar = {
                 SettingsTopBar(title = title, onBack = onBack, actions = actions)
             },
-            // 顶栏与页面都不另设底色：透出窗口底色（＝渐变上端色），
-            // 内容列的纵向渐变与之首尾相接，不断档。
+            // 顶栏与页面都不另设底色：根部壁纸透出，不断档。
             containerColor = Color.Transparent,
         ) { padding ->
+            // 内容盒全屏：根部壁纸（上游 BackdropDemoScaffold 同款：全屏
+            // Image，ContentScale.Crop）挂 .glassBackdropSource 作记录层；
+            // 内容列自带 Scaffold 内边距，不顶到顶栏之下。
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
+                modifier = Modifier.fillMaxSize(),
             ) {
-                // 背景层：只画渐变＋色块、只录渐变＋色块。内容列是它的兄弟，不在层子树里。
-                Box(
-                    modifier = Modifier
+                Image(
+                    painterResource(R.drawable.wallpaper_light),
+                    null,
+                    Modifier
                         .fillMaxSize()
-                        .glassBackdropSource(glassBackdrop)
-                        .background(pageGradient),
-                ) {
-                    // 记录层内柔和色块：给透镜东西折射（上游是整张照片，未发壁纸前先用色块）。
-                    PageBackgroundBlobs(Modifier.fillMaxSize())
-                }
+                        .glassBackdropSource(glassBackdrop),
+                    contentScale = ContentScale.Crop,
+                )
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .padding(padding)
                         .verticalScroll(scrollState)
                         .padding(horizontal = 16.dp),
                     content = content,
@@ -174,8 +156,8 @@ fun SettingsPageScaffold(
  * 懒列设置页脚手架：与通用脚手架同一顶栏与页边距，但内容自身滚动
  * （LazyColumn 等懒列不能嵌进纵向滚动列）。搜索定位不适用此类页
  * （仅页级结果，无行级定位），故不提供注册表与定位逻辑。
- * 玻璃接线与 [SettingsPageScaffold] 同款（背景盒只录页底渐变，
- * 内容是背景盒的兄弟、不在记录层子树里）。
+ * 玻璃接线与 [SettingsPageScaffold] 同款（根部壁纸只录壁纸，
+ * 内容在壁纸之上、不在记录层子树里）。
  */
 @Composable
 fun SettingsPageLazyScaffold(
@@ -185,7 +167,6 @@ fun SettingsPageLazyScaffold(
     content: @Composable () -> Unit,
 ) {
     val glassBackdrop = rememberGlassBackdrop()
-    val pageGradient = pageGradientBrush()
     CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
         Scaffold(
             topBar = {
@@ -193,24 +174,23 @@ fun SettingsPageLazyScaffold(
             },
             containerColor = Color.Transparent,
         ) { padding ->
+            // 内容盒全屏：根部壁纸（上游 BackdropDemoScaffold 同款）挂
+            // .glassBackdropSource 作记录层；内容自带 Scaffold 内边距。
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
+                modifier = Modifier.fillMaxSize(),
             ) {
-                // 背景层：只画渐变＋色块、只录渐变＋色块。内容是它的兄弟，不在层子树里。
-                Box(
-                    modifier = Modifier
+                Image(
+                    painterResource(R.drawable.wallpaper_light),
+                    null,
+                    Modifier
                         .fillMaxSize()
-                        .glassBackdropSource(glassBackdrop)
-                        .background(pageGradient),
-                ) {
-                    // 记录层内柔和色块：给透镜东西折射（上游是整张照片，未发壁纸前先用色块）。
-                    PageBackgroundBlobs(Modifier.fillMaxSize())
-                }
+                        .glassBackdropSource(glassBackdrop),
+                    contentScale = ContentScale.Crop,
+                )
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .padding(padding)
                         .padding(horizontal = 16.dp),
                     content = { content() },
                 )

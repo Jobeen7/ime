@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -56,7 +55,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
@@ -70,8 +68,6 @@ import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
 import com.jobeen.ime.ui.theme.GlassBorderDark
 import com.jobeen.ime.ui.theme.GlassBorderLight
-import com.jobeen.ime.ui.theme.GlassHighlightDark
-import com.jobeen.ime.ui.theme.GlassHighlightLight
 import com.jobeen.ime.ui.theme.LocalImeDarkTheme
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -79,20 +75,18 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.highlight.HighlightStyle
+import com.kyant.backdrop.effects.vibrancy
 
 /**
  * v3 真液态玻璃共享层（G4）：每屏一个 [LayerBackdrop]，全屏玻璃共用。
  *
  * 接线（三步，缺一不可——MainScreen 与各 SettingsPageScaffold 子页同款）：
  * 1. 屏顶 `val glassBackdrop = rememberGlassBackdrop()`；
- * 2. 背景盒（内容列的兄弟，只画页底渐变）依次加
- *    `.glassBackdropSource(glassBackdrop)` 再 `.background(页底渐变)`——
- *    顺序不能反：背景必须画在记录层子树里，渐变才会进背景层；
- *    背景盒与内容列同尺寸（视口），层尺寸才是视口；
- *    顶栏在 Scaffold 的 topBar 里，不在记录层子树内，故顶栏圆钮
- *    采到的只是渐变上端纯色——与 mockup 一致（顶栏区本就是纯色）。
+ * 2. 根部全屏壁纸（上游 BackdropDemoScaffold 同款：全屏 Image，
+ *    ContentScale.Crop）挂 `.glassBackdropSource(glassBackdrop)`
+ *    （MainScreen 用 `.layerBackdrop` 同款），壁纸进背景层；
+ *    壁纸全屏，层尺寸才是视口；顶栏在 Scaffold 的 topBar 里，
+ *    壁纸在其后，圆钮采到的就是身后的壁纸。
  * 3. `CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop)`
  *    包住整屏（含 topBar），[ScreenComponent.GroupCard] 与
  *    [GlassCircleButton] 从 Local 里取层，不再逐个传参。
@@ -116,7 +110,7 @@ import com.kyant.backdrop.highlight.HighlightStyle
  * 另建一个 LayerBackdrop 传给那张卡的 exportedBackdrop 即可。
  *
  * 已知局限：记录层是上一帧录好的内容（滚动时滞后一帧，模糊后不可见）；
- * 背景渐变固定在视口内，不再随内容滚动（背景盒与视口同尺寸）；
+ * 背景壁纸固定在视口内，不再随内容滚动（全屏 Image，ContentScale.Crop）；
  * 不支持 RenderEffect／RuntimeShader 的设备上 blur/lens 自动空操作，
  * 卡片只剩透明底＋边框＋高光（真玻璃不可用时不造假毛玻璃）。
  */
@@ -127,44 +121,12 @@ val LocalGlassBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 fun rememberGlassBackdrop(): LayerBackdrop = rememberLayerBackdrop()
 
 /**
- * 把一层画成共享玻璃背景源：挂在只画背景的背景盒上（见上文接线第 2 步）。
+ * 把一层画成共享玻璃背景源：挂在根部全屏壁纸上（见上文接线第 2 步）。
  * 只许挂在“只画背景”的元素上，不许挂在含卡片／含任何 drawBackdrop
  * 消费者的子树上（层画自己＝启动闪退，见上文铁律）。
  */
 fun Modifier.glassBackdropSource(backdrop: LayerBackdrop): Modifier =
     layerBackdrop(backdrop)
-
-/**
- * 记录层背景柔和色块：3 个低饱和蓝灰色块，只加明暗层次，给透镜东西折射。
- * 上游记录层是整张照片；他没发壁纸之前先用色块顶上。画在记录层背景盒内
- * （纯 Canvas 绘制，不是 drawBackdrop 消费者，不会触发层循环）。
- * 不加 vibrancy（他不加饱和的令）：链首缺 vibrancy，玻璃效果弱于上游。
- */
-@Composable
-fun PageBackgroundBlobs(modifier: Modifier = Modifier) {
-    val dark = LocalImeDarkTheme.current
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val center = if (dark) Color(0xFF5B6673) else Color(0xFF9DB0BE)
-        val blobs = listOf(
-            Triple(0.16f * w, 0.10f * h, 0.44f * w),
-            Triple(0.88f * w, 0.42f * h, 0.38f * w),
-            Triple(0.28f * w, 0.88f * h, 0.46f * w),
-        )
-        for ((cx, cy, r) in blobs) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(center.copy(alpha = 0.32f), Color.Transparent),
-                    center = Offset(cx, cy),
-                    radius = r,
-                ),
-                center = Offset(cx, cy),
-                radius = r,
-            )
-        }
-    }
-}
 
 /** v3 玻璃卡圆角（mockup .glass：24px）。 */
 val GlassCardShape = RoundedCornerShape(24.dp)
@@ -202,7 +164,6 @@ fun GlassCircleButton(
     val lensHeightPx = with(density) { GlassLensHeightDp.dp.toPx() }
     val lensAmountPx = with(density) { GlassLensAmountDp.dp.toPx() }
     val borderColor = if (dark) GlassBorderDark else GlassBorderLight
-    val highlightColor = if (dark) GlassHighlightDark else GlassHighlightLight
     val shape = RoundedCornerShape(50)
     Box(
         modifier = modifier
@@ -212,14 +173,13 @@ fun GlassCircleButton(
                     Modifier.drawBackdrop(
                         backdrop = backdrop,
                         shape = { shape },
+                        // 照抄上游卡片（LiquidButton）：vibrancy→blur(2dp)→
+                        // lens(12,24)；highlight／shadow 用默认。
                         effects = {
+                            vibrancy()
                             blur(blurPx)
                             lens(lensHeightPx, lensAmountPx)
                         },
-                        highlight = {
-                            Highlight(style = HighlightStyle.Default(color = highlightColor))
-                        },
-                        shadow = null,
                     )
                 } else {
                     Modifier
@@ -356,12 +316,12 @@ object ScreenComponent {
      * 靠行内纵向留白区分。卡片即“一页中的一组”；卡内横向 16dp、纵向 8dp
      * 留白由卡片统一提供，行自身不再加横向边距。
      *
-     * 玻璃做法：底透明、无 tint、无 saturate；1px 中性边框＋顶部高光；
-     * blur(24.dp)＋lens；圆角 24dp。背景层取屏共享的
+     * 玻璃做法：照抄上游卡片（LiquidButton）：vibrancy()→blur(2dp)→
+     * lens(12,24)；highlight／shadow 用 drawBackdrop 默认；1px 中性边框；
+     * 圆角 24dp。背景层取屏共享的
      * [LocalGlassBackdrop]（屏按文件头接线提供，每屏一个），签名不变——
      * 全仓调用点自动变玻璃。无共享层时（如预览／单测／未接线的屏）
      * 退化成 surfaceContainer 纯色卡——是 plain 卡，不是毛玻璃近似。
-     * 无 drop shadow（mockup .glass 只有 inset 顶部高光）。
      */
     @Composable
     fun GroupCard(
@@ -375,7 +335,6 @@ object ScreenComponent {
         val lensHeightPx = with(density) { GlassLensHeightDp.dp.toPx() }
         val lensAmountPx = with(density) { GlassLensAmountDp.dp.toPx() }
         val borderColor = if (dark) GlassBorderDark else GlassBorderLight
-        val highlightColor = if (dark) GlassHighlightDark else GlassHighlightLight
         if (backdrop == null) {
             Card(
                 modifier = modifier.fillMaxWidth(),
@@ -401,14 +360,13 @@ object ScreenComponent {
                 .drawBackdrop(
                     backdrop = backdrop,
                     shape = { GlassCardShape },
+                    // 照抄上游卡片（LiquidButton）：vibrancy→blur(2dp)→
+                    // lens(12,24)；highlight／shadow 用默认。
                     effects = {
+                        vibrancy()
                         blur(blurPx)
                         lens(lensHeightPx, lensAmountPx)
                     },
-                    highlight = {
-                        Highlight(style = HighlightStyle.Default(color = highlightColor))
-                    },
-                    shadow = null,
                 )
                 .border(1.dp, borderColor, GlassCardShape),
         ) {

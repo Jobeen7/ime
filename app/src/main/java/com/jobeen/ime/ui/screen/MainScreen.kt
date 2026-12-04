@@ -78,6 +78,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -96,7 +97,6 @@ import com.jobeen.ime.data.keyboard.theme.KeyboardTheme
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextAlign
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -104,6 +104,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
 
 // FAB 实心色见 ui/theme/Color.kt 的 FabBlue／FabCream（2026-11-12 他定，主钮与动作钮两处共用）。
 
@@ -300,8 +301,8 @@ fun MainScreen(
         selectedTab = tab
         onInitialTabConsumed()
     }
-    // v3 底栏玻璃（G4）：一屏只建一个 LayerBackdrop，背景盒经
-    // layerBackdrop 只录渐变，卡片与底栏从层外经 drawBackdrop 采样。
+    // v3 底栏玻璃（G4）：一屏只建一个 LayerBackdrop，根部全屏壁纸经
+    // layerBackdrop 只录壁纸，卡片与底栏从层外经 drawBackdrop 采样。
     // 记录层绝不能含任何玻璃消费者（2026-12-04 启动闪退：层录整列＋
     // 卡片采同一层＝层画自己，RenderNode prepareTree 无限递归，栈溢出）。
     val screenBackdrop = rememberLayerBackdrop()
@@ -312,429 +313,423 @@ fun MainScreen(
         MainTab.ABOUT -> R.string.ui_tab_about
     }
 
-    // v3 页底纵向渐变（G5）：Scaffold 与背景盒各画一份（同色同向）；
-    // 背景盒那份在 layerBackdrop 之后，进共享记录层，卡片玻璃采到渐变底色。
-    val pageGradient = Brush.verticalGradient(
-        if (isSystemInDarkTheme()) listOf(Color(0xFF34373C), Color(0xFF141518))
-        else listOf(Color(0xFFF2F3F5), Color(0xFFD2D4D7)),
-    )
-
-    Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(pageGradient),
-        topBar = {
-            // tab 顶栏（N2）：只剩居中标题，左右 44dp 占位，无按钮。
-            // 吃状态栏内边距：标题／内容让开状态栏与前置摄像头。
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(top = 8.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Spacer(Modifier.width(44.dp))
-                Text(
-                    text = stringResource(tabTitleRes),
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                    fontSize = ScreenComponent.barFontSize,
-                    fontWeight = FontWeight.Medium,
-                )
-                Spacer(Modifier.width(44.dp))
-            }
-        },
-        bottomBar = {
-            MainTabBar(
-                selectedTab = selectedTab,
-                onSelect = { selectedTab = it },
-                backdrop = screenBackdrop,
-            )
-        },
-        containerColor = Color.Transparent,
-    ) { padding ->
-        // v3 玻璃接线（G4）：与 SettingsPageScaffold 同款——背景盒只录
-        // 渐变进共享层，卡片从 Local 里取层变玻璃；底栏玻璃另由 MainTabBar
-        // 直接拿 screenBackdrop，不走 Local。背景盒与内容列是兄弟：
-        // 层里只有渐变，没有任何 drawBackdrop 消费者（见上文 G4 注释）。
-        CompositionLocalProvider(LocalGlassBackdrop provides screenBackdrop) {
-        Box(
-            modifier = Modifier
+    // 根部全屏壁纸（上游 BackdropDemoScaffold 同款）：整张照片挂
+    // .layerBackdrop 作记录层，替代页底渐变；Scaffold 透明，壁纸透出。
+    // 深色无专用壁纸（catalog 只有 wallpaper_light），两档共用同一张。
+    Box(Modifier.fillMaxSize()) {
+        Image(
+            painterResource(R.drawable.wallpaper_light),
+            null,
+            Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .onSizeChanged { containerSize = it },
-        ) {
-            // 背景层：只画渐变＋色块、只录渐变＋色块。内容列是它的兄弟，不在层子树里。
+                .layerBackdrop(screenBackdrop),
+            contentScale = ContentScale.Crop,
+        )
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+            topBar = {
+                // tab 顶栏（N2）：只剩居中标题，左右 44dp 占位，无按钮。
+                // 吃状态栏内边距：标题／内容让开状态栏与前置摄像头。
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(top = 8.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Spacer(Modifier.width(44.dp))
+                    Text(
+                        text = stringResource(tabTitleRes),
+                        modifier = Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                        fontSize = ScreenComponent.barFontSize,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Spacer(Modifier.width(44.dp))
+                }
+            },
+            bottomBar = {
+                MainTabBar(
+                    selectedTab = selectedTab,
+                    onSelect = { selectedTab = it },
+                    backdrop = screenBackdrop,
+                )
+            },
+            containerColor = Color.Transparent,
+        ) { padding ->
+            // v3 玻璃接线（G4）：与 SettingsPageScaffold 同款——根部壁纸进
+            // 共享层，卡片从 Local 里取层变玻璃；底栏玻璃另由 MainTabBar
+            // 直接拿 screenBackdrop，不走 Local。层里只有壁纸，没有任何
+            // drawBackdrop 消费者（见上文 G4 注释）。
+            CompositionLocalProvider(LocalGlassBackdrop provides screenBackdrop) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(screenBackdrop)
-                    .background(pageGradient),
+                    .padding(padding)
+                    .onSizeChanged { containerSize = it },
             ) {
-                // 记录层内柔和色块：给透镜东西折射（上游是整张照片，未发壁纸前先用色块）。
-                PageBackgroundBlobs(Modifier.fillMaxSize())
-            }
-            // 点空白收起 FAB（W14-1）：收起探测挂在内容列本身。
-            // 此前收起层放在内容列之下，Compose 点按不落到下面的
-            // 兄弟层，该层自始至终收不到点按（已删）。列级点按只
-            // 在无子项消费时触发：设置行点按仍导航，拖动仍滚动；
-            // 仅主页 tab 展开时生效。
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(
-                        when (selectedTab) {
-                            MainTab.HOME -> homeScroll
-                            MainTab.FILES -> filesScroll
-                            MainTab.TOOLS -> toolsScroll
-                            MainTab.ABOUT -> aboutScroll
-                        },
-                    )
-                    .padding(horizontal = 16.dp)
-                    .then(
-                        if (fabExpanded && selectedTab == MainTab.HOME) {
-                            Modifier.clickable(
-                                interactionSource = fabDismissInteraction,
-                                indication = null,
-                            ) { fabExpanded = false }
-                        } else {
-                            Modifier
-                        },
-                    ),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-            Spacer(Modifier.height(4.dp))
-
-            // 行标题／副标题：目录 subtitleRes 有现成的就复用（G10）；
-            // mockup 文案与目录副标题不同的两行（输入方案“万象”、
-            // 键盘皮肤“默认 · 莫奈色”）用新增 ui_ 字符串。
-            val titles = catalog.associate { it.key to stringResource(it.titleRes) }
-            val subtitles = catalog.associate {
-                it.key to it.subtitleRes?.let { res -> stringResource(res) }
-            }
-
-            when (selectedTab) {
-                MainTab.HOME -> {
-                    // 切换输入法红条：仅当 Jime 不是当前输入法时出现；
-                    // 已是当前时整条不存在（不是隐藏占位）。
-                    // 点按调出系统输入法选择器。
-                    if (!isImeConfigured) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer,
-                            ),
-                            onClick = onOpenImePicker,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.ime_not_current_switch),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                            )
-                        }
-                        Spacer(Modifier.height(12.dp))
-                    }
-                    // 主页 tab（H）：一张玻璃大卡、7 行平铺、不分组。
-                    GroupCard {
-                        NavRow(
-                            title = titles.getValue("schema"),
-                            subtitle = stringResource(R.string.ui_home_schema_sub),
-                            icon = FeatherIcons.folder,
-                            onClick = { openCatalogPage("schema") },
+                // 点空白收起 FAB（W14-1）：收起探测挂在内容列本身。
+                // 此前收起层放在内容列之下，Compose 点按不落到下面的
+                // 兄弟层，该层自始至终收不到点按（已删）。列级点按只
+                // 在无子项消费时触发：设置行点按仍导航，拖动仍滚动；
+                // 仅主页 tab 展开时生效。
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(
+                            when (selectedTab) {
+                                MainTab.HOME -> homeScroll
+                                MainTab.FILES -> filesScroll
+                                MainTab.TOOLS -> toolsScroll
+                                MainTab.ABOUT -> aboutScroll
+                            },
                         )
-                        // 皮肤行副标题跟随当前生效主题：默认双槽（暗夜／素白）
-                        // 显示“默认”，固定主题显示主题名（莫奈色／落日）。
-                        // key(tick) 订阅 onResume 自增，点卡／扫码改完主题
-                        // 回本页即跟上。
-                        key(skinThemeTick) {
-                            NavRow(
-                                title = titles.getValue("skin"),
-                                subtitle = run {
-                                    val theme = KeyboardColors.themeFor(context)
-                                    if (theme.id == KeyboardTheme.DARK_DEFAULT_ID ||
-                                        theme.id == KeyboardTheme.LIGHT_DEFAULT_ID
-                                    ) {
-                                        stringResource(R.string.builtin_theme_default)
-                                    } else {
-                                        theme.name
-                                    }
-                                },
-                                icon = FeatherIcons.image,
-                                onClick = { openCatalogPage("skin") },
-                            )
-                        }
-                        NavRow(
-                            title = titles.getValue("keyboard"),
-                            subtitle = subtitles.getValue("keyboard"),
-                            icon = FeatherIcons.sliders,
-                            onClick = { openCatalogPage("keyboard") },
-                        )
-                        NavRow(
-                            title = titles.getValue("candidates"),
-                            subtitle = subtitles.getValue("candidates"),
-                            icon = FeatherIcons.type,
-                            onClick = { openCatalogPage("candidates") },
-                        )
-                        NavRow(
-                            title = titles.getValue("keyboardMenu"),
-                            subtitle = subtitles.getValue("keyboardMenu"),
-                            icon = FeatherIcons.menu,
-                            onClick = { openCatalogPage("keyboardMenu") },
-                        )
-                        NavRow(
-                            title = titles.getValue("toolbar"),
-                            subtitle = subtitles.getValue("toolbar"),
-                            icon = FeatherIcons.grid,
-                            onClick = { openCatalogPage("toolbar") },
-                        )
-                        NavRow(
-                            title = titles.getValue("voice"),
-                            subtitle = subtitles.getValue("voice"),
-                            icon = FeatherIcons.mic,
-                            onClick = { openCatalogPage("voice") },
-                        )
-                    }
-                    // 底部留白 96dp：悬浮 FAB 区（60dp 钮＋16dp 边距）上方
-                    // 不遮挡末行，滚动到底时末行仍可完整点按。只留主页 tab。
-                    Spacer(Modifier.height(96.dp))
-                }
-                MainTab.FILES -> {
-                    // 文件 tab（F）：组头纯文字在卡外（灰字，不用蓝字
-                    // SettingsGroup 标题），卡片玻璃（GroupCard）。
-                    FilesSectionLabel(stringResource(R.string.ui_files_transfer))
-                    GroupCard {
-                        NavRow(
-                            title = titles.getValue("files"),
-                            subtitle = subtitles.getValue("files"),
-                            icon = FeatherIcons.folder,
-                            onClick = { openCatalogPage("files") },
-                        )
-                    }
-                    FilesSectionLabel(stringResource(R.string.ui_files_data))
-                    GroupCard {
-                        NavRow(
-                            title = titles.getValue("userdict"),
-                            subtitle = subtitles.getValue("userdict"),
-                            icon = FeatherIcons.book,
-                            onClick = { openCatalogPage("userdict") },
-                        )
-                        NavRow(
-                            title = titles.getValue("backup"),
-                            subtitle = subtitles.getValue("backup"),
-                            icon = FeatherIcons.rotate,
-                            onClick = { openCatalogPage("backup") },
-                        )
-                    }
-                    // 底栏避让：末行滚动到底时不被底栏遮挡。
-                    Spacer(Modifier.height(88.dp))
-                }
-                MainTab.TOOLS -> {
-                    // 工具 tab（T）：一张玻璃大卡、4 行平铺。
-                    GroupCard {
-                        NavRow(
-                            title = titles.getValue("phrase"),
-                            subtitle = subtitles.getValue("phrase"),
-                            icon = FeatherIcons.message,
-                            onClick = { openCatalogPage("phrase") },
-                        )
-                        NavRow(
-                            title = titles.getValue("clipboard"),
-                            subtitle = subtitles.getValue("clipboard"),
-                            icon = FeatherIcons.clipboard,
-                            onClick = { openCatalogPage("clipboard") },
-                        )
-                        NavRow(
-                            title = titles.getValue("ai"),
-                            subtitle = subtitles.getValue("ai"),
-                            icon = FeatherIcons.terminal,
-                            onClick = { openCatalogPage("ai") },
-                        )
-                        NavRow(
-                            title = titles.getValue("stats"),
-                            subtitle = subtitles.getValue("stats"),
-                            icon = FeatherIcons.chart,
-                            onClick = { openCatalogPage("stats") },
-                        )
-                    }
-                    // 底栏避让：末行滚动到底时不被底栏遮挡。
-                    Spacer(Modifier.height(88.dp))
-                }
-                MainTab.ABOUT -> {
-                    // 关于 tab（A）：关于内容本身，不跳子页。
-                    AboutContent(onOpenAppearance = { openCatalogPage("appearance") })
-                    // 底栏避让：末行滚动到底时不被底栏遮挡。
-                    Spacer(Modifier.height(88.dp))
-                }
-            }
-            }
-
-            // 悬浮钮覆盖层（内容之上）：扇出在钮的上方或下方，
-            // 钮本身可拖动；收起层在内容之下，不影响钮的点按。
-            if (selectedTab == MainTab.HOME && containerSize != IntSize.Zero) {
-                val fanoutX = displayX + (fabSizePx - with(density) { 52.dp.toPx() }) / 2
-                val fanoutY = if (expandDown) {
-                    displayY + fabSizePx + with(density) { 12.dp.toPx() }
-                } else {
-                    displayY - fanoutHeightPx - with(density) { 12.dp.toPx() }
-                }
-                AnimatedVisibility(
-                    visible = fabExpanded,
-                    enter = expandVertically(
-                        expandFrom = if (expandDown) Alignment.Top else Alignment.Bottom,
-                    ) + fadeIn(),
-                    exit = shrinkVertically(
-                        shrinkTowards = if (expandDown) Alignment.Top else Alignment.Bottom,
-                    ) + fadeOut(),
-                    modifier = Modifier.offset {
-                        IntOffset(fanoutX.roundToInt(), fanoutY.roundToInt())
-                    },
+                        .padding(horizontal = 16.dp)
+                        .then(
+                            if (fabExpanded && selectedTab == MainTab.HOME) {
+                                Modifier.clickable(
+                                    interactionSource = fabDismissInteraction,
+                                    indication = null,
+                                ) { fabExpanded = false }
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.onSizeChanged { fanoutHeightPx = it.height },
-                        ) {
+                Spacer(Modifier.height(4.dp))
+
+                // 行标题／副标题：目录 subtitleRes 有现成的就复用（G10）；
+                // mockup 文案与目录副标题不同的两行（输入方案“万象”、
+                // 键盘皮肤“默认 · 莫奈色”）用新增 ui_ 字符串。
+                val titles = catalog.associate { it.key to stringResource(it.titleRes) }
+                val subtitles = catalog.associate {
+                    it.key to it.subtitleRes?.let { res -> stringResource(res) }
+                }
+
+                when (selectedTab) {
+                    MainTab.HOME -> {
+                        // 切换输入法红条：仅当 Jime 不是当前输入法时出现；
+                        // 已是当前时整条不存在（不是隐藏占位）。
+                        // 点按调出系统输入法选择器。
+                        if (!isImeConfigured) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                ),
+                                onClick = onOpenImePicker,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.ime_not_current_switch),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                )
+                            }
+                            Spacer(Modifier.height(12.dp))
+                        }
+                        // 主页 tab（H）：一张玻璃大卡、7 行平铺、不分组。
+                        GroupCard {
+                            NavRow(
+                                title = titles.getValue("schema"),
+                                subtitle = stringResource(R.string.ui_home_schema_sub),
+                                icon = FeatherIcons.folder,
+                                onClick = { openCatalogPage("schema") },
+                            )
+                            // 皮肤行副标题跟随当前生效主题：默认双槽（暗夜／素白）
+                            // 显示“默认”，固定主题显示主题名（莫奈色／落日）。
+                            // key(tick) 订阅 onResume 自增，点卡／扫码改完主题
+                            // 回本页即跟上。
+                            key(skinThemeTick) {
+                                NavRow(
+                                    title = titles.getValue("skin"),
+                                    subtitle = run {
+                                        val theme = KeyboardColors.themeFor(context)
+                                        if (theme.id == KeyboardTheme.DARK_DEFAULT_ID ||
+                                            theme.id == KeyboardTheme.LIGHT_DEFAULT_ID
+                                        ) {
+                                            stringResource(R.string.builtin_theme_default)
+                                        } else {
+                                            theme.name
+                                        }
+                                    },
+                                    icon = FeatherIcons.image,
+                                    onClick = { openCatalogPage("skin") },
+                                )
+                            }
+                            NavRow(
+                                title = titles.getValue("keyboard"),
+                                subtitle = subtitles.getValue("keyboard"),
+                                icon = FeatherIcons.sliders,
+                                onClick = { openCatalogPage("keyboard") },
+                            )
+                            NavRow(
+                                title = titles.getValue("candidates"),
+                                subtitle = subtitles.getValue("candidates"),
+                                icon = FeatherIcons.type,
+                                onClick = { openCatalogPage("candidates") },
+                            )
+                            NavRow(
+                                title = titles.getValue("keyboardMenu"),
+                                subtitle = subtitles.getValue("keyboardMenu"),
+                                icon = FeatherIcons.menu,
+                                onClick = { openCatalogPage("keyboardMenu") },
+                            )
+                            NavRow(
+                                title = titles.getValue("toolbar"),
+                                subtitle = subtitles.getValue("toolbar"),
+                                icon = FeatherIcons.grid,
+                                onClick = { openCatalogPage("toolbar") },
+                            )
+                            NavRow(
+                                title = titles.getValue("voice"),
+                                subtitle = subtitles.getValue("voice"),
+                                icon = FeatherIcons.mic,
+                                onClick = { openCatalogPage("voice") },
+                            )
+                        }
+                        // 底部留白 96dp：悬浮 FAB 区（60dp 钮＋16dp 边距）上方
+                        // 不遮挡末行，滚动到底时末行仍可完整点按。只留主页 tab。
+                        Spacer(Modifier.height(96.dp))
+                    }
+                    MainTab.FILES -> {
+                        // 文件 tab（F）：组头纯文字在卡外（灰字，不用蓝字
+                        // SettingsGroup 标题），卡片玻璃（GroupCard）。
+                        FilesSectionLabel(stringResource(R.string.ui_files_transfer))
+                        GroupCard {
+                            NavRow(
+                                title = titles.getValue("files"),
+                                subtitle = subtitles.getValue("files"),
+                                icon = FeatherIcons.folder,
+                                onClick = { openCatalogPage("files") },
+                            )
+                        }
+                        FilesSectionLabel(stringResource(R.string.ui_files_data))
+                        GroupCard {
+                            NavRow(
+                                title = titles.getValue("userdict"),
+                                subtitle = subtitles.getValue("userdict"),
+                                icon = FeatherIcons.book,
+                                onClick = { openCatalogPage("userdict") },
+                            )
+                            NavRow(
+                                title = titles.getValue("backup"),
+                                subtitle = subtitles.getValue("backup"),
+                                icon = FeatherIcons.rotate,
+                                onClick = { openCatalogPage("backup") },
+                            )
+                        }
+                        // 底栏避让：末行滚动到底时不被底栏遮挡。
+                        Spacer(Modifier.height(88.dp))
+                    }
+                    MainTab.TOOLS -> {
+                        // 工具 tab（T）：一张玻璃大卡、4 行平铺。
+                        GroupCard {
+                            NavRow(
+                                title = titles.getValue("phrase"),
+                                subtitle = subtitles.getValue("phrase"),
+                                icon = FeatherIcons.message,
+                                onClick = { openCatalogPage("phrase") },
+                            )
+                            NavRow(
+                                title = titles.getValue("clipboard"),
+                                subtitle = subtitles.getValue("clipboard"),
+                                icon = FeatherIcons.clipboard,
+                                onClick = { openCatalogPage("clipboard") },
+                            )
+                            NavRow(
+                                title = titles.getValue("ai"),
+                                subtitle = subtitles.getValue("ai"),
+                                icon = FeatherIcons.terminal,
+                                onClick = { openCatalogPage("ai") },
+                            )
+                            NavRow(
+                                title = titles.getValue("stats"),
+                                subtitle = subtitles.getValue("stats"),
+                                icon = FeatherIcons.chart,
+                                onClick = { openCatalogPage("stats") },
+                            )
+                        }
+                        // 底栏避让：末行滚动到底时不被底栏遮挡。
+                        Spacer(Modifier.height(88.dp))
+                    }
+                    MainTab.ABOUT -> {
+                        // 关于 tab（A）：关于内容本身，不跳子页。
+                        AboutContent(onOpenAppearance = { openCatalogPage("appearance") })
+                        // 底栏避让：末行滚动到底时不被底栏遮挡。
+                        Spacer(Modifier.height(88.dp))
+                    }
+                }
+                }
+
+                // 悬浮钮覆盖层（内容之上）：扇出在钮的上方或下方，
+                // 钮本身可拖动；收起层在内容之下，不影响钮的点按。
+                if (selectedTab == MainTab.HOME && containerSize != IntSize.Zero) {
+                    val fanoutX = displayX + (fabSizePx - with(density) { 52.dp.toPx() }) / 2
+                    val fanoutY = if (expandDown) {
+                        displayY + fabSizePx + with(density) { 12.dp.toPx() }
+                    } else {
+                        displayY - fanoutHeightPx - with(density) { 12.dp.toPx() }
+                    }
+                    AnimatedVisibility(
+                        visible = fabExpanded,
+                        enter = expandVertically(
+                            expandFrom = if (expandDown) Alignment.Top else Alignment.Bottom,
+                        ) + fadeIn(),
+                        exit = shrinkVertically(
+                            shrinkTowards = if (expandDown) Alignment.Top else Alignment.Bottom,
+                        ) + fadeOut(),
+                        modifier = Modifier.offset {
+                            IntOffset(fanoutX.roundToInt(), fanoutY.roundToInt())
+                        },
+                    ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.onSizeChanged { fanoutHeightPx = it.height },
                             ) {
-                                FabAction(
-                                    label = stringResource(R.string.fab_deploy),
-                                    glyph = FabGlyph.DEPLOY,
-                                    running = deployRunning,
-                                    enabled = !fabAnyRunning,
-                                    onClick = {
-                                        touch()
-                                        fabExpanded = false
-                                        onDeploy()
-                                    },
-                                )
-                                FabAction(
-                                    label = stringResource(R.string.fab_sync),
-                                    glyph = FabGlyph.SYNC,
-                                    running = syncRunning,
-                                    enabled = !fabAnyRunning,
-                                    onClick = {
-                                        touch()
-                                        fabExpanded = false
-                                        onSync()
-                                    },
-                                )
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    FabAction(
+                                        label = stringResource(R.string.fab_deploy),
+                                        glyph = FabGlyph.DEPLOY,
+                                        running = deployRunning,
+                                        enabled = !fabAnyRunning,
+                                        onClick = {
+                                            touch()
+                                            fabExpanded = false
+                                            onDeploy()
+                                        },
+                                    )
+                                    FabAction(
+                                        label = stringResource(R.string.fab_sync),
+                                        glyph = FabGlyph.SYNC,
+                                        running = syncRunning,
+                                        enabled = !fabAnyRunning,
+                                        onClick = {
+                                            touch()
+                                            fabExpanded = false
+                                            onSync()
+                                        },
+                                    )
+                                }
                             }
                         }
-                    }
-                Box(
-                    modifier = Modifier
-                        .offset { IntOffset(displayX.roundToInt(), displayY.roundToInt()) }
-                        .size(60.dp)
-                        .alpha(fabAlpha)
-                        .pointerInput(containerSize) {
-                            detectDragGestures(
-                                onDragStart = {
-                                    touch()
-                                    fabExpanded = false
-                                    dragging = true
-                                },
-                                onDragEnd = {
-                                    dragging = false
-                                    settleFab()
-                                },
-                                onDragCancel = {
-                                    dragging = false
-                                    settleFab()
-                                },
-                                onDrag = { change, dragAmount ->
-                                    dragOffset += dragAmount
-                                    change.consume()
-                                },
-                            )
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    // 主钮（2026-11-12 他定）：蓝绿圆钮＋米白八臂星芒。
-                    // 不用 FloatingActionButton——它在钮面另画一层白色八角；
-                    // 也不用玻璃／渐变——浅色页上看不见。实心圆钮，星芒是
-                    // Canvas 画的 8 条臂（每条末端一个圆点），与他给的图一致。
-                    // 星芒平时静止，点按后转一圈（360°）；旋转角度在页顶持有
-                    //（U-L4），不在此处 remember，否则离页即归零。
-                    val fabInteractionSource = remember { MutableInteractionSource() }
-                    val asteriskRotation by animateFloatAsState(
-                        targetValue = spinDegrees,
-                        animationSpec = tween(durationMillis = FAB_SPIN_DURATION_MS, easing = FastOutSlowInEasing),
-                        label = "fabAsteriskSpin",
-                    )
-                    val fabDesc = stringResource(R.string.ui_main_fab_desc)
-                    val fabStateDesc = stringResource(
-                        if (fabExpanded) R.string.ui_main_fab_expanded
-                        else R.string.ui_main_fab_collapsed,
-                    )
                     Box(
                         modifier = Modifier
-                            .size(56.dp)
-                            .background(FabBlue, CircleShape)
-                            .semantics(mergeDescendants = true) {
-                                contentDescription = fabDesc
-                                stateDescription = fabStateDesc
-                                role = Role.Button
-                            }
-                            // 去涟漪：默认涟漪按 56dp 方形裁剪，点按会在圆圈外露一圈
-                            // 方形阴影；点按反馈只留星芒转一圈。
-                            .clickable(
-                                indication = null,
-                                interactionSource = fabInteractionSource,
-                            ) {
-                                touch()
-                                val next = nextFabMainState(spinDegrees, fabExpanded, fabAnyRunning)
-                                spinDegrees = next.spinDegrees
-                                fabExpanded = next.expanded
+                            .offset { IntOffset(displayX.roundToInt(), displayY.roundToInt()) }
+                            .size(60.dp)
+                            .alpha(fabAlpha)
+                            .pointerInput(containerSize) {
+                                detectDragGestures(
+                                    onDragStart = {
+                                        touch()
+                                        fabExpanded = false
+                                        dragging = true
+                                    },
+                                    onDragEnd = {
+                                        dragging = false
+                                        settleFab()
+                                    },
+                                    onDragCancel = {
+                                        dragging = false
+                                        settleFab()
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        dragOffset += dragAmount
+                                        change.consume()
+                                    },
+                                )
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (fabAnyRunning) {
-                            // 运行态只留旋转弧：默认底圈会在钮上画成实心白块，置透明去掉。
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(26.dp),
-                                color = Color.White,
-                                strokeWidth = 2.dp,
-                                trackColor = Color.Transparent,
-                            )
-                        } else {
-                            Canvas(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .rotate(asteriskRotation),
-                            ) {
-                                val cream = FabCream
-                                val c = androidx.compose.ui.geometry.Offset(
-                                    size.width / 2f,
-                                    size.height / 2f,
+                        // 主钮（2026-11-12 他定）：蓝绿圆钮＋米白八臂星芒。
+                        // 不用 FloatingActionButton——它在钮面另画一层白色八角；
+                        // 也不用玻璃／渐变——浅色页上看不见。实心圆钮，星芒是
+                        // Canvas 画的 8 条臂（每条末端一个圆点），与他给的图一致。
+                        // 星芒平时静止，点按后转一圈（360°）；旋转角度在页顶持有
+                        //（U-L4），不在此处 remember，否则离页即归零。
+                        val fabInteractionSource = remember { MutableInteractionSource() }
+                        val asteriskRotation by animateFloatAsState(
+                            targetValue = spinDegrees,
+                            animationSpec = tween(durationMillis = FAB_SPIN_DURATION_MS, easing = FastOutSlowInEasing),
+                            label = "fabAsteriskSpin",
+                        )
+                        val fabDesc = stringResource(R.string.ui_main_fab_desc)
+                        val fabStateDesc = stringResource(
+                            if (fabExpanded) R.string.ui_main_fab_expanded
+                            else R.string.ui_main_fab_collapsed,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .background(FabBlue, CircleShape)
+                                .semantics(mergeDescendants = true) {
+                                    contentDescription = fabDesc
+                                    stateDescription = fabStateDesc
+                                    role = Role.Button
+                                }
+                                // 去涟漪：默认涟漪按 56dp 方形裁剪，点按会在圆圈外露一圈
+                                // 方形阴影；点按反馈只留星芒转一圈。
+                                .clickable(
+                                    indication = null,
+                                    interactionSource = fabInteractionSource,
+                                ) {
+                                    touch()
+                                    val next = nextFabMainState(spinDegrees, fabExpanded, fabAnyRunning)
+                                    spinDegrees = next.spinDegrees
+                                    fabExpanded = next.expanded
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (fabAnyRunning) {
+                                // 运行态只留旋转弧：默认底圈会在钮上画成实心白块，置透明去掉。
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(26.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp,
+                                    trackColor = Color.Transparent,
                                 )
-                                val dotR = 12.2.dp.toPx()
-                                val dotRadius = 2.3.dp.toPx()
-                                val armWidth = 2.5.dp.toPx()
-                                for (i in 0 until FAB_ASTERISK_ARM_COUNT) {
-                                    val (dx, dy) = fabAsteriskArmEnd(i, dotR)
-                                    val end = androidx.compose.ui.geometry.Offset(c.x + dx, c.y + dy)
-                                    drawLine(
-                                        color = cream,
-                                        start = c,
-                                        end = end,
-                                        strokeWidth = armWidth,
-                                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                            } else {
+                                Canvas(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .rotate(asteriskRotation),
+                                ) {
+                                    val cream = FabCream
+                                    val c = androidx.compose.ui.geometry.Offset(
+                                        size.width / 2f,
+                                        size.height / 2f,
                                     )
-                                    drawCircle(
-                                        color = cream,
-                                        radius = dotRadius,
-                                        center = end,
-                                    )
+                                    val dotR = 12.2.dp.toPx()
+                                    val dotRadius = 2.3.dp.toPx()
+                                    val armWidth = 2.5.dp.toPx()
+                                    for (i in 0 until FAB_ASTERISK_ARM_COUNT) {
+                                        val (dx, dy) = fabAsteriskArmEnd(i, dotR)
+                                        val end = androidx.compose.ui.geometry.Offset(c.x + dx, c.y + dy)
+                                        drawLine(
+                                            color = cream,
+                                            start = c,
+                                            end = end,
+                                            strokeWidth = armWidth,
+                                            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                                        )
+                                        drawCircle(
+                                            color = cream,
+                                            radius = dotRadius,
+                                            center = end,
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-        }
+            }
         }
     }
 
@@ -873,8 +868,9 @@ private fun FilesSectionLabel(text: String) {
  * v3 底栏（N1，mockup .tabbar）：悬浮玻璃圆角条，不用 M3 全宽 NavigationBar。
  * 选中＝中性灰半透明 pill（深 rgba(128,128,128,.32)、浅 rgba(0,0,0,.08)）
  * ＋蓝图标（深 #5AADEB、浅 #2F7DE1，G5 控件色）。
- * 玻璃本身无色（无 tint、无 saturate），只留 1px 中性边框＋顶部高光；
- * blur(8dp)＋lens(24,24)（上游底部 tab 值）。
+ * 玻璃照抄上游底部 tab：vibrancy()→blur(8dp)→lens(24,24)，onDrawSurface
+ * 画容器色（浅 0xFFFAFAFA 40%、深 0xFF121212 40%）；highlight／shadow
+ * 用默认。1px 中性边框沿用卡片同款。
  */
 @Composable
 private fun MainTabBar(
@@ -889,6 +885,8 @@ private fun MainTabBar(
     val tabLensAmountPx = with(density) { GlassTabBarLensAmountDp.dp.toPx() }
     val selectedBg = if (isDark) Color(0x52808080) else Color(0x14000000)
     val selectedBlue = if (isDark) Color(0xFF5AADEB) else Color(0xFF2F7DE1)
+    // 底栏容器色（上游底部 tab 同款）：浅 0xFFFAFAFA 40%、深 0xFF121212 40%。
+    val tabContainerColor = if (isDark) Color(0xFF121212).copy(0.4f) else Color(0xFFFAFAFA).copy(0.4f)
     // 底栏边框与卡片/圆钮共用同一套玻璃边框色（原内联 onSurface 12%，
     // 比卡片边框还淡，是底栏边缘缺失的一半原因）。
     val borderColor = if (isDark) GlassBorderDark else GlassBorderLight
@@ -902,9 +900,11 @@ private fun MainTabBar(
                 // RoundedCornerShape 是 CornerBasedShape，可用。
                 shape = { RoundedCornerShape(999.dp) },
                 effects = {
+                    vibrancy()
                     blur(tabBlurPx)
                     lens(tabLensHeightPx, tabLensAmountPx)
                 },
+                onDrawSurface = { drawRect(tabContainerColor) },
             )
             .border(
                 1.dp,
