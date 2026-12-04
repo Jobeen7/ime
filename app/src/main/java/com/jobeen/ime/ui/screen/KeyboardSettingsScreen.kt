@@ -145,7 +145,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
         SettingsGroup(title = stringResource(R.string.kb_cat_display)) {
             SwitchRow(
                 title = stringResource(R.string.mnemonic_hints),
-                subtitle = stringResource(R.string.ui_keyboard_mnemonic_desc),
                 checked = mnemonicEnabled,
                 onCheckedChange = {
                     mnemonicEnabled = it
@@ -154,7 +153,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
             )
             SwitchRow(
                 title = stringResource(R.string.decoration_effects),
-                subtitle = stringResource(R.string.ui_keyboard_decoration_desc),
                 checked = decorationEnabled,
                 onCheckedChange = {
                     decorationEnabled = it
@@ -163,7 +161,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
             )
             SwitchRow(
                 title = stringResource(R.string.key_ripple_effect),
-                subtitle = stringResource(R.string.ui_keyboard_ripple_desc),
                 checked = rippleEnabled,
                 onCheckedChange = {
                     rippleEnabled = it
@@ -172,7 +169,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
             )
             SwitchRow(
                 title = stringResource(R.string.key_border_show),
-                subtitle = stringResource(R.string.ui_keyboard_key_border_desc),
                 checked = keyBorderEnabled,
                 onCheckedChange = {
                     keyBorderEnabled = it
@@ -181,13 +177,15 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
             )
             SwitchRow(
                 title = stringResource(R.string.expand_border),
-                subtitle = stringResource(R.string.ui_keyboard_expand_border_desc),
                 checked = expandBorder,
                 onCheckedChange = {
                     expandBorder = it
                     KeyboardManager.Keyboard.ExpandBorder.setEnabled(context, it)
                 },
             )
+            // 隐藏符号副标题保留：它不是复述标题，是补充后果（图标键键面空白
+            // 仍可点按、文字键恢复出厂文字），按 v5r2“副标题只留补充信息的”
+            // 口径应留；其余 8 条复述性副标题已按设计图删。
             SwitchRow(
                 title = stringResource(R.string.display_hide_symbol),
                 subtitle = stringResource(R.string.display_hide_symbol_note),
@@ -199,7 +197,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
             )
             SwitchRow(
                 title = stringResource(R.string.display_hide_hint),
-                subtitle = stringResource(R.string.display_hide_hint_note),
                 checked = hideHint,
                 onCheckedChange = {
                     hideHint = it
@@ -306,7 +303,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
             )
             SwitchRow(
                 title = stringResource(R.string.ignore_system_insets),
-                subtitle = stringResource(R.string.ui_keyboard_ignore_insets_desc),
                 checked = ignoreInsets,
                 onCheckedChange = {
                     ignoreInsets = it
@@ -390,9 +386,7 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
         SettingsGroup(title = stringResource(R.string.kb_cat_behavior)) {
             SwitchRow(
                 title = stringResource(R.string.symbol_pairing),
-                subtitle = stringResource(R.string.ui_keyboard_symbol_pairing_desc),
                 checked = symbolPairingEnabled,
-                icon = FeatherIcons.quote,
                 onCheckedChange = {
                     symbolPairingEnabled = it
                     KeyboardManager.Keyboard.SymbolPairing.setEnabled(context, it)

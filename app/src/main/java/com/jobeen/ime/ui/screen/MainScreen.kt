@@ -551,7 +551,6 @@ fun MainScreen(
                             NavRow(
                                 title = titles.getValue("files"),
                                 subtitle = subtitles.getValue("files"),
-                                icon = FeatherIcons.folder,
                                 onClick = { openCatalogPage("files") },
                             )
                         }
@@ -560,13 +559,11 @@ fun MainScreen(
                             NavRow(
                                 title = titles.getValue("userdict"),
                                 subtitle = subtitles.getValue("userdict"),
-                                icon = FeatherIcons.book,
                                 onClick = { openCatalogPage("userdict") },
                             )
                             NavRow(
                                 title = titles.getValue("backup"),
                                 subtitle = subtitles.getValue("backup"),
-                                icon = FeatherIcons.rotate,
                                 onClick = { openCatalogPage("backup") },
                             )
                         }
