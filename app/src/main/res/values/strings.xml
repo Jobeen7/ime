@@ -772,6 +772,27 @@
     <string name="app_appearance_monet">莫奈色</string>
     <string name="app_appearance_monet_note">莫奈色随壁纸变色（需 Android 12 及以上，低版本显示普通亮／暗色）；与皮肤颜色模式相互独立，只影响设置页。</string>
 
+    <!-- 外观页·主题设置（对端主题页同款：主题色彩／配色风格／底栏／选项卡动画／液态玻璃） -->
+    <string name="theme_color_title">主题色彩</string>
+    <string name="theme_color_custom">自定义颜色</string>
+    <string name="theme_color_hex_hint">6 位十六进制，如 007AFF</string>
+    <string name="theme_color_hex_invalid">应为 6 位十六进制</string>
+    <string name="color_style_title">配色风格</string>
+    <string name="color_style_vivid">鲜明</string>
+    <string name="color_style_tinted">氛围</string>
+    <string name="color_style_soft">柔和</string>
+    <string name="color_style_monochrome">单色</string>
+    <string name="bottom_bar_title">底栏</string>
+    <string name="bottom_bar_floating">悬浮</string>
+    <string name="bottom_bar_fixed">固定</string>
+    <string name="tab_animation_title">选项卡动画</string>
+    <string name="tab_animation_slide">滑动</string>
+    <string name="tab_animation_fade">淡入</string>
+    <string name="liquid_glass_title">液态玻璃</string>
+    <string name="liquid_glass_none">无</string>
+    <string name="liquid_glass_standard">标准</string>
+    <string name="liquid_glass_ultra">极致</string>
+
     <!-- 主题键盘·外观对话框（2026-11-07 按视频定稿重设计）：标题／三标签／实时预览提示。 -->
     <!-- 跟随说明（2026-11-07 按视频定稿重设计；2026-11-13 方案 A：按状态分支，开短句、关长句）。 -->
     <!-- 皮肤库页布局回退常驻提示（K-M4，2026-11-13）：与诊断屏文案一致。 -->

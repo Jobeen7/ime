@@ -46,7 +46,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.jobeen.ime.R
+import com.jobeen.ime.ui.theme.GlassSurface
 import com.jobeen.ime.ui.theme.LocalImeDarkTheme
+import com.jobeen.ime.ui.theme.LocalLiquidGlassMode
+import com.jobeen.ime.ui.theme.glassChainFor
+import com.jobeen.ime.ui.theme.glassVeilFor
 import com.jobeen.ime.ui.theme.PageGradientBottomDark
 import com.jobeen.ime.ui.theme.PageGradientBottomLight
 import com.jobeen.ime.ui.theme.PageGradientTopDark
@@ -54,9 +58,6 @@ import com.jobeen.ime.ui.theme.PageGradientTopLight
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.colorControls
-import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
 
 /**
@@ -153,8 +154,8 @@ fun SettingsPageScaffold(
             // 顶栏与页面都不另设底色：根部渐变透出，不断档。
             containerColor = Color.Transparent,
         ) { padding ->
-            // 内容盒全屏：根部页底竖向渐变（v3 定中性灰，深 #34373C→
-            // #141518、浅 #F2F3F5→#D2D4D7）挂 .glassBackdropSource 作记录层；
+            // 内容盒全屏：根部页底扁平（深 #000000、浅 #FCF8F9）
+            // 挂 .glassBackdropSource 作记录层；
             // 替代整张照片壁纸——照片在深浅两档共用，深色白字压在浅色照片
             // 上看不清，卡片只 2dp 模糊、无 tint，照片原样透出读成白板。
             // 内容列自带 Scaffold 内边距，不顶到顶栏之下。
@@ -271,8 +272,12 @@ data class SettingsDialogAction(
  * 正文由 bodyPadding 决定——外观编辑器按
  * 内边距（左右 12dp，上 4dp，下 12dp）传 12dp，
  * 其余对话框保持 24dp；操作字外层 12dp，叠加 TextButton 自带 12dp 后文字对齐 24dp。
- * containerColor 缺省＝上游面纱色（#FAFAFA 60% 浅／#121212 40% 深）；框内分区卡
- * surface，恢复色阶区分。调用方可显式覆盖（传值时作面纱色）。
+ * containerColor 缺省＝卡面公式面纱（深 #19191C、浅 #F0EDEE，见
+ * ThemeColor.kt 的 cardVeil）；框内分区卡 surface，恢复色阶区分。
+ * 调用方可显式覆盖（传值时作面纱色）。
+ * 液态玻璃档：none 走实色面（surfaceContainerHigh）；standard／ultra
+ * 按 [glassChainFor]（ultra＝alert：blur 16＋饱和 1.75／2.0、
+ * 对比深 0.47，面纱取 menu tint）。
  */
 @Composable
 fun SettingsDialog(
@@ -291,19 +296,28 @@ fun SettingsDialog(
     // 不 setLayout(MATCH_PARENT)——窗口是居中 wrap-content），跨窗口采活动页
     // 背景层会错位（localPositionOf 跨窗口抛错，positionInWindow 兜底混
     // 两个窗口的原点，采样区按对话框窗口在屏上的偏移平移数百 px），故不用
-    // 活动层；改用 rememberCanvasBackdrop 按坐标无关方式重画页底渐变
+    // 活动层；改用 rememberCanvasBackdrop 按坐标无关方式重画页底
     // （API Backdrops 页：canvas backdrop 画自定义内容、不依赖坐标）。
-    // 近似值（见 delivery-gate 已知差距）：画的是整段渐变、不是对话框
-    // 背后那片页面的精确切片；60%/40% 面纱会压住差异。
-    // 链参数（上游 catalog/destinations/DialogContent.kt:58-72 原值）：
-    // colorControls(亮度 0.2 浅／0 深，饱和 1.5) → blur 16dp 浅／8dp 深 →
+    // 近似值（见 delivery-gate 已知差距）：画的是整段页底、不是对话框
+    // 背后那片页面的精确切片；面纱会压住差异。
+    // 链参数按档取（见 glassChainFor）：standard blur 16dp 浅／8dp 深 →
     // lens(24, 48, depthEffect = true)，高光 Highlight.Plain；面纱
-    // #FAFAFA 60% 浅／#121212 40% 深（同文件 :43-45）。
+    // 按卡面公式（深 #19191C、浅名义 #F0EDEE——浅色链 brightness +0.2
+    // 把采样底先提到白，实际框面约 #F3F4F4，见交回报告）；
+    // ultra blur 16＋饱和 1.75／2.0、对比深 0.47，面纱取 menu tint。
     // 形状沿用 extraLarge（28dp，lens 高度 24 ≤ 28，见 API 效果页），
     // 不用上游的 48dp——对话框几何是 Jime 既有的，不改。
     // 框内分区卡仍是 surface 实色（同上游：玻璃容器内是实色内容）。
+    // none 档不画玻璃，实色面取 surfaceContainerHigh。
     val dark = LocalImeDarkTheme.current
+    val mode = LocalLiquidGlassMode.current
     val density = LocalDensity.current
+    val chain = glassChainFor(mode, GlassSurface.DIALOG, dark)
+    val veil = containerColor ?: glassVeilFor(
+        mode, GlassSurface.DIALOG,
+        MaterialTheme.colorScheme.background,
+        MaterialTheme.colorScheme.surfaceContainer, dark,
+    )
     val dialogBackdrop = rememberCanvasBackdrop {
         drawRect(
             Brush.verticalGradient(
@@ -314,31 +328,31 @@ fun SettingsDialog(
             ),
         )
     }
-    val dialogBlurPx = with(density) { (if (dark) 8f else 16f).dp.toPx() }
-    val dialogLensHeightPx = with(density) { 24.dp.toPx() }
-    val dialogLensAmountPx = with(density) { 48.dp.toPx() }
     val dialogShape = MaterialTheme.shapes.extraLarge
     Dialog(onDismissRequest = onDismissRequest) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .drawBackdrop(
-                    backdrop = dialogBackdrop,
-                    shape = { dialogShape },
-                    effects = {
-                        colorControls(
-                            brightness = if (dark) 0f else 0.2f,
-                            saturation = 1.5f,
+                .then(
+                    if (chain != null) {
+                        val dialogBlurPx = with(density) { chain.blurDp.dp.toPx() }
+                        val dialogLensHeightPx = with(density) { chain.lensHeightDp.dp.toPx() }
+                        val dialogLensAmountPx = with(density) { chain.lensAmountDp.dp.toPx() }
+                        Modifier.drawBackdrop(
+                            backdrop = dialogBackdrop,
+                            shape = { dialogShape },
+                            effects = {
+                                applyGlassChain(
+                                    chain, dialogBlurPx, dialogLensHeightPx, dialogLensAmountPx,
+                                )
+                            },
+                            highlight = { Highlight.Plain },
+                            onDrawSurface = { drawRect(veil) },
                         )
-                        blur(dialogBlurPx)
-                        lens(dialogLensHeightPx, dialogLensAmountPx, depthEffect = true)
-                    },
-                    highlight = { Highlight.Plain },
-                    onDrawSurface = {
-                        drawRect(
-                            containerColor
-                                ?: if (dark) Color(0xFF121212).copy(alpha = 0.4f)
-                                else Color(0xFFFAFAFA).copy(alpha = 0.6f),
+                    } else {
+                        Modifier.background(
+                            containerColor ?: MaterialTheme.colorScheme.surfaceContainerHigh,
+                            dialogShape,
                         )
                     },
                 )

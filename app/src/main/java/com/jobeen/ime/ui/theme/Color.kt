@@ -3,79 +3,91 @@ package com.jobeen.ime.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * v3 设置页配色（2026-12-04 定，深浅两档中性灰＋蓝）：
- * 底色取自 build-v3.py 的 CSS 变量（--bg1/--bg2、--ink、--sub、--val、
- * --accent、--cardbd、--cardhi）；旧青绿（Primary 0xFF00897B 系、
- * BackgroundLight 0xFFDCEAE7）整套换掉，不许一页一改。
- * 开关／胶囊／选中 tab 蓝：深 #5AADEB、浅 #2F7DE1（控件色，不是玻璃 tint）。
+ * 设置页配色（对端配色定稿，深浅两档）：
+ * 深：底 #000000（纯黑扁平）、卡 #19191C、强调 #2F83FF、主字 #F5F6FF、
+ * 次字 #C1C6D7、描边 #8B90A0／#46464A；
+ * 浅：底 #FCF8F9、卡 #F0EDEE、强调 #007AFF、主字 #181C23、次字 #414755。
+ * 页底不再是纵向渐变：PageGradientTop／Bottom 深浅两档各取同一值，
+ * 原有 verticalGradient 调用原样保留、渲染即扁平底（改动最小化）。
+ * 强调色深色值不是写死数：深色 primary 取 _accent 算法（见 ThemeColor.kt）
+ * 对默认种子 #007AFF 的输出（tone +3 夹 [50, 75]），与定稿 #2F83FF
+ * 一致由单测钉住；primaryContainer 同算法推导。
+ * 开关／胶囊／选中 tab 蓝即强调色（控件色，不是玻璃 tint）。
+ * FAB 仍是定值 FabBlue #54A0B8（见 MainScreen.kt:752、913），不读 Primary。
  */
-val PrimaryLight = Color(0xFF2F7DE1)
+private val DefaultAccentDark = ThemeAccent.accent(ThemeAccent.DEFAULT_SEED_ARGB, true)
+private val DefaultContainerLight =
+    ThemeAccent.container(ThemeAccent.DEFAULT_SEED_ARGB, false)
+private val DefaultContainerDark =
+    ThemeAccent.container(ThemeAccent.DEFAULT_SEED_ARGB, true)
+
+val PrimaryLight = Color(0xFF007AFF)
 val OnPrimaryLight = Color(0xFFFFFFFF)
-val PrimaryContainerLight = Color(0xFFD6E9FF)
-val OnPrimaryContainerLight = Color(0xFF001D35)
-val SecondaryLight = Color(0xFF5B6169)
+val PrimaryContainerLight = DefaultContainerLight.first
+val OnPrimaryContainerLight = DefaultContainerLight.second
+val SecondaryLight = Color(0xFF414755)
 val OnSecondaryLight = Color(0xFFFFFFFF)
 val SecondaryContainerLight = Color(0xFFE2E4E7)
-val OnSecondaryContainerLight = Color(0xFF17191D)
-val TertiaryLight = Color(0xFF6B7280)
+val OnSecondaryContainerLight = Color(0xFF181C23)
+val TertiaryLight = Color(0xFF414755)
 val OnTertiaryLight = Color(0xFFFFFFFF)
 val TertiaryContainerLight = Color(0xFFE8EAED)
-val OnTertiaryContainerLight = Color(0xFF1F2126)
+val OnTertiaryContainerLight = Color(0xFF181C23)
 val ErrorLight = Color(0xFFBA1A1A)
 val OnErrorLight = Color(0xFFFFFFFF)
 val ErrorContainerLight = Color(0xFFFFDAD6)
 val OnErrorContainerLight = Color(0xFF410002)
-/** 浅底纵向渐变上端（--bg1 #F2F3F5）；同时是 colorScheme.background。 */
-val BackgroundLight = Color(0xFFF2F3F5)
-val OnBackgroundLight = Color(0xFF17191D)
-val SurfaceLight = Color(0xFFECEEF0)
-val OnSurfaceLight = Color(0xFF17191D)
-val SurfaceContainerLight = Color(0xFFECEEF0)
+/** 浅底（#FCF8F9）；同时是 colorScheme.background。 */
+val BackgroundLight = Color(0xFFFCF8F9)
+val OnBackgroundLight = Color(0xFF181C23)
+val SurfaceLight = Color(0xFFF0EDEE)
+val OnSurfaceLight = Color(0xFF181C23)
+val SurfaceContainerLight = Color(0xFFF0EDEE)
 val SurfaceVariantLight = Color(0xFFE2E4E7)
-val OnSurfaceVariantLight = Color(0xFF5B6169)
+val OnSurfaceVariantLight = Color(0xFF414755)
 val OutlineLight = Color(0xFFB9BFC7)
 val OutlineVariantLight = Color(0xFFD2D4D7)
-val PrimaryDark = Color(0xFF5AADEB)
-val OnPrimaryDark = Color(0xFF00315C)
-val PrimaryContainerDark = Color(0xFF1B4A73)
-val OnPrimaryContainerDark = Color(0xFFD6E9FF)
-val SecondaryDark = Color(0xFFA9AEB6)
+val PrimaryDark = DefaultAccentDark.primary
+val OnPrimaryDark = DefaultAccentDark.onPrimary
+val PrimaryContainerDark = DefaultContainerDark.first
+val OnPrimaryContainerDark = DefaultContainerDark.second
+val SecondaryDark = Color(0xFFC1C6D7)
 val OnSecondaryDark = Color(0xFF17191D)
 val SecondaryContainerDark = Color(0xFF3A3D42)
-val OnSecondaryContainerDark = Color(0xFFE8EAED)
-val TertiaryDark = Color(0xFF9AA1AB)
+val OnSecondaryContainerDark = Color(0xFFF5F6FF)
+val TertiaryDark = Color(0xFFC1C6D7)
 val OnTertiaryDark = Color(0xFF17191D)
 val TertiaryContainerDark = Color(0xFF34373C)
-val OnTertiaryContainerDark = Color(0xFFE8EAED)
+val OnTertiaryContainerDark = Color(0xFFF5F6FF)
 val ErrorDark = Color(0xFFFFB4AB)
 val OnErrorDark = Color(0xFF690005)
 val ErrorContainerDark = Color(0xFF93000A)
 val OnErrorContainerDark = Color(0xFFFFDAD6)
-/** 深底纵向渐变上端（--bg1 #34373C）；同时是 colorScheme.background。 */
-val BackgroundDark = Color(0xFF34373C)
-val OnBackgroundDark = Color(0xFFFFFFFF)
-val SurfaceDark = Color(0xFF232529)
-val OnSurfaceDark = Color(0xFFFFFFFF)
-val SurfaceContainerDark = Color(0xFF232529)
+/** 深底（#000000 纯黑）；同时是 colorScheme.background。 */
+val BackgroundDark = Color(0xFF000000)
+val OnBackgroundDark = Color(0xFFF5F6FF)
+val SurfaceDark = Color(0xFF19191C)
+val OnSurfaceDark = Color(0xFFF5F6FF)
+val SurfaceContainerDark = Color(0xFF19191C)
 val SurfaceVariantDark = Color(0xFF34373C)
-val OnSurfaceVariantDark = Color(0xFFA9AEB6)
-val OutlineDark = Color(0xFF6B7076)
-val OutlineVariantDark = Color(0xFF34373C)
+val OnSurfaceVariantDark = Color(0xFFC1C6D7)
+val OutlineDark = Color(0xFF8B90A0)
+val OutlineVariantDark = Color(0xFF46464A)
 
-val SurfaceContainerLowestLight = Color(0xFFFFFFFF)
-val SurfaceContainerLowLight = Color(0xFFF2F3F5)
+val SurfaceContainerLowestLight = Color(0xFFFCF8F9)
+val SurfaceContainerLowLight = Color(0xFFF0EDEE)
 val SurfaceContainerHighLight = Color(0xFFE2E4E7)
 val SurfaceContainerHighestLight = Color(0xFFD2D4D7)
-val SurfaceContainerLowestDark = Color(0xFF141518)
-val SurfaceContainerLowDark = Color(0xFF1C1E21)
+val SurfaceContainerLowestDark = Color(0xFF000000)
+val SurfaceContainerLowDark = Color(0xFF19191C)
 val SurfaceContainerHighDark = Color(0xFF2E3136)
 val SurfaceContainerHighestDark = Color(0xFF34373C)
 
-/** 页底纵向渐变（v3 定）：深 #34373C→#141518、浅 #F2F3F5→#D2D4D7。 */
-val PageGradientTopDark = Color(0xFF34373C)
-val PageGradientBottomDark = Color(0xFF141518)
-val PageGradientTopLight = Color(0xFFF2F3F5)
-val PageGradientBottomLight = Color(0xFFD2D4D7)
+/** 页底（扁平：上下同值，深 #000000、浅 #FCF8F9）。 */
+val PageGradientTopDark = Color(0xFF000000)
+val PageGradientBottomDark = Color(0xFF000000)
+val PageGradientTopLight = Color(0xFFFCF8F9)
+val PageGradientBottomLight = Color(0xFFFCF8F9)
 
 /**
  * 无色玻璃边框（v3 定，取自 build-v3.py 的 --cardbd）：

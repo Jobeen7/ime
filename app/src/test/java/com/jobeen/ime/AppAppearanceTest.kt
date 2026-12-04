@@ -5,8 +5,13 @@ package com.jobeen.ime
 import com.jobeen.ime.data.manager.KeyboardManager
 import com.jobeen.ime.ui.theme.AppAppearance
 import com.jobeen.ime.ui.theme.AppAppearanceMode
+import com.jobeen.ime.ui.theme.BottomBarMode
+import com.jobeen.ime.ui.theme.LiquidGlassMode
+import com.jobeen.ime.ui.theme.TabAnimationMode
+import com.jobeen.ime.ui.theme.ThemeColorStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -103,5 +108,64 @@ class AppAppearanceTest {
         // 显式莫奈色不受影响：存量值与动态取色均原样。
         assertEquals("monet", AppAppearanceMode.MONET.stored)
         assertTrue(AppAppearance.useDynamicColorFor(AppAppearanceMode.MONET, 31))
+    }
+
+    @Test
+    fun newThemeSettings_parseUnknownFallsBackToDefaults() {
+        assertEquals(LiquidGlassMode.STANDARD, LiquidGlassMode.parse(null))
+        assertEquals(LiquidGlassMode.STANDARD, LiquidGlassMode.parse("bogus"))
+        assertEquals(LiquidGlassMode.NONE, LiquidGlassMode.parse("none"))
+        assertEquals(LiquidGlassMode.ULTRA, LiquidGlassMode.parse("ultra"))
+        assertEquals(BottomBarMode.FLOATING, BottomBarMode.parse(null))
+        assertEquals(BottomBarMode.FIXED, BottomBarMode.parse("fixed"))
+        assertEquals(TabAnimationMode.SLIDE, TabAnimationMode.parse(null))
+        assertEquals(TabAnimationMode.FADE, TabAnimationMode.parse("fade"))
+        assertEquals(ThemeColorStyle.VIVID, ThemeColorStyle.parse(null))
+        assertEquals(ThemeColorStyle.TINTED, ThemeColorStyle.parse("tinted"))
+        assertEquals(ThemeColorStyle.SOFT, ThemeColorStyle.parse("soft"))
+        assertEquals(ThemeColorStyle.MONOCHROME, ThemeColorStyle.parse("monochrome"))
+    }
+
+    @Test
+    fun themeSettingsChanged_onlyWhenAnyFieldDiffers() {
+        val base = AppAppearance.ThemeSettings(
+            mode = AppAppearanceMode.FOLLOW_SYSTEM,
+            liquidGlass = LiquidGlassMode.STANDARD,
+            bottomBar = BottomBarMode.FLOATING,
+            tabAnimation = TabAnimationMode.SLIDE,
+            themeColor = null,
+            colorStyle = ThemeColorStyle.VIVID,
+        )
+        assertFalse(AppAppearance.themeSettingsChanged(base, base))
+        assertTrue(
+            AppAppearance.themeSettingsChanged(
+                base, base.copy(liquidGlass = LiquidGlassMode.ULTRA),
+            ),
+        )
+        assertTrue(
+            AppAppearance.themeSettingsChanged(
+                base, base.copy(bottomBar = BottomBarMode.FIXED),
+            ),
+        )
+        assertTrue(
+            AppAppearance.themeSettingsChanged(
+                base, base.copy(tabAnimation = TabAnimationMode.FADE),
+            ),
+        )
+        assertTrue(
+            AppAppearance.themeSettingsChanged(
+                base, base.copy(themeColor = 0xFFCB30E0.toInt()),
+            ),
+        )
+        assertTrue(
+            AppAppearance.themeSettingsChanged(
+                base, base.copy(colorStyle = ThemeColorStyle.MONOCHROME),
+            ),
+        )
+        assertTrue(
+            AppAppearance.themeSettingsChanged(
+                base, base.copy(mode = AppAppearanceMode.DARK),
+            ),
+        )
     }
 }

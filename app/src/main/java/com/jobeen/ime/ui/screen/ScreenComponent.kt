@@ -68,12 +68,20 @@ import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
 import com.jobeen.ime.ui.theme.GlassBorderDark
 import com.jobeen.ime.ui.theme.GlassBorderLight
+import com.jobeen.ime.ui.theme.GlassChain
+import com.jobeen.ime.ui.theme.GlassSurface
+import com.jobeen.ime.ui.theme.LiquidGlassMode
 import com.jobeen.ime.ui.theme.LocalImeDarkTheme
+import com.jobeen.ime.ui.theme.LocalLiquidGlassMode
+import com.jobeen.ime.ui.theme.glassChainFor
+import com.jobeen.ime.ui.theme.glassVeilFor
+import com.kyant.backdrop.BackdropEffectScope
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 
@@ -132,8 +140,8 @@ val LocalGlassContentBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 /**
  * sheet 内容玻璃盒（教程 Glass Bottom Sheet 最终代码原值）：
  * vibrancy() → blur(4dp) → lens(24, 48, depthEffect = true)，
- * 面纱白 0.5f（教程是浅色页，无深色值；深色用上游 DialogContent 的
- * #121212 40%，见 SettingsPage.kt SettingsDialog 注释）。
+ * 面纱按卡面公式重算（见 [glassVeil]；教程是浅色页，无深色值，
+ * 旧值白 0.5f 浅／#121212 40% 深在纯黑底上算出近黑、看不见）。
  * 形状不用教程的 44dp 全圆角：我们的 sheet 是贴底边的 M3 sheet，
  * 用 M3 sheet 默认形（extraLarge 上 28dp、下 0），lens 高度 24 ≤ 28。
  * 容器色须由调用方在 ModalBottomSheet 上传 Color.Transparent，
@@ -146,6 +154,8 @@ val LocalGlassContentBackdrop = compositionLocalOf<LayerBackdrop?> { null }
  * 同原点，positionInWindow 兜底偏移正确，故可跨窗口活采样。
  * 层为空（不在脚手架里）时不画玻璃，只留原内容。
  * 不用 exportedBackdrop：sheet 不在任何玻璃元素内，无玻璃嵌玻璃。
+ * 液态玻璃档：none 走实色面（surfaceContainer）；standard／ultra
+ * 按 [glassChainFor]（ultra＝banner：blur 15.6＋饱和 1.925／2.1）。
  */
 @Composable
 fun GlassSheetContent(
@@ -153,33 +163,35 @@ fun GlassSheetContent(
 ) {
     val contentBackdrop = LocalGlassContentBackdrop.current
     val dark = LocalImeDarkTheme.current
+    val mode = LocalLiquidGlassMode.current
     val density = LocalDensity.current
-    val sheetBlurPx = with(density) { 4.dp.toPx() }
-    val sheetLensHeightPx = with(density) { 24.dp.toPx() }
-    val sheetLensAmountPx = with(density) { 48.dp.toPx() }
+    val chain = glassChainFor(mode, GlassSurface.SHEET, dark)
+    val veil = glassVeilFor(mode, GlassSurface.SHEET,
+        MaterialTheme.colorScheme.background,
+        MaterialTheme.colorScheme.surfaceContainer, dark)
     val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .then(
-                if (contentBackdrop != null) {
+                if (contentBackdrop != null && chain != null) {
+                    val sheetBlurPx = with(density) { chain.blurDp.dp.toPx() }
+                    val sheetLensHeightPx = with(density) { chain.lensHeightDp.dp.toPx() }
+                    val sheetLensAmountPx = with(density) { chain.lensAmountDp.dp.toPx() }
                     Modifier.drawBackdrop(
                         backdrop = contentBackdrop,
                         shape = { sheetShape },
                         effects = {
-                            vibrancy()
-                            blur(sheetBlurPx)
-                            lens(sheetLensHeightPx, sheetLensAmountPx, depthEffect = true)
+                            applyGlassChain(chain, sheetBlurPx, sheetLensHeightPx, sheetLensAmountPx)
                         },
-                        onDrawSurface = {
-                            drawRect(
-                                if (dark) Color(0xFF121212).copy(alpha = 0.4f)
-                                else Color.White.copy(alpha = 0.5f),
-                            )
-                        },
+                        onDrawSurface = { drawRect(veil) },
                     )
                 } else {
-                    Modifier
+                    Modifier.background(
+                        if (mode == LiquidGlassMode.NONE) MaterialTheme.colorScheme.surfaceContainer
+                        else Color.Transparent,
+                        sheetShape,
+                    )
                 },
             )
             .clip(sheetShape),
@@ -204,42 +216,62 @@ fun Modifier.glassBackdropSource(backdrop: LayerBackdrop): Modifier =
 val GlassCardShape = RoundedCornerShape(24.dp)
 
 /**
- * 玻璃 blur（卡片与圆钮共用）：上游 LiquidButton 原值 2dp
- * （catalog/components/LiquidButton.kt:60：blur(2f.dp.toPx())）。
- * 2026-12-04 前值是借对话框的 16dp 浅／8dp 深（DialogContent.kt:68），
- * 已按仓库卡片类组件原值改回 2dp——借值是上一轮失败的根子。
- * 注意：中性渐变底上 blur 本身不可见（竖向线性渐变经高斯模糊数值不变，
- * 只有上下边缘例外）；blur 是为背后有内容时糊得对，不是为在渐变上看出糊。
+ * 把一条玻璃链挂进 drawBackdrop 的 effects 块（卡片／圆钮／sheet／
+ * 底栏／对话框共用）：vibrancy 档调 vibrancy()（饱和 1.5 固定式），
+ * 否则调 colorControls（ultra 的饱和／对比／亮度）；blur→lens 顺序不变。
  */
-const val GlassBlurRadiusDp = 2f
+fun BackdropEffectScope.applyGlassChain(
+    chain: GlassChain,
+    blurPx: Float,
+    lensHeightPx: Float,
+    lensAmountPx: Float,
+) {
+    if (chain.useVibrancy) {
+        vibrancy()
+    } else {
+        colorControls(
+            brightness = chain.brightness,
+            contrast = chain.contrast,
+            saturation = chain.saturation,
+        )
+    }
+    blur(blurPx)
+    lens(
+        lensHeightPx,
+        lensAmountPx,
+        depthEffect = chain.depthEffect,
+        chromaticAberration = chain.chromaticAberration,
+    )
+}
 
 /**
- * 玻璃面纱（卡片与圆钮的 onDrawSurface 填充）：仓库没有设置卡片这个
- * exact 类组件，候选值全列如下（均为仓库原文，不自创）：
- * (a) LiquidButton 默认：不填（tint／surfaceColor 均 Unspecified，
- *     LiquidButton.kt:41-42、91-97）——平底上卡面＝页底，验收视频
- *     f_001 已证明读成平板，不取；
- * (b) LiquidButton Surface 式：Color.White.copy(0.3f)
- *     （catalog/destinations/ButtonsContent.kt:34）——唯一出自卡片类
- *     组件（按钮）的无色面纱值，深底 #141518 上算出约 #5A5A5A，与页底
- *     拉开，取此值；
- * (c) LiquidBottomTabs 容器色：浅 #FAFAFA 40%／深 #121212 40%
- *     （LiquidBottomTabs.kt:72-75）——深色在平底上算出 #131416，与页底
- *     #141518 只差 1，不取（底栏仍用此值，见 MainScreen.kt）；
- * (d) DialogContent 容器色：浅 #FAFAFA 60%／深 #121212 40%
- *     （DialogContent.kt:43-45）——对话框预设，借值，不取。
- * 浅底上白 0.3 只比页底亮约 4（#F2F3F5→#F6F6F7），仍偏淡，见已知差距。
+ * 当前档的面纱色（组合函数）：standard 各面共用卡面公式值
+ * （见 ThemeColor.kt 的 [cardVeil]：深 #19191C、浅 #F0EDEE）；
+ * ultra 对话框／sheet／底栏取对端 tint，卡面仍取卡面公式值。
  */
-val GlassSurfaceVeil = Color.White.copy(0.3f)
+@Composable
+fun glassVeil(surface: GlassSurface): Color {
+    val dark = LocalImeDarkTheme.current
+    val mode = LocalLiquidGlassMode.current
+    val scheme = MaterialTheme.colorScheme
+    return glassVeilFor(mode, surface, scheme.background, scheme.surfaceContainer, dark)
+}
 
-/** 玻璃 lens：上游 LiquidButton 原值 12/24（LiquidButton.kt:61）。 */
-const val GlassLensHeightDp = 12f
-const val GlassLensAmountDp = 24f
-
-/** 底栏玻璃 blur／lens：上游 LiquidBottomTabs 原值 8dp／24／24（LiquidBottomTabs.kt:171-172）。 */
-const val GlassTabBarBlurDp = 8f
-const val GlassTabBarLensHeightDp = 24f
-const val GlassTabBarLensAmountDp = 24f
+/**
+ * 玻璃面纱（旧值沿革）：仓库没有设置卡片这个 exact 类组件，
+ * 旧值取自 LiquidButton Surface 式白 0.3（ButtonsContent.kt:34）——
+ * 深底 #000000 上白 0.3 算出 #4D4D4D，离目标卡 #19191C 差得远；
+ * 浅底上白面纱只会提亮、到不了比底还深的 #F0EDEE。现按
+ * result = veil*alpha + bg*(1-alpha) 反解（见 ThemeColor.kt
+ * 的 cardVeil）：深 veil #E3E3FF @ 0.11 → #19191C、浅 veil
+ * #0C1C1D @ 0.05 → #F0EDEE，两档均为目标值本身。
+ * 对话框旧面纱 #FAFAFA 60%／#121212 40%、sheet 旧面纱白 0.5／
+ * #121212 40%、底栏旧容器色 #FAFAFA 40%／#121212 40%，
+ * 在纯黑底上分别算出 #FBF9FA／#070707／#070707——深色近黑看不见、
+ * 浅色近底分不开；现与卡片同一公式（见交回报告实际值）。
+ * 面纱在组合作用域里取（[glassVeil]），onDrawSurface 闭包里
+ * 只读已算好的局部值——该闭包不是组合作用域。
+ */
 
 /**
  * 玻璃圆钮（44dp，v3 topbar_sub 的 tbtn 同款）：顶栏返回钮、actions ⋮ 钮、
@@ -257,33 +289,38 @@ fun GlassCircleButton(
 ) {
     val backdrop = LocalGlassBackdrop.current
     val dark = LocalImeDarkTheme.current
+    val mode = LocalLiquidGlassMode.current
     val density = LocalDensity.current
-    val blurPx = with(density) { GlassBlurRadiusDp.dp.toPx() }
-    val lensHeightPx = with(density) { GlassLensHeightDp.dp.toPx() }
-    val lensAmountPx = with(density) { GlassLensAmountDp.dp.toPx() }
+    val chain = if (backdrop == null) null else glassChainFor(mode, GlassSurface.CARD, dark)
+    val veil = glassVeil(GlassSurface.CARD)
     val borderColor = if (dark) GlassBorderDark else GlassBorderLight
     val shape = RoundedCornerShape(50)
     Box(
         modifier = modifier
             .size(44.dp)
             .then(
-                if (backdrop != null) {
+                if (backdrop != null && chain != null) {
+                    val blurPx = with(density) { chain.blurDp.dp.toPx() }
+                    val lensHeightPx = with(density) { chain.lensHeightDp.dp.toPx() }
+                    val lensAmountPx = with(density) { chain.lensAmountDp.dp.toPx() }
                     Modifier.drawBackdrop(
                         backdrop = backdrop,
                         shape = { shape },
-                        // 照抄上游卡片（LiquidButton）：vibrancy→blur(2dp)→
-                        // lens(12,24)；面纱按 Surface 式（见 GlassSurfaceVeil，
-                        // 默认不填时圆钮在平底上只剩边框，验收视频 f_008 返回钮
-                        // 即此状）；highlight／shadow 用默认。
+                        // 链按档取（见 glassChainFor）：standard 照抄上游卡片
+                        // （LiquidButton）：vibrancy→blur(2dp)→lens(12,24)；
+                        // ultra blur 2.5＋饱和／对比（regular 工厂）；
+                        // none 不画玻璃，退化成实色圆钮（见下）。
                         effects = {
-                            vibrancy()
-                            blur(blurPx)
-                            lens(lensHeightPx, lensAmountPx)
+                            applyGlassChain(chain, blurPx, lensHeightPx, lensAmountPx)
                         },
-                        onDrawSurface = { drawRect(GlassSurfaceVeil) },
+                        onDrawSurface = { drawRect(veil) },
                     )
                 } else {
-                    Modifier
+                    Modifier.background(
+                        if (mode == LiquidGlassMode.NONE) MaterialTheme.colorScheme.surfaceContainer
+                        else Color.Transparent,
+                        shape,
+                    )
                 },
             )
             .border(1.dp, borderColor, shape)
@@ -417,9 +454,12 @@ object ScreenComponent {
      * 靠行内纵向留白区分。卡片即“一页中的一组”；卡内横向 16dp、纵向 8dp
      * 留白由卡片统一提供，行自身不再加横向边距。
      *
-     * 玻璃做法：照抄上游 LiquidButton（LiquidButton.kt:59-61、91-97）：
-     * vibrancy()→blur(2dp)→lens(12,24)；面纱按 Surface 式白 0.3
-     * （见 GlassSurfaceVeil）；highlight／shadow 用 drawBackdrop 默认
+     * 玻璃做法：链按档取（见 glassChainFor）——standard 照抄上游
+     * LiquidButton（LiquidButton.kt:59-61、91-97）：vibrancy()→blur(2dp)→
+     * lens(12,24)；ultra blur 2.5＋饱和／对比（regular 工厂）；
+     * none 不画玻璃，退化成 surfaceContainer 纯色卡。
+     * 面纱按卡面公式（见 glassVeil，深 #19191C、浅 #F0EDEE）；
+     * highlight／shadow 用 drawBackdrop 默认
      * （Highlight.Default 宽 0.5dp、Shadow.Default 黑 0.1／半径 24dp，
      * DrawBackdropModifier.kt:80-88）；1px 中性边框；
      * 圆角 24dp。背景层取屏共享的
@@ -434,13 +474,12 @@ object ScreenComponent {
     ) {
         val backdrop = LocalGlassBackdrop.current
         val dark = LocalImeDarkTheme.current
+        val mode = LocalLiquidGlassMode.current
         val density = LocalDensity.current
-        // 卡片 blur 用 LiquidButton 原值 2dp（见 GlassBlurRadiusDp）。
-        val blurPx = with(density) { GlassBlurRadiusDp.dp.toPx() }
-        val lensHeightPx = with(density) { GlassLensHeightDp.dp.toPx() }
-        val lensAmountPx = with(density) { GlassLensAmountDp.dp.toPx() }
+        val chain = if (backdrop == null) null else glassChainFor(mode, GlassSurface.CARD, dark)
+        val veil = glassVeil(GlassSurface.CARD)
         val borderColor = if (dark) GlassBorderDark else GlassBorderLight
-        if (backdrop == null) {
+        if (backdrop == null || chain == null) {
             Card(
                 modifier = modifier.fillMaxWidth(),
                 shape = GlassCardShape,
@@ -459,20 +498,21 @@ object ScreenComponent {
             }
             return
         }
+        val blurPx = with(density) { chain.blurDp.dp.toPx() }
+        val lensHeightPx = with(density) { chain.lensHeightDp.dp.toPx() }
+        val lensAmountPx = with(density) { chain.lensAmountDp.dp.toPx() }
         Box(
             modifier = modifier
                 .fillMaxWidth()
                 .drawBackdrop(
                     backdrop = backdrop,
                     shape = { GlassCardShape },
-                    // vibrancy→blur(2dp)→lens(12,24)，照抄 LiquidButton；
-                    // 面纱白 0.3（见 GlassSurfaceVeil）；highlight／shadow 用默认。
+                    // 链按档取（见 glassChainFor）；面纱按卡面公式；
+                    // highlight／shadow 用默认。
                     effects = {
-                        vibrancy()
-                        blur(blurPx)
-                        lens(lensHeightPx, lensAmountPx)
+                        applyGlassChain(chain, blurPx, lensHeightPx, lensAmountPx)
                     },
-                    onDrawSurface = { drawRect(GlassSurfaceVeil) },
+                    onDrawSurface = { drawRect(veil) },
                 )
                 .border(1.dp, borderColor, GlassCardShape),
         ) {

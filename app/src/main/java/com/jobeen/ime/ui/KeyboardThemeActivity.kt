@@ -19,6 +19,7 @@ class KeyboardThemeActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val mode = remember { AppAppearance.getMode(this) }
+            val themeSettings = remember { AppAppearance.getThemeSettings(this) }
             val systemDark = isSystemInDarkTheme()
             ImeTheme(
                 themeMode = AppAppearance.themeModeFor(mode, systemDark),
@@ -26,6 +27,9 @@ class KeyboardThemeActivity : ComponentActivity() {
                     mode,
                     android.os.Build.VERSION.SDK_INT,
                 ),
+                accentSeed = themeSettings.themeColor,
+                colorStyle = themeSettings.colorStyle,
+                liquidGlassMode = themeSettings.liquidGlass,
             ) {
                 BuiltinThemeScreen(
                     onBack = { finish() },

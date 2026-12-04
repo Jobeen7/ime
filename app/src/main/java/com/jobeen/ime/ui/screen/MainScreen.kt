@@ -2,11 +2,16 @@ package com.jobeen.ime.ui.screen
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -42,11 +47,17 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import com.jobeen.ime.ui.theme.BottomBarMode
 import com.jobeen.ime.ui.theme.FabBlue
 import com.jobeen.ime.ui.theme.FabCream
 import com.jobeen.ime.ui.theme.GlassBorderDark
 import com.jobeen.ime.ui.theme.GlassBorderLight
+import com.jobeen.ime.ui.theme.GlassSurface
 import com.jobeen.ime.ui.theme.LocalImeDarkTheme
+import com.jobeen.ime.ui.theme.LocalLiquidGlassMode
+import com.jobeen.ime.ui.theme.TabAnimationMode
+import com.jobeen.ime.ui.theme.glassChainFor
+import com.jobeen.ime.ui.theme.glassVeilFor
 import com.jobeen.ime.ui.theme.PageGradientBottomDark
 import com.jobeen.ime.ui.theme.PageGradientBottomLight
 import com.jobeen.ime.ui.theme.PageGradientTopDark
@@ -105,9 +116,6 @@ import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 
 // FAB 实心色见 ui/theme/Color.kt 的 FabBlue／FabCream（2026-11-12 他定，主钮与动作钮两处共用）。
 
@@ -134,6 +142,9 @@ fun MainScreen(
     /** v3 deep link 待选 tab（N5）：MainActivity 置入，消费后清掉。 */
     initialTab: MainTab? = null,
     onInitialTabConsumed: () -> Unit = {},
+    /** 底栏形态（外观页设置，默认悬浮＝现状）与 tab 切换过渡（默认滑动）。 */
+    bottomBarMode: BottomBarMode = BottomBarMode.FLOATING,
+    tabAnimation: TabAnimationMode = TabAnimationMode.SLIDE,
 ) {
     // 页内态用 rememberSaveable——旋转／recreate 不丢展开态与当前 tab。
     // v3 底栏 tab 态（N1）：枚举 MainTab 可进 Bundle（Serializable），
@@ -348,12 +359,13 @@ fun MainScreen(
     val screenBackdrop = rememberLayerBackdrop()
     // 底栏内容层（第二层）：只录滚动列（卡片与行在列内），供底栏采样——
     // 教程 Glass Bottom Bar 步骤 2（backdrop 既有底色、也有内容）；
-    // 渐变是内容盒后的全屏兄弟层，层内透明处透出真渐变，步骤 2 的
+    // 背景是内容盒后的全屏兄弟层，层内透明处透出真底色，步骤 2 的
     // 意图由结构满足（背景盒不进内容层，否则含底栏成环）。
     // 层内卡片只消费渐变层、不消费内容层；底栏在列表外消费内容层，
     // 故不自引用（见 ScreenComponent.kt LocalGlassContentBackdrop 注释）。
-    // 底栏值沿用 LiquidBottomTabs（blur 8／lens 24/24），不照抄教程
-    // 底吧的 blur 4／lens 16/32——那是单颗药丸条的值，我们是 4 tab 底栏。
+    // 底栏链按档取（见 glassChainFor）：standard blur 8／lens 24/24，
+    // 不照抄教程底吧的 blur 4／lens 16/32——那是单颗药丸条的值，
+    // 我们是 4 tab 底栏。
     val listBackdrop = rememberLayerBackdrop()
     val tabTitleRes = when (selectedTab) {
         MainTab.HOME -> R.string.ui_tab_home
@@ -362,9 +374,9 @@ fun MainScreen(
         MainTab.ABOUT -> R.string.ui_tab_about
     }
 
-    // 根部全屏渐变（v5 屏 1）：竖向渐变挂 .layerBackdrop 作记录层，
-    // 替代整张壁纸照片；Scaffold 透明，渐变透出。浅 F2F3F5→D2D4D7、
-    // 深 34373C→141518（PageGradient* 见 ui/theme/Color.kt）。
+    // 根部全屏底色（扁平，深 #000000、浅 #FCF8F9，PageGradient* 见
+    // ui/theme/Color.kt，上下同值故 verticalGradient 即扁平），
+    // 挂 .layerBackdrop 作记录层；Scaffold 透明，底色透出。
     // 深浅取应用模式 LocalImeDarkTheme，不用 isSystemInDarkTheme()——
     // 用户显式选亮／暗时系统值是错的（见 SettingsPage.kt:125）。
     // 层里只许有背景，绝不能有任何玻璃消费者（见下文 G4 注释）。
@@ -445,12 +457,25 @@ fun MainScreen(
                 }
             },
             containerColor = Color.Transparent,
+            // 固定档：底栏回 Scaffold bottomBar 槽位（槽位预留底栏高，
+            // 内容滑到槽位之上即止）；悬浮档仍走根 Box 末尾的覆盖层
+            // （8935e3e7 的现状），槽位空着。
+            bottomBar = {
+                if (bottomBarMode == BottomBarMode.FIXED) {
+                    MainTabBar(
+                        selectedTab = selectedTab,
+                        onSelect = { selectedTab = it },
+                        backdrop = listBackdrop,
+                        // 槽位里的实测高同样量给 FAB 活动区（与悬浮档同口径）。
+                        modifier = Modifier.onSizeChanged { tabBarHeightPx = it.height },
+                    )
+                }
+            },
         ) { padding ->
-            // v3 玻璃接线（G4）：与 SettingsPageScaffold 同款——根部渐变进
-            // 共享层，卡片从 Local 里取层变玻璃；底栏改浮在内容上（见根 Box
-            // 末尾），采内容层 listBackdrop，不再占 Scaffold bottomBar 槽位——
-            // 槽位会预留底栏高，内容永远滑不到底栏之下。层里只有渐变，没有任何
-            // drawBackdrop 消费者（见上文 G4 注释）。
+            // v3 玻璃接线（G4）：与 SettingsPageScaffold 同款——根部底色进
+            // 共享层，卡片从 Local 里取层变玻璃；悬浮档底栏改浮在内容上
+            // （见根 Box 末尾），采内容层 listBackdrop。层里只有底色，
+            // 没有任何 drawBackdrop 消费者（见上文 G4 注释）。
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -493,6 +518,24 @@ fun MainScreen(
                 ) {
                 Spacer(Modifier.height(4.dp))
 
+                // tab 切换过渡（外观页设置）：滑动＝页左右平移＋淡入淡出
+                // （方向按 tab 序：目标在后向左滑入，在前向右滑入），
+                // 淡入＝新旧页交叉淡入淡出。当前代码此前是即时换页
+                // （when 直切，无过渡），默认取滑动（对端默认值）。
+                AnimatedContent(
+                    targetState = selectedTab,
+                    transitionSpec = {
+                        if (tabAnimation == TabAnimationMode.FADE) {
+                            fadeIn() togetherWith fadeOut()
+                        } else {
+                            val forward = tabSlideDirection(initialState, targetState) > 0
+                            (slideInHorizontally { if (forward) it else -it } + fadeIn()) togetherWith
+                                (slideOutHorizontally { if (forward) -it else it } + fadeOut())
+                        }.using(SizeTransform(clip = false))
+                    },
+                    label = "mainTab",
+                ) { tab ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // 行标题／副标题：目录 subtitleRes 有现成的就复用（G10）；
                 // mockup 文案与目录副标题不同的两行（输入方案“万象”、
                 // 键盘皮肤“默认 · 莫奈色”）用新增 ui_ 字符串。
@@ -501,7 +544,7 @@ fun MainScreen(
                     it.key to it.subtitleRes?.let { res -> stringResource(res) }
                 }
 
-                when (selectedTab) {
+                when (tab) {
                     MainTab.HOME -> {
                         // 切换输入法红条：仅当 Jime 不是当前输入法时出现；
                         // 已是当前时整条不存在（不是隐藏占位）。
@@ -596,8 +639,11 @@ fun MainScreen(
                                 onClick = { openCatalogPage("backup") },
                             )
                         }
-                        // 底栏避让：末行滚动到底时不被底栏遮挡。
-                        Spacer(Modifier.height(88.dp))
+                        // 底栏避让（悬浮档）：末行滚动到底时不被底栏遮挡；
+                        // 固定档槽位已预留高度，不再留空。
+                        if (bottomBarMode == BottomBarMode.FLOATING) {
+                            Spacer(Modifier.height(88.dp))
+                        }
                     }
                     MainTab.TOOLS -> {
                         // 工具 tab（T，v5 屏 11）：一张玻璃大卡、5 行平铺。
@@ -635,14 +681,22 @@ fun MainScreen(
                                 onClick = { openCatalogPage("stats") },
                             )
                         }
-                        // 底栏避让：末行滚动到底时不被底栏遮挡。
-                        Spacer(Modifier.height(88.dp))
+                        // 底栏避让（悬浮档）：末行滚动到底时不被底栏遮挡；
+                        // 固定档槽位已预留高度，不再留空。
+                        if (bottomBarMode == BottomBarMode.FLOATING) {
+                            Spacer(Modifier.height(88.dp))
+                        }
                     }
                     MainTab.ABOUT -> {
                         // 关于 tab（A）：关于内容本身，不跳子页。
                         AboutContent(onOpenAppearance = { openCatalogPage("appearance") })
-                        // 底栏避让：末行滚动到底时不被底栏遮挡。
-                        Spacer(Modifier.height(88.dp))
+                        // 底栏避让（悬浮档）：末行滚动到底时不被底栏遮挡；
+                        // 固定档槽位已预留高度，不再留空。
+                        if (bottomBarMode == BottomBarMode.FLOATING) {
+                            Spacer(Modifier.height(88.dp))
+                        }
+                    }
+                }
                     }
                 }
                 }
@@ -814,20 +868,23 @@ fun MainScreen(
             }
             }
         }
-        // 底栏浮在内容上（教程 Glass Bottom Bar 结构：底吧是 MainNavHost
+        // 底栏浮在内容上（悬浮档；教程 Glass Bottom Bar 结构：底吧是 MainNavHost
         // 的兄弟、盖在内容之上）：不再占 Scaffold bottomBar 槽位，内容盒
         // 全高，列表内容从底栏下划过；各 tab 末尾已有 88dp“底栏避让”
         // Spacer（约等于底栏占位），末行能滚到底栏之上。底栏采内容层
         // listBackdrop（见上文注释），不在内容层子树内。
+        // 固定档走 Scaffold bottomBar 槽位（见上），此处不重复放。
         // onSizeChanged 量实测高，纠 FAB 活动区初值（88dp 占位值）。
-        MainTabBar(
-            selectedTab = selectedTab,
-            onSelect = { selectedTab = it },
-            backdrop = listBackdrop,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .onSizeChanged { tabBarHeightPx = it.height },
-        )
+        if (bottomBarMode == BottomBarMode.FLOATING) {
+            MainTabBar(
+                selectedTab = selectedTab,
+                onSelect = { selectedTab = it },
+                backdrop = listBackdrop,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .onSizeChanged { tabBarHeightPx = it.height },
+            )
+        }
         // 重置二次确认（v5 屏 1 ⋮ 菜单）：与关于页同一组对话框。
         ResetConfirmDialogs(
             step = resetStep,
@@ -843,6 +900,10 @@ fun MainScreen(
         else selectedTab = MainTab.HOME
     }
 }
+
+/** tab 滑动方向（纯函数，可 JVM 单测）：目标在后为 +1（向左滑入），在前为 -1。 */
+internal fun tabSlideDirection(from: MainTab, to: MainTab): Int =
+    (to.ordinal - from.ordinal).coerceIn(-1, 1)
 
 /**
  * FAB 最终态的可测模型（S-L6）：主钮点按后的状态推导，与 MainScreen 内联
@@ -970,10 +1031,14 @@ private fun FilesSectionLabel(text: String) {
 /**
  * v3 底栏（N1，mockup .tabbar）：悬浮玻璃圆角条，不用 M3 全宽 NavigationBar。
  * 选中＝仓库选中胶囊静止态面色（深白 0.1、浅黑 0.1）
- * ＋蓝图标（深 #5AADEB、浅 #2F7DE1，G5 控件色）。
- * 玻璃照抄上游底部 tab：vibrancy()→blur(8dp)→lens(24,24)，onDrawSurface
- * 画容器色（浅 0xFFFAFAFA 40%、深 0xFF121212 40%）；highlight／shadow
- * 用默认。1px 中性边框沿用卡片同款。
+ * ＋主题强调色图标（colorScheme.primary，跟随主题色彩选择）。
+ * 链按档取（见 glassChainFor）：standard vibrancy()→blur(8dp)→lens(24,24)；
+ * ultra blur 15.6（pill haze 折叠）＋饱和 1.925／2.1、对比深 0.6，
+ * 面纱取 pill tint；none 走实色面（surfaceContainer）。
+ * 面纱按卡面公式（深 #19191C、浅 #F0EDEE，见 glassVeil）；
+ * 旧容器色 #FAFAFA 40%／#121212 40% 在纯黑底上算出 #FBF9F9／#070707——
+ * 深色栏近黑隐形、浅色栏与底分不开，见交回报告实际值。
+ * highlight／shadow 用默认。1px 中性边框沿用卡片同款。
  */
 @Composable
 private fun MainTabBar(
@@ -984,19 +1049,20 @@ private fun MainTabBar(
     // 量高）；缺省为空，不占位。
     modifier: Modifier = Modifier,
 ) {
-    // 底栏深浅取应用模式（与主页渐变、子页同源；旧值读系统深浅，
+    // 底栏深浅取应用模式（与主页底色、子页同源；旧值读系统深浅，
     // 显式亮／暗模式下底栏与整屏分裂，见 SettingsPage.kt:125）。
     val isDark = LocalImeDarkTheme.current
+    val mode = LocalLiquidGlassMode.current
     val density = LocalDensity.current
-    val tabBlurPx = with(density) { GlassTabBarBlurDp.dp.toPx() }
-    val tabLensHeightPx = with(density) { GlassTabBarLensHeightDp.dp.toPx() }
-    val tabLensAmountPx = with(density) { GlassTabBarLensAmountDp.dp.toPx() }
+    val scheme = MaterialTheme.colorScheme
+    val chain = glassChainFor(mode, GlassSurface.TAB_BAR, isDark)
+    val veil = glassVeilFor(
+        mode, GlassSurface.TAB_BAR, scheme.background, scheme.surfaceContainer, isDark,
+    )
     // 选中 pill 面色按仓库底部 tab 选中胶囊静止态（LiquidBottomTabs.kt:274-279：
     // 深白 0.1／浅黑 0.1，alpha = 1 - pressProgress，静止为 1）。
     val selectedBg = if (isDark) Color.White.copy(0.1f) else Color.Black.copy(0.1f)
-    val selectedBlue = if (isDark) Color(0xFF5AADEB) else Color(0xFF2F7DE1)
-    // 底栏容器色（上游底部 tab 同款）：浅 0xFFFAFAFA 40%、深 0xFF121212 40%。
-    val tabContainerColor = if (isDark) Color(0xFF121212).copy(0.4f) else Color(0xFFFAFAFA).copy(0.4f)
+    val selectedBlue = scheme.primary
     // 底栏边框与卡片/圆钮共用同一套玻璃边框色（原内联 onSurface 12%，
     // 比卡片边框还淡，是底栏边缘缺失的一半原因）。
     val borderColor = if (isDark) GlassBorderDark else GlassBorderLight
@@ -1004,17 +1070,24 @@ private fun MainTabBar(
         modifier = modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
-            .drawBackdrop(
-                backdrop = backdrop,
-                // 圆角 999dp 即 pill；lens 只支持 CornerBasedShape，
-                // RoundedCornerShape 是 CornerBasedShape，可用。
-                shape = { RoundedCornerShape(999.dp) },
-                effects = {
-                    vibrancy()
-                    blur(tabBlurPx)
-                    lens(tabLensHeightPx, tabLensAmountPx)
+            .then(
+                if (chain != null) {
+                    val tabBlurPx = with(density) { chain.blurDp.dp.toPx() }
+                    val tabLensHeightPx = with(density) { chain.lensHeightDp.dp.toPx() }
+                    val tabLensAmountPx = with(density) { chain.lensAmountDp.dp.toPx() }
+                    Modifier.drawBackdrop(
+                        backdrop = backdrop,
+                        // 圆角 999dp 即 pill；lens 只支持 CornerBasedShape，
+                        // RoundedCornerShape 是 CornerBasedShape，可用。
+                        shape = { RoundedCornerShape(999.dp) },
+                        effects = {
+                            applyGlassChain(chain, tabBlurPx, tabLensHeightPx, tabLensAmountPx)
+                        },
+                        onDrawSurface = { drawRect(veil) },
+                    )
+                } else {
+                    Modifier.background(scheme.surfaceContainer, RoundedCornerShape(999.dp))
                 },
-                onDrawSurface = { drawRect(tabContainerColor) },
             )
             .border(
                 1.dp,

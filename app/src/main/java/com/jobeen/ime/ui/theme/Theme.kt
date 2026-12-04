@@ -5,6 +5,7 @@ import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -133,6 +134,9 @@ val LocalMonetCardColor = compositionLocalOf { SurfaceContainerLight }
 /** 当前设置页深浅档：ImeTheme 按 themeMode（跟随系统／深／浅）算出后下发；供玻璃边框／高光／页底渐变取档。 */
 val LocalImeDarkTheme = compositionLocalOf { false }
 
+/** 当前液态玻璃档：ImeTheme 下发；卡片／圆钮／底栏／对话框／sheet 共用。 */
+val LocalLiquidGlassMode = compositionLocalOf { LiquidGlassMode.STANDARD }
+
 /**
  * 莫奈色卡片面取值（纯函数，可 JVM 单测）：动态容器色优先，
  * 无动态色时按深浅回落静态容器色。
@@ -140,11 +144,48 @@ val LocalImeDarkTheme = compositionLocalOf { false }
 fun monetCardContainerColor(dynamicContainer: Color?, dark: Boolean): Color =
     dynamicContainer ?: if (dark) SurfaceContainerDark else SurfaceContainerLight
 
+/**
+ * 主题色与配色风格覆盖（纯函数，可 JVM 单测）：seed 为 null 即默认种子
+ * #007AFF；只改强调色一系（primary／onPrimary／primaryContainer／
+ * onPrimaryContainer）与 surface 系（风格变换，见 styledSurface），
+ * 底色／文字／描边不动。surfaceTint 同步跟强调色走，否则 M3 海拔
+ * 染色会漏出旧强调色（仓内现无 tonalElevation 使用，仍不留死角）。
+ * 动态取色（莫奈色）时不调用——动态方案优先。
+ */
+fun themedColorScheme(
+    base: ColorScheme,
+    dark: Boolean,
+    seed: Int?,
+    style: ThemeColorStyle,
+): ColorScheme {
+    val seedArgb = seed ?: ThemeAccent.DEFAULT_SEED_ARGB
+    val accent = ThemeAccent.accent(seedArgb, dark)
+    val container = ThemeAccent.container(seedArgb, dark)
+    fun surface(color: Color): Color = styledSurface(color, style, seedArgb)
+    return base.copy(
+        primary = accent.primary,
+        onPrimary = accent.onPrimary,
+        primaryContainer = container.first,
+        onPrimaryContainer = container.second,
+        surfaceTint = accent.primary,
+        surface = surface(base.surface),
+        surfaceContainer = surface(base.surfaceContainer),
+        surfaceContainerLowest = surface(base.surfaceContainerLowest),
+        surfaceContainerLow = surface(base.surfaceContainerLow),
+        surfaceContainerHigh = surface(base.surfaceContainerHigh),
+        surfaceContainerHighest = surface(base.surfaceContainerHighest),
+        surfaceVariant = surface(base.surfaceVariant),
+    )
+}
+
 @SuppressLint("ContextCastToActivity")
 @Composable
 fun ImeTheme(
     themeMode: Int = 0,
     dynamicColor: Boolean = false,
+    accentSeed: Int? = null,
+    colorStyle: ThemeColorStyle = ThemeColorStyle.VIVID,
+    liquidGlassMode: LiquidGlassMode = LiquidGlassMode.STANDARD,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {
@@ -153,14 +194,20 @@ fun ImeTheme(
         else -> isSystemInDarkTheme()
     }
 
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+    val dynamicScheme = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val baseScheme = when {
+        dynamicScheme -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
+    // 动态取色时整套动态方案优先，seed／风格不覆盖；否则按 seed／风格改
+    // 强调色一系与 surface 系（seed 为 null 且风格为鲜明时与静态值一致）。
+    val colorScheme = if (dynamicScheme) baseScheme else themedColorScheme(
+        baseScheme, darkTheme, accentSeed, colorStyle,
+    )
 
     // 卡片面：分组卡已改玻璃，不再取此色；皮肤页等遗留卡面仍取
     // colorScheme.surface，弹出卡＝surfaceContainerHigh；
@@ -168,6 +215,7 @@ fun ImeTheme(
     CompositionLocalProvider(
         LocalMonetCardColor provides colorScheme.surface,
         LocalImeDarkTheme provides darkTheme,
+        LocalLiquidGlassMode provides liquidGlassMode,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

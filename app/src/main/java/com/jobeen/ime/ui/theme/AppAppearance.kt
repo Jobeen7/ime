@@ -45,6 +45,11 @@ enum class AppAppearanceMode(val stored: String) {
 object AppAppearance {
     const val PREFS_NAME = "appearance_settings"
     private const val KEY_MODE = "app.mode"
+    private const val KEY_LIQUID_GLASS = "app.liquid_glass"
+    private const val KEY_BOTTOM_BAR = "app.bottom_bar"
+    private const val KEY_TAB_ANIMATION = "app.tab_animation"
+    private const val KEY_THEME_COLOR = "app.theme_color"
+    private const val KEY_COLOR_STYLE = "app.color_style"
 
     /**
      * 读模式：直接按 [AppAppearanceMode.parse] 解析，不做写回迁移
@@ -104,4 +109,140 @@ object AppAppearance {
     /** 当前是否启用动态取色。 */
     fun useDynamicColor(context: Context): Boolean =
         useDynamicColorFor(getMode(context), Build.VERSION.SDK_INT)
+
+    // ---- 主题页新增设置（与 AppAppearanceMode 同一偏好文件、同 app.* 前缀） ----
+
+    fun getLiquidGlassMode(context: Context): LiquidGlassMode {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return LiquidGlassMode.parse(prefs.getString(KEY_LIQUID_GLASS, null))
+    }
+
+    fun setLiquidGlassMode(context: Context, mode: LiquidGlassMode) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putString(KEY_LIQUID_GLASS, mode.stored)
+        }
+    }
+
+    fun getBottomBarMode(context: Context): BottomBarMode {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return BottomBarMode.parse(prefs.getString(KEY_BOTTOM_BAR, null))
+    }
+
+    fun setBottomBarMode(context: Context, mode: BottomBarMode) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putString(KEY_BOTTOM_BAR, mode.stored)
+        }
+    }
+
+    fun getTabAnimationMode(context: Context): TabAnimationMode {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return TabAnimationMode.parse(prefs.getString(KEY_TAB_ANIMATION, null))
+    }
+
+    fun setTabAnimationMode(context: Context, mode: TabAnimationMode) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putString(KEY_TAB_ANIMATION, mode.stored)
+        }
+    }
+
+    /**
+     * 主题色：null＝跟随系统（默认种子 #007AFF，深色按 _accent 上提）；
+     * 否则存 ARGB Int（8 色点之一或自定义 hex）。缺键／非法值 → null。
+     */
+    fun getThemeColor(context: Context): Int? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (!prefs.contains(KEY_THEME_COLOR)) return null
+        val value = prefs.getInt(KEY_THEME_COLOR, 0)
+        return if (value == 0) null else value
+    }
+
+    fun setThemeColor(context: Context, argb: Int?) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            if (argb == null) remove(KEY_THEME_COLOR) else putInt(KEY_THEME_COLOR, argb)
+        }
+    }
+
+    fun getColorStyle(context: Context): ThemeColorStyle {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return ThemeColorStyle.parse(prefs.getString(KEY_COLOR_STYLE, null))
+    }
+
+    fun setColorStyle(context: Context, style: ThemeColorStyle) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putString(KEY_COLOR_STYLE, style.stored)
+        }
+    }
+
+    /**
+     * 全部主题设置快照：ImeActivity 返回即刷新时比对——任一主题设置变了
+     * 都重建（与只比模式的旧逻辑相比，新增设置也即时生效）。
+     */
+    data class ThemeSettings(
+        val mode: AppAppearanceMode,
+        val liquidGlass: LiquidGlassMode,
+        val bottomBar: BottomBarMode,
+        val tabAnimation: TabAnimationMode,
+        val themeColor: Int?,
+        val colorStyle: ThemeColorStyle,
+    )
+
+    fun getThemeSettings(context: Context): ThemeSettings = ThemeSettings(
+        mode = getMode(context),
+        liquidGlass = getLiquidGlassMode(context),
+        bottomBar = getBottomBarMode(context),
+        tabAnimation = getTabAnimationMode(context),
+        themeColor = getThemeColor(context),
+        colorStyle = getColorStyle(context),
+    )
+
+    fun themeSettingsChanged(a: ThemeSettings, b: ThemeSettings): Boolean = a != b
+}
+
+/**
+ * 液态玻璃三档（对端 LiquidGlassMode：none／standard／ultra）：
+ * none＝玻璃关（卡与底栏走实色面），standard＝现有效果（默认），
+ * ultra＝加强档（见 GlassStyle.kt 的映射表）。
+ */
+enum class LiquidGlassMode(val stored: String) {
+    NONE("none"),
+    STANDARD("standard"),
+    ULTRA("ultra");
+
+    companion object {
+        fun parse(raw: String?): LiquidGlassMode = when (raw) {
+            "none" -> NONE
+            "ultra" -> ULTRA
+            else -> STANDARD
+        }
+    }
+}
+
+/** 底栏：悬浮＝现状（浮在内容上），固定＝回 Scaffold bottomBar 槽位。 */
+enum class BottomBarMode(val stored: String) {
+    FLOATING("floating"),
+    FIXED("fixed");
+
+    companion object {
+        fun parse(raw: String?): BottomBarMode = when (raw) {
+            "fixed" -> FIXED
+            else -> FLOATING
+        }
+    }
+}
+
+/**
+ * 选项卡动画：滑动／淡入。当前代码切 tab 是即时换页（MainScreen.kt
+ * 的 when (selectedTab)，无过渡动画）——二选一里没有“无动画”，
+ * 默认取滑动（对端默认值，亦为常规 tab 过渡），见交回报告。
+ */
+enum class TabAnimationMode(val stored: String) {
+    SLIDE("slide"),
+    FADE("fade");
+
+    companion object {
+        fun parse(raw: String?): TabAnimationMode = when (raw) {
+            "fade" -> FADE
+            else -> SLIDE
+        }
+    }
 }

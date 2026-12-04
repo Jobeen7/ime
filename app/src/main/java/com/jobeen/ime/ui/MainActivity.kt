@@ -22,6 +22,7 @@ import com.jobeen.ime.data.manager.KeyboardManager
 import com.jobeen.ime.input.ImeInputMethodService
 import com.jobeen.ime.ui.screen.MainScreen
 import com.jobeen.ime.ui.screen.MainTab
+import com.jobeen.ime.ui.theme.AppAppearance
 
 class MainActivity : ImeActivity() {
     private val initLauncher = registerForActivityResult(
@@ -225,6 +226,8 @@ class MainActivity : ImeActivity() {
             onDeepLinkConsumed = { pendingDeepLinkPageKey.value = null },
             initialTab = pendingInitialTab.value,
             onInitialTabConsumed = { pendingInitialTab.value = null },
+            bottomBarMode = AppAppearance.getBottomBarMode(this@MainActivity),
+            tabAnimation = AppAppearance.getTabAnimationMode(this@MainActivity),
         )
     }
 
