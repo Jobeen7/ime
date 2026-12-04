@@ -41,6 +41,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import com.jobeen.ime.ui.theme.FabBlue
 import com.jobeen.ime.ui.theme.FabCream
+import com.jobeen.ime.ui.theme.GlassBorderDark
+import com.jobeen.ime.ui.theme.GlassBorderLight
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.Role
@@ -842,6 +844,9 @@ private fun MainTabBar(
     val isDark = isSystemInDarkTheme()
     val selectedBg = if (isDark) Color(0x52808080) else Color(0x14000000)
     val selectedBlue = if (isDark) Color(0xFF5AADEB) else Color(0xFF2F7DE1)
+    // 底栏边框与卡片/圆钮共用同一套玻璃边框色（原内联 onSurface 12%，
+    // 比卡片边框还淡，是底栏边缘缺失的一半原因）。
+    val borderColor = if (isDark) GlassBorderDark else GlassBorderLight
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -858,7 +863,7 @@ private fun MainTabBar(
             )
             .border(
                 1.dp,
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                borderColor,
                 RoundedCornerShape(999.dp),
             )
             .padding(horizontal = 6.dp, vertical = 8.dp),

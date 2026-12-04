@@ -79,12 +79,16 @@ val PageGradientBottomLight = Color(0xFFD2D4D7)
 
 /**
  * 无色玻璃边框与顶部高光（v3 定，取自 build-v3.py 的 --cardbd/--cardhi）：
- * 边框 1px：深 rgba(255,255,255,.22)、浅 rgba(0,0,0,.14)；
+ * 边框 1px：深 rgba(255,255,255,.30)、浅 rgba(0,0,0,.25)；
  * 顶部高光：深 rgba(255,255,255,.25)、浅 rgba(255,255,255,.65)。
  * 玻璃本身不加任何填充 tint、不加 saturate。
+ * 边框 alpha 由 .22/.14 提高：1dp 边框画在液态玻璃高光之下，
+ * 高光是 Plus 混色的白光描边，会把边框冲淡——浅色下边框几乎看不见，
+ * 真机上底栏与卡片边缘缺失；提高后边框在高光弱处仍可读，
+ * 高光强处仍由高光本身勾边。
  */
-val GlassBorderDark = Color(0x38FFFFFF)
-val GlassBorderLight = Color(0x24000000)
+val GlassBorderDark = Color(0x4DFFFFFF)
+val GlassBorderLight = Color(0x40000000)
 val GlassHighlightDark = Color(0x40FFFFFF)
 val GlassHighlightLight = Color(0xA6FFFFFF)
 
