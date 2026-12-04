@@ -2,12 +2,17 @@ package com.jobeen.ime.ui.screen
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -18,11 +23,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 
@@ -138,38 +147,36 @@ fun BackupScreen(
                 Spacer(Modifier.height(20.dp))
             }
 
+            // v5 屏 10：说明卡（intro 全文＋还原警告红字）与操作行分两张卡。
             GroupCard {
                 Text(
                     text = stringResource(R.string.backup_intro),
                     style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 22.sp,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(R.string.backup_restore_warning),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.error,
                 )
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = { state.showCreatePasswordDialog = true },
+            }
+
+            Spacer(Modifier.height(20.dp))
+
+            GroupCard {
+                BackupRunRow(
+                    title = stringResource(R.string.backup_create),
                     enabled = state.busyText == null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                ) {
-                    Text(stringResource(R.string.backup_create))
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = onPickRestoreFile,
+                    onRun = { state.showCreatePasswordDialog = true },
+                )
+                BackupRunRow(
+                    title = stringResource(R.string.backup_restore_from_file),
                     enabled = state.busyText == null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                ) {
-                    Text(stringResource(R.string.backup_restore_from_file))
-                }
+                    onRun = onPickRestoreFile,
+                )
             }
 
             state.busyText?.let {
@@ -286,5 +293,51 @@ fun BackupScreen(
                 ),
             ),
         )
+    }
+}
+
+/**
+ * 创建／还原行：标题＋运行药丸，点行本身不导航，只有药丸触发。
+ * 药丸按 mockup .pillbtn（build-v5.py:113–114）与 RimeScreen.RimeRunRow
+ * 同款：实心主色、999dp 圆角、白字 15sp/600，文案用现成串 ai_run（“运行”）。
+ */
+@Composable
+private fun BackupRunRow(
+    title: String,
+    enabled: Boolean,
+    onRun: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            fontSize = 16.sp,
+            lineHeight = 21.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.width(12.dp))
+        Button(
+            onClick = { if (enabled) onRun() },
+            enabled = enabled,
+            shape = RoundedCornerShape(999.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+        ) {
+            Text(
+                text = stringResource(R.string.ai_run),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
     }
 }
