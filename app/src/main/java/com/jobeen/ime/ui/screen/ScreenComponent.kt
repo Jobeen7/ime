@@ -97,7 +97,7 @@ import com.kyant.backdrop.effects.vibrancy
  * 2026-12-04 启动闪退就是犯了这条：v3 把 layerBackdrop 挂在内容列上，
  * 列内 GroupCard 又对同一层 drawBackdrop——层在画自己，RenderNode
  * prepareTree 无限递归，RenderThread 栈溢出（signal 11）。卡片与底栏
- * 必须在记录层子树之外（背景盒的兄弟、Scaffold 的 bottomBar/topBar 槽），
+ * 必须在记录层子树之外（Scaffold 内容列、bottomBar/topBar 槽），
  * 才能采样该层。底栏 MainTabBar 在 bottomBar 槽里，本就在层外，是正确用法。
  *
  * 为什么 GroupCard 不传 drawBackdrop 的 exportedBackdrop：
