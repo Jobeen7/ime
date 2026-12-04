@@ -37,7 +37,6 @@ data class CatalogPage(
 /** 入口页：与主页行一一对应，键与主页行键一致。 */
 fun catalogPages(): List<CatalogPage> = listOf(
     CatalogPage("schema", R.string.schema_settings, R.string.row_sub_schema_settings),
-    CatalogPage("rime", R.string.rime_title, R.string.row_sub_rime),
     CatalogPage("candidates", R.string.prediction_candidates, R.string.row_sub_candidates),
     CatalogPage("skin", R.string.keyboard_theme, R.string.row_sub_skin),
     CatalogPage("keyboard", R.string.keyboard_settings, R.string.row_sub_keyboard),

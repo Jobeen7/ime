@@ -61,20 +61,15 @@ import kotlin.math.roundToInt
  * 本页，保存才提交；返回放弃。当前方案不锁：取消勾选当前方案后首位
  * 剩余方案接任当前；草稿为空时保存禁用（至少保留一个方案，不可出现
  * 无当前方案状态）。
- *
- * v3 S4 选 (b)：RimeScreen 不只部署/同步（另有重置、通知开关、同步文件
- * 夹/路径编辑、旧残留清理），故不拆成两行收进本页，底部只放一条 RIME
- * 导航行、进原 RimeScreen；部署/同步功能随原页保留。
  */
 @Composable
 fun SchemaManageContent(
     allItems: List<SchemaItem>,
     initialEnabled: List<SchemaItem>,
     onSave: (List<SchemaItem>) -> Unit,
-    onOpenRime: (() -> Unit)? = null,
 ) {
-    // 草稿按 initialEnabled 重建：RIME 页直达管理页时，列表可能在
-    // 首次合成后才加载完；无 key 的 remember 会把空列表锁成草稿。
+    // 草稿按 initialEnabled 重建：列表可能在首次合成后才加载完；
+    // 无 key 的 remember 会把空列表锁成草稿。
     // （initialEnabled 只在加载/保存时变，编辑中途不会变，故不丢用户编辑。）
     val draftEnabled = remember(initialEnabled) {
         mutableStateListOf<SchemaItem>().apply { addAll(initialEnabled) }
@@ -161,18 +156,6 @@ fun SchemaManageContent(
                 .heightIn(min = 48.dp),
         ) {
             Text(stringResource(R.string.schema_manage_save))
-        }
-        // v3 S4(b)：RIME 导航行（进原 RimeScreen，部署/同步/重置/
-        // 通知/同步文件夹等全在原页，不拆、不丢）。
-        onOpenRime?.let { openRime ->
-            Spacer(Modifier.height(20.dp))
-            GroupCard {
-                NavRow(
-                    title = stringResource(R.string.rime_title),
-                    subtitle = stringResource(R.string.row_sub_rime),
-                    onClick = openRime,
-                )
-            }
         }
     }
 }

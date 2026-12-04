@@ -29,12 +29,6 @@ import org.junit.Test
  *   FAB 侧 FabSyncState 单飞守门＋同一 syncMutex；定期任务
  *   PeriodicSyncJobService 逐词典走同一 upload（JobScheduler
  *   单实例＋每词典互斥串行，重叠只多做无用功、不 corrupt）。
- *   deleteRemoteFile（RimeScreen 孤儿清理，用户确认的单发动作）
- *   未持 syncMutex，但删的是无本地副本的远端孤儿文件、清理只删
- *   根目录非目录项（方案文件在 schemes/ 子目录下够不着）；与同
- *   步的最坏交错是远端文件被随后同步重建或某条目 404 计入失败，
- *   本地无损、下次同步自愈——不是并发进入 hazard，不补锁（补了
- *   反而让清理等一次可能数分钟的同步，属行为劣化）。
  * - 切换：方案切换经 RimeEngine 串行动作通道
  *   （for (action in actions) reduce(action)，单消费者）；目录切
  *   换由 UI 线程 dirSwitching 标志＋EngineDeployState.isRunning()

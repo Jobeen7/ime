@@ -59,7 +59,6 @@ object DeepLinkRouter {
         "symbolBar" to "keyboard",
         "phrase" to "phrase",
         "clipboard" to "clipboard",
-        "rime" to "rime",
         "backup" to "backup",
         "remoteStorage" to "userdict",
         // bx0 回落 id（别名表未覆盖的）

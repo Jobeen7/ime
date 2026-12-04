@@ -1,7 +1,6 @@
 package com.jobeen.ime.ui.screen
 
 import android.content.Context
-import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -87,7 +86,6 @@ import com.jobeen.ime.base.util.ToastUtil
 import com.jobeen.ime.engine.RimeEngine
 import com.jobeen.ime.engine.EngineFactory
 import com.jobeen.ime.engine.rime.core.SchemaItem
-import com.jobeen.ime.ui.RimeActivity
 import com.jobeen.ime.ui.screen.ScreenComponent.rowSubFontSize
 import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
@@ -1293,9 +1291,6 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 SchemaManageContent(
                     allItems = enabledSchemas + availableSchemas,
                     initialEnabled = enabledSchemas.toList(),
-                    onOpenRime = {
-                        context.startActivity(Intent(context, RimeActivity::class.java))
-                    },
                     onSave = { newEnabled ->
                         val prevEnabled = enabledSchemas.toList()
                         val all = enabledSchemas + availableSchemas

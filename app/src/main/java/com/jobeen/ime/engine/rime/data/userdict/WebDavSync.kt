@@ -1764,46 +1764,6 @@ object WebDavSync {
         }
     }
 
-    /** UUID 根的直接子项（清理旧残留用）：仅文件可删，文件夹只计跳过。 */
-    data class UuidRootEntry(val name: String, val isDirectory: Boolean)
-
-    /**
-     * 列出 UUID 根的直接子项（12d 清理旧残留用）。
-     * UUID 文件夹不存在（404）视为空（首次同步前）；注意：.5 时代
-     * 直接落在 UUID 根下的旧文件与现行按目录分的词典文件夹都在此列出，
-     * 调用方只删文件、绝不自动删文件夹，误删活目录的风险由“只删文件”兜底。
-     */
-    suspend fun listUuidRootEntries(uuid: String): Result<List<UuidRootEntry>> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                checkConfigured()
-                val url = "${UserDictPrefs.syncDirUrl()}/$uuid"
-                propfindDirEntries(url).map { UuidRootEntry(it.relPath, it.isDirectory) }
-            }
-        }
-
-    /**
-     * 删远端单个文件：2xx 或 404（已不在）视为成功，其余返回 false。
-     * 只删文件，调用方不得拿它删目录（目录删除不在本函数口径内）。
-     */
-    suspend fun deleteRemoteFile(url: String): Boolean = withContext(Dispatchers.IO) {
-        runCatching {
-            checkConfigured()
-            val request = Request.Builder()
-                .url(url)
-                .header("Authorization", authHeader())
-                .delete()
-                .build()
-            client.newCall(request).execute().use { response ->
-                response.isSuccessful || response.code == 404
-            }
-        }.getOrDefault(false)
-    }
-
-    /** UUID 根下某文件的远端 URL（按段编码，与下载路径同口径）。 */
-    fun uuidFileUrl(uuid: String, name: String): String =
-        dirUrl("${UserDictPrefs.syncDirUrl()}/$uuid", name)
-
     /**
      * 词典全量同步（自旧 syncSchemeDir 第 3 步抽出，口径原样保留）：
      * 每本词典先下载合并再 PUT；单本失败记 failed、不中止循环；
