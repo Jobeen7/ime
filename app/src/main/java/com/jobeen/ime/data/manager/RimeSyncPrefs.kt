@@ -70,9 +70,9 @@ object RimeSyncPrefs {
         return true
     }
 
-    /** 键盘显示 RIME 通知开关，默认开（只管部署/同步结果通知，不管语音提示）。 */
+    /** 键盘显示 RIME 通知开关，默认关（只管部署/同步结果通知，不管语音提示）。 */
     fun isNoticeEnabled(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_NOTICE_ENABLED, true)
+        prefs(context).getBoolean(KEY_NOTICE_ENABLED, false)
 
     fun setNoticeEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_NOTICE_ENABLED, enabled).apply()

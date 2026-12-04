@@ -90,6 +90,8 @@ class DataAuditFixesTest {
     @Test
     fun pendingNotices_deliveredFifoOneAtATime() {
         val ctx = FakeContext(FakePrefs())
+        // 通知默认已改关（他令）：队列机制只在开关开时可观测，先显式开。
+        RimeSyncPrefs.setNoticeEnabled(ctx, true)
         RimeSyncPrefs.postNotice(ctx, "first")
         RimeSyncPrefs.postNotice(ctx, "second")
         RimeSyncPrefs.postNotice(ctx, "third")
@@ -103,6 +105,8 @@ class DataAuditFixesTest {
     fun pendingNotices_legacySingleValueMigratesFirst() {
         val prefs = FakePrefs()
         val ctx = FakeContext(prefs)
+        // 通知默认已改关（他令）：队列机制只在开关开时可观测，先显式开。
+        RimeSyncPrefs.setNoticeEnabled(ctx, true)
         // 旧单值键遗留一条通知（字面键 pending_notice，见 RimeSyncPrefs）。
         prefs.edit().putString("pending_notice", "legacy").commit()
         RimeSyncPrefs.postNotice(ctx, "new")
@@ -135,6 +139,8 @@ class DataAuditFixesTest {
     @Test
     fun pendingNotices_overflowDropsOldest() {
         val ctx = FakeContext(FakePrefs())
+        // 通知默认已改关（他令）：队列机制只在开关开时可观测，先显式开。
+        RimeSyncPrefs.setNoticeEnabled(ctx, true)
         for (i in 0 until 12) RimeSyncPrefs.postNotice(ctx, "n$i")
         // 上限 10 条：最旧两条（n0、n1）丢掉，n2 先出。
         assertEquals("n2", RimeSyncPrefs.drainNotice(ctx))
