@@ -926,7 +926,7 @@ private fun FilesSectionLabel(text: String) {
 
 /**
  * v3 底栏（N1，mockup .tabbar）：悬浮玻璃圆角条，不用 M3 全宽 NavigationBar。
- * 选中＝中性灰半透明 pill（深 rgba(128,128,128,.32)、浅 rgba(0,0,0,.08)）
+ * 选中＝仓库选中胶囊静止态面色（深白 0.1、浅黑 0.1）
  * ＋蓝图标（深 #5AADEB、浅 #2F7DE1，G5 控件色）。
  * 玻璃照抄上游底部 tab：vibrancy()→blur(8dp)→lens(24,24)，onDrawSurface
  * 画容器色（浅 0xFFFAFAFA 40%、深 0xFF121212 40%）；highlight／shadow
@@ -943,7 +943,9 @@ private fun MainTabBar(
     val tabBlurPx = with(density) { GlassTabBarBlurDp.dp.toPx() }
     val tabLensHeightPx = with(density) { GlassTabBarLensHeightDp.dp.toPx() }
     val tabLensAmountPx = with(density) { GlassTabBarLensAmountDp.dp.toPx() }
-    val selectedBg = if (isDark) Color(0x52808080) else Color(0x14000000)
+    // 选中 pill 面色按仓库底部 tab 选中胶囊静止态（LiquidBottomTabs.kt:274-279：
+    // 深白 0.1／浅黑 0.1，alpha = 1 - pressProgress，静止为 1）。
+    val selectedBg = if (isDark) Color.White.copy(0.1f) else Color.Black.copy(0.1f)
     val selectedBlue = if (isDark) Color(0xFF5AADEB) else Color(0xFF2F7DE1)
     // 底栏容器色（上游底部 tab 同款）：浅 0xFFFAFAFA 40%、深 0xFF121212 40%。
     val tabContainerColor = if (isDark) Color(0xFF121212).copy(0.4f) else Color(0xFFFAFAFA).copy(0.4f)

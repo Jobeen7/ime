@@ -131,29 +131,39 @@ fun Modifier.glassBackdropSource(backdrop: LayerBackdrop): Modifier =
 val GlassCardShape = RoundedCornerShape(24.dp)
 
 /**
- * 玻璃圆钮 blur：上游 LiquidButton 值 2dp（小圆钮沿用；卡片已改重 blur，
- * 见 GlassCardBlurLightDp／GlassCardBlurDarkDp）。
+ * 玻璃 blur（卡片与圆钮共用）：上游 LiquidButton 原值 2dp
+ * （catalog/components/LiquidButton.kt:60：blur(2f.dp.toPx())）。
+ * 2026-12-04 前值是借对话框的 16dp 浅／8dp 深（DialogContent.kt:68），
+ * 已按仓库卡片类组件原值改回 2dp——借值是上一轮失败的根子。
+ * 注意：中性渐变底上 blur 本身不可见（竖向线性渐变经高斯模糊数值不变，
+ * 只有上下边缘例外）；blur 是为背后有内容时糊得对，不是为在渐变上看出糊。
  */
 const val GlassBlurRadiusDp = 2f
 
 /**
- * 玻璃卡片 blur（视频标准 1“重度模糊”）：浅 16dp／深 8dp，取仓库对话框
- * 预设（上游 DialogContent.kt:69：blur 16dp 浅色／8dp 深色；自适应亮度
- * 演示同款思路：亮底 blur 8→16dp）。卡片原值 2dp 是上游 LiquidButton
- * 的轻模糊——视频里背景是重度模糊才看得出玻璃，2dp 在真机上几乎等于没糊。
- * 拿不准已标出：仓库卡片没有重度预设，16/8 是借对话框的值，不是卡片原值。
- * 注意：中性渐变底上 blur 本身不可见（竖向线性渐变经高斯模糊数值不变，
- * 只有上下边缘例外），设重 blur 是为玻璃行为正确（背后一旦有内容即重糊）
- * 与对标视频，不是为在渐变上看出糊。
+ * 玻璃面纱（卡片与圆钮的 onDrawSurface 填充）：仓库没有设置卡片这个
+ * exact 类组件，候选值全列如下（均为仓库原文，不自创）：
+ * (a) LiquidButton 默认：不填（tint／surfaceColor 均 Unspecified，
+ *     LiquidButton.kt:41-42、91-97）——平底上卡面＝页底，验收视频
+ *     f_001 已证明读成平板，不取；
+ * (b) LiquidButton Surface 式：Color.White.copy(0.3f)
+ *     （catalog/destinations/ButtonsContent.kt:34）——唯一出自卡片类
+ *     组件（按钮）的无色面纱值，深底 #141518 上算出约 #5A5A5A，与页底
+ *     拉开，取此值；
+ * (c) LiquidBottomTabs 容器色：浅 #FAFAFA 40%／深 #121212 40%
+ *     （LiquidBottomTabs.kt:72-75）——深色在平底上算出 #131416，与页底
+ *     #141518 只差 1，不取（底栏仍用此值，见 MainScreen.kt）；
+ * (d) DialogContent 容器色：浅 #FAFAFA 60%／深 #121212 40%
+ *     （DialogContent.kt:43-45）——对话框预设，借值，不取。
+ * 浅底上白 0.3 只比页底亮约 4（#F2F3F5→#F6F6F7），仍偏淡，见已知差距。
  */
-const val GlassCardBlurLightDp = 16f
-const val GlassCardBlurDarkDp = 8f
+val GlassSurfaceVeil = Color.White.copy(0.3f)
 
-/** v3 玻璃 lens（旧 FAB 实测值 12/24 直接复用；上游卡片同值，真机效果待验）。 */
+/** 玻璃 lens：上游 LiquidButton 原值 12/24（LiquidButton.kt:61）。 */
 const val GlassLensHeightDp = 12f
 const val GlassLensAmountDp = 24f
 
-/** 底栏玻璃 blur／lens：上游底部 tab 值 8dp／24／24（卡片 blur 16／8dp 不适用底栏）。 */
+/** 底栏玻璃 blur／lens：上游 LiquidBottomTabs 原值 8dp／24／24（LiquidBottomTabs.kt:171-172）。 */
 const val GlassTabBarBlurDp = 8f
 const val GlassTabBarLensHeightDp = 24f
 const val GlassTabBarLensAmountDp = 24f
@@ -189,12 +199,15 @@ fun GlassCircleButton(
                         backdrop = backdrop,
                         shape = { shape },
                         // 照抄上游卡片（LiquidButton）：vibrancy→blur(2dp)→
-                        // lens(12,24)；highlight／shadow 用默认。
+                        // lens(12,24)；面纱按 Surface 式（见 GlassSurfaceVeil，
+                        // 默认不填时圆钮在平底上只剩边框，验收视频 f_008 返回钮
+                        // 即此状）；highlight／shadow 用默认。
                         effects = {
                             vibrancy()
                             blur(blurPx)
                             lens(lensHeightPx, lensAmountPx)
                         },
+                        onDrawSurface = { drawRect(GlassSurfaceVeil) },
                     )
                 } else {
                     Modifier
@@ -331,10 +344,11 @@ object ScreenComponent {
      * 靠行内纵向留白区分。卡片即“一页中的一组”；卡内横向 16dp、纵向 8dp
      * 留白由卡片统一提供，行自身不再加横向边距。
      *
-     * 玻璃做法：vibrancy()→blur(16dp 浅／8dp 深)→lens(12,24)；
-     * blur 取仓库对话框预设（视频标准 1 重度模糊；卡片原值 2dp 太轻，
-     * 见 GlassCardBlurLightDp／GlassCardBlurDarkDp）；lens 与 highlight／
-     * shadow 用 drawBackdrop 默认；1px 中性边框；
+     * 玻璃做法：照抄上游 LiquidButton（LiquidButton.kt:59-61、91-97）：
+     * vibrancy()→blur(2dp)→lens(12,24)；面纱按 Surface 式白 0.3
+     * （见 GlassSurfaceVeil）；highlight／shadow 用 drawBackdrop 默认
+     * （Highlight.Default 宽 0.5dp、Shadow.Default 黑 0.1／半径 24dp，
+     * DrawBackdropModifier.kt:80-88）；1px 中性边框；
      * 圆角 24dp。背景层取屏共享的
      * [LocalGlassBackdrop]（屏按文件头接线提供，每屏一个），签名不变——
      * 全仓调用点自动变玻璃。无共享层时（如预览／单测／未接线的屏）
@@ -348,9 +362,8 @@ object ScreenComponent {
         val backdrop = LocalGlassBackdrop.current
         val dark = LocalImeDarkTheme.current
         val density = LocalDensity.current
-        // 卡片重 blur（见 GlassCardBlurLightDp／GlassCardBlurDarkDp）：深浅两档
-        // 各取对话框预设；圆钮仍用 GlassBlurRadiusDp（2dp），不跟着改。
-        val blurPx = with(density) { (if (dark) GlassCardBlurDarkDp else GlassCardBlurLightDp).dp.toPx() }
+        // 卡片 blur 用 LiquidButton 原值 2dp（见 GlassBlurRadiusDp）。
+        val blurPx = with(density) { GlassBlurRadiusDp.dp.toPx() }
         val lensHeightPx = with(density) { GlassLensHeightDp.dp.toPx() }
         val lensAmountPx = with(density) { GlassLensAmountDp.dp.toPx() }
         val borderColor = if (dark) GlassBorderDark else GlassBorderLight
@@ -379,13 +392,14 @@ object ScreenComponent {
                 .drawBackdrop(
                     backdrop = backdrop,
                     shape = { GlassCardShape },
-                    // vibrancy→blur(16dp 浅／8dp 深)→lens(12,24)；
-                    // highlight／shadow 用默认。
+                    // vibrancy→blur(2dp)→lens(12,24)，照抄 LiquidButton；
+                    // 面纱白 0.3（见 GlassSurfaceVeil）；highlight／shadow 用默认。
                     effects = {
                         vibrancy()
                         blur(blurPx)
                         lens(lensHeightPx, lensAmountPx)
                     },
+                    onDrawSurface = { drawRect(GlassSurfaceVeil) },
                 )
                 .border(1.dp, borderColor, GlassCardShape),
         ) {
