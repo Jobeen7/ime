@@ -69,13 +69,10 @@ import com.google.zxing.MultiFormatReader
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.jobeen.ime.R
-import com.jobeen.ime.data.ThemeStore
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.data.keyboard.theme.KeyboardTheme
-import com.jobeen.ime.data.keyboard.theme.KeyboardThemePresets
 import com.jobeen.ime.data.keyboard.theme.MonetPalette
 import com.jobeen.ime.data.keyboard.theme.ThemeCode
-import com.jobeen.ime.data.keyboard.theme.ThemeImport
 import com.jobeen.ime.data.manager.KeyboardManager
 import com.jobeen.ime.skin.diag.DiagLog
 import com.jobeen.ime.skin.library.SkinColorMode
@@ -129,8 +126,6 @@ fun BuiltinThemeScreen(
         mutableStateOf(KeyboardManager.Keyboard.getDarkThemeId(context))
     }
     var dialogText by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var pendingLegacyImport by remember { mutableStateOf<KeyboardTheme?>(null) }
-    var showLegacyOverwriteDialog by remember { mutableStateOf(false) }
     // 分享／导出用主题码与对话框态（简意 :149-151 同名 state）。
     var qrCodeText by remember { mutableStateOf<String?>(null) }
     var showQrDialog by remember { mutableStateOf(false) }
@@ -181,8 +176,9 @@ fun BuiltinThemeScreen(
         qrCodeText?.takeIf { it.isNotEmpty() }?.let { ThemeCode.toBitmap(it) }
     }
 
-    // ---- 二维码导入旧主题（原库页 511-582：旧主题短码 IMEKBTHEME:
-    // 走共享旧主题导入 ThemeImport；v3 皮肤码分流不恢复） ----
+    // ---- 二维码导入内置主题（原库页 511-582 的旧主题短码 IMEKBTHEME:
+    // 只认内置主题 id；自定义主题链已删（2026-12-04 Jobeen 定），扫到
+    // 非内置 id 或自定义配色码一律报无效码，不建自定义主题） ----
     val qrScanOptions = remember {
         ScanOptions().apply {
             setDesiredBarcodeFormats(ScanOptions.QR_CODE)
@@ -193,7 +189,8 @@ fun BuiltinThemeScreen(
     }
     // 扫码文本的导入处理（相机扫码与相册解码共用；原 qrScanLauncher
     // 回调本体，原样抽出）：空＝用户取消不提示；前缀不对或解码失败＝
-    // 无效码对话框；否则按 ThemeImport 结果走应用或满槽选槽。
+    // 无效码对话框；解出的主题不是内置主题＝无效码对话框；否则按
+    // 内置预设生效（只置主题 id，深浅由颜色模式三项决定）。
     fun handleScannedQrText(contents: String?) {
         if (contents.isNullOrBlank()) return
         if (!contents.trim().startsWith(ThemeCode.PREFIX)) {
@@ -201,22 +198,17 @@ fun BuiltinThemeScreen(
             return
         }
         val importedTheme = ThemeCode.decode(contents.trim())
-        if (importedTheme == null) {
+        val builtinTheme = importedTheme?.let { decoded ->
+            KeyboardTheme.BUILTINS.find { it.id == decoded.id }
+        }
+        if (builtinTheme == null) {
             dialogText = legacyQrInvalidTitleText to legacyQrInvalidBodyText
             return
         }
-        when (ThemeImport.import(importedTheme)) {
-            is ThemeImport.Outcome.Applied -> {
-                ThemeImport.apply(context, importedTheme)
-                themeId = importedTheme.id
-                dialogText = legacyImportedTitleText to
-                    String.format(legacyImportedFormat, importedTheme.name)
-            }
-            is ThemeImport.Outcome.NeedsOverwriteSlot -> {
-                pendingLegacyImport = importedTheme
-                showLegacyOverwriteDialog = true
-            }
-        }
+        KeyboardManager.Keyboard.setThemeId(context, builtinTheme.id)
+        themeId = builtinTheme.id
+        dialogText = legacyImportedTitleText to
+            String.format(legacyImportedFormat, builtinTheme.name)
     }
     val qrScanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
         handleScannedQrText(result.contents)
@@ -627,58 +619,6 @@ fun BuiltinThemeScreen(
                 toast(resetDoneText)
             },
             dismissText = stringResource(R.string.cancel),
-        )
-    }
-    // 库页扫码旧主题满槽时的选槽对话框（原库页 1470-1530）：选一现有
-    // 自定义主题槽位覆盖；自定义主题最多 2 个，满槽时此列表非空。
-    if (showLegacyOverwriteDialog && pendingLegacyImport != null) {
-        val pending = pendingLegacyImport!!
-        val legacyImportedTitle = stringResource(R.string.skin_lib_legacy_imported_title)
-        val legacyOverwrittenFormat = stringResource(R.string.skin_lib_legacy_overwritten)
-        val existing = KeyboardThemePresets.customThemes
-        SettingsDialog(
-            onDismissRequest = {
-                showLegacyOverwriteDialog = false
-                pendingLegacyImport = null
-            },
-            title = stringResource(R.string.skin_lib_custom_theme_full),
-            body = {
-                if (existing.isEmpty()) {
-                    Text(stringResource(R.string.skin_lib_no_theme_to_overwrite))
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.skin_lib_choose_theme_to_overwrite))
-                        for ((index, theme) in existing.withIndex()) {
-                            TextButton(
-                                onClick = {
-                                    showLegacyOverwriteDialog = false
-                                    pendingLegacyImport = null
-                                    ThemeStore.overwrite(index, pending)
-                                    ThemeImport.apply(context, pending)
-                                    themeId = pending.id
-                                    dialogText = legacyImportedTitle to
-                                        String.format(legacyOverwrittenFormat, theme.name, pending.name)
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    text = theme.name,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            actions = listOf(
-                SettingsDialogAction(
-                    text = stringResource(R.string.cancel),
-                    onClick = {
-                        showLegacyOverwriteDialog = false
-                        pendingLegacyImport = null
-                    },
-                ),
-            ),
         )
     }
 }

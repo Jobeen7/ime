@@ -16,7 +16,7 @@ import java.io.File
  * 任何读失败都返回 null，按 miss 处理。
  *
  * 主题树（WO38 E1-6）：主题本体 themes.json 住在外部根的 themes/
- *（App.themesDir），与用户／共享两棵树是同一外部根下的兄弟树；
+ *（外部根下的 themes/ 目录），与用户／共享两棵树是同一外部根下的兄弟树；
  * 此前指纹只扫用户／共享两棵树，主题切换改 themes.json 指纹不变，
  * 部署跳过判定会跳过一次必需的重编——是真缺口，本文件补上。
  */
@@ -80,8 +80,8 @@ internal fun collectDeployInputs(userDir: File, sharedDir: File): List<DeployInp
 }
 
 /**
- * 主题目录定位（WO38 E1-6）：主题文件住在外部根的 themes/
- *（App.themesDir = extDir("themes")），引擎 user 目录是外部根的
+ * 主题目录定位（WO38 E1-6）：主题文件住在外部根的 themes/ 目录，
+ * 引擎 user 目录是外部根的
  * user/＜目录名＞（DataManager.schemeDirsRoot／userDataDir），
  * 故从 userDir 上溯两级即外部根。推不出来（布局外路径，如单测的
  * 孤立临时目录）时返回 null，主题树不计入（与旧行为一致）。
@@ -94,7 +94,7 @@ internal fun resolveThemesDir(userDir: File): File? {
 /**
  * 收集主题树输入（WO38 E1-6，前缀 theme/）：themes.json 是主题本体，
  * 内容 SHA 计入（小文件；与顶层 yaml 同口径——内容变而 mtime 不变
- * 时也不误 hit）。`*.tmp` 是保存中途的临时文件（ThemeStore 写 tmp
+ * 时也不误 hit）。`*.tmp` 是旧实现保存中途的临时文件（写 tmp
  * 再 rename），不计入：残留 tmp 本不是主题输入，计入只会让指纹多 miss。
  */
 internal fun collectThemeInputs(themesDir: File): List<DeployInputFile> {

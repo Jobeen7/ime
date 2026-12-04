@@ -3,13 +3,12 @@ package com.jobeen.ime.skin.model
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.data.keyboard.theme.KeyboardTheme
 import com.jobeen.ime.data.theme.CompactTheme
-import com.jobeen.ime.data.theme.ReadableTheme
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
  * 选中候选文字色槽（panel.selectedCandidateText）：
- * 缺省跟随未选中文字色；皮肤 styles 可独立覆盖；紧凑/可读主题
+ * 缺省跟随未选中文字色；皮肤 styles 可独立覆盖；紧凑主题
  * 往返不丢该槽。
  */
 class SelectedCandidateColorTest {
@@ -58,13 +57,6 @@ class SelectedCandidateColorTest {
     fun compactThemeRoundTripPreservesSlot() {
         val s = scheme(green)
         val restored = CompactTheme.from(KeyboardTheme("t", "T", s)).toKeyboardTheme().colors
-        assertEquals(green, restored.panel.selectedCandidateText)
-    }
-
-    @Test
-    fun readableThemeRoundTripPreservesSlot() {
-        val s = scheme(green)
-        val restored = ReadableTheme.from(KeyboardTheme("t", "T", s)).toKeyboardTheme().colors
         assertEquals(green, restored.panel.selectedCandidateText)
     }
 }

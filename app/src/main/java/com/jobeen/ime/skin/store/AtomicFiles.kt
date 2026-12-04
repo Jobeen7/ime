@@ -8,7 +8,7 @@ import java.io.RandomAccessFile
  * 原子文件写（定稿八.2/八.3 口径）：临时文件 → 写满 → 文件 fsync →
  * rename 替换 → 目录 fsync。进程在任一步被杀，目标文件要么是旧版
  * 完整内容、要么是新版完整内容，绝不出现截断的半截文件（崩溃点
- * I-4/A-5 的防线）。沿用 ThemeStore 的 tmp+rename 先例并补 fsync。
+ * I-4/A-5 的防线）。沿用 tmp+rename 先例并补 fsync。
  *
  * 共用实现 [write]（目标文件口径）：SchemeEnabled、SchemePackageImport
  * 的 writeJournal 此前各写一遍 tmp＋rename（且皆

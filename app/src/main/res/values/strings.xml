@@ -739,7 +739,7 @@
     <string name="skin_lib_export_skin">导出</string>
     <string name="skin_lib_reset_builtin">重置内置</string>
     <string name="skin_lib_reset_builtin_title">重置内置键盘？</string>
-    <string name="skin_lib_reset_builtin_message">仅将当前生效皮肤切回内置默认主题。你的皮肤、布局与各项设置（包括颜色模式选择）不受影响，不会删除任何用户皮肤与数据。</string>
+    <string name="skin_lib_reset_builtin_message">仅将当前生效主题切回内置默认主题。各项设置（包括颜色模式选择）不受影响，不会删除任何用户数据。</string>
     <string name="skin_lib_reset_confirm">重置</string>
     <string name="skin_lib_reset_done">已恢复内置默认主题</string>
     <string name="keyboard_theme_share_title">键盘主题二维码</string>
@@ -758,10 +758,6 @@
     <string name="skin_lib_legacy_imported_title">已导入旧主题</string>
     <string name="skin_lib_legacy_imported">已导入“%1$s”，并设为当前主题。</string>
     <string name="skin_lib_camera_permission_needed">需要相机权限才能扫码导入</string>
-    <string name="skin_lib_legacy_overwritten">已覆盖“%1$s”，并设“%2$s”为当前主题。</string>
-    <string name="skin_lib_custom_theme_full">自定义主题已满</string>
-    <string name="skin_lib_no_theme_to_overwrite">没有可覆盖的自定义主题。</string>
-    <string name="skin_lib_choose_theme_to_overwrite">请选择一个要覆盖的自定义主题：</string>
     <string name="theme_in_use">使用中</string>
     <string name="theme_default_desc">跟随系统，深浅自动切换</string>
     <string name="keyboard_theme_custom">自定义主题</string>
