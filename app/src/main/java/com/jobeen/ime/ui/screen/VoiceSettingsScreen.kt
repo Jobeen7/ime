@@ -359,7 +359,6 @@ fun VoiceSettingsScreen(
         }
         NavRow(
             title = stringResource(R.string.voice_js_plugins),
-            subtitle = stringResource(R.string.cloud_voice_plugins_desc),
             onClick = { onOpenCloudVoicePlugins(null) },
         )
         }
