@@ -101,13 +101,14 @@ object ThemeAccent {
 enum class ThemeColorStyle(val stored: String) {
     VIVID("vivid"),
     TINTED("tinted"),
-    SOFT("soft"),
     MONOCHROME("monochrome");
 
     companion object {
+        // 旧存 "soft" 迁 vivid：对端 soft＝Variant.tonalSpot
+        // （prism_ui/lib/color.dart:20、219），须整套种子方案架构才
+        // 能渲染，Jime 现架构做不了，故选项下架、不再存 soft。
         fun parse(raw: String?): ThemeColorStyle = when (raw) {
             "tinted" -> TINTED
-            "soft" -> SOFT
             "monochrome" -> MONOCHROME
             else -> VIVID
         }
@@ -117,12 +118,12 @@ enum class ThemeColorStyle(val stored: String) {
 /**
  * surface 系风格变换（纯函数，可 JVM 单测）：只改彩度，不动明度
  * （tone 取原色），hue：tinted 取强调色 hue，monochrome 不动
- * （彩度 0 时 hue 无意义）；soft 因缺种子方案架构，返回原色。
+ * （彩度 0 时 hue 无意义）。
  * Hct 调用同 ThemeAccent 的 RestrictedApi 压制理由（material 1.14.0 已钉死）。
  */
 @SuppressLint("RestrictedApi")
 fun styledSurface(base: Color, style: ThemeColorStyle, seedArgb: Int): Color {
-    if (style == ThemeColorStyle.VIVID || style == ThemeColorStyle.SOFT) return base
+    if (style == ThemeColorStyle.VIVID) return base
     val baseHct = Hct.fromInt(base.toArgb())
     return when (style) {
         ThemeColorStyle.TINTED -> {
@@ -138,61 +139,44 @@ fun styledSurface(base: Color, style: ThemeColorStyle, seedArgb: Int): Color {
 }
 
 /**
- * 玻璃面纱求解（纯函数，可 JVM 单测）：result = veil*alpha + bg*(1-alpha)，
- * 给定页底 bg 与目标卡面 card，反解 veil（每通道独立）：
- * 深色 alpha 0.11、浅色 alpha 0.05——取这两个值是为让解出的 veil 落在
- * 色域内且接近无色（深色 veil 近白、浅色 veil 近黑），不是对端值。
- * 深色：底 #000000、卡 #19191C → veil #E3E3FF @ 0.11，
- *   (227×0.11, 227×0.11, 255×0.11) = (24.97, 24.97, 28.05) → (25, 25, 28)。
- * 浅色：底 #FCF8F9、卡 #F0EDEE → veil #0C1C1D @ 0.05，
- *   (12×0.05+252×0.95, 28×0.05+248×0.95, 29×0.05+249×0.95)
- *   = (240.0, 237.0, 238.0)。两档均为目标值本身，无舍入差。
- * 风格改卡色后同一公式重算（bg 与 card 取当前 scheme 值），不写死面纱。
- * 对话框／sheet／底栏标准档共用此面纱（同一公式，见交回报告实际值）；
- * 极致档对话框／sheet／底栏改用对端 menu／banner／pill 的 tint
- * （见 [ultraVeil]），卡面仍用此面纱（配色定稿卡面值优先）。
- */
-fun cardVeil(background: Color, card: Color, dark: Boolean): Color {
-    val alpha = if (dark) 0.11f else 0.05f
-    fun channel(target: Float, bg: Float): Int {
-        val v = (target - bg * (1f - alpha)) / alpha
-        return (v * 255f + 0.5f).toInt().coerceIn(0, 255)
-    }
-    val r = channel(card.red, background.red)
-    val g = channel(card.green, background.green)
-    val b = channel(card.blue, background.blue)
-    return Color(r / 255f, g / 255f, b / 255f, alpha)
-}
-
-/** 极致档 tint 面（对端 liquid_glass.dart 的 menu／banner／pill 工厂）。 */
-enum class UltraVeilKind { MENU, BANNER, PILL }
-
-/**
- * 极致档面纱（纯函数，可 JVM 单测）：深色 tint 取卡色同 hue／chroma、
- * tone +7（menu／pill）或 +18（banner），即 _darkGlassTint／
- * _darkBannerTintOverCard；浅色为固定值（menu 取纸面色、
- * banner #F9F9F9、pill #F4F4F4），alpha 照工厂原值。
- * 卡面不用此函数（见 [cardVeil]）。
+ * 对端玻璃 tint（纯函数，可 JVM 单测）：prism_ui/lib/liquid_glass.dart
+ * 的 regular／menu／banner／pill 工厂的 tint 字段本身，不是面纱——
+ * 卡面没有 tint（SurfaceLevel.card 是实色，surface.dart:10-35、
+ * card.dart:209-226），tint 只活在浮动元素（圆钮／对话框／sheet／
+ * 底栏）上；_standard（liquid_glass.dart:478-502）原样保留 tint，
+ * 故两档 tint 相同，与档位无关。
+ * 深色 tint＝卡色同 hue／chroma、tone +7（regular／menu／pill）或
+ * +18（banner），即 _darkGlassTint（:504、510-520）／
+ * _darkBannerTintOverCard（:505）；浅色为固定值（regular
+ * 0x8AFDFDFD、menu 取纸面色 surfaceBright @ 0.55、banner #F9F9F9、
+ * pill #F4F4F4），alpha 照工厂原值。
+ * 浅色 menu 取卡色（surfaceContainer＝#F0EDEE，即对端 surfaceBright），
+ * 不是页底 #FCF8F9——对端 menu 工厂（:222）是
+ * colorScheme.surfaceBright.withValues(alpha: 0.55)。
  * Hct 调用同 ThemeAccent 的 RestrictedApi 压制理由（material 1.14.0 已钉死）。
  */
+enum class GlassTintKind { REGULAR, MENU, BANNER, PILL }
+
 @SuppressLint("RestrictedApi")
-fun ultraVeil(kind: UltraVeilKind, card: Color, background: Color, dark: Boolean): Color {
+fun glassTint(kind: GlassTintKind, card: Color, dark: Boolean): Color {
     if (!dark) {
         return when (kind) {
-            UltraVeilKind.MENU -> background.copy(alpha = 0.55f)
-            UltraVeilKind.BANNER -> Color(0x86F9F9F9)
-            UltraVeilKind.PILL -> Color(0x93F4F4F4)
+            GlassTintKind.REGULAR -> Color(0x8AFDFDFD)
+            GlassTintKind.MENU -> card.copy(alpha = 0.55f)
+            GlassTintKind.BANNER -> Color(0x86F9F9F9)
+            GlassTintKind.PILL -> Color(0x93F4F4F4)
         }
     }
     val cardHct = Hct.fromInt(card.toArgb())
     val delta = when (kind) {
-        UltraVeilKind.MENU, UltraVeilKind.PILL -> 7.0
-        UltraVeilKind.BANNER -> 18.0
+        GlassTintKind.REGULAR, GlassTintKind.MENU, GlassTintKind.PILL -> 7.0
+        GlassTintKind.BANNER -> 18.0
     }
     val alpha = when (kind) {
-        UltraVeilKind.MENU -> 0.63f
-        UltraVeilKind.BANNER -> 0.42f
-        UltraVeilKind.PILL -> 0.48f
+        GlassTintKind.REGULAR -> 0.62f
+        GlassTintKind.MENU -> 0.63f
+        GlassTintKind.BANNER -> 0.42f
+        GlassTintKind.PILL -> 0.48f
     }
     val tint = Color(Hct.from(cardHct.hue, cardHct.chroma, cardHct.tone + delta).toInt())
     return tint.copy(alpha = alpha)

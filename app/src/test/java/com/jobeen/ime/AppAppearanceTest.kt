@@ -118,11 +118,11 @@ class AppAppearanceTest {
         assertEquals(LiquidGlassMode.ULTRA, LiquidGlassMode.parse("ultra"))
         assertEquals(BottomBarMode.FLOATING, BottomBarMode.parse(null))
         assertEquals(BottomBarMode.FIXED, BottomBarMode.parse("fixed"))
-        assertEquals(TabAnimationMode.SLIDE, TabAnimationMode.parse(null))
+        assertEquals(TabAnimationMode.FADE, TabAnimationMode.parse(null))
         assertEquals(TabAnimationMode.FADE, TabAnimationMode.parse("fade"))
         assertEquals(ThemeColorStyle.VIVID, ThemeColorStyle.parse(null))
         assertEquals(ThemeColorStyle.TINTED, ThemeColorStyle.parse("tinted"))
-        assertEquals(ThemeColorStyle.SOFT, ThemeColorStyle.parse("soft"))
+        assertEquals(ThemeColorStyle.VIVID, ThemeColorStyle.parse("soft"))
         assertEquals(ThemeColorStyle.MONOCHROME, ThemeColorStyle.parse("monochrome"))
     }
 

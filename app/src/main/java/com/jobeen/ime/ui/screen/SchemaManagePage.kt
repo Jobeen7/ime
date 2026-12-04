@@ -182,6 +182,7 @@ fun SchemaManageContent(
                     title = stringResource(R.string.rime_title),
                     subtitle = stringResource(R.string.row_sub_rime),
                     onClick = openRime,
+                    showDivider = false,
                 )
             }
         }

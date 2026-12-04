@@ -130,6 +130,7 @@ fun PhraseSettingsScreen(
                     PhraseManager.setAutoSortEnabled(context, it)
                     refreshTick++
                 },
+                showDivider = false,
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -139,6 +140,7 @@ fun PhraseSettingsScreen(
                 title = stringResource(R.string.phrase_add),
                 onClick = { creating = true },
                 icon = Icons.Filled.Add,
+                showDivider = false,
             )
         }
         if (phrases.isEmpty()) {
@@ -432,6 +434,7 @@ private fun VariableRow(
             subtitle = stringResource(R.string.ui_phrase_variable_secure_desc),
             checked = draft.isSecure,
             onCheckedChange = { draft.isSecure = it },
+            showDivider = false,
         )
     }
 }

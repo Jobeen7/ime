@@ -986,7 +986,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     ) {
                         Text(
                             text = stringResource(R.string.schema_update_title),
-                            fontSize = 16.sp,
+                            fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -1005,7 +1005,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                             Column {
                                 Text(
                                     text = stringResource(R.string.schema_update_check),
-                                    fontSize = 16.sp,
+                                    fontSize = 17.sp,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Spacer(Modifier.height(2.dp))
@@ -1045,7 +1045,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                             Column {
                                 Text(
                                     text = stringResource(R.string.schema_update_start),
-                                    fontSize = 16.sp,
+                                    fontSize = 17.sp,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Spacer(Modifier.height(2.dp))
@@ -1082,7 +1082,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                                     text = stringResource(
                                         R.string.ui_scheme_update_download_grammar,
                                     ),
-                                    fontSize = 16.sp,
+                                    fontSize = 17.sp,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Spacer(Modifier.height(2.dp))
@@ -1138,7 +1138,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                                     text = stringResource(
                                         R.string.ui_scheme_update_view_details,
                                     ),
-                                    fontSize = 16.sp,
+                                    fontSize = 17.sp,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                             },

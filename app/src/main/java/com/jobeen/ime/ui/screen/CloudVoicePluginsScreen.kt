@@ -4,6 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -386,6 +390,7 @@ fun CloudVoicePluginsScreen(
                                         stringResource(R.string.cloud_voice_not_set)
                                     },
                                     onClick = { textDecl = decl },
+                                    showDivider = false,
                                 )
                             }
                         }
@@ -440,6 +445,7 @@ fun CloudVoicePluginsScreen(
                                 }
                             }
                         },
+                        showDivider = false,
                     )
                     val testOutcome = testResult
                     if (testOutcome != null) {
@@ -502,6 +508,7 @@ fun CloudVoicePluginsScreen(
                                     refresh()
                                 }
                             },
+                            showDivider = budgetDisabled || !BuiltinPlugins.isBuiltin(detail.id),
                         )
                     } else {
                         // 清除首选副标题用展示名：内置取展示名，自定义无展示名时 id 即展示名。
@@ -522,6 +529,7 @@ fun CloudVoicePluginsScreen(
                                 )
                                 refresh()
                             },
+                            showDivider = budgetDisabled || !BuiltinPlugins.isBuiltin(detail.id),
                         )
                     }
                     if (budgetDisabled) {
@@ -531,6 +539,7 @@ fun CloudVoicePluginsScreen(
                                 store.setBudgetDisabled(detail.id, false)
                                 refresh()
                             },
+                            showDivider = !BuiltinPlugins.isBuiltin(detail.id),
                         )
                     }
                     if (!BuiltinPlugins.isBuiltin(detail.id)) {
@@ -540,6 +549,7 @@ fun CloudVoicePluginsScreen(
                             // 删除行标题红色（方向稿样式），行尾无 ›。
                             titleColor = MaterialTheme.colorScheme.error,
                             onClick = { deleteTarget = detail },
+                            showDivider = false,
                         )
                     }
             }
@@ -561,6 +571,7 @@ fun CloudVoicePluginsScreen(
                     title = stringResource(R.string.cloud_voice_import),
                     trailing = { VoiceChevron() },
                     onClick = { importLauncher.launch("*/*") },
+                    showDivider = false,
                 )
                 if (status != null) {
                     val failed = status!!.startsWith("FAILED:")
@@ -606,7 +617,7 @@ fun CloudVoicePluginsScreen(
                         modifier = Modifier.padding(vertical = 6.dp),
                     )
                 }
-                for (plugin in plugins) {
+                for ((index, plugin) in plugins.withIndex()) {
                     val isPreferred = preferred == plugin.id
                     val budgetDisabled = store.isBudgetDisabled(plugin.id)
                     val authFields = plugin.authHeaders.map { it.field }.toSet()
@@ -654,6 +665,7 @@ fun CloudVoicePluginsScreen(
                             }
                         },
                         onClick = { openDetail(plugin) },
+                        showDivider = index < plugins.lastIndex,
                     )
                 }
             }
@@ -1140,44 +1152,63 @@ internal fun VoiceIconRow(
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     pillBelow: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    showDivider: Boolean = true,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        VoiceIconCircle(icon)
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                fontSize = 16.sp,
-                lineHeight = 21.sp,
-                fontWeight = FontWeight.Normal,
-                color = titleColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle != null) {
-                Spacer(Modifier.height(2.dp))
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    onClick = onClick,
+                )
+                .padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            VoiceIconCircle(icon)
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = subtitleColor,
+                    text = title,
+                    fontSize = 17.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = titleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (subtitle != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        fontSize = 15.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = subtitleColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (pillBelow != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Row { pillBelow() }
+                }
             }
-            if (pillBelow != null) {
-                Spacer(Modifier.height(6.dp))
-                Row { pillBelow() }
+            if (trailing != null) {
+                Spacer(Modifier.width(8.dp))
+                trailing()
             }
         }
-        if (trailing != null) {
-            Spacer(Modifier.width(8.dp))
-            trailing()
+        if (showDivider && !pressed) {
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                thickness = 0.75.dp,
+                // 标题 x：48dp 图标圆＋14dp 间距＝62dp。
+                modifier = Modifier.padding(start = 62.dp),
+            )
         }
     }
 }

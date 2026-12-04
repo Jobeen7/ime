@@ -5,6 +5,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -299,6 +304,7 @@ fun VoiceSettingsScreen(
                     // 不翻内存，重读回滚本地态，不无条件跟随拨动值。
                     voiceEnabled = voiceSwitchStore.enabled
                 },
+                showDivider = false,
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -365,6 +371,7 @@ fun VoiceSettingsScreen(
         VoiceValueRow(
             title = stringResource(R.string.voice_js_plugins),
             onClick = { onOpenCloudVoicePlugins(null) },
+            showDivider = false,
         )
         }
         // 条件提示／错误文本移出卡外、放卡下方作脚注：两张卡行数固定，
@@ -463,40 +470,59 @@ private fun VoiceValueRow(
     title: String,
     value: String? = null,
     onClick: (() -> Unit)? = null,
+    showDivider: Boolean = true,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
-            )
-            .padding(vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = title,
-            fontSize = 16.sp,
-            lineHeight = 21.sp,
-            fontWeight = FontWeight.Normal,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (value != null) {
-            Spacer(Modifier.width(8.dp))
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (onClick != null) {
+                        Modifier.clickable(
+                            interactionSource = interactionSource,
+                            indication = LocalIndication.current,
+                            onClick = onClick,
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                text = value,
-                // 当前值用灰色摘要文字（与 NavRow 副标题同为 14sp 灰色）。
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = title,
+                fontSize = 17.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.Normal,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
+            if (value != null) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = value,
+                    // 当前值用灰色摘要文字（与 NavRow 副标题同为 14sp 灰色）。
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (onClick != null) {
+                Spacer(Modifier.width(8.dp))
+                VoiceChevron()
+            }
         }
-        if (onClick != null) {
-            Spacer(Modifier.width(8.dp))
-            VoiceChevron()
+        if (showDivider && !pressed) {
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                thickness = 0.75.dp,
+            )
         }
     }
 }
@@ -556,7 +582,7 @@ private fun VoiceProviderListPage(
             }
         if (onlineProviderRows.isNotEmpty()) {
             SettingsGroup(title = stringResource(R.string.ui_voice_provider_group_online)) {
-                onlineProviderRows.forEach { row ->
+                onlineProviderRows.withIndex().forEach { (index, row) ->
                     VoiceIconRow(
                         icon = FeatherIcons.server,
                         title = providerDisplayNames[row.key] ?: row.key,
@@ -575,13 +601,14 @@ private fun VoiceProviderListPage(
                             if (row.selected) VoiceCheckIcon() else VoiceChevron()
                         },
                         onClick = { onRowClick(row) },
+                        showDivider = index < onlineProviderRows.lastIndex,
                     )
                 }
             }
         }
         if (localProviderRows.isNotEmpty()) {
             SettingsGroup(title = stringResource(R.string.voice_dialog_group_local)) {
-                localProviderRows.forEach { row ->
+                localProviderRows.withIndex().forEach { (index, row) ->
                     VoiceIconRow(
                         icon = FeatherIcons.mic,
                         title = stringResource(R.string.voice_provider_local),
@@ -591,7 +618,8 @@ private fun VoiceProviderListPage(
                             if (row.selected) VoiceCheckIcon()
                         },
                         onClick = { onRowClick(row) },
-                    )
+                    showDivider = index < localProviderRows.lastIndex,
+                )
                 }
             }
         }

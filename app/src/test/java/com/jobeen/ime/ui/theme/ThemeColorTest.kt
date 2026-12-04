@@ -11,9 +11,9 @@ import org.junit.Test
 import kotlin.math.abs
 
 /**
- * 主题色算法单测：_accent／容器／风格变换／面纱求解／极致 tint。
+ * 主题色算法单测：_accent／容器／风格变换／玻璃 tint。
  * HCT 数值以 Hct 本身往返核对（tone／hue／chroma 落在算法定的区间内），
- * 不以实现输出反钉实现；面纱用合成公式逐项核对。
+ * 不以实现输出反钉实现；tint 用合成公式逐项核对。
  */
 class ThemeColorTest {
 
@@ -24,7 +24,7 @@ class ThemeColorTest {
     private fun argb(color: Color): Int = color.toArgb()
     private fun channel(argb: Int, shift: Int): Int = (argb shr shift) and 0xFF
 
-    /** veil over bg 的合成：result = veil*alpha + bg*(1-alpha)，逐通道四舍五入。 */
+    /** tint over bg 的合成：result = tint*alpha + bg*(1-alpha)，逐通道四舍五入。 */
     private fun composite(veil: Color, bg: Color): Int {
         fun ch(v: Float, b: Float): Int {
             val a = veil.alpha
@@ -116,10 +116,9 @@ class ThemeColorTest {
     // ---- styledSurface ----
 
     @Test
-    fun styledSurface_vividAndSoftAreIdentity() {
+    fun styledSurface_vividIsIdentity() {
         val base = Color(0xFF19191C.toInt())
         assertEquals(base, styledSurface(base, ThemeColorStyle.VIVID, 0xFF007AFF.toInt()))
-        assertEquals(base, styledSurface(base, ThemeColorStyle.SOFT, 0xFF007AFF.toInt()))
     }
 
     @Test
@@ -143,78 +142,49 @@ class ThemeColorTest {
         assertEquals(tone(base.toArgb()), tone(out.toArgb()), 0.6)
     }
 
-    // ---- cardVeil ----
+    // ---- glassTint（对端 liquid_glass.dart:131-228,504-520） ----
+    // 卡面已改实色，不再经过 tint 求解；tint 只用于浮动元素链参数，
+    // 与档位无关（_standard 原样保留 tint）。
 
     @Test
-    fun cardVeil_darkSolvesToCardExactly() {
-        val bg = Color(0xFF000000.toInt())
+    fun glassTint_darkShiftsCardTone() {
         val card = Color(0xFF19191C.toInt())
-        val veil = cardVeil(bg, card, true)
-        assertEquals(0xFF19191C.toInt(), composite(veil, bg))
-        assertEquals(0.11f, veil.alpha, 0.001f)
-        // veil #E3E3FF（227, 227, 255）。
-        val a = argb(veil)
-        assertEquals(227, channel(a, 16))
-        assertEquals(227, channel(a, 8))
-        assertEquals(255, channel(a, 0))
-    }
-
-    @Test
-    fun cardVeil_lightSolvesToCardExactly() {
-        val bg = Color(0xFFFCF8F9.toInt())
-        val card = Color(0xFFF0EDEE.toInt())
-        val veil = cardVeil(bg, card, false)
-        assertEquals(0xFFF0EDEE.toInt(), composite(veil, bg))
-        assertEquals(0.05f, veil.alpha, 0.001f)
-        // veil #0C1C1D（12, 28, 29）。
-        val a = argb(veil)
-        assertEquals(12, channel(a, 16))
-        assertEquals(28, channel(a, 8))
-        assertEquals(29, channel(a, 0))
-    }
-
-    // ---- ultraVeil ----
-
-    @Test
-    fun ultraVeil_darkShiftsCardTone() {
-        val card = Color(0xFF19191C.toInt())
-        val bg = Color(0xFF000000.toInt())
         val cardTone = tone(card.toArgb())
-        val menu = ultraVeil(UltraVeilKind.MENU, card, bg, true)
-        // alpha 以字节计：0.63→161/255，0.42→107/255，0.48→122/255；
-        // 直接钉算法输出的完整 ARGB（临时打印实测）。
+        // regular @0.62 → alpha 158/255；menu @0.63 → 161/255；RGB 同为 tone+7 的 #27272A。
+        val regular = glassTint(GlassTintKind.REGULAR, card, true)
+        assertEquals(Color(0x9E27272A.toInt()), regular)
+        assertEquals(cardTone + 7.0, tone(argb(regular)), 0.6)
+        val menu = glassTint(GlassTintKind.MENU, card, true)
         assertEquals(Color(0xA127272A.toInt()), menu)
         assertEquals(cardTone + 7.0, tone(argb(menu)), 0.6)
-        val banner = ultraVeil(UltraVeilKind.BANNER, card, bg, true)
+        val banner = glassTint(GlassTintKind.BANNER, card, true)
         assertEquals(Color(0x6B403F43.toInt()), banner)
         assertEquals(cardTone + 18.0, tone(argb(banner)), 0.6)
-        val pill = ultraVeil(UltraVeilKind.PILL, card, bg, true)
+        val pill = glassTint(GlassTintKind.PILL, card, true)
         assertEquals(Color(0x7A27272A.toInt()), pill)
         assertEquals(cardTone + 7.0, tone(argb(pill)), 0.6)
     }
 
     @Test
-    fun ultraVeil_lightUsesFixedTints() {
+    fun glassTint_lightUsesFixedTints() {
         val card = Color(0xFFF0EDEE.toInt())
-        val bg = Color(0xFFFCF8F9.toInt())
-        val menu = ultraVeil(UltraVeilKind.MENU, card, bg, false)
-        assertEquals(bg.copy(alpha = 0.55f), menu)
-        assertEquals(Color(0x86F9F9F9), ultraVeil(UltraVeilKind.BANNER, card, bg, false))
-        assertEquals(Color(0x93F4F4F4), ultraVeil(UltraVeilKind.PILL, card, bg, false))
+        assertEquals(Color(0x8AFDFDFD), glassTint(GlassTintKind.REGULAR, card, false))
+        // menu＝卡色 @0.55：对端 surfaceBright，liquid_glass.dart:222。
+        assertEquals(card.copy(alpha = 0.55f), glassTint(GlassTintKind.MENU, card, false))
+        assertEquals(Color(0x86F9F9F9), glassTint(GlassTintKind.BANNER, card, false))
+        assertEquals(Color(0x93F4F4F4), glassTint(GlassTintKind.PILL, card, false))
     }
 
     @Test
-    fun ultraVeil_regularTintCompositeIsWithinOneOfCard() {
-        // 实测纠正：卡色＋7 tone 的 regular tint（#27272A @161/255）
-        // 在黑底上合成 #19191B，与定稿 #19191C 仅 B 差 1——早先手算
-        // 的 #141417／偏离约 5 是错的。卡面仍用 cardVeil：精确值、
-        // 三档同一张脸，不依赖 tint／alpha 的舍入巧合。
+    fun glassTint_regularTintCompositeIsWithinTwoOfCard() {
+        // regular tint（#27272A @158/255）在黑底上合成，各通道与卡色 #19191C
+        // 偏差 ≤2——舍入巧合，不作卡面依据（卡面已改实色）。
         val card = Color(0xFF19191C.toInt())
-        val tint = ultraVeil(UltraVeilKind.MENU, card, Color(0xFF000000.toInt()), true)
-        assertEquals(Color(0xA127272A.toInt()), tint)
+        val tint = glassTint(GlassTintKind.REGULAR, card, true)
+        assertEquals(Color(0x9E27272A.toInt()), tint)
         val got = composite(tint, Color(0xFF000000.toInt()))
-        assertEquals(0xFF19191B.toInt(), got)
-        assertTrue(abs(channel(got, 16) - channel(card.toArgb(), 16)) <= 1)
-        assertTrue(abs(channel(got, 0) - channel(card.toArgb(), 0)) <= 1)
+        assertTrue(abs(channel(got, 16) - channel(card.toArgb(), 16)) <= 2)
+        assertTrue(abs(channel(got, 8) - channel(card.toArgb(), 8)) <= 2)
+        assertTrue(abs(channel(got, 0) - channel(card.toArgb(), 0)) <= 2)
     }
 }

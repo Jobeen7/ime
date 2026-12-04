@@ -787,7 +787,8 @@ private fun BuiltinThemeCard(
                 Text(
                     label ?: theme.name,
                     fontWeight = FontWeight.Medium,
-                    fontSize = 16.sp,
+                    fontSize = 17.sp,
+                    lineHeight = 22.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

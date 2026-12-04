@@ -4,8 +4,8 @@ package com.jobeen.ime.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-/** 液态玻璃面：卡片（含圆钮）、底栏、对话框、sheet。 */
-enum class GlassSurface { CARD, TAB_BAR, DIALOG, SHEET }
+/** 液态玻璃面：圆钮、底栏、对话框、sheet（卡片是实色，不用玻璃）。 */
+enum class GlassSurface { BUTTON, TAB_BAR, DIALOG, SHEET }
 
 /**
  * 一面玻璃的链参数（纯数据，可 JVM 单测）：
@@ -15,7 +15,7 @@ enum class GlassSurface { CARD, TAB_BAR, DIALOG, SHEET }
  * standard＝现有效果（vibrancy→blur→lens，见 ScreenComponent.kt 注释）；
  * ultra＝对端 regular／pill／menu／alert／banner 工厂映射
  * （prism_ui/lib/liquid_glass.dart:109-300）：
- * - 卡片（regular）：blur 2.5、saturation 深 2.84／浅 2.08、
+ * - 圆钮（regular，对端 Button 样式 button.dart:140）：blur 2.5、saturation 深 2.84／浅 2.08、
  *   contrast 深／浅均为 1.0——对端 -0.4／+0.4 不映射（见下）；
  *   refraction 60／bevel 20
  *   是着色器内值，Backdrop lens 无对应参数，lens 维持 12/24；
@@ -28,7 +28,7 @@ enum class GlassSurface { CARD, TAB_BAR, DIALOG, SHEET }
  *   柔化的是暗部内容、不是底色，栏面是 pill tint 盖在内容上，
  *   不是平底卡，故不适用卡片的洗浅机制。
  * - 对话框（alert＝menu＋blur 16）：blur 16、saturation 深 1.75／浅 2.0、
- *   contrast 深／浅均为 1.0（同卡片原因；对端 -0.53 不映射）、
+ *   contrast 深／浅均为 1.0（扁平底洗浅机制，见下；对端 -0.53 不映射）、
  *   brightness 维持现值（深 0／浅 0.2，
  *   对端 brightness 1.8／1.1 是乘法，Backdrop colorControls 的
  *   brightness 是加法偏移，照搬会把黑底洗成灰，故不映射）。
@@ -45,8 +45,8 @@ enum class GlassSurface { CARD, TAB_BAR, DIALOG, SHEET }
  *   t=(0.5−c×0.5+brightness)×255：c<1 时 t>0 提亮黑底（ultra 卡深色
  *   c=0.6 → t=51，黑底先变 #333333 再盖面纱 ≈#464649，2026-12-05
  *   视频实证），c>1 时 t<0、近白被钳制到白（ultra 卡浅色 c=1.4 →
- *   面纱后 #F3F4F4）。故 ultra 卡／对话框 contrast 深浅都取 1.0；
- *   contrast=1 时 ultra 与 standard 的卡面在扁平底上才看起来一样，
+ *   面纱后 #F3F4F4）。故 ultra 圆钮／对话框 contrast 深浅都取 1.0；
+ *   contrast=1 时 ultra 与 standard 在扁平底上才看起来一样，
  *   ultra 的差别只在有内容可采的面（底栏／sheet／对话框）上见得到。
  */
 data class GlassChain(
@@ -66,7 +66,7 @@ fun glassChainFor(mode: LiquidGlassMode, surface: GlassSurface, dark: Boolean): 
     if (mode == LiquidGlassMode.NONE) return null
     if (mode == LiquidGlassMode.STANDARD) {
         return when (surface) {
-            GlassSurface.CARD -> GlassChain(
+            GlassSurface.BUTTON -> GlassChain(
                 blurDp = 2f, useVibrancy = true,
                 lensHeightDp = 12f, lensAmountDp = 24f,
             )
@@ -86,7 +86,7 @@ fun glassChainFor(mode: LiquidGlassMode, surface: GlassSurface, dark: Boolean): 
         }
     }
     return when (surface) {
-        GlassSurface.CARD -> GlassChain(
+        GlassSurface.BUTTON -> GlassChain(
             blurDp = 2.5f,
             // contrast 恒 1.0：对端 -0.4/+0.4 照搬会洗卡面（深色 t=51 →
             // #464649，浅色 t=-51 → #F3F4F4），见文件头注释。
@@ -118,25 +118,19 @@ fun glassChainFor(mode: LiquidGlassMode, surface: GlassSurface, dark: Boolean): 
 }
 
 /**
- * 面纱选择（纯函数，可 JVM 单测）：standard 各面共用 [cardVeil]
- * （同一公式算出的卡面色）；ultra 卡面仍用 [cardVeil]（精确值、
- * 三档同一张脸；regular tint 合成 #19191B、与定稿仅 B 差 1，
- * 已很近，但仍取精确值不依赖舍入巧合）；ultra 对话框／sheet／
- * 底栏用对端 tint（menu／banner／pill），见 [ultraVeil]；none
- * 不调用（实色面）。
+ * 浮动元素 tint 选择（纯函数，可 JVM 单测）：对端 tint 与档位无关
+ * （_standard 原样保留 tint，liquid_glass.dart:478-502），故
+ * standard 与 ultra 取同一 tint；卡面不用此函数（实色）。
+ * 圆钮→regular、对话框→menu、sheet→banner、底栏→pill，
+ * 见 [glassTint]；none 不调用（实色面）。
  */
-fun glassVeilFor(
-    mode: LiquidGlassMode,
+fun glassTintFor(
     surface: GlassSurface,
-    background: Color,
     card: Color,
     dark: Boolean,
-): Color = when {
-    mode == LiquidGlassMode.ULTRA && surface == GlassSurface.DIALOG ->
-        ultraVeil(UltraVeilKind.MENU, card, background, dark)
-    mode == LiquidGlassMode.ULTRA && surface == GlassSurface.SHEET ->
-        ultraVeil(UltraVeilKind.BANNER, card, background, dark)
-    mode == LiquidGlassMode.ULTRA && surface == GlassSurface.TAB_BAR ->
-        ultraVeil(UltraVeilKind.PILL, card, background, dark)
-    else -> cardVeil(background, card, dark)
+): Color = when (surface) {
+    GlassSurface.BUTTON -> glassTint(GlassTintKind.REGULAR, card, dark)
+    GlassSurface.DIALOG -> glassTint(GlassTintKind.MENU, card, dark)
+    GlassSurface.SHEET -> glassTint(GlassTintKind.BANNER, card, dark)
+    GlassSurface.TAB_BAR -> glassTint(GlassTintKind.PILL, card, dark)
 }

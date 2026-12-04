@@ -4,6 +4,9 @@ package com.jobeen.ime.ui.screen
 
 import android.content.Context
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -194,6 +198,7 @@ fun RimeScreen(
                 titleColor = MaterialTheme.colorScheme.error,
                 showChevron = false,
                 onClick = { if (!resetting) resetStep = 1 },
+                showDivider = false,
             )
         }
         // 组 2 通知：开关状态即偏好现值（默认已改关）；副标题沿用原文。
@@ -207,6 +212,7 @@ fun RimeScreen(
                     noticeEnabled = it
                     RimeSyncPrefs.setNoticeEnabled(context, it)
                 },
+                showDivider = false,
             )
         }
         // 组 3 同步文件夹：UUID 与完整远程路径作副标题，全文本展示、
@@ -258,6 +264,7 @@ fun RimeScreen(
                         }
                     }
                 },
+                showDivider = false,
             )
         }
         // 脚注：两句说明见 strings.xml（rime_sync_folder_footnote）。
@@ -406,7 +413,7 @@ fun RimeScreen(
 }
 
 /**
- * v5 组头（build-v5.py glabel）：卡外纯文字，17sp/600；首组头上 10dp、
+ * v5 组头（build-v5.py glabel）：卡外纯文字，17sp/22sp SemiBold 次字色；首组头上 10dp、
  * 其余 24dp，下 10dp。无图标（v5r2：子页组头无图标）。
  */
 @Composable
@@ -414,8 +421,9 @@ private fun RimeGroupHeader(text: String, first: Boolean = false) {
     Text(
         text = text,
         fontSize = 17.sp,
+        lineHeight = 22.sp,
         fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurface,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(
             start = 4.dp,
             top = if (first) 10.dp else 24.dp,
@@ -436,39 +444,56 @@ private fun RimePlainRow(
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
     showChevron: Boolean = true,
     onClick: () -> Unit,
+    showDivider: Boolean = true,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                fontSize = 16.sp,
-                lineHeight = 21.sp,
-                color = titleColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle != null) {
-                Spacer(Modifier.height(2.dp))
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    onClick = onClick,
+                )
+                .padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = title,
+                    fontSize = 17.sp,
+                    lineHeight = 22.sp,
+                    color = titleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        fontSize = 15.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (showChevron) {
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
-        if (showChevron) {
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
+        if (showDivider && !pressed) {
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                thickness = 0.75.dp,
             )
         }
     }
@@ -489,44 +514,55 @@ private fun RimeRunRow(
     subtitle: String?,
     running: Boolean,
     onRun: () -> Unit,
+    showDivider: Boolean = true,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                fontSize = 16.sp,
-                lineHeight = 21.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            if (subtitle != null) {
-                Spacer(Modifier.height(2.dp))
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = title,
+                    fontSize = 17.sp,
+                    lineHeight = 22.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (subtitle != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        fontSize = 15.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Button(
+                onClick = { if (!running) onRun() },
+                enabled = !running,
+                shape = RoundedCornerShape(999.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+            ) {
+                Text(
+                    text = stringResource(R.string.ai_run),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         }
-        Spacer(Modifier.width(12.dp))
-        Button(
-            onClick = { if (!running) onRun() },
-            enabled = !running,
-            shape = RoundedCornerShape(999.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-        ) {
-            Text(
-                text = stringResource(R.string.ai_run),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
+        if (showDivider) {
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                thickness = 0.75.dp,
             )
         }
     }

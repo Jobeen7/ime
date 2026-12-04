@@ -231,9 +231,9 @@ enum class BottomBarMode(val stored: String) {
 }
 
 /**
- * 选项卡动画：滑动／淡入。当前代码切 tab 是即时换页（MainScreen.kt
- * 的 when (selectedTab)，无过渡动画）——二选一里没有“无动画”，
- * 默认取滑动（对端默认值，亦为常规 tab 过渡），见交回报告。
+ * 选项卡动画：滑动／淡入（过渡见 MainScreen.kt 的 transitionSpec）。
+ * 二选一里没有“无动画”，默认取淡入
+ * （对端默认值，config.dart:279 @Default(TabAnimation.fade)）。
  */
 enum class TabAnimationMode(val stored: String) {
     SLIDE("slide"),
@@ -241,8 +241,8 @@ enum class TabAnimationMode(val stored: String) {
 
     companion object {
         fun parse(raw: String?): TabAnimationMode = when (raw) {
-            "fade" -> FADE
-            else -> SLIDE
+            "slide" -> SLIDE
+            else -> FADE
         }
     }
 }

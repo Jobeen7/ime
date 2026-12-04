@@ -20,12 +20,12 @@ class GlassStyleTest {
     }
 
     @Test
-    fun standard_cardAndTab_keepCurrentChain() {
-        val card = glassChainFor(LiquidGlassMode.STANDARD, GlassSurface.CARD, true)!!
-        assertEquals(2f, card.blurDp, 0.001f)
-        assertTrue(card.useVibrancy)
-        assertEquals(12f, card.lensHeightDp, 0.001f)
-        assertEquals(24f, card.lensAmountDp, 0.001f)
+    fun standard_buttonAndTab_keepCurrentChain() {
+        val button = glassChainFor(LiquidGlassMode.STANDARD, GlassSurface.BUTTON, true)!!
+        assertEquals(2f, button.blurDp, 0.001f)
+        assertTrue(button.useVibrancy)
+        assertEquals(12f, button.lensHeightDp, 0.001f)
+        assertEquals(24f, button.lensAmountDp, 0.001f)
         val tab = glassChainFor(LiquidGlassMode.STANDARD, GlassSurface.TAB_BAR, true)!!
         assertEquals(8f, tab.blurDp, 0.001f)
         assertTrue(tab.useVibrancy)
@@ -50,15 +50,15 @@ class GlassStyleTest {
     }
 
     @Test
-    fun ultra_card_usesRegularFactory() {
+    fun ultra_button_usesRegularFactory() {
         // contrast 恒 1.0：对端 -0.4/+0.4 照搬会洗卡面（深色 t=51 →
         // #464649，浅色 t=-51 → #F3F4F4），见 GlassStyle.kt 文件头注释。
-        val dark = glassChainFor(LiquidGlassMode.ULTRA, GlassSurface.CARD, true)!!
+        val dark = glassChainFor(LiquidGlassMode.ULTRA, GlassSurface.BUTTON, true)!!
         assertEquals(2.5f, dark.blurDp, 0.001f)
         assertFalse(dark.useVibrancy)
         assertEquals(2.84f, dark.saturation, 0.001f)
         assertEquals(1f, dark.contrast, 0.001f)
-        val light = glassChainFor(LiquidGlassMode.ULTRA, GlassSurface.CARD, false)!!
+        val light = glassChainFor(LiquidGlassMode.ULTRA, GlassSurface.BUTTON, false)!!
         assertEquals(2.08f, light.saturation, 0.001f)
         assertEquals(1f, light.contrast, 0.001f)
     }
@@ -93,11 +93,12 @@ class GlassStyleTest {
     }
 
     @Test
-    fun ultra_cardAndDialog_contrastIsOneOnFlatBackground() {
+    fun ultra_buttonAndDialog_contrastIsOneOnFlatBackground() {
         // 回归：2026-12-05 视频实证，ultra 卡深色 contrast 0.6 把 #000000
         // 底洗成 #464649、对话框深色 0.47 洗成 #323233；平底卡／对话框
         // 的 contrast 必须为 1.0，底栏深色 0.6 例外（采列表内容）。
-        for (surface in listOf(GlassSurface.CARD, GlassSurface.DIALOG)) {
+        // 卡面已改实色（不用链），此处 BUTTON 沿用同一回归口径。
+        for (surface in listOf(GlassSurface.BUTTON, GlassSurface.DIALOG)) {
             assertEquals(
                 1f,
                 glassChainFor(LiquidGlassMode.ULTRA, surface, true)!!.contrast,
@@ -125,23 +126,19 @@ class GlassStyleTest {
     }
 
     @Test
-    fun glassVeil_standardUsesCardVeilForAllSurfaces() {
-        val bg = androidx.compose.ui.graphics.Color(0xFF000000)
+    fun glassTint_mapsSurfaceToFactoryKind() {
+        // tint 与档位无关（_standard 原样保留 tint，liquid_glass.dart:478-502）；
+        // 卡面不用 tint（实色），故无 CARD 映射。
         val card = androidx.compose.ui.graphics.Color(0xFF19191C)
-        for (surface in GlassSurface.entries) {
-            val veil = glassVeilFor(LiquidGlassMode.STANDARD, surface, bg, card, true)
-            assertEquals(cardVeil(bg, card, true), veil)
-        }
-    }
-
-    @Test
-    fun glassVeil_ultraCardStillUsesCardVeil() {
-        // 配色定稿卡面值优先：ultra 卡面不用 regular tint。
-        val bg = androidx.compose.ui.graphics.Color(0xFF000000)
-        val card = androidx.compose.ui.graphics.Color(0xFF19191C)
-        assertEquals(
-            cardVeil(bg, card, true),
-            glassVeilFor(LiquidGlassMode.ULTRA, GlassSurface.CARD, bg, card, true),
+        val expected = mapOf(
+            GlassSurface.BUTTON to GlassTintKind.REGULAR,
+            GlassSurface.DIALOG to GlassTintKind.MENU,
+            GlassSurface.SHEET to GlassTintKind.BANNER,
+            GlassSurface.TAB_BAR to GlassTintKind.PILL,
         )
+        for ((surface, kind) in expected) {
+            assertEquals(glassTint(kind, card, true), glassTintFor(surface, card, true))
+            assertEquals(glassTint(kind, card, false), glassTintFor(surface, card, false))
+        }
     }
 }

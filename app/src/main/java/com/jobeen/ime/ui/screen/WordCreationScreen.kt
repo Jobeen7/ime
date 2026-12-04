@@ -117,6 +117,7 @@ fun WordCreationScreen(
                             title = state.selectedDict.orEmpty(),
                             subtitle = stringResource(R.string.ui_wordcreation_only_dict),
                             onClick = {},
+                            showDivider = false,
                         )
                     }
                 }

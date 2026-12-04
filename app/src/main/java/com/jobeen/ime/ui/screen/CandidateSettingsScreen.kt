@@ -182,6 +182,7 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
                     borderEnabled = it
                     CandidateManager.setBorderEnabled(context, it)
                 },
+                showDivider = false,
             )
         }
         Spacer(Modifier.height(20.dp))
@@ -236,6 +237,7 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
                     CandidateManager.setCandidateScale(context, it)
                 },
                 steps = 13,
+                showDivider = false,
             )
         }
         Spacer(Modifier.height(20.dp))
@@ -315,6 +317,7 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
                     inlineSuggestionEnabled = it
                     CandidateManager.setInlineSuggestionEnabled(context, it)
                 },
+                showDivider = false,
             )
         }
         Spacer(Modifier.height(20.dp))

@@ -44,13 +44,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.jobeen.ime.R
 import com.jobeen.ime.ui.theme.GlassSurface
 import com.jobeen.ime.ui.theme.LocalImeDarkTheme
 import com.jobeen.ime.ui.theme.LocalLiquidGlassMode
 import com.jobeen.ime.ui.theme.glassChainFor
-import com.jobeen.ime.ui.theme.glassVeilFor
+import com.jobeen.ime.ui.theme.glassTintFor
 import com.jobeen.ime.ui.theme.PageGradientBottomDark
 import com.jobeen.ime.ui.theme.PageGradientBottomLight
 import com.jobeen.ime.ui.theme.PageGradientTopDark
@@ -94,7 +95,8 @@ private fun SettingsTopBar(
             // 标题裸 Text 默认落黑色，深色底上黑压黑；显式给 onSurface。
             color = MaterialTheme.colorScheme.onSurface,
             fontSize = ScreenComponent.barFontSize,
-            fontWeight = FontWeight.Medium,
+            lineHeight = 30.sp,
+            fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -272,12 +274,12 @@ data class SettingsDialogAction(
  * 正文由 bodyPadding 决定——外观编辑器按
  * 内边距（左右 12dp，上 4dp，下 12dp）传 12dp，
  * 其余对话框保持 24dp；操作字外层 12dp，叠加 TextButton 自带 12dp 后文字对齐 24dp。
- * containerColor 缺省＝卡面公式面纱（深 #19191C、浅 #F0EDEE，见
- * ThemeColor.kt 的 cardVeil）；框内分区卡 surface，恢复色阶区分。
- * 调用方可显式覆盖（传值时作面纱色）。
+ * containerColor 缺省＝menu tint（见 glassTint，两档相同）；
+ * 框内分区卡 surface，恢复色阶区分。
+ * 调用方可显式覆盖（传值时作 tint 色）。
  * 液态玻璃档：none 走实色面（surfaceContainerHigh）；standard／ultra
  * 按 [glassChainFor]（ultra＝alert：blur 16＋饱和 1.75／2.0、
- * 对比深 0.47，面纱取 menu tint）。
+ * 对比 1.0，tint 取 menu 工厂值）。
  */
 @Composable
 fun SettingsDialog(
@@ -301,10 +303,9 @@ fun SettingsDialog(
     // 近似值（见 delivery-gate 已知差距）：画的是整段页底、不是对话框
     // 背后那片页面的精确切片；面纱会压住差异。
     // 链参数按档取（见 glassChainFor）：standard blur 16dp 浅／8dp 深 →
-    // lens(24, 48, depthEffect = true)，高光 Highlight.Plain；面纱
-    // 按卡面公式（深 #19191C、浅名义 #F0EDEE——浅色链 brightness +0.2
-    // 把采样底先提到白，实际框面约 #F3F4F4，见交回报告）；
-    // ultra blur 16＋饱和 1.75／2.0、对比深 0.47，面纱取 menu tint。
+    // lens(24, 48, depthEffect = true)，高光 Highlight.Plain；tint
+    // 取 menu 工厂值（两档相同，见 glassTint）；ultra blur 16＋饱和
+    // 1.75／2.0、对比 1.0（见 GlassStyle.kt）。
     // 形状沿用 extraLarge（28dp，lens 高度 24 ≤ 28，见 API 效果页），
     // 不用上游的 48dp——对话框几何是 Jime 既有的，不改。
     // 框内分区卡仍是 surface 实色（同上游：玻璃容器内是实色内容）。
@@ -313,9 +314,8 @@ fun SettingsDialog(
     val mode = LocalLiquidGlassMode.current
     val density = LocalDensity.current
     val chain = glassChainFor(mode, GlassSurface.DIALOG, dark)
-    val veil = containerColor ?: glassVeilFor(
-        mode, GlassSurface.DIALOG,
-        MaterialTheme.colorScheme.background,
+    val tint = containerColor ?: glassTintFor(
+        GlassSurface.DIALOG,
         MaterialTheme.colorScheme.surfaceContainer, dark,
     )
     val dialogBackdrop = rememberCanvasBackdrop {
@@ -347,7 +347,7 @@ fun SettingsDialog(
                                 )
                             },
                             highlight = { Highlight.Plain },
-                            onDrawSurface = { drawRect(veil) },
+                            onDrawSurface = { drawRect(tint) },
                         )
                     } else {
                         Modifier.background(

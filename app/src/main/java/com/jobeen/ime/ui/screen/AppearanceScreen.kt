@@ -5,6 +5,9 @@ package com.jobeen.ime.ui.screen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -91,7 +95,6 @@ fun AppearanceScreen(
     val styleLabels = listOf(
         stringResource(R.string.color_style_vivid),
         stringResource(R.string.color_style_tinted),
-        stringResource(R.string.color_style_soft),
         stringResource(R.string.color_style_monochrome),
     )
     val styleValues = ThemeColorStyle.entries
@@ -118,30 +121,45 @@ fun AppearanceScreen(
     ) {
         SettingsGroup(title = stringResource(R.string.app_appearance)) {
             for ((index, value) in modeValues.withIndex()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(role = Role.Button) { onModeChange(value) }
-                        .padding(vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = modeLabels[index],
-                        fontSize = 16.sp,
-                        lineHeight = 21.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    RadioButton(
-                        selected = value == mode,
-                        onClick = { onModeChange(value) },
-                        colors = RadioButtonDefaults.colors(
-                            selectedColor = MaterialTheme.colorScheme.primary,
-                            unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                    )
+                // 行底分隔线：末行不画；本行按压时不画（同 NavRow 口径）。
+                val modeInteractionSource = remember { MutableInteractionSource() }
+                val modePressed by modeInteractionSource.collectIsPressedAsState()
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(
+                                interactionSource = modeInteractionSource,
+                                indication = LocalIndication.current,
+                                role = Role.Button,
+                            ) { onModeChange(value) }
+                            .padding(vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = modeLabels[index],
+                            fontSize = 17.sp,
+                            lineHeight = 22.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        RadioButton(
+                            selected = value == mode,
+                            onClick = { onModeChange(value) },
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor = MaterialTheme.colorScheme.primary,
+                                unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                        )
+                    }
+                    if (index < modeValues.lastIndex && !modePressed) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                            thickness = 0.75.dp,
+                        )
+                    }
                 }
             }
         }
@@ -150,6 +168,7 @@ fun AppearanceScreen(
                 title = stringResource(R.string.theme_color_title),
                 subtitle = themeColorLabel(themeSettings.themeColor),
                 onClick = { colorDialog = true },
+                showDivider = false,
             )
         }
         SettingsGroup(title = stringResource(R.string.color_style_title)) {
@@ -157,6 +176,7 @@ fun AppearanceScreen(
                 title = stringResource(R.string.color_style_title),
                 subtitle = styleLabels[styleValues.indexOf(themeSettings.colorStyle)],
                 onClick = { styleDialog = true },
+                showDivider = false,
             )
         }
         SettingsGroup(title = stringResource(R.string.bottom_bar_title)) {
@@ -164,6 +184,7 @@ fun AppearanceScreen(
                 title = stringResource(R.string.bottom_bar_title),
                 subtitle = bottomBarLabels[bottomBarValues.indexOf(themeSettings.bottomBar)],
                 onClick = { bottomBarDialog = true },
+                showDivider = false,
             )
         }
         SettingsGroup(title = stringResource(R.string.tab_animation_title)) {
@@ -171,6 +192,7 @@ fun AppearanceScreen(
                 title = stringResource(R.string.tab_animation_title),
                 subtitle = tabAnimLabels[tabAnimValues.indexOf(themeSettings.tabAnimation)],
                 onClick = { tabAnimDialog = true },
+                showDivider = false,
             )
         }
         SettingsGroup(title = stringResource(R.string.liquid_glass_title)) {
@@ -178,6 +200,7 @@ fun AppearanceScreen(
                 title = stringResource(R.string.liquid_glass_title),
                 subtitle = glassLabels[glassValues.indexOf(themeSettings.liquidGlass)],
                 onClick = { glassDialog = true },
+                showDivider = false,
             )
         }
     }

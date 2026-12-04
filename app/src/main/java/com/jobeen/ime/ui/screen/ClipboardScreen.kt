@@ -82,6 +82,7 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                         ClipboardManager.setPromptEnabled(context, it)
                     },
                     enabled = listeningEnabled,
+                    showDivider = false,
                 )
                 if (!listeningEnabled) {
                     ListenerRequiredNote()
@@ -113,6 +114,7 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                         retentionDays = it
                         ClipboardManager.setRetentionDays(context, it.toInt())
                     },
+                    showDivider = false,
                 )
             }
 
@@ -147,6 +149,7 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                     // 前置提示（WO52 5.2 依赖链：监听 → 提示条 → 自动提取）：
                     // 任一前置未开时开关不可用，并显示缺哪一项。
                     enabled = listeningEnabled && promptEnabled,
+                    showDivider = false,
                 )
                 // “需先开启监听”只在监听组出现一次，不在这里重复；
                 // 监听已开、提示条未开时才提示缺提示条。

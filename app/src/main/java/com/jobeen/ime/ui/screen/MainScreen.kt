@@ -12,6 +12,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -47,6 +48,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import com.jobeen.ime.ui.theme.BackgroundDark
+import com.jobeen.ime.ui.theme.BackgroundLight
 import com.jobeen.ime.ui.theme.BottomBarMode
 import com.jobeen.ime.ui.theme.FabBlue
 import com.jobeen.ime.ui.theme.FabCream
@@ -57,7 +60,7 @@ import com.jobeen.ime.ui.theme.LocalImeDarkTheme
 import com.jobeen.ime.ui.theme.LocalLiquidGlassMode
 import com.jobeen.ime.ui.theme.TabAnimationMode
 import com.jobeen.ime.ui.theme.glassChainFor
-import com.jobeen.ime.ui.theme.glassVeilFor
+import com.jobeen.ime.ui.theme.glassTintFor
 import com.jobeen.ime.ui.theme.PageGradientBottomDark
 import com.jobeen.ime.ui.theme.PageGradientBottomLight
 import com.jobeen.ime.ui.theme.PageGradientTopDark
@@ -419,7 +422,8 @@ fun MainScreen(
                         // 标题裸 Text 默认落黑色，深色底上黑压黑；显式给 onSurface。
                         color = MaterialTheme.colorScheme.onSurface,
                         fontSize = ScreenComponent.barFontSize,
-                        fontWeight = FontWeight.Medium,
+                        lineHeight = 30.sp,
+                        fontWeight = FontWeight.SemiBold,
                     )
                     if (selectedTab == MainTab.HOME) {
                         // ⋮ 菜单（v5 屏 1）：只有“重置应用设置”一行（红），
@@ -466,6 +470,7 @@ fun MainScreen(
                         selectedTab = selectedTab,
                         onSelect = { selectedTab = it },
                         backdrop = listBackdrop,
+                        bottomBarMode = BottomBarMode.FIXED,
                         // 槽位里的实测高同样量给 FAB 活动区（与悬浮档同口径）。
                         modifier = Modifier.onSizeChanged { tabBarHeightPx = it.height },
                     )
@@ -518,24 +523,58 @@ fun MainScreen(
                 ) {
                 Spacer(Modifier.height(4.dp))
 
-                // tab 切换过渡（外观页设置）：滑动＝页左右平移＋淡入淡出
-                // （方向按 tab 序：目标在后向左滑入，在前向右滑入），
-                // 淡入＝新旧页交叉淡入淡出。当前代码此前是即时换页
-                // （when 直切，无过渡），默认取滑动（对端默认值）。
+                // tab 切换过渡（外观页设置，抄对端 home.dart，不许自定）：
+                // 滑动＝纯平移（PageView + animateToPage，home.dart:325-340），
+                // 两页完全不透明并排移动，新页绝不透出旧页——此前加的
+                // fadeIn/fadeOut 让新页半透明、旧页字从卡里透出来，已删；
+                // 淡入＝原地交叉淡（_FadeTabPage，home.dart:399-440），
+                // 每页是含不透明页底的整页快照，淡入层自带页底色。
+                // 时长与曲线照抄 prism_ui（见文件末尾 TAB_* 常量）。
                 AnimatedContent(
                     targetState = selectedTab,
                     transitionSpec = {
                         if (tabAnimation == TabAnimationMode.FADE) {
-                            fadeIn() togetherWith fadeOut()
+                            fadeIn(
+                                animationSpec = tween(
+                                    durationMillis = TAB_FADE_DURATION_MS,
+                                    easing = TabFadeEasing,
+                                ),
+                            ) togetherWith fadeOut(
+                                animationSpec = tween(
+                                    durationMillis = TAB_FADE_DURATION_MS,
+                                    easing = TabFadeEasing,
+                                ),
+                            )
                         } else {
                             val forward = tabSlideDirection(initialState, targetState) > 0
-                            (slideInHorizontally { if (forward) it else -it } + fadeIn()) togetherWith
-                                (slideOutHorizontally { if (forward) -it else it } + fadeOut())
+                            slideInHorizontally(
+                                animationSpec = tween(
+                                    durationMillis = TAB_SLIDE_DURATION_MS,
+                                    easing = TabSlideEasing,
+                                ),
+                            ) { if (forward) it else -it } togetherWith
+                                slideOutHorizontally(
+                                    animationSpec = tween(
+                                        durationMillis = TAB_SLIDE_DURATION_MS,
+                                        easing = TabSlideEasing,
+                                    ),
+                                ) { if (forward) -it else it }
                         }.using(SizeTransform(clip = false))
                     },
                     label = "mainTab",
                 ) { tab ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // 淡入层自带不透明页底色（对端整页快照的等价做法）：
+                    // 淡入档交叉淡时新页底色盖住旧页；滑动档不用（纯平移，
+                    // 新页全程不透明，旧页透不出来）。
+                    Column(
+                        modifier = if (tabAnimation == TabAnimationMode.FADE) {
+                            Modifier.fillMaxWidth()
+                                .background(fadePageBackgroundColor(LocalImeDarkTheme.current))
+                        } else {
+                            Modifier
+                        },
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                 // 行标题／副标题：目录 subtitleRes 有现成的就复用（G10）；
                 // mockup 文案与目录副标题不同的两行（输入方案“万象”、
                 // 键盘皮肤“默认 · 莫奈色”）用新增 ui_ 字符串。
@@ -609,6 +648,7 @@ fun MainScreen(
                                 subtitle = stringResource(R.string.symbol_bar_settings_desc),
                                 icon = FeatherIcons.hash,
                                 onClick = { openCatalogPage("symbolBar") },
+                                showDivider = false,
                             )
                         }
                         // 底部留白 96dp：悬浮 FAB 区（60dp 钮＋16dp 边距）上方
@@ -624,6 +664,7 @@ fun MainScreen(
                                 title = titles.getValue("files"),
                                 subtitle = subtitles.getValue("files"),
                                 onClick = { openCatalogPage("files") },
+                                showDivider = false,
                             )
                         }
                         FilesSectionLabel(stringResource(R.string.ui_files_data))
@@ -637,6 +678,7 @@ fun MainScreen(
                                 title = titles.getValue("backup"),
                                 subtitle = subtitles.getValue("backup"),
                                 onClick = { openCatalogPage("backup") },
+                                showDivider = false,
                             )
                         }
                         // 底栏避让（悬浮档）：末行滚动到底时不被底栏遮挡；
@@ -679,6 +721,7 @@ fun MainScreen(
                                 subtitle = subtitles.getValue("stats"),
                                 icon = FeatherIcons.chart,
                                 onClick = { openCatalogPage("stats") },
+                                showDivider = false,
                             )
                         }
                         // 底栏避让（悬浮档）：末行滚动到底时不被底栏遮挡；
@@ -880,6 +923,7 @@ fun MainScreen(
                 selectedTab = selectedTab,
                 onSelect = { selectedTab = it },
                 backdrop = listBackdrop,
+                bottomBarMode = BottomBarMode.FLOATING,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .onSizeChanged { tabBarHeightPx = it.height },
@@ -900,6 +944,28 @@ fun MainScreen(
         else selectedTab = MainTab.HOME
     }
 }
+
+/**
+ * tab 切换时长与缓动（抄对端／prism_ui，不许自定）：
+ * 滑动 300ms + easeOut（kTabScrollDuration，prism_ui lib/tab_view.dart:6；
+ * 曲线 Curves.easeOut，对端 lib/pages/home.dart:330）；
+ * 淡入 220ms + easeInOut（fadeTabDuration／fadeTabCurve，
+ * prism_ui lib/motion.dart:7-8）。
+ * Flutter Cubic 控制点（flutter stable curves.dart:1630／1733）：
+ * easeOut (0.0, 0.0, 0.58, 1.0)、easeInOut (0.42, 0.0, 0.58, 1.0)。
+ */
+internal const val TAB_SLIDE_DURATION_MS = 300
+internal const val TAB_FADE_DURATION_MS = 220
+internal val TabSlideEasing = CubicBezierEasing(0f, 0f, 0.58f, 1f)
+internal val TabFadeEasing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
+
+/**
+ * 淡入层的不透明页底色（对端 _FadeTabPage 整页快照的等价做法，
+ * 对端 lib/pages/home.dart:399-440）：深 #000000／浅 #FCF8F9，
+ * 与页底渐变同值（Background／PageGradientTop）。
+ */
+internal fun fadePageBackgroundColor(dark: Boolean): Color =
+    if (dark) BackgroundDark else BackgroundLight
 
 /** tab 滑动方向（纯函数，可 JVM 单测）：目标在后为 +1（向左滑入），在前为 -1。 */
 internal fun tabSlideDirection(from: MainTab, to: MainTab): Int =
@@ -1016,14 +1082,15 @@ enum class MainTab(
     ABOUT(R.string.ui_tab_about, FeatherIcons.info),
 }
 
-/** 文件 tab 组头（F）：纯文字在卡外，与 SettingsGroup 分组标题口径一致（13sp Bold 主色）。 */
+/** 文件 tab 组头（F）：纯文字在卡外，与 SettingsGroup 分组标题口径一致（17sp/22sp SemiBold 次字色）。 */
 @Composable
 private fun FilesSectionLabel(text: String) {
     Text(
         text = text,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.primary,
+        fontSize = 17.sp,
+        lineHeight = 22.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 8.dp),
     )
 }
@@ -1034,8 +1101,7 @@ private fun FilesSectionLabel(text: String) {
  * ＋主题强调色图标（colorScheme.primary，跟随主题色彩选择）。
  * 链按档取（见 glassChainFor）：standard vibrancy()→blur(8dp)→lens(24,24)；
  * ultra blur 15.6（pill haze 折叠）＋饱和 1.925／2.1、对比深 0.6，
- * 面纱取 pill tint；none 走实色面（surfaceContainer）。
- * 面纱按卡面公式（深 #19191C、浅 #F0EDEE，见 glassVeil）；
+ * tint 取 pill 工厂值（两档相同，见 glassTint）；none 走实色面（surfaceContainer）。
  * 旧容器色 #FAFAFA 40%／#121212 40% 在纯黑底上算出 #FBF9F9／#070707——
  * 深色栏近黑隐形、浅色栏与底分不开，见交回报告实际值。
  * highlight／shadow 用默认。1px 中性边框沿用卡片同款。
@@ -1045,6 +1111,7 @@ private fun MainTabBar(
     selectedTab: MainTab,
     onSelect: (MainTab) -> Unit,
     backdrop: LayerBackdrop,
+    bottomBarMode: BottomBarMode,
     // 调用方定位（如根 Box 里 align(Alignment.BottomCenter)＋onSizeChanged
     // 量高）；缺省为空，不占位。
     modifier: Modifier = Modifier,
@@ -1056,9 +1123,7 @@ private fun MainTabBar(
     val density = LocalDensity.current
     val scheme = MaterialTheme.colorScheme
     val chain = glassChainFor(mode, GlassSurface.TAB_BAR, isDark)
-    val veil = glassVeilFor(
-        mode, GlassSurface.TAB_BAR, scheme.background, scheme.surfaceContainer, isDark,
-    )
+    val tint = glassTintFor(GlassSurface.TAB_BAR, scheme.surfaceContainer, isDark)
     // 选中 pill 面色按仓库底部 tab 选中胶囊静止态（LiquidBottomTabs.kt:274-279：
     // 深白 0.1／浅黑 0.1，alpha = 1 - pressProgress，静止为 1）。
     val selectedBg = if (isDark) Color.White.copy(0.1f) else Color.Black.copy(0.1f)
@@ -1083,7 +1148,7 @@ private fun MainTabBar(
                         effects = {
                             applyGlassChain(chain, tabBlurPx, tabLensHeightPx, tabLensAmountPx)
                         },
-                        onDrawSurface = { drawRect(veil) },
+                        onDrawSurface = { drawRect(tint) },
                     )
                 } else {
                     Modifier.background(scheme.surfaceContainer, RoundedCornerShape(999.dp))
@@ -1119,7 +1184,12 @@ private fun MainTabBar(
                 )
                 Text(
                     text = stringResource(tab.titleRes),
-                    fontSize = 11.sp,
+                    // 对端底栏标签：悬浮 dock 10sp/12sp w500（navigation_dock.dart:1512-1517）、
+                    // 固定 bar 12sp/16sp w600（navigation_bar.dart:123）。
+                    fontSize = if (bottomBarMode == BottomBarMode.FLOATING) 10.sp else 12.sp,
+                    lineHeight = if (bottomBarMode == BottomBarMode.FLOATING) 12.sp else 16.sp,
+                    fontWeight = if (bottomBarMode == BottomBarMode.FLOATING) FontWeight.Medium
+                    else FontWeight.SemiBold,
                     color = if (selected) selectedBlue
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                 )

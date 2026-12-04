@@ -383,6 +383,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                             ""
                         },
                     onClick = { showSchemeDialog = true },
+                    showDivider = false,
                 )
             }
             item { Spacer(Modifier.height(20.dp)) }
@@ -392,6 +393,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                     title = stringResource(R.string.ui_stats_period_desc),
                     subtitle = segmentLabel(period, text),
                     onClick = { showPeriodDialog = true },
+                    showDivider = false,
                 )
             }
             item { Spacer(Modifier.height(20.dp)) }

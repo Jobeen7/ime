@@ -227,6 +227,7 @@ fun UserDictScreen(
                                     showRestoreConfirm = true
                                 }
                             },
+                            showDivider = false,
                         )
                     }
                 }

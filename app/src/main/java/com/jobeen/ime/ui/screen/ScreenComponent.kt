@@ -7,6 +7,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -74,7 +78,7 @@ import com.jobeen.ime.ui.theme.LiquidGlassMode
 import com.jobeen.ime.ui.theme.LocalImeDarkTheme
 import com.jobeen.ime.ui.theme.LocalLiquidGlassMode
 import com.jobeen.ime.ui.theme.glassChainFor
-import com.jobeen.ime.ui.theme.glassVeilFor
+import com.jobeen.ime.ui.theme.glassTintFor
 import com.kyant.backdrop.BackdropEffectScope
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -140,8 +144,8 @@ val LocalGlassContentBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 /**
  * sheet 内容玻璃盒（教程 Glass Bottom Sheet 最终代码原值）：
  * vibrancy() → blur(4dp) → lens(24, 48, depthEffect = true)，
- * 面纱按卡面公式重算（见 [glassVeil]；教程是浅色页，无深色值，
- * 旧值白 0.5f 浅／#121212 40% 深在纯黑底上算出近黑、看不见）。
+ * 面纱按对端 banner tint（见 [glassTint]，两档相同）；
+ * 教程是浅色页，无深色值，旧值白 0.5f 浅／#121212 40% 深在纯黑底上算出近黑、看不见）。
  * 形状不用教程的 44dp 全圆角：我们的 sheet 是贴底边的 M3 sheet，
  * 用 M3 sheet 默认形（extraLarge 上 28dp、下 0），lens 高度 24 ≤ 28。
  * 容器色须由调用方在 ModalBottomSheet 上传 Color.Transparent，
@@ -166,8 +170,7 @@ fun GlassSheetContent(
     val mode = LocalLiquidGlassMode.current
     val density = LocalDensity.current
     val chain = glassChainFor(mode, GlassSurface.SHEET, dark)
-    val veil = glassVeilFor(mode, GlassSurface.SHEET,
-        MaterialTheme.colorScheme.background,
+    val tint = glassTintFor(GlassSurface.SHEET,
         MaterialTheme.colorScheme.surfaceContainer, dark)
     val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     Box(
@@ -184,7 +187,7 @@ fun GlassSheetContent(
                         effects = {
                             applyGlassChain(chain, sheetBlurPx, sheetLensHeightPx, sheetLensAmountPx)
                         },
-                        onDrawSurface = { drawRect(veil) },
+                        onDrawSurface = { drawRect(tint) },
                     )
                 } else {
                     Modifier.background(
@@ -245,33 +248,16 @@ fun BackdropEffectScope.applyGlassChain(
 }
 
 /**
- * 当前档的面纱色（组合函数）：standard 各面共用卡面公式值
- * （见 ThemeColor.kt 的 [cardVeil]：深 #19191C、浅 #F0EDEE）；
- * ultra 对话框／sheet／底栏取对端 tint，卡面仍取卡面公式值。
+ * 当前档的 tint 色（组合函数）：圆钮→regular、对话框→menu、
+ * sheet→banner、底栏→pill，两档相同（见 ThemeColor.kt 的 [glassTint]）；
+ * 卡面不用此函数（实色）。
  */
 @Composable
-fun glassVeil(surface: GlassSurface): Color {
+fun glassTint(surface: GlassSurface): Color {
     val dark = LocalImeDarkTheme.current
-    val mode = LocalLiquidGlassMode.current
     val scheme = MaterialTheme.colorScheme
-    return glassVeilFor(mode, surface, scheme.background, scheme.surfaceContainer, dark)
+    return glassTintFor(surface, scheme.surfaceContainer, dark)
 }
-
-/**
- * 玻璃面纱（旧值沿革）：仓库没有设置卡片这个 exact 类组件，
- * 旧值取自 LiquidButton Surface 式白 0.3（ButtonsContent.kt:34）——
- * 深底 #000000 上白 0.3 算出 #4D4D4D，离目标卡 #19191C 差得远；
- * 浅底上白面纱只会提亮、到不了比底还深的 #F0EDEE。现按
- * result = veil*alpha + bg*(1-alpha) 反解（见 ThemeColor.kt
- * 的 cardVeil）：深 veil #E3E3FF @ 0.11 → #19191C、浅 veil
- * #0C1C1D @ 0.05 → #F0EDEE，两档均为目标值本身。
- * 对话框旧面纱 #FAFAFA 60%／#121212 40%、sheet 旧面纱白 0.5／
- * #121212 40%、底栏旧容器色 #FAFAFA 40%／#121212 40%，
- * 在纯黑底上分别算出 #FBF9FA／#070707／#070707——深色近黑看不见、
- * 浅色近底分不开；现与卡片同一公式（见交回报告实际值）。
- * 面纱在组合作用域里取（[glassVeil]），onDrawSurface 闭包里
- * 只读已算好的局部值——该闭包不是组合作用域。
- */
 
 /**
  * 玻璃圆钮（44dp，v3 topbar_sub 的 tbtn 同款）：顶栏返回钮、actions ⋮ 钮、
@@ -291,8 +277,8 @@ fun GlassCircleButton(
     val dark = LocalImeDarkTheme.current
     val mode = LocalLiquidGlassMode.current
     val density = LocalDensity.current
-    val chain = if (backdrop == null) null else glassChainFor(mode, GlassSurface.CARD, dark)
-    val veil = glassVeil(GlassSurface.CARD)
+    val chain = if (backdrop == null) null else glassChainFor(mode, GlassSurface.BUTTON, dark)
+    val tint = glassTint(GlassSurface.BUTTON)
     val borderColor = if (dark) GlassBorderDark else GlassBorderLight
     val shape = RoundedCornerShape(50)
     Box(
@@ -306,14 +292,15 @@ fun GlassCircleButton(
                     Modifier.drawBackdrop(
                         backdrop = backdrop,
                         shape = { shape },
-                        // 链按档取（见 glassChainFor）：standard 照抄上游卡片
+                        // 链按档取（见 glassChainFor）：standard 照抄上游圆钮
                         // （LiquidButton）：vibrancy→blur(2dp)→lens(12,24)；
                         // ultra blur 2.5＋饱和／对比（regular 工厂）；
+                        // tint 取 regular 工厂值（见 glassTint）；
                         // none 不画玻璃，退化成实色圆钮（见下）。
                         effects = {
                             applyGlassChain(chain, blurPx, lensHeightPx, lensAmountPx)
                         },
-                        onDrawSurface = { drawRect(veil) },
+                        onDrawSurface = { drawRect(tint) },
                     )
                 } else {
                     Modifier.background(
@@ -333,7 +320,7 @@ fun GlassCircleButton(
 }
 
 object ScreenComponent {
-    val barFontSize = 22.sp
+    val barFontSize = 24.sp
     // 行标题 16sp / 行副标题 14sp
     // （androidx.preference 默认 ?attr/textAppearanceListItem 为 16sp，
     //  summary 为 14sp；此前 15/13 是自有取值）。
@@ -379,7 +366,7 @@ object ScreenComponent {
 
     /**
      * 分组：组标题＋卡片一体（统一装饰系统）。
-     * 组标题 13sp Bold 主色；
+     * 组标题 17sp/22sp SemiBold 次字色（对端 ListHeader：list.dart:97-100）；
      * 标题与卡间距 6dp；卡后留 20dp 组末间距。
      * 卡内横向留白由卡片提供，行自身不再加横向边距。
      *
@@ -403,7 +390,7 @@ object ScreenComponent {
         }
         Column(modifier = Modifier.fillMaxWidth()) {
             // 分组标题
-            // 13sp / Bold / colorPrimary / minHeight 40dp / padding 16-12-16-8
+            // 17sp/22sp / SemiBold / onSurfaceVariant / minHeight 40dp / padding 16-12-16-8
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -420,10 +407,10 @@ object ScreenComponent {
             ) {
                 Text(
                     text = title,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 17.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
                 if (!defaultExpanded) {
@@ -450,71 +437,28 @@ object ScreenComponent {
     }
 
     /**
-     * 分组卡片（v3 G4：真液态玻璃）：一张卡片装多行，行之间无分隔线、
-     * 靠行内纵向留白区分。卡片即“一页中的一组”；卡内横向 16dp、纵向 8dp
-     * 留白由卡片统一提供，行自身不再加横向边距。
+     * 分组卡片：一张卡片装多行，行之间有分隔线（见各行组件的 showDivider，
+     * 对端 list_row_separator.dart）。卡片即“一页中的一组”；卡内横向 16dp、
+     * 纵向 8dp 留白由卡片统一提供，行自身不再加横向边距。
      *
-     * 玻璃做法：链按档取（见 glassChainFor）——standard 照抄上游
-     * LiquidButton（LiquidButton.kt:59-61、91-97）：vibrancy()→blur(2dp)→
-     * lens(12,24)；ultra blur 2.5＋饱和／对比（regular 工厂）；
-     * none 不画玻璃，退化成 surfaceContainer 纯色卡。
-     * 面纱按卡面公式（见 glassVeil，深 #19191C、浅 #F0EDEE）；
-     * highlight／shadow 用 drawBackdrop 默认
-     * （Highlight.Default 宽 0.5dp、Shadow.Default 黑 0.1／半径 24dp，
-     * DrawBackdropModifier.kt:80-88）；1px 中性边框；
-     * 圆角 24dp。背景层取屏共享的
-     * [LocalGlassBackdrop]（屏按文件头接线提供，每屏一个），签名不变——
-     * 全仓调用点自动变玻璃。无共享层时（如预览／单测／未接线的屏）
-     * 退化成 surfaceContainer 纯色卡——是 plain 卡，不是毛玻璃近似。
+     * 卡面是实色（对端 SurfaceLevel.card：surface.dart:10-35、
+     * card.dart:209-226——PressSurface 纯色填充，无玻璃、无面纱、无边框）：
+     * 深 surfaceContainer #19191C、浅 surfaceContainer #F0EDEE，
+     * 圆角 24dp，无边框、无阴影（elevation 0）。玻璃只活在浮动元素
+     * （圆钮／对话框／sheet／底栏）上。
      */
     @Composable
     fun GroupCard(
         modifier: Modifier = Modifier,
         content: @Composable ColumnScope.() -> Unit,
     ) {
-        val backdrop = LocalGlassBackdrop.current
-        val dark = LocalImeDarkTheme.current
-        val mode = LocalLiquidGlassMode.current
-        val density = LocalDensity.current
-        val chain = if (backdrop == null) null else glassChainFor(mode, GlassSurface.CARD, dark)
-        val veil = glassVeil(GlassSurface.CARD)
-        val borderColor = if (dark) GlassBorderDark else GlassBorderLight
-        if (backdrop == null || chain == null) {
-            Card(
-                modifier = modifier.fillMaxWidth(),
-                shape = GlassCardShape,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    content()
-                }
-            }
-            return
-        }
-        val blurPx = with(density) { chain.blurDp.dp.toPx() }
-        val lensHeightPx = with(density) { chain.lensHeightDp.dp.toPx() }
-        val lensAmountPx = with(density) { chain.lensAmountDp.dp.toPx() }
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .drawBackdrop(
-                    backdrop = backdrop,
-                    shape = { GlassCardShape },
-                    // 链按档取（见 glassChainFor）；面纱按卡面公式；
-                    // highlight／shadow 用默认。
-                    effects = {
-                        applyGlassChain(chain, blurPx, lensHeightPx, lensAmountPx)
-                    },
-                    onDrawSurface = { drawRect(veil) },
-                )
-                .border(1.dp, borderColor, GlassCardShape),
+        Card(
+            modifier = modifier.fillMaxWidth(),
+            shape = GlassCardShape,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         ) {
             Column(
                 modifier = Modifier
@@ -529,7 +473,10 @@ object ScreenComponent {
     /**
      * 导航行：图标（可选）＋标题＋副标题＋行尾 ›（20dp，onSurfaceVariant，
      * v3 G7 全仓统一）。须放在卡片内：横向留白由卡片提供，行自身只留纵向 14dp。
-     * 图标只用于主页组行；组页与详情页行不传图标（标题＋副标题）。
+     * 标题 17sp/22sp、副标题 15sp/20sp（对端 listTitleStyle／listSubtitleStyle，
+     * context.dart:58-69）。行底有分隔线（末行传 showDivider = false）：
+     * 从标题 x 起（有图标 32dp＝20dp 图标＋12dp 间距，否则 0）、到行末，
+     * 0.75dp、onSurface 14%（对端 list_row_separator.dart）；本行按压时不画。
      */
     @Composable
     fun NavRow(
@@ -539,51 +486,69 @@ object ScreenComponent {
         titleColor: Color = MaterialTheme.colorScheme.onSurface,
         subtitle: String? = null,
         verticalPadding: Dp = 14.dp,
+        showDivider: Boolean = true,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(vertical = verticalPadding),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.width(12.dp))
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    fontSize = 16.sp,
-                    lineHeight = 21.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = titleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (subtitle != null) {
-                    Spacer(Modifier.height(2.dp))
+        val interactionSource = remember { MutableInteractionSource() }
+        val pressed by interactionSource.collectIsPressedAsState()
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = LocalIndication.current,
+                        onClick = onClick,
+                    )
+                    .padding(vertical = verticalPadding),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                }
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = title,
+                        fontSize = 17.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = titleColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (subtitle != null) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = subtitle,
+                            fontSize = 15.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
             }
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
+            if (showDivider && !pressed) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                    thickness = 0.75.dp,
+                    modifier = Modifier.padding(start = if (icon != null) 32.dp else 0.dp),
+                )
+            }
         }
     }
 
@@ -612,9 +577,10 @@ object ScreenComponent {
     }
 
     /**
-     * 开关行：标题 16sp＋一行说明（14sp 灰色，有则显示）＋右侧 M3 Switch；
+     * 开关行：标题 17sp/22sp＋一行说明（15sp/20sp 灰色，有则显示）＋右侧 M3 Switch；
      * 须放在卡片内，横向留白由卡片提供。整行可点即切换（点 Switch 本身亦然，
      * 内层点按优先消费，不会双重切换）；enabled＝false 时整行置灰不可点。
+     * 行底分隔线同 NavRow（末行传 showDivider = false，本行按压时不画）。
      */
     @Composable
     fun SwitchRow(
@@ -625,92 +591,128 @@ object ScreenComponent {
         subtitle: String? = null,
         icon: ImageVector? = null,
         verticalPadding: Dp = 12.dp,
+        showDivider: Boolean = true,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (enabled) {
-                        Modifier.clickable(role = Role.Switch) { onCheckedChange(!checked) }
-                    } else {
-                        Modifier
-                    },
-                )
-                .padding(vertical = verticalPadding),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.width(12.dp))
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (enabled) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                )
-                if (subtitle != null) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        val interactionSource = remember { MutableInteractionSource() }
+        val pressed by interactionSource.collectIsPressedAsState()
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (enabled) {
+                            Modifier.clickable(
+                                interactionSource = interactionSource,
+                                indication = LocalIndication.current,
+                                role = Role.Switch,
+                            ) { onCheckedChange(!checked) }
+                        } else {
+                            Modifier
+                        },
                     )
+                    .padding(vertical = verticalPadding),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
                 }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        fontSize = 17.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = if (enabled) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    )
+                    if (subtitle != null) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = subtitle,
+                            fontSize = 15.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Switch(
+                    checked = checked,
+                    onCheckedChange = onCheckedChange,
+                    enabled = enabled,
+                    modifier = Modifier.scale(SWITCH_SCALE),
+                )
             }
-            Spacer(Modifier.width(12.dp))
-            Switch(
-                checked = checked,
-                onCheckedChange = onCheckedChange,
-                enabled = enabled,
-                modifier = Modifier.scale(SWITCH_SCALE),
-            )
+            if (showDivider && !pressed) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                    thickness = 0.75.dp,
+                    modifier = Modifier.padding(start = if (icon != null) 32.dp else 0.dp),
+                )
+            }
         }
     }
 
     /**
-     * 操作行：标题 16sp、副标题 14sp，纵向 12dp；须放在卡片内。
+     * 操作行：标题 17sp/22sp、副标题 15sp/20sp，纵向 12dp；须放在卡片内。
+     * 行底分隔线同 NavRow（末行传 showDivider = false）；本行自身不可点，
+     * 分隔线恒画（对端“下行按压时不画”在 Compose 里无干净对应，见已知差距）。
      */
     @Composable
     fun ActionRow(
         title: String,
         subtitle: String? = null,
         trailing: @Composable () -> Unit,
+        showDivider: Boolean = true,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                if (subtitle != null) {
-                    Spacer(Modifier.height(2.dp))
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = title,
+                        fontSize = 17.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.Normal,
                     )
+                    if (subtitle != null) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = subtitle,
+                            fontSize = 15.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
+                Spacer(Modifier.width(12.dp))
+                trailing()
             }
-            Spacer(Modifier.width(12.dp))
-            trailing()
+            if (showDivider) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                    thickness = 0.75.dp,
+                )
+            }
         }
     }
 
     /**
-     * 滑块行（弹窗形态，2026-11-16 定）：行内只显示标题 16sp＋当前值 14sp 灰色＋›，
+     * 滑块行（弹窗形态，2026-11-16 定）：行内只显示标题 17sp/22sp＋当前值 14sp 灰色＋›，
      * 点行弹 Dialog 调值（当前值大字＋一条滑块，三钮 默认值／取消／确定）。
+     * 行底分隔线同 NavRow（末行传 showDivider = false，本行按压时不画）。
      * 拖动即写回 onValueChange（与旧行内滑块一致，行内值实时刷新）；
      * 取消把打开时的原值写回，确定才调 onValueChangeFinished 落盘
      * （如剪贴板上限：拖动只改本地显示，确定才按新上限裁剪历史）。
@@ -730,51 +732,65 @@ object ScreenComponent {
         // Compose 里对应 steps = (max-min)/step - 1；steps = 0 时只有两端 stop 点、没有刻度点。
         steps: Int = 0,
         defaultValue: Float? = null,
+        showDivider: Boolean = true,
     ) {
         var showDialog by remember { mutableStateOf(false) }
         var dialogDraft by remember { mutableStateOf(value) }
         var dialogOriginal by remember { mutableStateOf(value) }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (enabled) {
-                        Modifier.clickable {
-                            dialogDraft = value
-                            dialogOriginal = value
-                            showDialog = true
-                        }
-                    } else {
-                        Modifier
-                    },
+        val interactionSource = remember { MutableInteractionSource() }
+        val pressed by interactionSource.collectIsPressedAsState()
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (enabled) {
+                            Modifier.clickable(
+                                interactionSource = interactionSource,
+                                indication = LocalIndication.current,
+                            ) {
+                                dialogDraft = value
+                                dialogOriginal = value
+                                showDialog = true
+                            }
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 17.sp,
+                    lineHeight = 22.sp,
+                    color = if (enabled) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                .padding(vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = title,
-                fontSize = 16.sp,
-                lineHeight = 21.sp,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = valueLabel,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
+                Text(
+                    text = valueLabel,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            if (showDivider && !pressed) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                    thickness = 0.75.dp,
+                )
+            }
         }
         if (showDialog) {
             SettingsDialog(

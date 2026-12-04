@@ -562,6 +562,7 @@ private fun ToolbarSinglePage(
             checked = hideToolbar,
             onCheckedChange = onHideChange,
             verticalPadding = 14.dp,
+            showDivider = false,
         )
     }
     Spacer(Modifier.height(16.dp))
@@ -856,12 +857,13 @@ private fun ToolbarIconPickerDialog(
 
 @Composable
 private fun ToolbarIconSectionHeader(text: String) {
-    // 节标题走 SettingsGroup 分组标题口径（13sp Bold 主色）。
+    // 节标题走 SettingsGroup 分组标题口径（17sp/22sp SemiBold 次字色）。
     Text(
         text = text,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.primary,
+        fontSize = 17.sp,
+        lineHeight = 22.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
     )
 }
@@ -1238,6 +1240,7 @@ private fun ToolbarCustomSlotRow(
     namedFunctions: Map<String, NamedFunction> = emptyMap(),
     onPick: () -> Unit,
     onValueChange: (String) -> Unit,
+    showDivider: Boolean = true,
 ) {
     NavRow(
         title = customSlotLabel(slot),
@@ -1251,6 +1254,7 @@ private fun ToolbarCustomSlotRow(
             else -> whitelistActionLabel(binding.action)
         },
         onClick = onPick,
+        showDivider = showDivider,
     )
     if (binding != null &&
         binding.action.valueRule == WhitelistAction.ValueRule.REQUIRED
@@ -1482,6 +1486,7 @@ private fun ToolbarCustomFormDialog(
                     title = stringResource(R.string.ui_toolbar_display_kind_desc),
                     subtitle = customKindLabel(kind),
                     onClick = { showKindDialog = true },
+                    showDivider = false,
                 )
                 if (kind != CustomDisplayKind.IMAGE) {
                     OutlinedTextField(
@@ -1533,6 +1538,7 @@ private fun ToolbarCustomFormDialog(
                     valueLabel = stringResource(R.string.toolbar_dp_value, iconSize.toInt()),
                     range = ToolbarUserStore.MIN_ICON_DP.toFloat()..ToolbarUserStore.MAX_ICON_DP.toFloat(),
                     onValueChange = { iconSize = it },
+                    showDivider = false,
                 )
                 ToolbarCustomSlotRow(
                     slot = CustomButtonSlot.TAP,
@@ -1544,11 +1550,13 @@ private fun ToolbarCustomFormDialog(
                             bindings = bindings + (CustomButtonSlot.TAP to current.copy(value = value))
                         }
                     },
+                    showDivider = false,
                 )
                 NavRow(
                     title = stringResource(R.string.toolbar_button_appearance),
                     subtitle = presetColorName(backgroundArgb),
                     onClick = { appearanceDialog = true },
+                    showDivider = false,
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1582,6 +1590,7 @@ private fun ToolbarCustomFormDialog(
                         valueLabel = stringResource(R.string.toolbar_dp_value, width.toInt()),
                         range = ToolbarUserStore.MIN_WIDTH_DP.toFloat()..ToolbarUserStore.MAX_WIDTH_DP.toFloat(),
                         onValueChange = { width = it },
+                        showDivider = false,
                     )
                     listOf(
                         CustomButtonSlot.LONG_PRESS,
@@ -1601,6 +1610,7 @@ private fun ToolbarCustomFormDialog(
                                     bindings = bindings + (slot to current.copy(value = value))
                                 }
                             },
+                            showDivider = false,
                         )
                     }
                 }
@@ -1686,6 +1696,7 @@ private fun ToolbarCustomFormDialog(
                         onCheckedChange = { follow ->
                             fontSizeSp = if (follow) null else ToolbarUserStore.DEFAULT_FONT_SP
                         },
+                        showDivider = false,
                     )
                     val fontSp = fontSizeSp
                     if (fontSp != null) {
@@ -1696,12 +1707,14 @@ private fun ToolbarCustomFormDialog(
                             valueLabel = stringResource(R.string.toolbar_sp_value, fontSp.toInt()),
                             range = ToolbarUserStore.MIN_FONT_SP..ToolbarUserStore.MAX_FONT_SP,
                             onValueChange = { fontSizeSp = it },
+                            showDivider = false,
                         )
                     }
                     NavRow(
                         title = stringResource(R.string.toolbar_button_background),
                         subtitle = presetColorName(backgroundArgb),
                         onClick = { colorDialog = true },
+                        showDivider = false,
                     )
                     SliderRow(
                         title = stringResource(R.string.toolbar_border_width),
@@ -1715,18 +1728,21 @@ private fun ToolbarCustomFormDialog(
                                 borderArgb = ToolbarUserStore.DEFAULT_BORDER_ARGB
                             }
                         },
+                        showDivider = false,
                     )
                     NavRow(
                         title = stringResource(R.string.toolbar_button_border_color),
                         subtitle = borderArgb?.let { presetColorName(it) }
                             ?: stringResource(R.string.toolbar_border_none),
                         onClick = { borderColorDialog = true },
+                        showDivider = false,
                     )
                     NavRow(
                         title = stringResource(R.string.toolbar_pressed_color),
                         subtitle = pressedArgb?.let { presetColorName(it) }
                             ?: stringResource(R.string.toolbar_pressed_default),
                         onClick = { pressedColorDialog = true },
+                        showDivider = false,
                     )
                 }
             },

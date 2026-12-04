@@ -191,6 +191,7 @@ fun SoundHapticsScreen(onBack: () -> Unit) {
                         enabled = keySoundEnabled,
                     )
                 },
+                showDivider = false,
             )
             if (customSoundError) {
                 Text(
@@ -253,6 +254,7 @@ fun SoundHapticsScreen(onBack: () -> Unit) {
                     releaseVibrationEnabled = it
                     KeyboardManager.Keyboard.Feedback.setReleaseVibrationEnabled(context, it)
                 },
+                showDivider = false,
             )
         }
     }

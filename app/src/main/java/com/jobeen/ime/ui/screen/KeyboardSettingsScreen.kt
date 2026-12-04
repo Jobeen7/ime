@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -141,6 +142,7 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                         Intent(context, PredictionSettingsActivity::class.java),
                     )
                 },
+                showDivider = false,
             )
         }
         SettingsGroup(title = stringResource(R.string.kb_cat_display)) {
@@ -236,37 +238,45 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                     keyYGap = it
                     KeyboardManager.Keyboard.Gap.setVerticalDp(context, it.toInt())
                 },
+                showDivider = false,
             )
         }
         SettingsGroup(title = stringResource(R.string.keyboard_layout_group)) {
             // 键盘高度（竖屏）：值＋“设置”药丸，点药丸开底部 sheet 调整；
             // 横屏高度仍是 SliderRow 弹窗形态，不动。
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.keyboard_height),
-                    fontSize = 16.sp,
-                    lineHeight = 21.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = "${keyboardHeight.toInt()}%",
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                CustomSoundButton(
-                    text = stringResource(R.string.menu_settings),
-                    onClick = { showHeightSheet = true },
+            // 行底分隔线：本行不是末行（后跟横屏高度等 SliderRow），不按压。
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.keyboard_height),
+                        fontSize = 17.sp,
+                        lineHeight = 22.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${keyboardHeight.toInt()}%",
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    CustomSoundButton(
+                        text = stringResource(R.string.menu_settings),
+                        onClick = { showHeightSheet = true },
+                    )
+                }
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                    thickness = 0.75.dp,
                 )
             }
             SliderRow(
@@ -301,6 +311,7 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                     bottomPadding = it
                     KeyboardManager.Keyboard.Padding.setBottomDp(context, it.toInt())
                 },
+                showDivider = false,
             )
             SwitchRow(
                 title = stringResource(R.string.ignore_system_insets),
@@ -309,6 +320,7 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                     ignoreInsets = it
                     KeyboardManager.Keyboard.setIgnoreInsets(context, it)
                 },
+                showDivider = false,
             )
         }
         SettingsGroup(title = stringResource(R.string.kb_cat_gesture)) {
@@ -381,6 +393,7 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                     slideStepChars = it
                     KeyboardManager.Keyboard.Gesture.setSlideStepChars(context, it.toInt())
                 },
+                showDivider = false,
             )
         }
         // 输入行为：Jime 只有符号自动成对 1 行，不单独立页，直接收进本页一组。
@@ -392,6 +405,7 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                     symbolPairingEnabled = it
                     KeyboardManager.Keyboard.SymbolPairing.setEnabled(context, it)
                 },
+                showDivider = false,
             )
         }
         Spacer(Modifier.height(20.dp))
@@ -410,7 +424,7 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
 }
 
 /** v3 组头（ghead，施工单 11 G9；mockup build-v3.py 的 .ghead/.gicon 为准）：
- * 34dp 图标框（10dp 圆角、1dp 中性描边、透明底）＋17sp 加粗标题＋13sp 副标题。
+ * 34dp 图标框（10dp 圆角、1dp 中性描边、透明底）＋17sp/22sp SemiBold 次字色标题＋13sp 副标题。
  * 与候选页、符号栏区共用（同包内直接调用）。
  * 注意：这里不用 SettingsGroup——它的标题行没有副标题插槽，且本页的组
  * 恒展开（defaultExpanded 恒 true），ghead＋GroupCard 与原来行为一致。 */
@@ -445,8 +459,9 @@ fun GroupHead(
             Text(
                 text = title,
                 fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (subtitle != null) {
                 Text(
