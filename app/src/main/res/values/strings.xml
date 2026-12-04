@@ -979,6 +979,8 @@
     <string name="network_server_settings">服务器设置</string>
     <string name="network_background_sync">后台同步</string>
     <string name="network_last_sync">上次同步</string>
+    <string name="keyboard_menu_new">新建</string>
+    <string name="keyboard_menu_batch_delete">批量删除</string>
     <string name="font_import_failed">导入失败：文件无效、格式不支持或超过 32MB。</string>
     <string name="font_role_key">按键文字</string>
     <string name="font_role_candidate">候选文字</string>

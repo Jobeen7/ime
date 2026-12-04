@@ -124,10 +124,8 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
                 ) {
                     // 1. 新建：旧“可添加”芯片列的功能，点开对话框选未进菜单的
                     // 入口，点即 add 追加到末尾；全 16 项都在菜单里时置灰。
-                    // TODO(strings)：无“新建”独立串，strings.xml 禁动，
-                    // 暂用设计原文，待补串后改 stringResource。
                     DropdownMenuItem(
-                        text = { Text("新建") },
+                        text = { Text(stringResource(R.string.keyboard_menu_new)) },
                         leadingIcon = {
                             Icon(Icons.Filled.Add, contentDescription = null)
                         },
@@ -158,10 +156,12 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
                     )
                     // 4. 批量删除（红）：进多选模式，行变勾选框，删除逐项走 remove；
                     // 菜单为空时置灰。
-                    // TODO(strings)：无“批量删除”独立串，暂用设计原文，待补串后改。
                     DropdownMenuItem(
                         text = {
-                            Text("批量删除", color = MaterialTheme.colorScheme.error)
+                            Text(
+                                stringResource(R.string.keyboard_menu_batch_delete),
+                                color = MaterialTheme.colorScheme.error,
+                            )
                         },
                         leadingIcon = {
                             Icon(
