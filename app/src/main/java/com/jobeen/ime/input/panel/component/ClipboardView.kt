@@ -1438,13 +1438,15 @@ class ClipboardView(
                 canvas.drawText(line, textStartX + indexW, baseline + lh * li, textPaint)
             }
             // 常用语第二行（标签·输入码·分类，14sp 灰色）：接在正文之后。
+            // 基线从副行块顶（y + pillPad + lh×主行数）起算；旧式子复用主行基线
+            // baseline（已含 -fm.ascent），把副行整体下推 |fm.ascent|，超出卡底。
             if (row.secondaryLines.isNotEmpty()) {
                 val secFm = secondaryPaint.fontMetrics
                 val secLh = secFm.descent - secFm.ascent
                 for ((si, line) in row.secondaryLines.withIndex()) {
                     canvas.drawText(
                         line, textStartX + indexW,
-                        baseline + lh * row.primaryLines.size + secLh * si - secFm.ascent,
+                        y + pillPad + lh * row.primaryLines.size + secLh * si - secFm.ascent,
                         secondaryPaint,
                     )
                 }
