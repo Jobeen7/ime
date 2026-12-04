@@ -105,15 +105,13 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
         onBack = onBack,
     ) {
 
-        // 候选页分组（2026-10-29 批量第 3 项，按参考分类重组）：
-        // 候选内容（预测与增强）＋窗口显示（序号、注释、边框）。
-        // 组头改 v3 ghead 样式（施工单 11 G9）；原 SettingsGroup 的折叠／
-        // 搜索定位已随 G3 搜索删除而失效（defaultExpanded 恒 true），
-        // ghead＋GroupCard 与原来行为一致。
+        // 候选页 v5（屏 21）：一页滚动 3 组——候选（8 开关）＋行数与间距
+        // （开关＋3 滑杆）＋翻页与填充（6 行）。只重排分组与顺序，开关／
+        // 滑杆／偏好键／行为一字不动。组标题用 strings.xml 现成串；组副标题
+        // 按设计图一律不写（行副标题按 8110443e 已删 7 条、其余不动）。
         GroupHead(
             icon = FeatherIcons.message,
-            title = stringResource(R.string.candidate_content),
-            subtitle = stringResource(R.string.ui_cand_group_content_sub),
+            title = stringResource(R.string.candidate_group),
         )
         GroupCard {
             SwitchRow(
@@ -150,15 +148,6 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
                     CandidateManager.setRareCharactersEnabled(context, it)
                 },
             )
-        }
-        Spacer(Modifier.height(20.dp))
-
-        GroupHead(
-            icon = FeatherIcons.list,
-            title = stringResource(R.string.ui_candidate_group_display),
-            subtitle = stringResource(R.string.ui_cand_group_display_sub),
-        )
-        GroupCard {
             SwitchRow(
                 title = stringResource(R.string.candidate_show_index),
                 subtitle = stringResource(R.string.ui_candidate_show_index_desc),
@@ -200,7 +189,6 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
         GroupHead(
             icon = FeatherIcons.menu,
             title = stringResource(R.string.ui_candidate_group_lines),
-            subtitle = stringResource(R.string.ui_cand_group_lines_sub),
         )
         GroupCard {
             SwitchRow(
@@ -254,8 +242,7 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
 
         GroupHead(
             icon = FeatherIcons.book,
-            title = stringResource(R.string.ui_candidate_group_paging),
-            subtitle = stringResource(R.string.ui_cand_group_paging_sub),
+            title = stringResource(R.string.ui_candidate_group_paging_fill),
         )
         GroupCard {
             SwitchRow(
@@ -275,15 +262,6 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
                     CandidateManager.setManualPagingButtonEnabled(context, it)
                 },
             )
-        }
-        Spacer(Modifier.height(20.dp))
-
-        GroupHead(
-            icon = FeatherIcons.grid,
-            title = stringResource(R.string.ui_candidate_group_fill),
-            subtitle = stringResource(R.string.ui_cand_group_fill_sub),
-        )
-        GroupCard {
             // S7：候选栏填充三档（横条药丸拉伸方式），整行点按弹三选。
             Box(
                 modifier = Modifier
