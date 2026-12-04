@@ -249,6 +249,21 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                 title = categoryTitle(open),
                 subtitle = categoryGroupSubtitle(open),
             )
+            // 输入行为：每行独立圆角卡（Jime 输入行为只有符号自动成对 1 行；
+            // 参考图其余 7 行 Jime 没有对应功能，按“只做我们有的”不补）。
+            if (open == KeyboardCategory.BEHAVIOR) {
+                GroupCard {
+                    SwitchRow(
+                        title = stringResource(R.string.symbol_pairing),
+                        subtitle = stringResource(R.string.ui_keyboard_symbol_pairing_desc),
+                        checked = symbolPairingEnabled,
+                        onCheckedChange = {
+                            symbolPairingEnabled = it
+                            KeyboardManager.Keyboard.SymbolPairing.setEnabled(context, it)
+                        },
+                    )
+                }
+            } else {
             GroupCard {
                 when (open) {
                         KeyboardCategory.SOUND -> {
@@ -611,19 +626,9 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                                 },
                             )
                         }
-                        KeyboardCategory.BEHAVIOR -> {
-                            SwitchRow(
-                                title = stringResource(R.string.symbol_pairing),
-                                subtitle = stringResource(R.string.ui_keyboard_symbol_pairing_desc),
-                                checked = symbolPairingEnabled,
-                                onCheckedChange = {
-                                    symbolPairingEnabled = it
-                                    KeyboardManager.Keyboard.SymbolPairing.setEnabled(context, it)
-                                },
-                            )
-                        }
                     }
                 }
+            }
                 Spacer(Modifier.height(20.dp))
             }
     }
