@@ -5,7 +5,7 @@ package com.jobeen.ime.ui.screen
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -94,6 +96,12 @@ fun SymbolBarSection(modifier: Modifier = Modifier) {
             value = draft,
             onValueChange = { draft = it },
             singleLine = true,
+            // v3 口径：输入框不另起白色底，容器透明（默认容器色在实拍里呈白色）。
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                disabledContainerColor = Color.Transparent,
+            ),
             placeholder = { Text(stringResource(R.string.symbol_bar_add_hint)) },
             trailingIcon = {
                 TextButton(
@@ -211,8 +219,12 @@ private fun SymbolBarRows(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .background(
-                                MaterialTheme.colorScheme.surfaceContainerHigh,
+                            // v3 口径：符号行不另起白色底，透明＋1dp 描边，
+                            // 与玻璃卡一致（原 surfaceContainerHigh 在浅色下
+                            // 呈白色，与卡片底色不一）。
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme.outline,
                                 RoundedCornerShape(10.dp),
                             )
                             .padding(horizontal = 12.dp, vertical = 10.dp),
