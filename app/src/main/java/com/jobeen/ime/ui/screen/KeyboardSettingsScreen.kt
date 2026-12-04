@@ -200,15 +200,29 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
     }
 
     var category by remember { mutableStateOf<KeyboardCategory?>(null) }
-    BackHandler(enabled = category != null) { category = null }
+    // 符号栏单独成页（原 K3 收进本页末尾整段展开；点入口进本页内子页，
+    // 与 6 分类同款页内导航，不另起 Activity）。
+    var showSymbolBar by remember { mutableStateOf(false) }
+    BackHandler(enabled = category != null || showSymbolBar) {
+        if (showSymbolBar) showSymbolBar = false else category = null
+    }
 
     SettingsPageScaffold(
-        title = category?.let { categoryTitle(it) }
+        title = if (showSymbolBar) stringResource(R.string.symbol_bar_title)
+        else category?.let { categoryTitle(it) }
             ?: stringResource(R.string.keyboard_settings),
-        onBack = { if (category != null) category = null else onBack() },
+        onBack = {
+            when {
+                showSymbolBar -> showSymbolBar = false
+                category != null -> category = null
+                else -> onBack()
+            }
+        },
     ) {
         val open = category
-        if (open == null) {
+        if (showSymbolBar) {
+            SymbolBarSection()
+        } else if (open == null) {
             GroupCard {
                 KeyboardCategory.entries.forEach { cat ->
                     NavRow(
@@ -220,14 +234,13 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(20.dp))
-            // K3：符号栏收进本页末尾，不占导航入口。
-            GroupHead(
-                icon = FeatherIcons.list,
-                title = stringResource(R.string.ui_kbd_section_symbol_bar_title),
-                subtitle = stringResource(R.string.ui_kbd_section_symbol_bar_sub),
-            )
             GroupCard {
-                SymbolBarSection()
+                NavRow(
+                    title = stringResource(R.string.ui_kbd_section_symbol_bar_title),
+                    subtitle = stringResource(R.string.row_sub_symbol_bar),
+                    onClick = { showSymbolBar = true },
+                    icon = FeatherIcons.list,
+                )
             }
             Spacer(Modifier.height(20.dp))
         } else {

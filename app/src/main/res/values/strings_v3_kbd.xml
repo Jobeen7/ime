@@ -5,7 +5,6 @@
          只有布局尺寸与 mockup 不同（现有 kb_cat_layout_desc 是“高度、边距与系统边距”），故新增一条。 -->
     <string name="ui_kbd_group_layout_sub">间隔、高度与边距</string>
     <string name="ui_kbd_section_symbol_bar_title">符号栏</string>
-    <string name="ui_kbd_section_symbol_bar_sub">常用符号 · 已收进本页，不占导航</string>
     <!-- 候选 5 组副标题（mockup 屏 13–14 ghead 文案；strings.xml 里只有组标题，无副标题） -->
     <string name="ui_cand_group_content_sub">预测、重排、邮箱后缀与生僻字</string>
     <string name="ui_cand_group_display_sub">序号、注释、内嵌模式与边框</string>
