@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.jobeen.ime.R
+import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.input.panel.menu.KeyboardMenuConfigOps
 import com.jobeen.ime.input.panel.menu.KeyboardMenuEntries
 import com.jobeen.ime.input.panel.menu.SharedPrefsKeyboardMenuStore
@@ -208,121 +209,128 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
         ) {
-            ids.forEachIndexed { index, id ->
-                val isDragging = dragState.dragIndex == index
-                val dragScale by animateFloatAsState(
-                    targetValue = if (isDragging) 1.03f else 1f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMedium,
-                    ),
-                    label = "dragScale",
-                )
-                Box(
-                    modifier = Modifier
-                        .zIndex(if (isDragging) 1f else 0f)
-                        .offset { IntOffset(0, if (isDragging) dragState.dragOffset.roundToInt() else 0) }
-                        .scale(dragScale)
-                        .graphicsLayer {
-                            this.shadowElevation = if (isDragging) 8f else 0f
-                        }
-                        .onGloballyPositioned {
-                            if (dragState.itemHeight == 0f) {
-                                dragState.itemHeight = it.size.height.toFloat()
-                            }
-                        },
-                ) {
-                    // 行＝拖拽手柄＋图标＋标题＋箭头，行间无分隔线（v5 屏 22）。
-                    // 点行无导航：设计没给目的地，入口无逐项设置页（见文件头）。
-                    // 多选模式下点行改勾选，拖拽停用。
-                    Row(
+            // 行包一层玻璃卡（设计 屏 22：一张 card glass 装 16 行；
+            // 多选操作行与脚注留在卡外）。
+            GroupCard {
+                ids.forEachIndexed { index, id ->
+                    val isDragging = dragState.dragIndex == index
+                    val dragScale by animateFloatAsState(
+                        targetValue = if (isDragging) 1.03f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                        label = "dragScale",
+                    )
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .then(
-                                if (batchSelect) {
-                                    Modifier.clickable {
+                            .zIndex(if (isDragging) 1f else 0f)
+                            .offset { IntOffset(0, if (isDragging) dragState.dragOffset.roundToInt() else 0) }
+                            .scale(dragScale)
+                            .graphicsLayer {
+                                this.shadowElevation = if (isDragging) 8f else 0f
+                            }
+                            .onGloballyPositioned {
+                                if (dragState.itemHeight == 0f) {
+                                    dragState.itemHeight = it.size.height.toFloat()
+                                }
+                            },
+                    ) {
+                        // 行＝拖拽手柄＋图标＋标题＋箭头，行间无分隔线（v5 屏 22）。
+                        // 点行无导航：设计没给目的地，入口无逐项设置页（见文件头）。
+                        // 多选模式下点行改勾选，拖拽停用。
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(
+                                    if (batchSelect) {
+                                        Modifier.clickable {
+                                            selected = if (id in selected) {
+                                                selected - id
+                                            } else {
+                                                selected + id
+                                            }
+                                        }
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .padding(vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (batchSelect) {
+                                Checkbox(
+                                    checked = id in selected,
+                                    onCheckedChange = {
                                         selected = if (id in selected) {
                                             selected - id
                                         } else {
                                             selected + id
                                         }
-                                    }
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .padding(vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (batchSelect) {
-                            Checkbox(
-                                checked = id in selected,
-                                onCheckedChange = {
-                                    selected = if (id in selected) {
-                                        selected - id
-                                    } else {
-                                        selected + id
-                                    }
-                                },
-                                modifier = Modifier.size(48.dp),
-                            )
-                        } else {
-                            // 手柄是拖拽点：长按手柄后跟手上下拖动，落点按行高取整；
-                            // 只挂手柄，不挂整行（方案管理页挂整行，此处按设计收窄）。
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .pointerInput(index) {
-                                        detectDragGesturesAfterLongPress(
-                                            onDragStart = { dragState.onDragStart(index) },
-                                            onDragEnd = {
-                                                dragState.onDragEnd(ids.size)?.let { (from, target) ->
-                                                    persist(
-                                                        KeyboardMenuConfigOps.move(ids, from, target),
-                                                    )
-                                                }
-                                            },
-                                            // 取消同样复位拖拽态，否则被打断的行永久卡在
-                                            // 放大＋阴影＋偏移态（DragReorderState U-S7）。
-                                            onDragCancel = { dragState.onDragCancel() },
-                                            onDrag = { change, amount ->
-                                                if (!dragState.isDragging) {
-                                                    return@detectDragGesturesAfterLongPress
-                                                }
-                                                change.consume()
-                                                dragState.onDrag(amount.y)
-                                            },
-                                        )
                                     },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    Icons.Filled.DragHandle,
-                                    contentDescription = dragDesc,
-                                    modifier = Modifier.size(20.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(48.dp),
                                 )
+                            } else {
+                                // 手柄是拖拽点：长按手柄后跟手上下拖动，落点按行高取整；
+                                // 只挂手柄，不挂整行（方案管理页挂整行，此处按设计收窄）。
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .pointerInput(index) {
+                                            detectDragGesturesAfterLongPress(
+                                                onDragStart = { dragState.onDragStart(index) },
+                                                onDragEnd = {
+                                                    dragState.onDragEnd(ids.size)?.let { (from, target) ->
+                                                        persist(
+                                                            KeyboardMenuConfigOps.move(ids, from, target),
+                                                        )
+                                                    }
+                                                },
+                                                // 取消同样复位拖拽态，否则被打断的行永久卡在
+                                                // 放大＋阴影＋偏移态（DragReorderState U-S7）。
+                                                onDragCancel = { dragState.onDragCancel() },
+                                                onDrag = { change, amount ->
+                                                    if (!dragState.isDragging) {
+                                                        return@detectDragGesturesAfterLongPress
+                                                    }
+                                                    change.consume()
+                                                    dragState.onDrag(amount.y)
+                                                },
+                                            )
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        Icons.Filled.DragHandle,
+                                        contentDescription = dragDesc,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
+                            Icon(
+                                painter = painterResource(KeyboardMenuEntries.iconRes(id)),
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = stringResource(KeyboardMenuEntries.labelRes(id)),
+                                style = MaterialTheme.typography.bodyLarge,
+                                // 行标题裸 Text 默认落黑色，深色下看不见（与顶栏标题同一类
+                                // 缺陷）；NavRow 行标题同款 onSurface。
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-                        Icon(
-                            painter = painterResource(KeyboardMenuEntries.iconRes(id)),
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            text = stringResource(KeyboardMenuEntries.labelRes(id)),
-                            style = MaterialTheme.typography.bodyLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
             }

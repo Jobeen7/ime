@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.jobeen.ime.R
+import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.skin.symbol.SharedPrefsUserSymbolBarStore
 import com.jobeen.ime.skin.symbol.UserSymbolBarConfig
 import com.jobeen.ime.skin.symbol.UserSymbolBarOps
@@ -100,23 +101,27 @@ fun SymbolBarSection(modifier: Modifier = Modifier) {
             modifier = Modifier.padding(top = 12.dp),
         )
         Spacer(Modifier.height(8.dp))
-        if (draft.isEmpty()) {
-            Text(
-                text = stringResource(R.string.symbol_bar_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        } else {
-            SymbolBarRows(
-                symbols = draft,
-                onEdit = { index, text ->
-                    draft = UserSymbolBarOps.updateAt(UserSymbolBarConfig(draft), index, text).symbols
-                },
-                onDelete = { index ->
-                    draft = UserSymbolBarOps.removeAt(UserSymbolBarConfig(draft), index).symbols
-                },
-            )
+        // 行包一层玻璃卡（设计 屏 7：一张 card glass 装 16 行；药丸与
+        // 两段说明文字留在卡外，位置不动）。
+        GroupCard {
+            if (draft.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.symbol_bar_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            } else {
+                SymbolBarRows(
+                    symbols = draft,
+                    onEdit = { index, text ->
+                        draft = UserSymbolBarOps.updateAt(UserSymbolBarConfig(draft), index, text).symbols
+                    },
+                    onDelete = { index ->
+                        draft = UserSymbolBarOps.removeAt(UserSymbolBarConfig(draft), index).symbols
+                    },
+                )
+            }
         }
         Text(
             text = stringResource(R.string.symbol_bar_note),
