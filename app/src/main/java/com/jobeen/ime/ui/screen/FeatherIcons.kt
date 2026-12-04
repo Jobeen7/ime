@@ -216,6 +216,18 @@ object FeatherIcons {
         lineTo(12f, 20f)
     }
 
+    /** 符号自动成对：双引号（原文行图标同款；Feather 无此图标，按同款画法补）。 */
+    val quote: ImageVector = strokeIcon("quote") {
+        // 左引号：上弧＋下钩。
+        moveTo(10f, 4f)
+        arcTo(3f, 3f, 0f, false, true, 6f, 8f)
+        lineTo(8.5f, 12f)
+        // 右引号：同形右移 8。
+        moveTo(18f, 4f)
+        arcTo(3f, 3f, 0f, false, true, 14f, 8f)
+        lineTo(16.5f, 12f)
+    }
+
     /** 键盘菜单设置。Feather menu。 */
     val menu: ImageVector = strokeIcon("menu") {
         moveTo(3f, 12f)

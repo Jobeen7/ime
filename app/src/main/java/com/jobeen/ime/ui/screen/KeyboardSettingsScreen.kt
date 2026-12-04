@@ -257,6 +257,7 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                         title = stringResource(R.string.symbol_pairing),
                         subtitle = stringResource(R.string.ui_keyboard_symbol_pairing_desc),
                         checked = symbolPairingEnabled,
+                        icon = FeatherIcons.quote,
                         onCheckedChange = {
                             symbolPairingEnabled = it
                             KeyboardManager.Keyboard.SymbolPairing.setEnabled(context, it)

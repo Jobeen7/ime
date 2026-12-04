@@ -479,6 +479,7 @@ object ScreenComponent {
         onCheckedChange: (Boolean) -> Unit,
         enabled: Boolean = true,
         subtitle: String? = null,
+        icon: ImageVector? = null,
     ) {
         Row(
             modifier = Modifier
@@ -493,6 +494,15 @@ object ScreenComponent {
                 .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(12.dp))
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
