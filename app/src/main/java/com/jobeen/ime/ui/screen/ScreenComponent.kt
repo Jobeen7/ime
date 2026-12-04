@@ -85,10 +85,10 @@ import com.kyant.backdrop.highlight.HighlightStyle
  *
  * 接线（三步，缺一不可——MainScreen 与各 SettingsPageScaffold 子页同款）：
  * 1. 屏顶 `val glassBackdrop = rememberGlassBackdrop()`；
- * 2. 屏内容列（滚动列本身）依次加 `.glassBackdropSource(glassBackdrop)`
- *    再 `.background(页底渐变)`——顺序不能反：背景必须画在记录层子树
- *    里，渐变才会进背景层；记录层必须在 verticalScroll 外侧，
- *    层尺寸才是视口（写进滚动列里侧会录成整条内容高）；
+ * 2. 背景盒（内容列的兄弟，只画页底渐变）依次加
+ *    `.glassBackdropSource(glassBackdrop)` 再 `.background(页底渐变)`——
+ *    顺序不能反：背景必须画在记录层子树里，渐变才会进背景层；
+ *    背景盒与内容列同尺寸（视口），层尺寸才是视口；
  *    顶栏在 Scaffold 的 topBar 里，不在记录层子树内，故顶栏圆钮
  *    采到的只是渐变上端纯色——与 mockup 一致（顶栏区本就是纯色）。
  * 3. `CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop)`
@@ -96,6 +96,13 @@ import com.kyant.backdrop.highlight.HighlightStyle
  *    [GlassCircleButton] 从 Local 里取层，不再逐个传参。
  * （旧 FAB 同款做法：88d4b04b 的 MainScreen 在内容列挂 layerBackdrop，
  * 钮用 drawBackdrop 采样。）
+ *
+ * 铁律：记录层里只许有背景，绝不能有任何 drawBackdrop 消费者。
+ * 2026-12-04 启动闪退就是犯了这条：v3 把 layerBackdrop 挂在内容列上，
+ * 列内 GroupCard 又对同一层 drawBackdrop——层在画自己，RenderNode
+ * prepareTree 无限递归，RenderThread 栈溢出（signal 11）。卡片与底栏
+ * 必须在记录层子树之外（背景盒的兄弟、Scaffold 的 bottomBar/topBar 槽），
+ * 才能采样该层。底栏 MainTabBar 在 bottomBar 槽里，本就在层外，是正确用法。
  *
  * 为什么 GroupCard 不传 drawBackdrop 的 exportedBackdrop：
  * exportedBackdrop 是“嵌套玻璃”机制——外层玻璃把自己渲染好的背景层
@@ -107,8 +114,7 @@ import com.kyant.backdrop.highlight.HighlightStyle
  * 另建一个 LayerBackdrop 传给那张卡的 exportedBackdrop 即可。
  *
  * 已知局限：记录层是上一帧录好的内容（滚动时滞后一帧，模糊后不可见）；
- * 卡片自身的玻璃输出也在记录层里（库的 layerBackdrop 按子树整录，
- * 做不到只录卡片背后的内容），24px 模糊下收敛稳定，不会越叠越糊；
+ * 背景渐变固定在视口内，不再随内容滚动（背景盒与视口同尺寸）；
  * 不支持 RenderEffect／RuntimeShader 的设备上 blur/lens 自动空操作，
  * 卡片只剩透明底＋边框＋高光（真玻璃不可用时不造假毛玻璃）。
  */
@@ -119,8 +125,9 @@ val LocalGlassBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 fun rememberGlassBackdrop(): LayerBackdrop = rememberLayerBackdrop()
 
 /**
- * 把一层画成共享玻璃背景源：挂在屏内容列上（见上文接线第 2 步）。
- * 只许挂在“背景＋内容”的根元素上，不许挂在单张卡片上。
+ * 把一层画成共享玻璃背景源：挂在只画背景的背景盒上（见上文接线第 2 步）。
+ * 只许挂在“只画背景”的元素上，不许挂在含卡片／含任何 drawBackdrop
+ * 消费者的子树上（层画自己＝启动闪退，见上文铁律）。
  */
 fun Modifier.glassBackdropSource(backdrop: LayerBackdrop): Modifier =
     layerBackdrop(backdrop)

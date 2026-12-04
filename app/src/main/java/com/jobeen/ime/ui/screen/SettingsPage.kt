@@ -4,6 +4,7 @@ package com.jobeen.ime.ui.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -113,10 +114,12 @@ private fun pageGradientBrush(): Brush {
  * 顶栏＝玻璃圆钮返回＋居中标题＋可选操作；内容＝纵向滚动列，左右 16dp 页边距。
  *
  * v3 玻璃接线（见 ScreenComponent.kt 文件头）：每屏一个共享背景层，
- * 内容列挂 .glassBackdropSource 再画页底渐变，LocalGlassBackdrop
- * 包住整屏（含 topBar），卡片从 Local 里取层变玻璃。
- * MainScreen 也要同款接线（见报告；MainScreen.kt 归另一组，
- * 此处只留要求，不改那文件）。
+ * 背景盒挂 .glassBackdropSource 只录页底渐变，内容列是背景盒的兄弟、
+ * 不在记录层子树里；LocalGlassBackdrop 包住整屏（含 topBar），
+ * 卡片从 Local 里取层变玻璃。记录层绝不能含玻璃消费者
+ * （2026-12-04 启动闪退：层录整列＋卡片采同一层＝层画自己，
+ * RenderNode prepareTree 无限递归，栈溢出）。
+ * MainScreen 同款接线。
  */
 @Composable
 fun SettingsPageScaffold(
@@ -137,16 +140,26 @@ fun SettingsPageScaffold(
             // 内容列的纵向渐变与之首尾相接，不断档。
             containerColor = Color.Transparent,
         ) { padding ->
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
-                    .glassBackdropSource(glassBackdrop)
-                    .background(pageGradient)
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = 16.dp),
-                content = content,
-            )
+                    .padding(padding),
+            ) {
+                // 背景层：只画渐变、只录渐变。内容列是它的兄弟，不在层子树里。
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .glassBackdropSource(glassBackdrop)
+                        .background(pageGradient),
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(scrollState)
+                        .padding(horizontal = 16.dp),
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -155,7 +168,8 @@ fun SettingsPageScaffold(
  * 懒列设置页脚手架：与通用脚手架同一顶栏与页边距，但内容自身滚动
  * （LazyColumn 等懒列不能嵌进纵向滚动列）。搜索定位不适用此类页
  * （仅页级结果，无行级定位），故不提供注册表与定位逻辑。
- * 玻璃接线与 [SettingsPageScaffold] 同款（共享背景层＋页底渐变）。
+ * 玻璃接线与 [SettingsPageScaffold] 同款（背景盒只录页底渐变，
+ * 内容是背景盒的兄弟、不在记录层子树里）。
  */
 @Composable
 fun SettingsPageLazyScaffold(
@@ -173,15 +187,25 @@ fun SettingsPageLazyScaffold(
             },
             containerColor = Color.Transparent,
         ) { padding ->
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
-                    .glassBackdropSource(glassBackdrop)
-                    .background(pageGradient)
-                    .padding(horizontal = 16.dp),
-                content = { content() },
-            )
+                    .padding(padding),
+            ) {
+                // 背景层：只画渐变、只录渐变。内容是它的兄弟，不在层子树里。
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .glassBackdropSource(glassBackdrop)
+                        .background(pageGradient),
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    content = { content() },
+                )
+            }
         }
     }
 }

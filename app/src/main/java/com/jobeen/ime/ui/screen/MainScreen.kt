@@ -277,8 +277,10 @@ fun MainScreen(
         selectedTab = tab
         onInitialTabConsumed()
     }
-    // v3 底栏玻璃（G4）：一屏只建一个 LayerBackdrop，内容列经
-    // layerBackdrop 录进该层，底栏玻璃经 drawBackdrop 折射＋模糊。
+    // v3 底栏玻璃（G4）：一屏只建一个 LayerBackdrop，背景盒经
+    // layerBackdrop 只录渐变，卡片与底栏从层外经 drawBackdrop 采样。
+    // 记录层绝不能含任何玻璃消费者（2026-12-04 启动闪退：层录整列＋
+    // 卡片采同一层＝层画自己，RenderNode prepareTree 无限递归，栈溢出）。
     val screenBackdrop = rememberLayerBackdrop()
     val tabTitleRes = when (selectedTab) {
         MainTab.HOME -> R.string.ui_tab_home
@@ -287,8 +289,8 @@ fun MainScreen(
         MainTab.ABOUT -> R.string.ui_tab_about
     }
 
-    // v3 页底纵向渐变（G5）：顶栏区与内容列各画一份；内容列那份在
-    // layerBackdrop 之后，进共享记录层，卡片玻璃采到渐变底色。
+    // v3 页底纵向渐变（G5）：Scaffold 与背景盒各画一份（同色同向）；
+    // 背景盒那份在 layerBackdrop 之后，进共享记录层，卡片玻璃采到渐变底色。
     val pageGradient = Brush.verticalGradient(
         if (isSystemInDarkTheme()) listOf(Color(0xFF34373C), Color(0xFF141518))
         else listOf(Color(0xFFF2F3F5), Color(0xFFD2D4D7)),
@@ -326,9 +328,10 @@ fun MainScreen(
         },
         containerColor = Color.Transparent,
     ) { padding ->
-        // v3 玻璃接线（G4）：与 SettingsPageScaffold 同款——内容列录进
-        // 共享层，卡片从 Local 里取层变玻璃；底栏玻璃另由 MainTabBar
-        // 直接拿 screenBackdrop，不走 Local。
+        // v3 玻璃接线（G4）：与 SettingsPageScaffold 同款——背景盒只录
+        // 渐变进共享层，卡片从 Local 里取层变玻璃；底栏玻璃另由 MainTabBar
+        // 直接拿 screenBackdrop，不走 Local。背景盒与内容列是兄弟：
+        // 层里只有渐变，没有任何 drawBackdrop 消费者（见上文 G4 注释）。
         CompositionLocalProvider(LocalGlassBackdrop provides screenBackdrop) {
         Box(
             modifier = Modifier
@@ -336,6 +339,13 @@ fun MainScreen(
                 .padding(padding)
                 .onSizeChanged { containerSize = it },
         ) {
+            // 背景层：只画渐变、只录渐变。内容列是它的兄弟，不在层子树里。
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(screenBackdrop)
+                    .background(pageGradient),
+            )
             // 点空白收起 FAB（W14-1）：收起探测挂在内容列本身。
             // 此前收起层放在内容列之下，Compose 点按不落到下面的
             // 兄弟层，该层自始至终收不到点按（已删）。列级点按只
@@ -344,8 +354,6 @@ fun MainScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(screenBackdrop)
-                    .background(pageGradient)
                     .verticalScroll(
                         when (selectedTab) {
                             MainTab.HOME -> homeScroll
