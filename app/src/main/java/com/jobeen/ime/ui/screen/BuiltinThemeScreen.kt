@@ -17,7 +17,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -171,7 +170,14 @@ fun BuiltinThemeScreen(
 
     // 内置主题卡选中态派生（原库页 615-622）：生效主题 id 与键盘侧
     // KeyboardColors.themeFor 同口径（颜色模式唯一决定深浅）。
-    val systemDark = isSystemInDarkTheme()
+    // systemDark 取键盘颜色模式的已决议值（skin.runtime.SkinColorMode，
+    // 与 themeFor 传的同一值，KeyboardColors.kt:161），不用
+    // isSystemInDarkTheme()：effectiveBuiltinThemeId 的 SYSTEM 分支按
+    // 合同跟随系统（KeyboardColors.kt:131-145），LIGHT／DARK 分支根本
+    // 不用此值；此处若改传应用外观深浅，页上显示的生效主题会与键盘实际
+    // 用的槽位脱节（键盘侧 themeFor 仍按皮肤颜色模式决议）。
+    // 全限定名：本文件已导入同名的 skin.library.SkinColorMode（枚举）。
+    val systemDark = com.jobeen.ime.skin.runtime.SkinColorMode.isDark(context)
     val effectiveThemeId = KeyboardColors.effectiveBuiltinThemeId(
         colorMode, themeId, themeLightId, themeDarkId, systemDark,
     )

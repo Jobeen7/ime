@@ -46,6 +46,7 @@ import com.jobeen.ime.ui.theme.FabBlue
 import com.jobeen.ime.ui.theme.FabCream
 import com.jobeen.ime.ui.theme.GlassBorderDark
 import com.jobeen.ime.ui.theme.GlassBorderLight
+import com.jobeen.ime.ui.theme.LocalImeDarkTheme
 import com.jobeen.ime.ui.theme.PageGradientBottomDark
 import com.jobeen.ime.ui.theme.PageGradientBottomLight
 import com.jobeen.ime.ui.theme.PageGradientTopDark
@@ -99,7 +100,6 @@ import com.jobeen.ime.ui.MainActivity
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.ResetConfirmDialogs
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.text.style.TextAlign
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -339,6 +339,8 @@ fun MainScreen(
     // 根部全屏渐变（v5 屏 1）：竖向渐变挂 .layerBackdrop 作记录层，
     // 替代整张壁纸照片；Scaffold 透明，渐变透出。浅 F2F3F5→D2D4D7、
     // 深 34373C→141518（PageGradient* 见 ui/theme/Color.kt）。
+    // 深浅取应用模式 LocalImeDarkTheme，不用 isSystemInDarkTheme()——
+    // 用户显式选亮／暗时系统值是错的（见 SettingsPage.kt:125）。
     // 层里只许有背景，绝不能有任何玻璃消费者（见下文 G4 注释）。
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -347,7 +349,7 @@ fun MainScreen(
                 .layerBackdrop(screenBackdrop)
                 .background(
                     Brush.verticalGradient(
-                        colors = if (isSystemInDarkTheme()) {
+                        colors = if (LocalImeDarkTheme.current) {
                             listOf(PageGradientTopDark, PageGradientBottomDark)
                         } else {
                             listOf(PageGradientTopLight, PageGradientBottomLight)
@@ -938,7 +940,9 @@ private fun MainTabBar(
     onSelect: (MainTab) -> Unit,
     backdrop: LayerBackdrop,
 ) {
-    val isDark = isSystemInDarkTheme()
+    // 底栏深浅取应用模式（与主页渐变、子页同源；旧值读系统深浅，
+    // 显式亮／暗模式下底栏与整屏分裂，见 SettingsPage.kt:125）。
+    val isDark = LocalImeDarkTheme.current
     val density = LocalDensity.current
     val tabBlurPx = with(density) { GlassTabBarBlurDp.dp.toPx() }
     val tabLensHeightPx = with(density) { GlassTabBarLensHeightDp.dp.toPx() }

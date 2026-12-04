@@ -1,6 +1,5 @@
 package com.jobeen.ime.ui.screen
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +39,7 @@ import com.jobeen.ime.base.net.VersionChecker
 import com.jobeen.ime.base.update.AppUpdateManager
 import com.jobeen.ime.data.manager.AppReset
 import com.jobeen.ime.ui.MainActivity
+import com.jobeen.ime.ui.theme.LocalImeDarkTheme
 import com.jobeen.ime.base.log.DiagExport
 import timber.log.Timber
 import com.jobeen.ime.ui.screen.ScreenComponent.ActionRow
@@ -289,13 +289,13 @@ fun AboutContent(onOpenAppearance: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         // 主题行＋应用信息卡（mockup 屏 7–8）：一卡 5 行。
-        // 主题值＝当前生效主题：应用恒跟随系统（getMode 恒 SYSTEM），
-        // 深浅即系统深浅。
+        // 主题值＝当前生效主题的深浅档，取应用模式 LocalImeDarkTheme
+        // （旧注释“应用恒跟随系统”是错的：外观模式可显式选亮／暗／莫奈色）。
         GroupCard {
             ValueRow(
                 title = stringResource(R.string.ui_about_theme),
                 value = stringResource(
-                    if (isSystemInDarkTheme()) R.string.color_mode_dark
+                    if (LocalImeDarkTheme.current) R.string.color_mode_dark
                     else R.string.color_mode_light,
                 ),
                 onClick = onOpenAppearance,
