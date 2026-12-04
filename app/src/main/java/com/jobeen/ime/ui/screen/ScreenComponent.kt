@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -55,6 +56,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
@@ -132,15 +134,52 @@ fun rememberGlassBackdrop(): LayerBackdrop = rememberLayerBackdrop()
 fun Modifier.glassBackdropSource(backdrop: LayerBackdrop): Modifier =
     layerBackdrop(backdrop)
 
+/**
+ * 记录层背景柔和色块：3 个低饱和蓝灰色块，只加明暗层次，给透镜东西折射。
+ * 上游记录层是整张照片；他没发壁纸之前先用色块顶上。画在记录层背景盒内
+ * （纯 Canvas 绘制，不是 drawBackdrop 消费者，不会触发层循环）。
+ * 不加 vibrancy（他不加饱和的令）：链首缺 vibrancy，玻璃效果弱于上游。
+ */
+@Composable
+fun PageBackgroundBlobs(modifier: Modifier = Modifier) {
+    val dark = LocalImeDarkTheme.current
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val center = if (dark) Color(0xFF5B6673) else Color(0xFF9DB0BE)
+        val blobs = listOf(
+            Triple(0.16f * w, 0.10f * h, 0.44f * w),
+            Triple(0.88f * w, 0.42f * h, 0.38f * w),
+            Triple(0.28f * w, 0.88f * h, 0.46f * w),
+        )
+        for ((cx, cy, r) in blobs) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(center.copy(alpha = 0.32f), Color.Transparent),
+                    center = Offset(cx, cy),
+                    radius = r,
+                ),
+                center = Offset(cx, cy),
+                radius = r,
+            )
+        }
+    }
+}
+
 /** v3 玻璃卡圆角（mockup .glass：24px）。 */
 val GlassCardShape = RoundedCornerShape(24.dp)
 
-/** v3 玻璃 blur（mockup blur(24px)；Compose 里取 24.dp 换算，效果以真机为准）。 */
-const val GlassBlurRadiusDp = 24f
+/** 玻璃 blur：上游卡片值 2dp（原 mockup 24px 过大，玻璃几不可见；4dp 是上游底部 sheet 的值，不是卡片的）。 */
+const val GlassBlurRadiusDp = 2f
 
-/** v3 玻璃 lens（旧 FAB 实测值 12/24 直接复用；真机效果待验）。 */
+/** v3 玻璃 lens（旧 FAB 实测值 12/24 直接复用；上游卡片同值，真机效果待验）。 */
 const val GlassLensHeightDp = 12f
 const val GlassLensAmountDp = 24f
+
+/** 底栏玻璃 blur／lens：上游底部 tab 值 8dp／24／24（卡片值 2dp／12／24 不适用底栏）。 */
+const val GlassTabBarBlurDp = 8f
+const val GlassTabBarLensHeightDp = 24f
+const val GlassTabBarLensAmountDp = 24f
 
 /**
  * 玻璃圆钮（44dp，v3 topbar_sub 的 tbtn 同款）：顶栏返回钮、actions ⋮ 钮、

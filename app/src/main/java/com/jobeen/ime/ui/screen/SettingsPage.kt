@@ -145,13 +145,16 @@ fun SettingsPageScaffold(
                     .fillMaxSize()
                     .padding(padding),
             ) {
-                // 背景层：只画渐变、只录渐变。内容列是它的兄弟，不在层子树里。
+                // 背景层：只画渐变＋色块、只录渐变＋色块。内容列是它的兄弟，不在层子树里。
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .glassBackdropSource(glassBackdrop)
                         .background(pageGradient),
-                )
+                ) {
+                    // 记录层内柔和色块：给透镜东西折射（上游是整张照片，未发壁纸前先用色块）。
+                    PageBackgroundBlobs(Modifier.fillMaxSize())
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -192,13 +195,16 @@ fun SettingsPageLazyScaffold(
                     .fillMaxSize()
                     .padding(padding),
             ) {
-                // 背景层：只画渐变、只录渐变。内容是它的兄弟，不在层子树里。
+                // 背景层：只画渐变＋色块、只录渐变＋色块。内容是它的兄弟，不在层子树里。
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .glassBackdropSource(glassBackdrop)
                         .background(pageGradient),
-                )
+                ) {
+                    // 记录层内柔和色块：给透镜东西折射（上游是整张照片，未发壁纸前先用色块）。
+                    PageBackgroundBlobs(Modifier.fillMaxSize())
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()

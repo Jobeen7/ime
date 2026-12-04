@@ -361,13 +361,16 @@ fun MainScreen(
                 .padding(padding)
                 .onSizeChanged { containerSize = it },
         ) {
-            // 背景层：只画渐变、只录渐变。内容列是它的兄弟，不在层子树里。
+            // 背景层：只画渐变＋色块、只录渐变＋色块。内容列是它的兄弟，不在层子树里。
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .layerBackdrop(screenBackdrop)
                     .background(pageGradient),
-            )
+            ) {
+                // 记录层内柔和色块：给透镜东西折射（上游是整张照片，未发壁纸前先用色块）。
+                PageBackgroundBlobs(Modifier.fillMaxSize())
+            }
             // 点空白收起 FAB（W14-1）：收起探测挂在内容列本身。
             // 此前收起层放在内容列之下，Compose 点按不落到下面的
             // 兄弟层，该层自始至终收不到点按（已删）。列级点按只
@@ -868,7 +871,7 @@ private fun FilesSectionLabel(text: String) {
  * 选中＝中性灰半透明 pill（深 rgba(128,128,128,.32)、浅 rgba(0,0,0,.08)）
  * ＋蓝图标（深 #5AADEB、浅 #2F7DE1，G5 控件色）。
  * 玻璃本身无色（无 tint、无 saturate），只留 1px 中性边框＋顶部高光；
- * blur(24px)（G4）。
+ * blur(8dp)＋lens(24,24)（上游底部 tab 值）。
  */
 @Composable
 private fun MainTabBar(
@@ -877,6 +880,10 @@ private fun MainTabBar(
     backdrop: LayerBackdrop,
 ) {
     val isDark = isSystemInDarkTheme()
+    val density = LocalDensity.current
+    val tabBlurPx = with(density) { GlassTabBarBlurDp.dp.toPx() }
+    val tabLensHeightPx = with(density) { GlassTabBarLensHeightDp.dp.toPx() }
+    val tabLensAmountPx = with(density) { GlassTabBarLensAmountDp.dp.toPx() }
     val selectedBg = if (isDark) Color(0x52808080) else Color(0x14000000)
     val selectedBlue = if (isDark) Color(0xFF5AADEB) else Color(0xFF2F7DE1)
     // 底栏边框与卡片/圆钮共用同一套玻璃边框色（原内联 onSurface 12%，
@@ -892,8 +899,8 @@ private fun MainTabBar(
                 // RoundedCornerShape 是 CornerBasedShape，可用。
                 shape = { RoundedCornerShape(999.dp) },
                 effects = {
-                    blur(24.dp.toPx())
-                    lens(12.dp.toPx(), 24.dp.toPx())
+                    blur(tabBlurPx)
+                    lens(tabLensHeightPx, tabLensAmountPx)
                 },
             )
             .border(
