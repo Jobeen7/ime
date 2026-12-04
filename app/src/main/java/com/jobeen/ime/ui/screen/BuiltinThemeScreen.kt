@@ -170,6 +170,27 @@ fun BuiltinThemeScreen(
     // 当前生效主题（分享／导出对象，与卡片选中态同一口径；byId 有
     // DEFAULT 兜底，恒非空——原库页“无生效皮肤”分支在此页无触发条件）。
     fun currentTheme(): KeyboardTheme = KeyboardTheme.byId(effectiveThemeId)
+
+    // 应用一个固定主题（莫奈色／落日／扫码导入的内置主题）：只置通用 themeId
+    // 在 LIGHT／DARK 下不生效（effectiveBuiltinThemeId 恒取槽位，见
+    // KeyboardColorsEffectiveThemeTest.lightAndDark_forceSlotsEvenForFixedTheme），
+    // 故同时把它写进当前模式的槽位；SYSTEM 下只置通用 id 即可。
+    // 默认卡已是三槽全写，不走这里。
+    fun applyFixedTheme(theme: KeyboardTheme) {
+        KeyboardManager.Keyboard.setThemeId(context, theme.id)
+        themeId = theme.id
+        when (colorMode) {
+            SkinColorMode.LIGHT -> {
+                KeyboardManager.Keyboard.setLightThemeId(context, theme.id)
+                themeLightId = theme.id
+            }
+            SkinColorMode.DARK -> {
+                KeyboardManager.Keyboard.setDarkThemeId(context, theme.id)
+                themeDarkId = theme.id
+            }
+            SkinColorMode.SYSTEM -> Unit
+        }
+    }
     // 主题码二维码位图（简意 :~285 的派生逻辑；remember 无条件调用、
     // 以 qrCodeText 为键，空码时为 null——简意把 remember 写在
     // takeIf?.let 里，条件变化会动 slot 表，改成键控写法）。
@@ -206,8 +227,7 @@ fun BuiltinThemeScreen(
             dialogText = legacyQrInvalidTitleText to legacyQrInvalidBodyText
             return
         }
-        KeyboardManager.Keyboard.setThemeId(context, builtinTheme.id)
-        themeId = builtinTheme.id
+        applyFixedTheme(builtinTheme)
         dialogText = legacyImportedTitleText to
             String.format(legacyImportedFormat, builtinTheme.name)
     }
@@ -453,10 +473,10 @@ fun BuiltinThemeScreen(
                 isActive = effectiveThemeId == MonetPalette.ID,
                 enabled = true,
                 onClick = {
-                    // 切莫奈主题：只置主题 id，深浅由颜色模式三项决定；
-                    // 跟随系统下莫奈调色板自身按系统深浅分支。
-                    KeyboardManager.Keyboard.setThemeId(context, monetTheme.id)
-                    themeId = monetTheme.id
+                    // 切莫奈主题：经 applyFixedTheme 应用（浅色／深色下同时
+                    // 写进当前槽位，否则点卡不生效）；跟随系统下莫奈调色板
+                    // 自身按系统深浅分支。
+                    applyFixedTheme(monetTheme)
                     switchCheck = monetTheme.name
                 },
                 modifier = Modifier.weight(1f),
@@ -467,10 +487,10 @@ fun BuiltinThemeScreen(
                 isActive = effectiveThemeId == KeyboardTheme.SUNSET_ID,
                 enabled = true,
                 onClick = {
-                    // 切落日主题：只置主题 id，深浅由颜色模式三项决定；
-                    // 与莫奈色同款单色板固定主题（跟随系统下生效）。
-                    KeyboardManager.Keyboard.setThemeId(context, sunsetTheme.id)
-                    themeId = sunsetTheme.id
+                    // 切落日主题：经 applyFixedTheme 应用（浅色／深色下同时
+                    // 写进当前槽位，否则点卡不生效）；与莫奈色同款单色板
+                    // 固定主题。
+                    applyFixedTheme(sunsetTheme)
                     switchCheck = sunsetTheme.name
                 },
                 modifier = Modifier.weight(1f),

@@ -95,4 +95,35 @@ class KeyboardColorsEffectiveThemeTest {
             ),
         )
     }
+
+    @Test
+    fun fixedThemeWrittenToCurrentSlotTakesEffect() {
+        // A-U3：固定主题只置通用 themeId 时，浅色／深色下恒取槽位、不生效；
+        // 应用时须同时写进当前模式的槽位，写后生效主题即该固定主题。
+        assertEquals(
+            monet,
+            KeyboardColors.effectiveBuiltinThemeId(
+                SkinColorMode.LIGHT, monet, monet, dark, true,
+            ),
+        )
+        assertEquals(
+            monet,
+            KeyboardColors.effectiveBuiltinThemeId(
+                SkinColorMode.DARK, monet, light, monet, false,
+            ),
+        )
+        assertEquals(
+            "sunset",
+            KeyboardColors.effectiveBuiltinThemeId(
+                SkinColorMode.LIGHT, "sunset", "sunset", dark, true,
+            ),
+        )
+        // 跟随系统下只置通用 id 即生效（槽位不动）。
+        assertEquals(
+            monet,
+            KeyboardColors.effectiveBuiltinThemeId(
+                SkinColorMode.SYSTEM, monet, light, dark, true,
+            ),
+        )
+    }
 }
