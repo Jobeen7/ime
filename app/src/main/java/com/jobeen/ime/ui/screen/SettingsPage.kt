@@ -2,7 +2,7 @@
 
 package com.jobeen.ime.ui.screen
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,9 +35,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -45,6 +44,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.jobeen.ime.R
+import com.jobeen.ime.ui.theme.LocalImeDarkTheme
+import com.jobeen.ime.ui.theme.PageGradientBottomDark
+import com.jobeen.ime.ui.theme.PageGradientBottomLight
+import com.jobeen.ime.ui.theme.PageGradientTopDark
+import com.jobeen.ime.ui.theme.PageGradientTopLight
 
 /**
  * v3 子页顶栏（mockup topbar_sub）：左 44dp 玻璃圆钮（‹ 返回）＋
@@ -101,7 +105,7 @@ private fun SettingsTopBar(
  * 顶栏＝玻璃圆钮返回＋居中标题＋可选操作；内容＝纵向滚动列，左右 16dp 页边距。
  *
  * v3 玻璃接线（见 ScreenComponent.kt 文件头）：每屏一个共享背景层，
- * 根部全屏壁纸挂 .glassBackdropSource 只录壁纸，内容列在壁纸之上、
+ * 根部页底渐变挂 .glassBackdropSource 只录渐变，内容列在渐变之上、
  * 不在记录层子树里；LocalGlassBackdrop 包住整屏（含 topBar），
  * 卡片从 Local 里取层变玻璃。记录层绝不能含玻璃消费者
  * （2026-12-04 启动闪退：层录整列＋卡片采同一层＝层画自己，
@@ -117,27 +121,38 @@ fun SettingsPageScaffold(
 ) {
     val scrollState = rememberScrollState()
     val glassBackdrop = rememberGlassBackdrop()
+    // 深浅取应用自身主题（LocalImeDarkTheme：外观设置跟随系统／亮色／暗色），
+    // 不用 isSystemInDarkTheme()——用户显式选亮／暗时系统值是错的；
+    // 与 GroupCard／GlassCircleButton 同一判断（ScreenComponent.kt）。
+    val dark = LocalImeDarkTheme.current
     CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
         Scaffold(
             topBar = {
                 SettingsTopBar(title = title, onBack = onBack, actions = actions)
             },
-            // 顶栏与页面都不另设底色：根部壁纸透出，不断档。
+            // 顶栏与页面都不另设底色：根部渐变透出，不断档。
             containerColor = Color.Transparent,
         ) { padding ->
-            // 内容盒全屏：根部壁纸（上游 BackdropDemoScaffold 同款：全屏
-            // Image，ContentScale.Crop）挂 .glassBackdropSource 作记录层；
+            // 内容盒全屏：根部页底竖向渐变（v3 定中性灰，深 #34373C→
+            // #141518、浅 #F2F3F5→#D2D4D7）挂 .glassBackdropSource 作记录层；
+            // 替代整张照片壁纸——照片在深浅两档共用，深色白字压在浅色照片
+            // 上看不清，卡片只 2dp 模糊、无 tint，照片原样透出读成白板。
             // 内容列自带 Scaffold 内边距，不顶到顶栏之下。
             Box(
                 modifier = Modifier.fillMaxSize(),
             ) {
-                Image(
-                    painterResource(R.drawable.wallpaper_light),
-                    null,
-                    Modifier
+                Box(
+                    modifier = Modifier
                         .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    if (dark) PageGradientTopDark else PageGradientTopLight,
+                                    if (dark) PageGradientBottomDark else PageGradientBottomLight,
+                                ),
+                            ),
+                        )
                         .glassBackdropSource(glassBackdrop),
-                    contentScale = ContentScale.Crop,
                 )
                 Column(
                     modifier = Modifier
@@ -156,8 +171,8 @@ fun SettingsPageScaffold(
  * 懒列设置页脚手架：与通用脚手架同一顶栏与页边距，但内容自身滚动
  * （LazyColumn 等懒列不能嵌进纵向滚动列）。搜索定位不适用此类页
  * （仅页级结果，无行级定位），故不提供注册表与定位逻辑。
- * 玻璃接线与 [SettingsPageScaffold] 同款（根部壁纸只录壁纸，
- * 内容在壁纸之上、不在记录层子树里）。
+ * 玻璃接线与 [SettingsPageScaffold] 同款（根部渐变只录渐变，
+ * 内容在渐变之上、不在记录层子树里）。
  */
 @Composable
 fun SettingsPageLazyScaffold(
@@ -167,6 +182,8 @@ fun SettingsPageLazyScaffold(
     content: @Composable () -> Unit,
 ) {
     val glassBackdrop = rememberGlassBackdrop()
+    // 深浅判断同 [SettingsPageScaffold]：应用自身主题 LocalImeDarkTheme。
+    val dark = LocalImeDarkTheme.current
     CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
         Scaffold(
             topBar = {
@@ -174,18 +191,23 @@ fun SettingsPageLazyScaffold(
             },
             containerColor = Color.Transparent,
         ) { padding ->
-            // 内容盒全屏：根部壁纸（上游 BackdropDemoScaffold 同款）挂
+            // 内容盒全屏：根部页底竖向渐变（同通用脚手架）挂
             // .glassBackdropSource 作记录层；内容自带 Scaffold 内边距。
             Box(
                 modifier = Modifier.fillMaxSize(),
             ) {
-                Image(
-                    painterResource(R.drawable.wallpaper_light),
-                    null,
-                    Modifier
+                Box(
+                    modifier = Modifier
                         .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    if (dark) PageGradientTopDark else PageGradientTopLight,
+                                    if (dark) PageGradientBottomDark else PageGradientBottomLight,
+                                ),
+                            ),
+                        )
                         .glassBackdropSource(glassBackdrop),
-                    contentScale = ContentScale.Crop,
                 )
                 Column(
                     modifier = Modifier

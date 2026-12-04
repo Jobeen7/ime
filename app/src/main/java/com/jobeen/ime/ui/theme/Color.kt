@@ -71,6 +71,12 @@ val SurfaceContainerLowDark = Color(0xFF1C1E21)
 val SurfaceContainerHighDark = Color(0xFF2E3136)
 val SurfaceContainerHighestDark = Color(0xFF34373C)
 
+/** 页底纵向渐变（v3 定）：深 #34373C→#141518、浅 #F2F3F5→#D2D4D7。 */
+val PageGradientTopDark = Color(0xFF34373C)
+val PageGradientBottomDark = Color(0xFF141518)
+val PageGradientTopLight = Color(0xFFF2F3F5)
+val PageGradientBottomLight = Color(0xFFD2D4D7)
+
 /**
  * 无色玻璃边框（v3 定，取自 build-v3.py 的 --cardbd）：
  * 边框 1px：深 rgba(255,255,255,.30)、浅 rgba(0,0,0,.25)。

@@ -82,11 +82,10 @@ import com.kyant.backdrop.effects.vibrancy
  *
  * 接线（三步，缺一不可——MainScreen 与各 SettingsPageScaffold 子页同款）：
  * 1. 屏顶 `val glassBackdrop = rememberGlassBackdrop()`；
- * 2. 根部全屏壁纸（上游 BackdropDemoScaffold 同款：全屏 Image，
- *    ContentScale.Crop）挂 `.glassBackdropSource(glassBackdrop)`
- *    （MainScreen 用 `.layerBackdrop` 同款），壁纸进背景层；
- *    壁纸全屏，层尺寸才是视口；顶栏在 Scaffold 的 topBar 里，
- *    壁纸在其后，圆钮采到的就是身后的壁纸。
+ * 2. 根部背景挂 `.glassBackdropSource(glassBackdrop)`
+ *    （MainScreen 用 `.layerBackdrop` 同款），背景进背景层；
+ *    背景全屏，层尺寸才是视口；顶栏在 Scaffold 的 topBar 里，
+ *    背景在其后，圆钮采到的就是身后的背景。
  * 3. `CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop)`
  *    包住整屏（含 topBar），[ScreenComponent.GroupCard] 与
  *    [GlassCircleButton] 从 Local 里取层，不再逐个传参。
@@ -110,7 +109,7 @@ import com.kyant.backdrop.effects.vibrancy
  * 另建一个 LayerBackdrop 传给那张卡的 exportedBackdrop 即可。
  *
  * 已知局限：记录层是上一帧录好的内容（滚动时滞后一帧，模糊后不可见）；
- * 背景壁纸固定在视口内，不再随内容滚动（全屏 Image，ContentScale.Crop）；
+ * 背景固定在视口内，不再随内容滚动；
  * 不支持 RenderEffect／RuntimeShader 的设备上 blur/lens 自动空操作，
  * 卡片只剩透明底＋边框＋高光（真玻璃不可用时不造假毛玻璃）。
  */
@@ -121,7 +120,7 @@ val LocalGlassBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 fun rememberGlassBackdrop(): LayerBackdrop = rememberLayerBackdrop()
 
 /**
- * 把一层画成共享玻璃背景源：挂在根部全屏壁纸上（见上文接线第 2 步）。
+ * 把一层画成共享玻璃背景源：挂在根部背景上（见上文接线第 2 步）。
  * 只许挂在“只画背景”的元素上，不许挂在含卡片／含任何 drawBackdrop
  * 消费者的子树上（层画自己＝启动闪退，见上文铁律）。
  */
@@ -131,14 +130,30 @@ fun Modifier.glassBackdropSource(backdrop: LayerBackdrop): Modifier =
 /** v3 玻璃卡圆角（mockup .glass：24px）。 */
 val GlassCardShape = RoundedCornerShape(24.dp)
 
-/** 玻璃 blur：上游卡片值 2dp（原 mockup 24px 过大，玻璃几不可见；4dp 是上游底部 sheet 的值，不是卡片的）。 */
+/**
+ * 玻璃圆钮 blur：上游 LiquidButton 值 2dp（小圆钮沿用；卡片已改重 blur，
+ * 见 GlassCardBlurLightDp／GlassCardBlurDarkDp）。
+ */
 const val GlassBlurRadiusDp = 2f
+
+/**
+ * 玻璃卡片 blur（视频标准 1“重度模糊”）：浅 16dp／深 8dp，取仓库对话框
+ * 预设（上游 DialogContent.kt:69：blur 16dp 浅色／8dp 深色；自适应亮度
+ * 演示同款思路：亮底 blur 8→16dp）。卡片原值 2dp 是上游 LiquidButton
+ * 的轻模糊——视频里背景是重度模糊才看得出玻璃，2dp 在真机上几乎等于没糊。
+ * 拿不准已标出：仓库卡片没有重度预设，16/8 是借对话框的值，不是卡片原值。
+ * 注意：中性渐变底上 blur 本身不可见（竖向线性渐变经高斯模糊数值不变，
+ * 只有上下边缘例外），设重 blur 是为玻璃行为正确（背后一旦有内容即重糊）
+ * 与对标视频，不是为在渐变上看出糊。
+ */
+const val GlassCardBlurLightDp = 16f
+const val GlassCardBlurDarkDp = 8f
 
 /** v3 玻璃 lens（旧 FAB 实测值 12/24 直接复用；上游卡片同值，真机效果待验）。 */
 const val GlassLensHeightDp = 12f
 const val GlassLensAmountDp = 24f
 
-/** 底栏玻璃 blur／lens：上游底部 tab 值 8dp／24／24（卡片值 2dp／12／24 不适用底栏）。 */
+/** 底栏玻璃 blur／lens：上游底部 tab 值 8dp／24／24（卡片 blur 16／8dp 不适用底栏）。 */
 const val GlassTabBarBlurDp = 8f
 const val GlassTabBarLensHeightDp = 24f
 const val GlassTabBarLensAmountDp = 24f
@@ -316,8 +331,10 @@ object ScreenComponent {
      * 靠行内纵向留白区分。卡片即“一页中的一组”；卡内横向 16dp、纵向 8dp
      * 留白由卡片统一提供，行自身不再加横向边距。
      *
-     * 玻璃做法：照抄上游卡片（LiquidButton）：vibrancy()→blur(2dp)→
-     * lens(12,24)；highlight／shadow 用 drawBackdrop 默认；1px 中性边框；
+     * 玻璃做法：vibrancy()→blur(16dp 浅／8dp 深)→lens(12,24)；
+     * blur 取仓库对话框预设（视频标准 1 重度模糊；卡片原值 2dp 太轻，
+     * 见 GlassCardBlurLightDp／GlassCardBlurDarkDp）；lens 与 highlight／
+     * shadow 用 drawBackdrop 默认；1px 中性边框；
      * 圆角 24dp。背景层取屏共享的
      * [LocalGlassBackdrop]（屏按文件头接线提供，每屏一个），签名不变——
      * 全仓调用点自动变玻璃。无共享层时（如预览／单测／未接线的屏）
@@ -331,7 +348,9 @@ object ScreenComponent {
         val backdrop = LocalGlassBackdrop.current
         val dark = LocalImeDarkTheme.current
         val density = LocalDensity.current
-        val blurPx = with(density) { GlassBlurRadiusDp.dp.toPx() }
+        // 卡片重 blur（见 GlassCardBlurLightDp／GlassCardBlurDarkDp）：深浅两档
+        // 各取对话框预设；圆钮仍用 GlassBlurRadiusDp（2dp），不跟着改。
+        val blurPx = with(density) { (if (dark) GlassCardBlurDarkDp else GlassCardBlurLightDp).dp.toPx() }
         val lensHeightPx = with(density) { GlassLensHeightDp.dp.toPx() }
         val lensAmountPx = with(density) { GlassLensAmountDp.dp.toPx() }
         val borderColor = if (dark) GlassBorderDark else GlassBorderLight
@@ -360,8 +379,8 @@ object ScreenComponent {
                 .drawBackdrop(
                     backdrop = backdrop,
                     shape = { GlassCardShape },
-                    // 照抄上游卡片（LiquidButton）：vibrancy→blur(2dp)→
-                    // lens(12,24)；highlight／shadow 用默认。
+                    // vibrancy→blur(16dp 浅／8dp 深)→lens(12,24)；
+                    // highlight／shadow 用默认。
                     effects = {
                         vibrancy()
                         blur(blurPx)
