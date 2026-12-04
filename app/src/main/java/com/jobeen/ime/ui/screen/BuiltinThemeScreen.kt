@@ -97,8 +97,9 @@ import kotlinx.coroutines.delay
  * 皮肤库删除，内置页无生效皮肤可清；颜色模式不动，与确认框文案一致）。
  *
  * 原口径（库页注释）：暗夜＋素白合并为一张“默认”卡（浅素白／深暗夜
- * 双槽）；落日已删，不再出卡；卡片只选主题家族，深浅一律由颜色模式
- * 三项决定（跟随系统／浅色／深色），点卡不再翻跟随开关。
+ * 双槽）；落日恢复为第三张卡（2026-12-04 Jobeen 定，接现成 Sunset
+ * 预设，与莫奈色同款单色板固定主题）；卡片只选主题家族，深浅一律由
+ * 颜色模式三项决定（跟随系统／浅色／深色），点卡不再翻跟随开关。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -399,7 +400,8 @@ fun BuiltinThemeScreen(
     ) {
         // 内置主题卡（原库页 853-935：主题设置页脱钩后，库页为内置主题
         // 唯一切换入口）：暗夜＋素白合并为一张“默认”卡（浅素白／深暗夜
-        // 双槽）；落日已删，不再出卡；卡片只选主题家族，深浅一律由颜色
+        // 双槽）；落日恢复为第三张卡（2026-12-04 Jobeen 定，接现成 Sunset
+        // 预设，与莫奈色同款单色板固定主题）；卡片只选主题家族，深浅一律由颜色
         // 模式三项决定，点卡不再翻跟随开关。选中态与皮肤卡一致（绿框＋
         // 对勾）。v3 自定义皮肤已删，无生效皮肤、无多选、无忙态，故
         // revert/ busy/ multiSelect/ skinActive 四个守卫一并去掉。
@@ -456,6 +458,20 @@ fun BuiltinThemeScreen(
                     KeyboardManager.Keyboard.setThemeId(context, monetTheme.id)
                     themeId = monetTheme.id
                     switchCheck = monetTheme.name
+                },
+                modifier = Modifier.weight(1f),
+            )
+            val sunsetTheme = KeyboardTheme.byId(KeyboardTheme.SUNSET_ID)
+            BuiltinThemeCard(
+                theme = sunsetTheme,
+                isActive = effectiveThemeId == KeyboardTheme.SUNSET_ID,
+                enabled = true,
+                onClick = {
+                    // 切落日主题：只置主题 id，深浅由颜色模式三项决定；
+                    // 与莫奈色同款单色板固定主题（跟随系统下生效）。
+                    KeyboardManager.Keyboard.setThemeId(context, sunsetTheme.id)
+                    themeId = sunsetTheme.id
+                    switchCheck = sunsetTheme.name
                 },
                 modifier = Modifier.weight(1f),
             )
