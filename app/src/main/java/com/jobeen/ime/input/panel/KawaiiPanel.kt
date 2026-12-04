@@ -535,24 +535,35 @@ class KawaiiPanel(
             confirmOverlay.actions(
                 message = context.getString(R.string.phrase_item_actions),
                 items = listOf(
-                    context.getString(
-                        if (phrase.pinned) R.string.clipboard_unpin else R.string.clipboard_pin
-                    ) to {
+                    ConfirmOverlay.ActionItem(
+                        context.getString(
+                            if (phrase.pinned) R.string.clipboard_unpin else R.string.clipboard_pin
+                        )
+                    ) {
                         appScope.launch {
                             PhraseManager.setPinned(context, phrase.id, !phrase.pinned)
                             clipboardView.refresh()
                         }
                     },
-                    context.getString(R.string.clipboard_edit) to {
+                    ConfirmOverlay.ActionItem(
+                        context.getString(R.string.clipboard_edit)
+                    ) {
                         enterPhraseEdit(phrase)
                     },
-                    context.getString(R.string.clipboard_multi_select) to {
+                    ConfirmOverlay.ActionItem(
+                        context.getString(R.string.clipboard_multi_select)
+                    ) {
                         enterPhraseMulti(phrase)
                     },
-                    context.getString(R.string.clipboard_reorder) to {
+                    ConfirmOverlay.ActionItem(
+                        context.getString(R.string.clipboard_reorder)
+                    ) {
                         enterClipReorder()
                     },
-                    context.getString(R.string.clipboard_delete) to {
+                    ConfirmOverlay.ActionItem(
+                        context.getString(R.string.clipboard_delete),
+                        destructive = true,
+                    ) {
                         confirmOverlay.post {
                             confirmOverlay.confirm(
                                 message = context.getString(
