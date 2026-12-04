@@ -154,7 +154,8 @@ fun MainScreen(
     // 闲置 3 秒变淡、扇出方向跟随钮的位置（上半屏向下展开）。
     val context = LocalContext.current
     // 皮肤行副标题跟随当前生效主题：主题在皮肤页改，返回本页时
-    // onResume 自增 tick 触发重组重读（只读偏好不订阅，单靠回页不会自动重组）。
+    // onResume 自增 tick 触发重组重读（与 RimeScreen 的 ON_RESUME
+    // 重读同式；只读偏好不订阅，单靠回页不会自动重组）。
     var skinThemeTick by remember { mutableIntStateOf(0) }
     val skinLifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(skinLifecycleOwner) {

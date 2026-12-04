@@ -29,21 +29,21 @@ class DeepLinkRouterTest {
 
     @Test
     fun `wrong scheme or host is discarded`() {
-        assertNull(pageOf("other://com.jobeen.ime/skin"))
-        assertNull(pageOf("jime://other.host/skin"))
+        assertNull(pageOf("other://com.jobeen.ime/rime"))
+        assertNull(pageOf("jime://other.host/rime"))
         assertNull(pageOf("not-a-uri"))
     }
 
     @Test
     fun `scheme is case-insensitive`() {
-        assertEquals("skin", pageOf("JIME://com.jobeen.ime/skin"))
-        assertEquals("skin", pageOf("Jime://com.jobeen.ime/skin"))
+        assertEquals("rime", pageOf("JIME://com.jobeen.ime/rime"))
+        assertEquals("rime", pageOf("Jime://com.jobeen.ime/rime"))
     }
 
     @Test
     fun `trailing slash is stripped`() {
-        assertEquals("skin", pageOf("jime://com.jobeen.ime/skin/"))
-        assertEquals("skin", pageOf("jime://com.jobeen.ime/skin///"))
+        assertEquals("rime", pageOf("jime://com.jobeen.ime/rime/"))
+        assertEquals("rime", pageOf("jime://com.jobeen.ime/rime///"))
     }
 
     @Test
@@ -81,12 +81,12 @@ class DeepLinkRouterTest {
 
     @Test
     fun `empty query gives empty params`() {
-        assertEquals(emptyMap<String, String>(), resolve("jime://com.jobeen.ime/skin")!!.params)
+        assertEquals(emptyMap<String, String>(), resolve("jime://com.jobeen.ime/rime")!!.params)
     }
 
     @Test
     fun `key without value gives empty value`() {
-        assertEquals("", resolve("jime://com.jobeen.ime/skin?flag")!!.params["flag"])
+        assertEquals("", resolve("jime://com.jobeen.ime/rime?flag")!!.params["flag"])
     }
 
     // ---- 2 特例 ----
@@ -127,10 +127,10 @@ class DeepLinkRouterTest {
         assertEquals("7", target?.params?.get("id"))
     }
 
-    // ---- 13 别名 ----
+    // ---- 15 别名 ----
 
     @Test
-    fun `thirteen aliases map to pages`() {
+    fun `fifteen aliases map to pages`() {
         val expected = mapOf(
             "inputSchema" to "schema",
             "finder" to "files",
@@ -143,10 +143,11 @@ class DeepLinkRouterTest {
             "symbolBar" to "keyboard",
             "phrase" to "phrase",
             "clipboard" to "clipboard",
+            "rime" to "rime",
             "backup" to "backup",
             "remoteStorage" to "userdict",
         )
-        assertEquals(13, expected.size)
+        assertEquals(14, expected.size)
         for ((alias, page) in expected) {
             assertEquals(
                 "alias $alias",
@@ -175,12 +176,12 @@ class DeepLinkRouterTest {
 
     @Test
     fun `catalog keys route directly`() {
-        // S1 单源化：深链键表由设置目录派生，与目录 16 键一致；
+        // S1 单源化：深链键表由设置目录派生，与目录 17 键一致；
         // 已删的 scripts／skin_editor 两键不再路由（见下）。
         // v3 S3/K3：scheme_update 与 symbol_bar 已从目录删，
         // 19 键→17 键。
         val keys = catalogPages().map { it.key }
-        assertEquals(16, keys.size)
+        assertEquals(17, keys.size)
         for (key in keys) {
             assertEquals(key, pageOf("jime://com.jobeen.ime/$key"))
         }

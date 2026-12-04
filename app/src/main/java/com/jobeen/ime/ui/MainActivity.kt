@@ -160,6 +160,7 @@ class MainActivity : ImeActivity() {
     private fun openSettingsPage(pageKey: String) {
         when (pageKey) {
             "schema" -> startActivity(Intent(this, SchemaSettingsActivity::class.java))
+            "rime" -> startActivity(Intent(this, RimeActivity::class.java))
             "candidates" -> startActivity(Intent(this, PredictionSettingsActivity::class.java))
             "keyboard" -> startActivity(Intent(this, KeyboardSettingsActivity::class.java))
             "skin" -> startActivity(Intent(this, KeyboardThemeActivity::class.java))

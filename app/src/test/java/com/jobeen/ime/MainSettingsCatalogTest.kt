@@ -12,7 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 主设置页目录纯逻辑（v3）：目录 16 键与深链键表一致、无幽灵键。
+ * 主设置页目录纯逻辑（v3）：目录 17 键与深链键表一致、无幽灵键。
  * 搜索已整个删除（G3）：搜索／行索引／分组／行定位相关的断言随之删除；
  * 页键顺序断言保留（G2：catalogPages() 键＋顺序一字不动）。
  * v3 S3/K3：方案更新页（scheme_update）由方案页菜单接管、
@@ -22,14 +22,14 @@ class MainSettingsCatalogTest {
 
     @Test
     fun catalogPages_seventeenKeysInOrder() {
-        // 16 键：Emoji 设置入口、按键符号页、皮肤脚本页、皮肤编辑器页、
+        // 17 键：Emoji 设置入口、按键符号页、皮肤脚本页、皮肤编辑器页、
         // LevelDB 页、皮肤库页、脚本页、Wi-Fi 传输页已删；
         // 键盘皮肤页（skin）2026-11-18 恢复（内置选择＋扫码导入）；
         // 旧期望随单子改（测试期望与单子相背时按单子改期望）。
         val keys = catalogPages().map { it.key }
         assertEquals(
             listOf(
-                "schema", "candidates", "skin", "keyboard",
+                "schema", "rime", "candidates", "skin", "keyboard",
                 "keyboardMenu", "toolbar", "appearance", "clipboard", "phrase", "ai", "voice", "stats", "userdict",
                 "backup", "files", "about",
             ),
@@ -37,14 +37,14 @@ class MainSettingsCatalogTest {
         )
     }
 
-    // ── S1：设置目录单源化——目录 16 键与深链键表一致、无幽灵键 ──
+    // ── S1：设置目录单源化——目录 17 键与深链键表一致、无幽灵键 ──
 
     @Test
     fun catalogPageKeys_matchCatalogPages_noGhostKeys() {
-        // 深链键表由目录派生：16 键齐全，已删的 scripts／skin_editor
+        // 深链键表由目录派生：17 键齐全，已删的 scripts／skin_editor
         // 两页不在目录里，也不得出现在键表里。
         val keys = catalogPageKeys()
-        assertEquals(16, keys.size)
+        assertEquals(17, keys.size)
         assertEquals(catalogPages().map { it.key }.toSet(), keys)
         assertFalse(keys.contains("scripts"))
         assertFalse(keys.contains("skin_editor"))
