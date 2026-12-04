@@ -4,11 +4,13 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,10 +23,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -42,7 +46,6 @@ import com.jobeen.ime.base.speech.cloud.PluginStore
 import com.jobeen.ime.base.speech.cloud.SharedPrefsStore
 import com.jobeen.ime.base.util.ToastUtil
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
-import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
 import java.io.File
@@ -253,31 +256,34 @@ fun VoiceSettingsScreen(
         title = stringResource(R.string.voice_settings),
         onBack = onBack,
     ) {
-        // v3 方向 B：一张大卡 5 行（总开关＋4 导航行），无左侧图标、无波形预览；
+        // v5 屏 17 方向 B：总开关单独一颗胶囊（图标＋标题＋开关，无副标题），
+        // 4 个导航行另成一张卡、无图标；状态不写副标题，一律放行右作值。
         // 首选行点按进首选列表页（P1，原对话框改整页）。
-        // 首选服务商状态在主副标题与列表页打勾处共用，故定义在分支外。
+        // 首选服务商状态在行右值与列表页打勾处共用，故定义在分支外。
         val preferredId = preferred
         val preferredMeta = preferredId?.let { id -> plugins.singleOrNull { it.id == id } }
-        // 首选副标题与列表页打勾同源：null＝本地离线模型，不再显示“未设置”
+        // 首选行右值与列表页打勾同源：null＝本地离线，不再显示“未设置”
         // （显示名来源见 preferredProviderDisplay 纯函数）；
         // 首选指向已不在列表的插件时显示“未知插件”，不露原始插件 id。
         val providerDisplay = when (val display = preferredProviderDisplay(preferredId, preferredMeta)) {
-            PreferredProviderDisplay.Local -> stringResource(R.string.voice_provider_local)
+            PreferredProviderDisplay.Local -> stringResource(R.string.voice_dialog_group_local)
             is PreferredProviderDisplay.BuiltinName -> stringResource(display.resId)
             is PreferredProviderDisplay.RawId -> stringResource(R.string.ui_voice_unknown_plugin)
         }
-        // 语音页（2026-10-29 23:52 视频行结构，hub／细则替掉后）：
-        // 单页行结构，顺序＝启用开关（卡内开关行）→麦克风权限行→
-        // 首选语音输入行→本地语音模型行→JS语音插件行。
-        // 行在同一张 GroupCard 内（标题＋副标题行式，分隔线按
-        // Jime 统一装饰系统不画）；提示小字与用法说明保留在行间／页底。
+        // 语音页 v5 屏 17 行结构：
+        // 总开关单独一颗胶囊 → 麦克风权限行 → 首选语音输入行 →
+        // 本地语音模型行 → JS语音插件行（后 4 行同一张 GroupCard，
+        // 无图标；分隔线按 Jime 统一装饰系统不画）；提示小字与用法
+        // 说明保留在卡下页底。
 
-        // 语音总开关：卡内开关行＋一行说明（2026-12-03 改：2026-10-29
-        // 裁图的裸行例外取消，与其他开关行一致收进 GroupCard）。
+        // 语音总开关：单独一颗胶囊（图标＋标题＋开关，无副标题，v5 屏 17）。
+        // 原副标题“关闭后，长按空格与语音按钮都不会启动语音输入”
+        // （R.string.ui_voice_input_enable_desc）按设计图去掉，不再显示；
+        // 开关行为一字不动，仍以 store 真值为准。
         GroupCard {
             SwitchRow(
-                title = stringResource(R.string.voice_input_enable),
-                subtitle = stringResource(R.string.ui_voice_input_enable_desc),
+                title = stringResource(R.string.voice_input_enable_short),
+                icon = FeatherIcons.mic,
                 checked = voiceEnabled,
                 onCheckedChange = {
                     // V-低1（WO36）：落盘失败时给 toast 明示，不再静默回弹；
@@ -294,17 +300,19 @@ fun VoiceSettingsScreen(
                     voiceEnabled = voiceSwitchStore.enabled
                 },
             )
-            // 麦克风行始终是 NavRow：已授权时副标题写“已授权”，
-            // 未授权点行进权限页；已授权点行同样进权限页查看。
+        }
+        Spacer(Modifier.height(12.dp))
+        // 4 个导航行另成一张卡，无图标；状态放行右作值（VoiceValueRow）。
+        GroupCard {
+            // 麦克风行：标题固定“麦克风权限”，行右值写实时状态（已授权／
+            // 未授权）；未授权点行进权限页，已授权点行同样进权限页查看。
             // 回来刷新不变（ON_RESUME 的 refreshProviderState 已覆盖）。
-            NavRow(
-                title = stringResource(
-                    if (micGranted) R.string.voice_mic_on else R.string.voice_mic_grant,
-                ),
-                subtitle = if (micGranted) {
+            VoiceValueRow(
+                title = stringResource(R.string.ui_voice_mic_title),
+                value = if (micGranted) {
                     stringResource(R.string.ui_voice_mic_granted)
                 } else {
-                    null
+                    stringResource(R.string.ui_voice_mic_not_granted)
                 },
                 onClick = {
                     val intent = Intent(
@@ -314,14 +322,15 @@ fun VoiceSettingsScreen(
                     runCatching { context.startActivity(intent) }
                 },
             )
-            NavRow(
+            VoiceValueRow(
                 title = stringResource(R.string.voice_preferred_input),
-                subtitle = providerDisplay,
+                value = providerDisplay,
                 onClick = { showProviderList = true },
             )
         // 本地语音模型行：点按即原模型卡动作（未下载／有新版→下载，
         // 未设值／检查失败／未验证→检查更新，下载中／检查中／已是最新
-        // →无动作）；状态放副标题。
+        // →无动作）；状态放行右作值。稳态值即“已就绪”／“未下载，请先下载模型”，
+        // 下载中百分比与有更新／已是最新是同一状态位的原有文案，原样放行右。
         val modelDownloading = downloadState is DownloadUiState.Downloading
         val modelSubtitle = when {
             modelDownloading -> stringResource(R.string.downloading) +
@@ -345,24 +354,23 @@ fun VoiceSettingsScreen(
             else -> null
         }
         val modelClick = onModelCardClick
-        if (modelClick == null) {
-            VoiceStaticRow(
-                title = stringResource(R.string.voice_local_model),
-                subtitle = modelSubtitle,
-            )
-        } else {
-            NavRow(
-                title = stringResource(R.string.voice_local_model),
-                subtitle = modelSubtitle,
-                onClick = { modelClick() },
-            )
-        }
-        NavRow(
+        // 无动作时 onClick 传 null：静态行不给箭头、不给点按涟漪，
+        // 与原 VoiceStaticRow 的“避免点按无反应的死涟漪”同口径。
+        VoiceValueRow(
+            title = stringResource(R.string.voice_local_model),
+            value = modelSubtitle,
+            onClick = modelClick,
+        )
+        // JS语音插件行：设计图只留箭头，行右无值；点按进插件管理页。
+        VoiceValueRow(
             title = stringResource(R.string.voice_js_plugins),
             onClick = { onOpenCloudVoicePlugins(null) },
         )
         }
-        // 条件提示／错误文本移出卡外、放卡下方：卡内 5 行，行数不再随状态跳动。
+        // 条件提示／错误文本移出卡外、放卡下方作脚注：两张卡行数固定，
+        // 行数不再随状态跳动。红字警告“暂无可用识别服务：请下载本地模型
+        // 或选择云端插件”即 providerHint 的 NO_USABLE_ENGINE 态，
+        // 设计图没画它，功能保留，放第二张卡下方（与原位置同口径）。
         // 卡外文本左右各缩进 16dp，与卡内文字左缘对齐。
         val providerHint = voiceProviderHint(
             preferredId = preferredId,
@@ -444,36 +452,51 @@ fun VoiceSettingsScreen(
 }
 
 /**
- * 不可点按的行（与 NavRow 同一套字号／纵向留白，仅无点按）：
- * 用于无动作的本地模型行，避免出现点按无反应的死涟漪。
+ * 导航行（v5 屏 17）：标题＋行右灰色值＋行尾 ›，与 NavRow 同一套字号／
+ * 纵向留白（标题 16sp、纵向 14dp、箭头 20dp），仅把状态从副标题改到行右作值；
+ * 无图标。value 为 null 时只留箭头；onClick 为 null 时是静态行，不给箭头、
+ * 不给点按涟漪（用于无动作的本地模型行，避免出现点按无反应的死涟漪，
+ * 与原 VoiceStaticRow 同口径）。须放在卡片内。
  */
 @Composable
-private fun VoiceStaticRow(
+private fun VoiceValueRow(
     title: String,
-    subtitle: String? = null,
+    value: String? = null,
+    onClick: (() -> Unit)? = null,
 ) {
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp),
+            .then(
+                if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+            )
+            .padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = title,
             fontSize = 16.sp,
             lineHeight = 21.sp,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.Normal,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
-        if (subtitle != null) {
-            Spacer(Modifier.height(2.dp))
+        if (value != null) {
+            Spacer(Modifier.width(8.dp))
             Text(
-                text = subtitle,
-                // 14sp/20sp/常规字重，与 bodyMedium 全等（与 NavRow 副标题同为 14sp）。
+                text = value,
+                // 当前值用灰色摘要文字（与 NavRow 副标题同为 14sp 灰色）。
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+        }
+        if (onClick != null) {
+            Spacer(Modifier.width(8.dp))
+            VoiceChevron()
         }
     }
 }
