@@ -312,11 +312,24 @@ fun AboutContent(onOpenAppearance: () -> Unit) {
                 title = stringResource(R.string.about_diag_export),
                 onClick = { scope.launch { exportDiag() } },
             )
-            NavRow(
-                title = stringResource(R.string.about_reset),
-                onClick = { if (!resetting) resetStep = 1 },
-                titleColor = MaterialTheme.colorScheme.error,
-            )
+            // 重置行（设计图屏 15）：红标题、无箭头——是动作行不是导航行，
+            // 故不用 NavRow（NavRow 恒带 ›）；点按行为与改前一致。
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { if (!resetting) resetStep = 1 }
+                    .padding(vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.about_reset),
+                    fontSize = 16.sp,
+                    lineHeight = 21.sp,
+                    color = MaterialTheme.colorScheme.error,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             NavRow(
                 title = stringResource(R.string.licenses_index),
                 onClick = { showLicenses = true },

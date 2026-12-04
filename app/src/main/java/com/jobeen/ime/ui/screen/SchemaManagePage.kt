@@ -51,16 +51,15 @@ import com.jobeen.ime.R
 import com.jobeen.ime.engine.rime.core.SchemaItem
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
-import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import kotlin.math.roundToInt
 
 /**
  * 方案列表管理页（从 SchemaSettingsScreen 拆出，业务逻辑不动）：
- * 已选卡 = 勾选 + 拖拽合一（行 = 勾选钮 + 名 + 拖拽柄，长按拖动排序，
- * 点圈取消勾选）；全部方案区 = 未选方案，点行即回已选末尾。草稿只活在
- * 本页，保存才提交；返回放弃。当前方案不锁：取消勾选当前方案后首位
- * 剩余方案接任当前；草稿为空时保存禁用（至少保留一个方案，不可出现
- * 无当前方案状态）。
+ * 4 个方案一张卡（设计图屏 18）：已选在首位带蓝勾＋长按拖动排序
+ * （行 = 勾选钮 + 名 + 拖拽柄，点圈取消勾选），未选随后、点行即回
+ * 已选末尾。草稿只活在本页，保存才提交；返回放弃。当前方案不锁：
+ * 取消勾选当前方案后首位剩余方案接任当前；草稿为空时保存禁用
+ * （至少保留一个方案，不可出现无当前方案状态）。
  *
  * v3 S4 选 (b)：RimeScreen 不只部署/同步（另有重置、通知开关、同步文件
  * 夹/路径编辑、旧残留清理），故不拆成两行收进本页，底部只放一条 RIME
@@ -83,75 +82,87 @@ fun SchemaManageContent(
     val draftAvailable = allItems.filter { it.id !in draftIds }
 
     Column {
-        SettingsGroup(title = stringResource(R.string.schema_manage_selected)) {
+        // 4 个方案一张卡（设计图屏 18）：已选在首位带蓝勾（ManageEnabledList
+        // 长按拖动排序照搬），未选随后、空心圆圈；两行组头（已选方案／全部方案）
+        // 不要。脚注是拖拽提示＋接任规则两句现成串拼成设计图同一句话。
+        GroupCard {
             ManageEnabledList(
                 items = draftEnabled,
                 onUncheck = { item -> draftEnabled.removeAll { it.id == item.id } },
             )
-        }
-        Text(
-            text = stringResource(R.string.ui_schema_manage_drag_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-        SettingsGroup(title = stringResource(R.string.schema_manage_all)) {
-            Column {
-                draftAvailable.forEachIndexed { index, item ->
-                    val selectDesc = stringResource(
-                        R.string.ui_schema_manage_select_desc,
-                        item.name.ifBlank { item.id },
-                    )
-                    Row(
+            draftAvailable.forEach { item ->
+                val selectDesc = stringResource(
+                    R.string.ui_schema_manage_select_desc,
+                    item.name.ifBlank { item.id },
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = selectDesc }
+                        .clickable { draftEnabled.add(item) }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics { contentDescription = selectDesc }
-                            .clickable { draftEnabled.add(item) }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .border(
-                                    1.5.dp,
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                    CircleShape,
-                                ),
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .border(
+                                1.5.dp,
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                CircleShape,
+                            ),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = item.name.ifBlank { item.id },
+                            style = MaterialTheme.typography.bodyLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
+                        if (item.name.isNotBlank()) {
+                            Spacer(Modifier.height(4.dp))
                             Text(
-                                text = item.name.ifBlank { item.id },
-                                style = MaterialTheme.typography.bodyLarge,
+                                text = item.id,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            if (item.name.isNotBlank()) {
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = item.id,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
                         }
                     }
-                    if (index < draftAvailable.lastIndex) {
+                    // 拖拽柄与已选行同款外观（设计图每行都有柄）；未选行不接
+                    // 拖拽手势，只作示意，点行即加入已选。
+                    Spacer(Modifier.width(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .background(
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.DragHandle,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
         }
         Text(
-            text = stringResource(R.string.schema_manage_footnote),
+            text = stringResource(R.string.ui_schema_manage_drag_hint) + "。" +
+                stringResource(R.string.schema_manage_footnote),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp),
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp),
         )
-        Spacer(Modifier.height(12.dp))
+        // 保存全宽药丸上 16dp（v5r4：全宽药丸上边距统一 16px）。
+        Spacer(Modifier.height(16.dp))
         Button(
             onClick = { onSave(draftEnabled.toList()) },
             enabled = draftEnabled.isNotEmpty(),
