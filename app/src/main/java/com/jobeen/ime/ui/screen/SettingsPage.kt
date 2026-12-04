@@ -90,6 +90,8 @@ private fun SettingsTopBar(
         }
         Text(
             text = title,
+            // 标题裸 Text 默认落黑色，深色底上黑压黑；显式给 onSurface。
+            color = MaterialTheme.colorScheme.onSurface,
             fontSize = ScreenComponent.barFontSize,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,

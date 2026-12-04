@@ -404,6 +404,8 @@ fun MainScreen(
                         text = stringResource(tabTitleRes),
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center,
+                        // 标题裸 Text 默认落黑色，深色底上黑压黑；显式给 onSurface。
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontSize = ScreenComponent.barFontSize,
                         fontWeight = FontWeight.Medium,
                     )
