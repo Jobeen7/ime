@@ -193,6 +193,22 @@ fun MainScreen(
     val fabSizePx = with(density) { 60.dp.toPx() }
     val fabMarginPx = with(density) { 16.dp.toPx() }
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
+    // 底栏实测高度（px）：底栏改浮在内容上之后，内容盒全高含底栏区；
+    // FAB 活动区要扣掉底栏高，否则默认停在右下角的 FAB 会藏到底栏之后
+    // （底栏在根 Box 里后画、盖住 FAB，且该区域点按被底栏截住）。
+    // 初值 88dp＝各 tab 末尾“底栏避让”Spacer 的值（底栏占位高度，
+    // 底栏实测约 80dp：图标 21dp＋标签 11sp＋上下内边距 8+7dp×2＋
+    // 底边距 14dp，见 MainTabBar）；底栏 onSizeChanged 后纠为实测值。
+    var tabBarHeightPx by remember {
+        mutableStateOf(with(density) { 88.dp.toPx().roundToInt() })
+    }
+    // FAB 活动区＝内容盒扣掉底栏高（约等于改动前的可用高：此前 Scaffold
+    // bottomBar 槽位已预留底栏高，内容盒不含底栏区；已存的 x/y_frac
+    // 仍对应同一物理位置）。
+    val fabBoundsSize = IntSize(
+        containerSize.width,
+        (containerSize.height - tabBarHeightPx).coerceAtLeast(0),
+    )
     var fabFrac by remember {
         mutableStateOf(
             Offset(
@@ -243,14 +259,15 @@ fun MainScreen(
         return Offset(f.x * w + fabMarginPx, f.y * h + fabMarginPx)
     }
     // 跟手时直接显示，松手后 X 向贴边值做弹簧动画。
-    val rawPos = fracToPx(fabFrac, containerSize) + dragOffset
+    // 活动区用 fabBoundsSize（内容盒扣掉底栏高），不用 containerSize。
+    val rawPos = fracToPx(fabFrac, fabBoundsSize) + dragOffset
     val boundedX = rawPos.x.coerceIn(
         fabMarginPx,
-        (containerSize.width - fabSizePx - fabMarginPx).coerceAtLeast(fabMarginPx),
+        (fabBoundsSize.width - fabSizePx - fabMarginPx).coerceAtLeast(fabMarginPx),
     )
     val boundedY = rawPos.y.coerceIn(
         fabMarginPx,
-        (containerSize.height - fabSizePx - fabMarginPx).coerceAtLeast(fabMarginPx),
+        (fabBoundsSize.height - fabSizePx - fabMarginPx).coerceAtLeast(fabMarginPx),
     )
     val snapX by animateFloatAsState(
         targetValue = boundedX,
@@ -260,26 +277,26 @@ fun MainScreen(
     val displayX = if (dragging || containerSize == IntSize.Zero) boundedX else snapX
     val displayY = boundedY
     var fanoutHeightPx by remember { mutableStateOf(0) }
-    val expandDown = displayY < containerSize.height / 2f
+    val expandDown = displayY < fabBoundsSize.height / 2f
     // 松手/取消统一落位：从实时状态重算当前位置（不用组合期捕获的
     // boundedX/Y，避免旧手势闭包读到首帧零尺寸），贴最近左右边、
     // 保持高度并持久化；取消不再弹回旧位。
     fun settleFab() {
-        val curRaw = fracToPx(fabFrac, containerSize) + dragOffset
+        val curRaw = fracToPx(fabFrac, fabBoundsSize) + dragOffset
         val cur = Offset(
             curRaw.x.coerceIn(
                 fabMarginPx,
-                (containerSize.width - fabSizePx - fabMarginPx).coerceAtLeast(fabMarginPx),
+                (fabBoundsSize.width - fabSizePx - fabMarginPx).coerceAtLeast(fabMarginPx),
             ),
             curRaw.y.coerceIn(
                 fabMarginPx,
-                (containerSize.height - fabSizePx - fabMarginPx).coerceAtLeast(fabMarginPx),
+                (fabBoundsSize.height - fabSizePx - fabMarginPx).coerceAtLeast(fabMarginPx),
             ),
         )
         dragOffset = Offset.Zero
-        val h = (containerSize.height - fabSizePx - 2 * fabMarginPx).coerceAtLeast(1f)
+        val h = (fabBoundsSize.height - fabSizePx - 2 * fabMarginPx).coerceAtLeast(1f)
         val snapped = Offset(
-            x = if (cur.x < containerSize.width / 2f) 0f else 1f,
+            x = if (cur.x < fabBoundsSize.width / 2f) 0f else 1f,
             y = ((cur.y - fabMarginPx) / h).coerceIn(0f, 1f),
         )
         fabFrac = snapped
@@ -324,11 +341,20 @@ fun MainScreen(
         selectedTab = tab
         onInitialTabConsumed()
     }
-    // v3 底栏玻璃（G4）：一屏只建一个 LayerBackdrop，根部全屏渐变经
-    // layerBackdrop 只录渐变，卡片与底栏从层外经 drawBackdrop 采样。
+    // v3 底栏玻璃（G4）：每屏一个共享背景层，根部全屏渐变经
+    // layerBackdrop 只录渐变，卡片从层外经 drawBackdrop 采样。
     // 记录层绝不能含任何玻璃消费者（2026-12-04 启动闪退：层录整列＋
     // 卡片采同一层＝层画自己，RenderNode prepareTree 无限递归，栈溢出）。
     val screenBackdrop = rememberLayerBackdrop()
+    // 底栏内容层（第二层）：只录滚动列（卡片与行在列内），供底栏采样——
+    // 教程 Glass Bottom Bar 步骤 2（backdrop 既有底色、也有内容）；
+    // 渐变是内容盒后的全屏兄弟层，层内透明处透出真渐变，步骤 2 的
+    // 意图由结构满足（背景盒不进内容层，否则含底栏成环）。
+    // 层内卡片只消费渐变层、不消费内容层；底栏在列表外消费内容层，
+    // 故不自引用（见 ScreenComponent.kt LocalGlassContentBackdrop 注释）。
+    // 底栏值沿用 LiquidBottomTabs（blur 8／lens 24/24），不照抄教程
+    // 底吧的 blur 4／lens 16/32——那是单颗药丸条的值，我们是 4 tab 底栏。
+    val listBackdrop = rememberLayerBackdrop()
     val tabTitleRes = when (selectedTab) {
         MainTab.HOME -> R.string.ui_tab_home
         MainTab.FILES -> R.string.ui_tab_files
@@ -416,18 +442,12 @@ fun MainScreen(
                     }
                 }
             },
-            bottomBar = {
-                MainTabBar(
-                    selectedTab = selectedTab,
-                    onSelect = { selectedTab = it },
-                    backdrop = screenBackdrop,
-                )
-            },
             containerColor = Color.Transparent,
         ) { padding ->
             // v3 玻璃接线（G4）：与 SettingsPageScaffold 同款——根部渐变进
-            // 共享层，卡片从 Local 里取层变玻璃；底栏玻璃另由 MainTabBar
-            // 直接拿 screenBackdrop，不走 Local。层里只有渐变，没有任何
+            // 共享层，卡片从 Local 里取层变玻璃；底栏改浮在内容上（见根 Box
+            // 末尾），采内容层 listBackdrop，不再占 Scaffold bottomBar 槽位——
+            // 槽位会预留底栏高，内容永远滑不到底栏之下。层里只有渐变，没有任何
             // drawBackdrop 消费者（见上文 G4 注释）。
             Box(
                 modifier = Modifier
@@ -440,9 +460,14 @@ fun MainScreen(
                 // 兄弟层，该层自始至终收不到点按（已删）。列级点按只
                 // 在无子项消费时触发：设置行点按仍导航，拖动仍滚动；
                 // 仅主页 tab 展开时生效。
+                // 内容层挂在滚动列上：录列内卡片与行，供底栏采样（见上文
+                // listBackdrop 注释）。层在 verticalScroll 之外，录的是
+                // 当前视口内容（滚动时重录）；卡片在列内但只消费渐变层，
+                // 不消费内容层，故不自引用。
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .layerBackdrop(listBackdrop)
                         .verticalScroll(
                             when (selectedTab) {
                                 MainTab.HOME -> homeScroll
@@ -679,7 +704,7 @@ fun MainScreen(
                             .offset { IntOffset(displayX.roundToInt(), displayY.roundToInt()) }
                             .size(60.dp)
                             .alpha(fabAlpha)
-                            .pointerInput(containerSize) {
+                            .pointerInput(fabBoundsSize) {
                                 detectDragGestures(
                                     onDragStart = {
                                         touch()
@@ -787,6 +812,20 @@ fun MainScreen(
             }
             }
         }
+        // 底栏浮在内容上（教程 Glass Bottom Bar 结构：底吧是 MainNavHost
+        // 的兄弟、盖在内容之上）：不再占 Scaffold bottomBar 槽位，内容盒
+        // 全高，列表内容从底栏下划过；各 tab 末尾已有 88dp“底栏避让”
+        // Spacer（约等于底栏占位），末行能滚到底栏之上。底栏采内容层
+        // listBackdrop（见上文注释），不在内容层子树内。
+        // onSizeChanged 量实测高，纠 FAB 活动区初值（88dp 占位值）。
+        MainTabBar(
+            selectedTab = selectedTab,
+            onSelect = { selectedTab = it },
+            backdrop = listBackdrop,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .onSizeChanged { tabBarHeightPx = it.height },
+        )
         // 重置二次确认（v5 屏 1 ⋮ 菜单）：与关于页同一组对话框。
         ResetConfirmDialogs(
             step = resetStep,
@@ -939,6 +978,9 @@ private fun MainTabBar(
     selectedTab: MainTab,
     onSelect: (MainTab) -> Unit,
     backdrop: LayerBackdrop,
+    // 调用方定位（如根 Box 里 align(Alignment.BottomCenter)＋onSizeChanged
+    // 量高）；缺省为空，不占位。
+    modifier: Modifier = Modifier,
 ) {
     // 底栏深浅取应用模式（与主页渐变、子页同源；旧值读系统深浅，
     // 显式亮／暗模式下底栏与整屏分裂，见 SettingsPage.kt:125）。
@@ -957,7 +999,7 @@ private fun MainTabBar(
     // 比卡片边框还淡，是底栏边缘缺失的一半原因）。
     val borderColor = if (isDark) GlassBorderDark else GlassBorderLight
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
             .drawBackdrop(
