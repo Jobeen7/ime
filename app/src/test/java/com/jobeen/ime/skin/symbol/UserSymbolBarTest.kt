@@ -55,6 +55,24 @@ class UserSymbolBarTest {
     }
 
     @Test
+    fun updateAt_replacesAtIndexAndIgnoresOutOfBounds() {
+        assertEquals(
+            listOf("。", "！", "、"),
+            UserSymbolBarOps.updateAt(config, 1, "！").symbols,
+        )
+        assertSame(config, UserSymbolBarOps.updateAt(config, 3, "！"))
+        assertSame(config, UserSymbolBarOps.updateAt(config, -1, "！"))
+    }
+
+    @Test
+    fun updateAt_keepsRawTextForSaveTimeNormalize() {
+        assertEquals(
+            listOf("  ", "，", "、"),
+            UserSymbolBarOps.updateAt(config, 0, "  ").symbols,
+        )
+    }
+
+    @Test
     fun removeAt_removesAndIgnoresOutOfBounds() {
         assertEquals(
             listOf("。", "、"),

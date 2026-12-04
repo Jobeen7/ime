@@ -64,6 +64,16 @@ object UserSymbolBarOps {
         return if (next == config.symbols) config else config.copy(symbols = next)
     }
 
+    /**
+     * 改指定下标的符号：越界原样返回。原文存入（允许暂存空白，
+     * 保存时 normalize 再丢空项、去重、截断）。
+     */
+    fun updateAt(config: UserSymbolBarConfig, index: Int, symbol: String): UserSymbolBarConfig {
+        if (index !in config.symbols.indices) return config
+        val next = config.symbols.toMutableList().also { it[index] = symbol }
+        return config.copy(symbols = next)
+    }
+
     /** 删除指定下标：越界原样返回。 */
     fun removeAt(config: UserSymbolBarConfig, index: Int): UserSymbolBarConfig {
         if (index !in config.symbols.indices) return config

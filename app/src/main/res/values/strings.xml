@@ -838,9 +838,9 @@
     <!-- 自定义符号栏（施工单 10 H2-5；2026-11-12 符号栏重做：删置顶） -->
     <string name="symbol_bar_title">自定义符号栏</string>
     <string name="row_sub_symbol_bar">常用符号</string>
-    <string name="symbol_bar_add_hint">新增符号</string>
+    <string name="symbol_bar_add">新增</string>
     <string name="symbol_bar_save">保存</string>
-    <string name="symbol_bar_list_desc">列表就是符号面板上那排符号，拖动手柄排序，点垃圾桶删除。</string>
+    <string name="symbol_bar_list_desc">列表就是符号面板上那排符号，点铅笔改字，点垃圾桶删除。</string>
     <string name="symbol_bar_empty">未添加自定义符号</string>
     <string name="symbol_bar_note">修改在下次打开符号面板时生效。</string>
     <string name="symbol_bar_delete">删除</string>
@@ -1246,8 +1246,6 @@
     <string name="ui_candidate_group_lines">行数与间距</string>
     <string name="ui_candidate_group_paging">翻页</string>
     <string name="ui_candidate_group_fill">填充</string>
-    <string name="ui_symbol_drag_reorder">拖动排序</string>
-    <string name="ui_symbol_drag_hint">长按拖动排序。</string>
     <string name="ui_toolbar_hide_desc">开启后隐藏工具栏按钮区，首尾固定槽与候选不受影响</string>
     <string name="ui_toolbar_font_follow_icon_desc">跟随时字号自动跟随图标大小</string>
     <string name="ui_toolbar_enable_desc">关闭后该按钮不显示在工具栏上</string>
