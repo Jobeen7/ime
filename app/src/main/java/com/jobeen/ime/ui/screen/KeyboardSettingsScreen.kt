@@ -644,7 +644,7 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
 fun GroupHead(
     icon: ImageVector,
     title: String,
-    subtitle: String,
+    subtitle: String? = null,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -674,11 +674,13 @@ fun GroupHead(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Text(
-                text = subtitle,
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -712,26 +714,26 @@ private fun categoryTitle(category: KeyboardCategory): String = when (category) 
 }
 
 @Composable
-private fun categorySubtitle(category: KeyboardCategory): String = when (category) {
+private fun categorySubtitle(category: KeyboardCategory): String? = when (category) {
     KeyboardCategory.SOUND -> stringResource(R.string.kb_cat_sound_desc)
     KeyboardCategory.HAPTICS -> stringResource(R.string.kb_cat_haptics_desc)
     KeyboardCategory.GESTURE -> stringResource(R.string.kb_cat_gesture_desc)
     KeyboardCategory.DISPLAY -> stringResource(R.string.kb_cat_display_desc)
     KeyboardCategory.LAYOUT -> stringResource(R.string.kb_cat_layout_desc)
-    KeyboardCategory.BEHAVIOR -> stringResource(R.string.kb_cat_behavior_desc)
+    KeyboardCategory.BEHAVIOR -> null
 }
 
 /** v3 组头副标题（施工单 11 G9）：5 组复用 strings.xml 已有的 kb_cat_*_desc，
 // 只有布局尺寸与 mockup 不同（现有 kb_cat_layout_desc 是“高度、边距与系统边距”），
 // 用 strings_v3_kbd.xml 新增的 ui_kbd_group_layout_sub（“间隔、高度与边距”）。 */
 @Composable
-private fun categoryGroupSubtitle(category: KeyboardCategory): String = when (category) {
+private fun categoryGroupSubtitle(category: KeyboardCategory): String? = when (category) {
     KeyboardCategory.SOUND -> stringResource(R.string.kb_cat_sound_desc)
     KeyboardCategory.HAPTICS -> stringResource(R.string.kb_cat_haptics_desc)
     KeyboardCategory.GESTURE -> stringResource(R.string.kb_cat_gesture_desc)
     KeyboardCategory.DISPLAY -> stringResource(R.string.kb_cat_display_desc)
     KeyboardCategory.LAYOUT -> stringResource(R.string.ui_kbd_group_layout_sub)
-    KeyboardCategory.BEHAVIOR -> stringResource(R.string.kb_cat_behavior_desc)
+    KeyboardCategory.BEHAVIOR -> null
 }
 
 /**
