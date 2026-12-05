@@ -856,6 +856,7 @@
     <string name="toolbar_named_function_action_count">%1$d 个动作</string>
     <string name="toolbar_named_function_missing">命名功能已删除</string>
     <!-- 自定义符号栏（施工单 10 H2-5；2026-11-12 符号栏重做：删置顶） -->
+    <string name="symbol_bar_title">自定义符号栏</string>
     <string name="row_sub_symbol_bar">常用符号</string>
     <string name="symbol_bar_add">新增</string>
     <string name="symbol_bar_save">保存</string>

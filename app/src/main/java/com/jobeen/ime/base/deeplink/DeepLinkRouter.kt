@@ -55,10 +55,9 @@ object DeepLinkRouter {
         "fonts" to "font",
         "keyboardSkins" to "skin",
         "toolbar" to "toolbar",
-        // v5：符号栏已合进键盘设置页末尾一组（2026-12-05 他令），独立页已删；
-        // 旧别名改落键盘设置页（与 inputBehavior 同口径）。
+        // v5：符号栏已独立成页（hub 第 7 行），旧别名改落符号栏页；
         // remoteStorage 改落网络存储页。
-        "symbolBar" to "keyboard",
+        "symbolBar" to "symbolBar",
         "phrase" to "phrase",
         "clipboard" to "clipboard",
         "rime" to "rime",

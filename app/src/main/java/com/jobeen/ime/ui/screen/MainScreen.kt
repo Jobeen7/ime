@@ -1606,44 +1606,48 @@ private fun FloatingTabBarContent(
         }
         // 内侧副本：抬起时透镜区内的内容，按自身中心放大、全染 primary
         // （_LensTint inside＋_paintTinted，:2340-2372）。
+        // 布局用整行尺寸、裁剪只在绘制时做：对端 _LensTint 是 RenderObject，
+        // 布局时是整行尺寸、绘制时按透镜形裁剪；7be02f4e 把内侧副本放在透镜
+        // 尺寸的父级里，Compose 的 size 会被父级约束钳到透镜宽，整行就被压
+        // 进透镜里（视频 d0bed3dd… 中途帧：4 个 tab 全挤在透镜里）。
         if (lensed && lensRect != null) {
-            Box(Modifier.matchParentSize()) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .drawWithContent {
+                        val path = Path().apply {
+                            addRoundRect(
+                                RoundRect(
+                                    lensRect,
+                                    CornerRadius(lensRect.height / 2f),
+                                ),
+                            )
+                        }
+                        clipPath(path) { this@drawWithContent.drawContent() }
+                    }
+                    .clearAndSetSemantics {},
+            ) {
                 Box(
                     Modifier
-                        .offset { IntOffset(lensRect.left.roundToInt(), lensRect.top.roundToInt()) }
-                        .size(
-                            with(density) { lensRect.width.toDp() },
-                            with(density) { lensRect.height.toDp() },
-                        )
-                        .clip(RoundedCornerShape(999.dp))
-                        .clearAndSetSemantics {},
-                ) {
-                    Box(
-                        Modifier
-                            .offset { IntOffset(-lensRect.left.roundToInt(), 0) }
-                            .size(
-                                with(density) { state.spanPx.toDp() },
-                                with(density) { state.boxHeightPx.toDp() },
+                        .fillMaxSize()
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(
+                                // 标准档提亮 ×1.33（:1933-1942）；ultra 档 pane 的同值
+                                // 提亮照抄到 tint 上（pane 本身见 DockLens.kt 空项 C）。
+                                color = DockLens.brightenForLensContent(scheme.primary, isDark),
+                                blendMode = BlendMode.SrcIn,
                             )
-                            .drawWithContent {
-                                drawContent()
-                                drawRect(
-                                    // 标准档提亮 ×1.33（:1933-1942）；ultra 档 pane 的同值
-                                    // 提亮照抄到 tint 上（pane 本身见 DockLens.kt 空项 C）。
-                                    color = DockLens.brightenForLensContent(scheme.primary, isDark),
-                                    blendMode = BlendMode.SrcIn,
-                                )
-                            },
-                    ) {
-                        TabRowContent(
-                            selectedTab = selectedTab,
-                            scheme = scheme,
-                            labelScale = labelScale,
-                            magnify = DockLens.lensMagnify(state.lift.value),
-                            insideCopy = true,
-                            onSelect = {},
-                        )
-                    }
+                        },
+                ) {
+                    TabRowContent(
+                        selectedTab = selectedTab,
+                        scheme = scheme,
+                        labelScale = labelScale,
+                        magnify = DockLens.lensMagnify(state.lift.value),
+                        insideCopy = true,
+                        onSelect = {},
+                    )
                 }
             }
         }
