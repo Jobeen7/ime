@@ -100,6 +100,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -1631,13 +1632,30 @@ private fun FloatingTabBarContent(
                     Modifier
                         .fillMaxSize()
                         .drawWithContent {
-                            drawContent()
-                            drawRect(
-                                // 标准档提亮 ×1.33（:1933-1942）；ultra 档 pane 的同值
-                                // 提亮照抄到 tint 上（pane 本身见 DockLens.kt 空项 C）。
-                                color = DockLens.brightenForLensContent(scheme.primary, isDark),
-                                blendMode = BlendMode.SrcIn,
-                            )
+                            // 隔离：对端 _paintTinted 用 ColorFilterLayer 隔离滤镜
+                            // （navigation_dock.dart:2365 pushColorFilter；回退分支
+                            // :2376 saveLayer(lensBounds, Paint()..colorFilter)），
+                            // 滤镜只作用于内侧副本自己的图层。
+                            // 我方此前直接在共享画布上 drawRect(SrcIn)：SrcIn 以画布
+                            // 已有内容为底，透镜玻璃已在透镜区画了不透明像素，
+                            // 整块透镜就被染成实心 primary（视频 cb2ef52d… 按压态
+                            // e_012、滑动态 e_035；静止态 e_048 是对的）。
+                            // 此处 saveLayer 隔离：SrcIn 只染副本自己的像素。
+                            // try-finally 保 restore 成对：drawContent/drawRect
+                            // 万一抛异常，图层栈也不错乱。
+                            val canvas = drawContext.canvas
+                            canvas.saveLayer(Rect(Offset.Zero, size), Paint())
+                            try {
+                                drawContent()
+                                drawRect(
+                                    // 标准档提亮 ×1.33（:1933-1942）；ultra 档 pane 的同值
+                                    // 提亮照抄到 tint 上（pane 本身见 DockLens.kt 空项 C）。
+                                    color = DockLens.brightenForLensContent(scheme.primary, isDark),
+                                    blendMode = BlendMode.SrcIn,
+                                )
+                            } finally {
+                                canvas.restore()
+                            }
                         },
                 ) {
                     TabRowContent(
