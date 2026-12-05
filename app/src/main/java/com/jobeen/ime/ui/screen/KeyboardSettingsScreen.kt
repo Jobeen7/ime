@@ -53,7 +53,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SliderRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
 
-/** v5 长滚动单页：候选词入口＋按键显示＋布局＋手势＋输入行为全展开，
+/** v5 长滚动单页：候选词入口＋按键显示＋布局＋手势＋输入行为＋符号栏设置全展开，
  * 不再按 6 分类点进子页；声音／震动拆到 SoundHapticsScreen。 */
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -408,6 +408,14 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                 showDivider = false,
             )
         }
+        // 符号栏设置（2026-12-05 他令合进本页末尾）：独立页已删；组头只有
+        // 标题，不带副标题。SymbolBarSection 自带药丸＋说明＋GroupCard，
+        // 不包 SettingsGroup（会嵌套卡）；组头用本文件 GroupHead。
+        GroupHead(
+            icon = FeatherIcons.hash,
+            title = stringResource(R.string.symbol_bar_settings_title),
+        )
+        SymbolBarSection()
         Spacer(Modifier.height(20.dp))
     }
     if (showHeightSheet) {

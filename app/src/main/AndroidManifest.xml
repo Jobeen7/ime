@@ -263,13 +263,6 @@
             android:theme="@style/Theme.Ime" />
 
         <activity
-            android:name=".ui.SymbolBarActivity"
-            android:exported="false"
-            android:label="@string/symbol_bar_settings_title"
-            android:launchMode="singleTop"
-            android:theme="@style/Theme.Ime" />
-
-        <activity
             android:name=".ui.CloudVoicePluginsActivity"
             android:exported="false"
             android:label="@string/cloud_voice_plugins"

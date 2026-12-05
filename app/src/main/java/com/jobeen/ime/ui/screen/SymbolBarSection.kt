@@ -41,8 +41,8 @@ import com.jobeen.ime.skin.symbol.UserSymbolBarConfig
 import com.jobeen.ime.skin.symbol.UserSymbolBarOps
 
 /**
- * 自定义符号栏编辑区（施工单 11 K3）：键盘布局页末尾“符号栏”区与
- * 独立的 SymbolBarSettingsScreen 共用的同一份实现。
+ * 自定义符号栏编辑区（施工单 11 K3）：键盘设置页末尾“符号栏设置”组
+ * 的实现（2026-12-05 他令合进键盘设置页，独立页已删）。
  *
  * 按原文图改：右上新增／保存两个蓝色药丸；每行蓝色铅笔＋可改字的
  * 输入框＋红垃圾桶，行间分隔线。拖拽排序、上下箭头、手柄、拖拽提示

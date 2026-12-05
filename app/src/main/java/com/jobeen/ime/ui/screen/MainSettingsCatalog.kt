@@ -53,12 +53,10 @@ fun catalogPages(): List<CatalogPage> = listOf(
     CatalogPage("backup", R.string.backup_restore, null),
     CatalogPage("files", R.string.schema_files, R.string.row_sub_files),
     CatalogPage("about", R.string.about_us, R.string.row_sub_about),
-    // v5 hub／工具 tab 新增（副标题全 null，符号栏行副标题见 strings，
-    // 脚本行副标题是语音页同款“JS语音插件”）。
+    // v5 hub／工具 tab 新增（副标题全 null；脚本行副标题是语音页同款“JS语音插件”）。
     CatalogPage("font", R.string.keyboard_font_title, null),
     CatalogPage("sound", R.string.sound_haptics_title, null),
     CatalogPage("network", R.string.network_storage_title, null),
-    CatalogPage("symbolBar", R.string.symbol_bar_settings_title, null),
     CatalogPage("script", R.string.script_title, R.string.voice_js_plugins),
 )
 

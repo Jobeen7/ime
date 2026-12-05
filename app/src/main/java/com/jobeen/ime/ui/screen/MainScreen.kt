@@ -1,6 +1,7 @@
 package com.jobeen.ime.ui.screen
 
 import android.content.Context
+import android.graphics.BlurMaskFilter
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -12,6 +13,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -23,6 +25,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +45,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Card
@@ -51,16 +55,19 @@ import androidx.compose.material3.MaterialTheme
 import com.jobeen.ime.ui.theme.BackgroundDark
 import com.jobeen.ime.ui.theme.BackgroundLight
 import com.jobeen.ime.ui.theme.BottomBarMode
+import com.jobeen.ime.ui.theme.DockLens
 import com.jobeen.ime.ui.theme.FabBlue
 import com.jobeen.ime.ui.theme.FabCream
 import com.jobeen.ime.ui.theme.GlassBorderDark
 import com.jobeen.ime.ui.theme.GlassBorderLight
+import com.jobeen.ime.ui.theme.GlassChain
 import com.jobeen.ime.ui.theme.GlassSurface
 import com.jobeen.ime.ui.theme.LocalImeDarkTheme
 import com.jobeen.ime.ui.theme.LocalLiquidGlassMode
 import com.jobeen.ime.ui.theme.TabAnimationMode
 import com.jobeen.ime.ui.theme.glassChainFor
 import com.jobeen.ime.ui.theme.glassTintFor
+import com.jobeen.ime.base.feedback.InputFeedbacks
 import com.jobeen.ime.ui.theme.PageGradientBottomDark
 import com.jobeen.ime.ui.theme.PageGradientBottomLight
 import com.jobeen.ime.ui.theme.PageGradientTopDark
@@ -68,8 +75,11 @@ import com.jobeen.ime.ui.theme.PageGradientTopLight
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.Composable
@@ -82,29 +92,48 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -606,21 +635,17 @@ fun MainScreen(
                             }
                             Spacer(Modifier.height(12.dp))
                         }
-                        // 主页 tab（H，v5 屏 1）：一张玻璃大卡、7 行平铺、不分组。
+                        // 主页 tab（H，v5 屏 1）：一张玻璃大卡、6 行平铺、不分组。
                         // 行标题直接用 strings.xml 现成串（目录 keyboard／
                         // toolbar 的标题是“键盘布局”／“工具栏”，与 hub 文案
                         // 不同，不走 titles 映射）；除符号栏外无副标题。
-                        // 输入行为收进键盘设置页（v5 屏 2），故与键盘设置
-                        // 同走 "keyboard" 键。
+                        // 输入行为行已删（2026-12-05 他令）：它与键盘设置
+                        // 同开同一页、标题却是键盘设置；输入行为组仍在键
+                        // 盘设置页末尾（符号自动成对），一字未动。
                         GroupCard {
                             NavRow(
                                 title = stringResource(R.string.keyboard_settings_title),
                                 icon = FeatherIcons.sliders,
-                                onClick = { openCatalogPage("keyboard") },
-                            )
-                            NavRow(
-                                title = stringResource(R.string.kb_cat_behavior),
-                                icon = FeatherIcons.edit,
                                 onClick = { openCatalogPage("keyboard") },
                             )
                             NavRow(
@@ -642,12 +667,6 @@ fun MainScreen(
                                 title = stringResource(R.string.keyboard_menu_title),
                                 icon = FeatherIcons.menu,
                                 onClick = { openCatalogPage("keyboardMenu") },
-                            )
-                            NavRow(
-                                title = stringResource(R.string.symbol_bar_settings_title),
-                                subtitle = stringResource(R.string.symbol_bar_settings_desc),
-                                icon = FeatherIcons.hash,
-                                onClick = { openCatalogPage("symbolBar") },
                                 showDivider = false,
                             )
                         }
@@ -1124,13 +1143,12 @@ private fun MainTabBar(
     val scheme = MaterialTheme.colorScheme
     val chain = glassChainFor(mode, GlassSurface.TAB_BAR, isDark)
     val tint = glassTintFor(GlassSurface.TAB_BAR, scheme.surfaceContainer, isDark)
-    // 选中 pill 面色按仓库底部 tab 选中胶囊静止态（LiquidBottomTabs.kt:274-279：
-    // 深白 0.1／浅黑 0.1，alpha = 1 - pressProgress，静止为 1）。
-    val selectedBg = if (isDark) Color.White.copy(0.1f) else Color.Black.copy(0.1f)
-    val selectedBlue = scheme.primary
     // 底栏边框与卡片/圆钮共用同一套玻璃边框色（原内联 onSurface 12%，
     // 比卡片边框还淡，是底栏边缘缺失的一半原因）。
     val borderColor = if (isDark) GlassBorderDark else GlassBorderLight
+    val floating = bottomBarMode == BottomBarMode.FLOATING
+    // 透镜状态只悬浮档用；固定档的 swell/stretch 恒为 0，不膨起。
+    val lensState = remember { DockLensState(selectedTab.ordinal) }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -1159,39 +1177,529 @@ private fun MainTabBar(
                 borderColor,
                 RoundedCornerShape(999.dp),
             )
-            .padding(horizontal = 6.dp, vertical = 8.dp),
+            .padding(horizontal = 6.dp, vertical = 8.dp)
+            .then(
+                if (floating) {
+                    // 整条 dock 按压膨起（navigation_dock.dart:1660-1669 _PressTransform）：
+                    // swell = 1+lift·min(0.25, 16/最长边），横向 pull 再拉伸
+                    // ×(1+|pull|/宽·0.5)，平移 pull；绕中心缩放。
+                    Modifier.graphicsLayer {
+                        val growth = DockLens.pressGrowthOf(size.width)
+                        val s = 1f + lensState.swell.value * growth
+                        scaleX = s * (1f + abs(lensState.stretch.value) / size.width * DockLens.PULL_STRETCH)
+                        scaleY = s
+                        translationX = lensState.stretch.value
+                    }
+                } else Modifier
+            ),
     ) {
+        if (floating) {
+            FloatingTabBarContent(
+                selectedTab = selectedTab,
+                onSelect = onSelect,
+                backdrop = backdrop,
+                chain = chain,
+                isDark = isDark,
+                scheme = scheme,
+                state = lensState,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            // 固定档：对端固定栏（navigation_bar.dart）没有滑动透镜，只有 64×32
+            // 静态 pill 原地淡入＋scaleX；Jime 固定档保持原有静态选中底色，不加透镜。
+            val selectedBg = if (isDark) Color.White.copy(0.1f) else Color.Black.copy(0.1f)
+            val selectedBlue = scheme.primary
+            MainTab.entries.forEach { tab ->
+                val selected = tab == selectedTab
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(999.dp))
+                        .then(
+                            if (selected) Modifier.background(selectedBg)
+                            else Modifier,
+                        )
+                        .clickable { onSelect(tab) }
+                        .padding(vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(
+                        imageVector = tab.icon,
+                        contentDescription = null,
+                        tint = if (selected) selectedBlue
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(21.dp),
+                    )
+                    Text(
+                        text = stringResource(tab.titleRes),
+                        // 对端底栏标签：悬浮 dock 10sp/12sp w500（navigation_dock.dart:1512-1517）、
+                        // 固定 bar 12sp/16sp w600（navigation_bar.dart:123）。
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (selected) selectedBlue
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 透镜动画状态：五个弹簧值＋手势过程量。span/boxHeight 是 State，尺寸变化时重算布局；
+ * 其余过程量只在手势协程与逐帧回调里读写，不驱动重组。
+ */
+private class DockLensState(initialIndex: Int) {
+    val lens = Animatable(initialIndex.toFloat())
+    val lift = Animatable(0f)
+    val jelly = Animatable(0f)
+    val swell = Animatable(0f)
+    val stretch = Animatable(0f)
+    var pressedIndex: Int? = null
+    var dragging: Boolean = false
+    var dropping: Boolean = false
+    var pointerDown: Boolean = false
+    var pressX: Float = 0f
+    var currentSpring: DockLens.Spring = DockLens.TRAVEL_SPRING
+    var jellyJob: Job? = null
+    var layout: DockLens.Layout? = null
+    var selectedOrdinal: Int = initialIndex
+    var spanPx by mutableFloatStateOf(0f)
+    var boxHeightPx by mutableFloatStateOf(0f)
+}
+
+/**
+ * 悬浮底栏内容：选中透镜照抄对端 FloatingNavigationBar（见 DockLens.kt 文件头抄单）。
+ * 层叠顺序与对端 Stack 一致：透镜底盘 → 玻璃透镜 → 外侧行 → 内侧副本。
+ */
+@Composable
+private fun FloatingTabBarContent(
+    selectedTab: MainTab,
+    onSelect: (MainTab) -> Unit,
+    backdrop: LayerBackdrop,
+    chain: GlassChain?,
+    isDark: Boolean,
+    scheme: ColorScheme,
+    state: DockLensState,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    val textMeasurer = rememberTextMeasurer()
+    val labels = MainTab.entries.map { stringResource(it.titleRes) }
+    val labelStyle = TextStyle(fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Medium)
+    val labelWidthsPx = remember(labels, textMeasurer) {
+        labels.map { textMeasurer.measure(it, labelStyle).size.width.toFloat() }
+    }
+    // 弹簧 spec（参数与推导见 DockLens.kt）。
+    val travelSpec = remember {
+        spring<Float>(
+            dampingRatio = DockLens.TRAVEL_SPRING.dampingRatio,
+            stiffness = DockLens.TRAVEL_SPRING.stiffness,
+            visibilityThreshold = 0.001f,
+        )
+    }
+    val liftSpec = remember {
+        spring<Float>(
+            dampingRatio = DockLens.LIFT_SPRING.dampingRatio,
+            stiffness = DockLens.LIFT_SPRING.stiffness,
+            visibilityThreshold = 0.001f,
+        )
+    }
+    val jellySpec = remember {
+        spring<Float>(
+            dampingRatio = DockLens.JELLY_SPRING.dampingRatio,
+            stiffness = DockLens.JELLY_SPRING.stiffness,
+            visibilityThreshold = DockLens.JELLY_REST,
+        )
+    }
+    val followSpec = remember {
+        spring<Float>(
+            dampingRatio = DockLens.FOLLOW_SPRING.dampingRatio,
+            stiffness = DockLens.FOLLOW_SPRING.stiffness,
+            visibilityThreshold = 0.001f,
+        )
+    }
+    val pressSpec = remember {
+        spring<Float>(
+            dampingRatio = DockLens.PRESS_SPRING.dampingRatio,
+            stiffness = DockLens.PRESS_SPRING.stiffness,
+            visibilityThreshold = 0.001f,
+        )
+    }
+    val trackSpec = remember {
+        spring<Float>(
+            dampingRatio = DockLens.TRACK_SPRING.dampingRatio,
+            stiffness = DockLens.TRACK_SPRING.stiffness,
+            visibilityThreshold = 0.1f,
+        )
+    }
+
+    val glass = chain != null
+    val layout = remember(state.spanPx, labelWidthsPx) {
+        if (state.spanPx > 0f) DockLens.dockLayout(state.spanPx, labelWidthsPx) else null
+    }
+    state.layout = layout
+    state.selectedOrdinal = selectedTab.ordinal
+    val labelScale = if (layout != null) DockLens.labelScale(labelWidthsPx, layout) else 1f
+
+    // 外部切换：无按压时透镜滑向新选中（_travelSpring），不抬起
+    // （navigation_dock.dart:1203-1211 didUpdateWidget）。
+    LaunchedEffect(selectedTab) {
+        if (state.pressedIndex == null &&
+            state.lens.targetValue != selectedTab.ordinal.toFloat()
+        ) {
+            state.currentSpring = DockLens.TRAVEL_SPRING
+            state.lens.animateTo(selectedTab.ordinal.toFloat(), travelSpec)
+        }
+    }
+    // 果冻＋落下：透镜／抬起每帧推进时重算（_wobble :1234-1242 挂在 _lens 上；
+    // _dropLift :1286-1298 挂在 _lens 与 _lift 上）。
+    LaunchedEffect(Unit) {
+        snapshotFlow { state.lens.value to state.lift.value }.collect {
+            val velocity = state.lens.velocity
+            val acceleration = DockLens.lensAcceleration(
+                state.currentSpring, state.lens.targetValue, state.lens.value, velocity,
+            )
+            val target = DockLens.jellyTarget(velocity, acceleration)
+            if (abs(target - state.jelly.targetValue) > DockLens.JELLY_REST) {
+                state.jellyJob?.cancel()
+                state.jellyJob = scope.launch { state.jelly.animateTo(target, jellySpec) }
+            }
+            if (state.dropping && !state.pointerDown &&
+                state.lift.value >= DockLens.LIFT_SNAP &&
+                abs(state.lens.targetValue - state.lens.value) <= DockLens.LIFT_RELEASE
+            ) {
+                state.dropping = false
+                scope.launch { state.lift.animateTo(0f, liftSpec) }
+            }
+        }
+    }
+
+    val growthPx = with(density) { DockLens.LENS_GROWTH_DP.dp.toPx() }
+    val lensRect = layout?.let {
+        it.lensRect(
+            position = state.lens.value,
+            stretch = state.jelly.value,
+            heightPx = state.boxHeightPx,
+            lift = state.lift.value,
+            growthPx = growthPx,
+        )
+    }
+    val lifted = state.lift.value > 0f
+    val lensed = glass && lifted
+    val platterColor = DockLens.lensPlatterColor(
+        secondary = scheme.secondary,
+        dark = isDark,
+        lift = state.lift.value,
+        glass = glass,
+        onSurface = scheme.onSurface,
+        nextSurface = if (isDark) scheme.surfaceContainerHighest else scheme.surfaceContainer,
+    )
+    val shadowBlurPx = with(density) { DockLens.LENS_SHADOW_BLUR_DP.dp.toPx() }
+    val shadowOffsetYPx = with(density) { DockLens.LENS_SHADOW_OFFSET_Y_DP.dp.toPx() }
+
+    Box(
+        modifier = modifier
+            .onSizeChanged {
+                state.spanPx = it.width.toFloat()
+                state.boxHeightPx = it.height.toFloat()
+            }
+            .pointerInput(Unit) {
+                // 对端用 Listener 而不用手势识别器：等 tap 识别会让透镜抬起迟到
+                // （navigation_dock.dart:1540-1546 注释原话）。按下即动，不是松手才动。
+                awaitPointerEventScope {
+                    while (true) {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        val currentLayout = state.layout ?: continue
+                        val index = DockLens.indexAt(
+                            DockLens.positionAt(down.position.x, currentLayout), currentLayout,
+                        )
+                        state.pressedIndex = index
+                        state.pressX = down.position.x
+                        state.dragging = false
+                        state.dropping = false
+                        state.pointerDown = true
+                        scope.launch { state.lift.animateTo(1f, liftSpec) }
+                        state.currentSpring = DockLens.TRAVEL_SPRING
+                        scope.launch { state.lens.animateTo(index.toFloat(), travelSpec) }
+                        scope.launch { state.swell.animateTo(1f, pressSpec) }
+                        val tracker = VelocityTracker()
+                        tracker.addPosition(down.uptimeMillis, down.position)
+                        var canceled = false
+                        var released = false
+                        while (!released) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: continue
+                            // Compose 1.11 没有 changedToUpOrCanceled：pressed 由真变假即抬起或取消；
+                            // changedToUp() 为真才是松手，否则是取消。
+                            if (!change.pressed && change.previousPressed) {
+                                change.consume()
+                                canceled = !change.changedToUp()
+                                released = true
+                                break
+                            }
+                            if (!change.pressed) continue
+                            tracker.addPosition(change.uptimeMillis, change.position)
+                            val pos = change.position
+                            if (!state.dragging) {
+                                if (abs(pos.x - state.pressX) < viewConfiguration.touchSlop) continue
+                                state.dragging = true
+                            }
+                            change.consume()
+                            val widthPx = size.width.toFloat()
+                            val overshoot = pos.x - pos.x.coerceIn(0f, widthPx)
+                            scope.launch {
+                                state.stretch.animateTo(
+                                    DockLens.rubberBand(
+                                        overshoot,
+                                        minOf(size.width, size.height).toFloat() * DockLens.PULL_LIMIT,
+                                    ),
+                                    trackSpec,
+                                )
+                            }
+                            val position = DockLens.positionAt(pos.x, currentLayout)
+                            state.currentSpring = DockLens.FOLLOW_SPRING
+                            scope.launch { state.lens.animateTo(position, followSpec) }
+                            val movedIndex = DockLens.indexAt(position, currentLayout)
+                            if (movedIndex != state.pressedIndex) {
+                                InputFeedbacks.hapticFeedback(view)
+                                state.pressedIndex = movedIndex
+                            }
+                        }
+                        // 松手（_fling :1470-1495＋_release :1497-1508）：拖动时按速度
+                        // 投影 100ms，只许相对 pressed ±1 格；换格震动；stretch/swell 回落；
+                        // 透镜滑向目标；commit 且 index 变化才 onSelect。
+                        val wasDragging = state.dragging
+                        var targetIndex = state.pressedIndex ?: state.selectedOrdinal
+                        state.pressedIndex = null
+                        state.dragging = false
+                        state.dropping = true
+                        state.pointerDown = false
+                        if (wasDragging && !canceled) {
+                            val flungIndex = DockLens.flingIndex(
+                                state.lens.targetValue,
+                                tracker.calculateVelocity().x,
+                                currentLayout.pitchAt(state.lens.targetValue),
+                                targetIndex,
+                                currentLayout.lastIndex,
+                            )
+                            if (flungIndex != targetIndex) {
+                                InputFeedbacks.hapticFeedback(view)
+                                targetIndex = flungIndex
+                            }
+                        }
+                        scope.launch { state.stretch.animateTo(0f, pressSpec) }
+                        scope.launch { state.swell.animateTo(0f, pressSpec) }
+                        state.currentSpring = DockLens.TRAVEL_SPRING
+                        val target = if (canceled) {
+                            state.selectedOrdinal.toFloat()
+                        } else {
+                            targetIndex.toFloat()
+                        }
+                        scope.launch { state.lens.animateTo(target, travelSpec) }
+                        if (!canceled && targetIndex != state.selectedOrdinal) {
+                            onSelect(MainTab.entries[targetIndex])
+                        }
+                    }
+                }
+            },
+    ) {
+        // 透镜底盘之下的一层（不参与布局尺寸）：底盘＋玻璃透镜。
+        Box(Modifier.matchParentSize()) {
+            if (lensRect != null) {
+                Box(
+                    Modifier
+                        .offset { IntOffset(lensRect.left.roundToInt(), lensRect.top.roundToInt()) }
+                        .size(
+                            with(density) { lensRect.width.toDp() },
+                            with(density) { lensRect.height.toDp() },
+                        )
+                        .background(platterColor, RoundedCornerShape(999.dp)),
+                )
+            }
+            if (glass && lifted && lensRect != null) {
+                Box(
+                    Modifier
+                        .offset { IntOffset(lensRect.left.roundToInt(), lensRect.top.roundToInt()) }
+                        .size(
+                            with(density) { lensRect.width.toDp() },
+                            with(density) { lensRect.height.toDp() },
+                        )
+                        .drawBehind {
+                            // 玻璃透镜阴影（_lensShadows :1780-1792）：alpha 0.055·strength·lift，
+                            // blur 5，offset (0,8)。
+                            val shadowAlpha = DockLens.lensShadowAlpha(isDark, state.lift.value)
+                            if (shadowAlpha > 0f) {
+                                val paint = android.graphics.Paint().apply {
+                                    color = scheme.scrim.copy(alpha = shadowAlpha).toArgb()
+                                    maskFilter = BlurMaskFilter(
+                                        shadowBlurPx,
+                                        BlurMaskFilter.Blur.NORMAL,
+                                    )
+                                }
+                                val radius = size.height / 2f
+                                drawContext.canvas.nativeCanvas.drawRoundRect(
+                                    0f,
+                                    shadowOffsetYPx,
+                                    size.width,
+                                    size.height + shadowOffsetYPx,
+                                    radius,
+                                    radius,
+                                    paint,
+                                )
+                            }
+                        }
+                        .drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { RoundedCornerShape(999.dp) },
+                            effects = {
+                                // 透镜玻璃（LiquidGlassStyle.lens，liquid_glass.dart:284-301）：
+                                // refraction/bevel/rim 无 Backdrop 对应参数（见 DockLens.kt 空项 D），
+                                // 只映射 blur 0、saturation 1、色散开、lens 12/24。
+                                applyGlassChain(
+                                    DockLens.LENS_GLASS_CHAIN,
+                                    0f,
+                                    with(density) { 12.dp.toPx() },
+                                    with(density) { 24.dp.toPx() },
+                                )
+                            },
+                            highlight = null,
+                            shadow = null,
+                        ),
+                )
+            }
+        }
+        // 外侧行：未抬起是整行；抬起时裁掉透镜区（_LensTint outside，:2319-2339）。
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (lensed && lensRect != null) {
+                        Modifier.drawWithContent {
+                            val path = Path().apply {
+                                addRect(Rect(0f, 0f, size.width, size.height))
+                                addRoundRect(
+                                    RoundRect(
+                                        lensRect,
+                                        CornerRadius(lensRect.height / 2f),
+                                    ),
+                                )
+                                fillType = PathFillType.EvenOdd
+                            }
+                            clipPath(path) { this@drawWithContent.drawContent() }
+                        }
+                    } else Modifier
+                ),
+        ) {
+            TabRowContent(
+                selectedTab = selectedTab,
+                scheme = scheme,
+                labelScale = labelScale,
+                magnify = 1f,
+                insideCopy = false,
+                onSelect = onSelect,
+            )
+        }
+        // 内侧副本：抬起时透镜区内的内容，按自身中心放大、全染 primary
+        // （_LensTint inside＋_paintTinted，:2340-2372）。
+        if (lensed && lensRect != null) {
+            Box(Modifier.matchParentSize()) {
+                Box(
+                    Modifier
+                        .offset { IntOffset(lensRect.left.roundToInt(), lensRect.top.roundToInt()) }
+                        .size(
+                            with(density) { lensRect.width.toDp() },
+                            with(density) { lensRect.height.toDp() },
+                        )
+                        .clip(RoundedCornerShape(999.dp))
+                        .clearAndSetSemantics {},
+                ) {
+                    Box(
+                        Modifier
+                            .offset { IntOffset(-lensRect.left.roundToInt(), 0) }
+                            .size(
+                                with(density) { state.spanPx.toDp() },
+                                with(density) { state.boxHeightPx.toDp() },
+                            )
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(
+                                    // 标准档提亮 ×1.33（:1933-1942）；ultra 档 pane 的同值
+                                    // 提亮照抄到 tint 上（pane 本身见 DockLens.kt 空项 C）。
+                                    color = DockLens.brightenForLensContent(scheme.primary, isDark),
+                                    blendMode = BlendMode.SrcIn,
+                                )
+                            },
+                    ) {
+                        TabRowContent(
+                            selectedTab = selectedTab,
+                            scheme = scheme,
+                            labelScale = labelScale,
+                            magnify = DockLens.lensMagnify(state.lift.value),
+                            insideCopy = true,
+                            onSelect = {},
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 底栏一列的图标＋标签（无背景、无点击；点击由父级 pointerInput 接管）。
+ * 悬浮 dock 标签 10sp/12sp w500（navigation_dock.dart:1512-1517）。
+ */
+@Composable
+private fun TabRowContent(
+    selectedTab: MainTab,
+    scheme: ColorScheme,
+    labelScale: Float,
+    magnify: Float,
+    insideCopy: Boolean,
+    onSelect: (MainTab) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth()) {
         MainTab.entries.forEach { tab ->
-            val selected = tab == selectedTab
+            val isSelected = tab == selectedTab
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(999.dp))
                     .then(
-                        if (selected) Modifier.background(selectedBg)
-                        else Modifier,
+                        if (magnify != 1f) {
+                            Modifier.graphicsLayer {
+                                scaleX = magnify
+                                scaleY = magnify
+                            }
+                        } else Modifier
                     )
-                    .clickable { onSelect(tab) }
+                    .then(
+                        if (insideCopy) Modifier
+                        else Modifier.semantics {
+                            role = Role.Tab
+                            selected = isSelected
+                            onClick { onSelect(tab); true }
+                        }
+                    )
                     .padding(vertical = 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(
                     imageVector = tab.icon,
                     contentDescription = null,
-                    tint = if (selected) selectedBlue
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (isSelected) scheme.primary else scheme.onSurfaceVariant,
                     modifier = Modifier.size(21.dp),
                 )
                 Text(
                     text = stringResource(tab.titleRes),
-                    // 对端底栏标签：悬浮 dock 10sp/12sp w500（navigation_dock.dart:1512-1517）、
-                    // 固定 bar 12sp/16sp w600（navigation_bar.dart:123）。
-                    fontSize = if (bottomBarMode == BottomBarMode.FLOATING) 10.sp else 12.sp,
-                    lineHeight = if (bottomBarMode == BottomBarMode.FLOATING) 12.sp else 16.sp,
-                    fontWeight = if (bottomBarMode == BottomBarMode.FLOATING) FontWeight.Medium
-                    else FontWeight.SemiBold,
-                    color = if (selected) selectedBlue
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 10.sp * labelScale,
+                    lineHeight = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (isSelected) scheme.primary else scheme.onSurfaceVariant,
                 )
             }
         }
