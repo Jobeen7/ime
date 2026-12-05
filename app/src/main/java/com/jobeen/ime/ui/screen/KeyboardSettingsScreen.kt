@@ -411,7 +411,8 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
             )
         }
         // 符号栏设置（2026-12-05 他令：只留一行导航行，不整页展开）：点开独立页。
-        SettingsGroup(title = stringResource(R.string.symbol_bar_settings_title)) {
+        // 单行卡无组头——组头与行标题同词会连着出现两次。
+        GroupCard {
             NavRow(
                 title = stringResource(R.string.symbol_bar_settings_title),
                 onClick = {
