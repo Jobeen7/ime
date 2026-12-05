@@ -118,6 +118,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
@@ -1271,6 +1272,20 @@ private class DockLensState(initialIndex: Int) {
 }
 
 /**
+ * 底栏松手是否取消：必须先读 changedToUp() 再 consume()。
+ * Compose 1.11.4 的 changedToUp() 对已消费的 change 返回 false
+ * （PointerEventKt.changedToUp 先查 isConsumed）；旧代码先 consume 再判断，
+ * 每一次松手都被当成取消，透镜弹回原 tab、onSelect 永不触发
+ * （视频 eba9279f…：点 文件/关于/工具，透镜一次没动；拖动也一样提交不了）。
+ * 别人先消费过的松手仍判取消：changedToUp() 本来就是“没被别人消费的松手”。
+ */
+internal fun dockTapReleaseCanceled(change: PointerInputChange): Boolean {
+    val canceled = !change.changedToUp()
+    change.consume()
+    return canceled
+}
+
+/**
  * 悬浮底栏内容：选中透镜照抄对端 FloatingNavigationBar（见 DockLens.kt 文件头抄单）。
  * 层叠顺序与对端 Stack 一致：透镜底盘 → 玻璃透镜 → 外侧行 → 内侧副本。
  */
@@ -1435,11 +1450,9 @@ private fun FloatingTabBarContent(
                         while (!released) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id } ?: continue
-                            // Compose 1.11 没有 changedToUpOrCanceled：pressed 由真变假即抬起或取消；
-                            // changedToUp() 为真才是松手，否则是取消。
+                            // 松手或取消：判据见 dockTapReleaseCanceled。
                             if (!change.pressed && change.previousPressed) {
-                                change.consume()
-                                canceled = !change.changedToUp()
+                                canceled = dockTapReleaseCanceled(change)
                                 released = true
                                 break
                             }
