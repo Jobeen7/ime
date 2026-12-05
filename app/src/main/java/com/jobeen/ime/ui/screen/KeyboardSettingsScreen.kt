@@ -136,7 +136,8 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
         title = stringResource(R.string.keyboard_settings_title),
         onBack = onBack,
     ) {
-        SettingsGroup(title = stringResource(R.string.prediction_candidates)) {
+        // 单行卡无组头——组头与行标题同词会连着出现两次。
+        GroupCard {
             NavRow(
                 title = stringResource(R.string.prediction_candidates),
                 onClick = {

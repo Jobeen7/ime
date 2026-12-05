@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
+import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
@@ -163,7 +164,8 @@ fun AppearanceScreen(
                 }
             }
         }
-        SettingsGroup(title = stringResource(R.string.theme_color_title)) {
+        // 单行卡无组头——组头与行标题同词会连着出现两次。
+        GroupCard {
             NavRow(
                 title = stringResource(R.string.theme_color_title),
                 subtitle = themeColorLabel(themeSettings.themeColor),
@@ -171,7 +173,8 @@ fun AppearanceScreen(
                 showDivider = false,
             )
         }
-        SettingsGroup(title = stringResource(R.string.color_style_title)) {
+        // 单行卡无组头——组头与行标题同词会连着出现两次。
+        GroupCard {
             NavRow(
                 title = stringResource(R.string.color_style_title),
                 subtitle = styleLabels[styleValues.indexOf(themeSettings.colorStyle)],
@@ -179,7 +182,8 @@ fun AppearanceScreen(
                 showDivider = false,
             )
         }
-        SettingsGroup(title = stringResource(R.string.bottom_bar_title)) {
+        // 单行卡无组头——组头与行标题同词会连着出现两次。
+        GroupCard {
             NavRow(
                 title = stringResource(R.string.bottom_bar_title),
                 subtitle = bottomBarLabels[bottomBarValues.indexOf(themeSettings.bottomBar)],
@@ -187,7 +191,8 @@ fun AppearanceScreen(
                 showDivider = false,
             )
         }
-        SettingsGroup(title = stringResource(R.string.tab_animation_title)) {
+        // 单行卡无组头——组头与行标题同词会连着出现两次。
+        GroupCard {
             NavRow(
                 title = stringResource(R.string.tab_animation_title),
                 subtitle = tabAnimLabels[tabAnimValues.indexOf(themeSettings.tabAnimation)],
@@ -195,7 +200,8 @@ fun AppearanceScreen(
                 showDivider = false,
             )
         }
-        SettingsGroup(title = stringResource(R.string.liquid_glass_title)) {
+        // 单行卡无组头——组头与行标题同词会连着出现两次。
+        GroupCard {
             NavRow(
                 title = stringResource(R.string.liquid_glass_title),
                 subtitle = glassLabels[glassValues.indexOf(themeSettings.liquidGlass)],
