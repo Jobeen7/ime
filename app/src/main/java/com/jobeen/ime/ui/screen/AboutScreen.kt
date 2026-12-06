@@ -60,7 +60,7 @@ import kotlinx.coroutines.withContext
  * 由 MainScreen 的关于 tab 直接组合（SettingsPageScaffold 外壳、
  * logo 大卡与简介文字、顶栏已删；AboutActivity 已删）。
  * 内容：主题行（值＝当前生效主题深色／浅色，点行进外观页）
- * ＋应用信息玻璃卡一卡 5 行：应用信息（值 v1.1.21，点行＝检查更新，
+ * ＋应用信息玻璃卡一卡 5 行：应用信息（值 v1.1.21.1，点行＝检查更新，
  * 行为与改前版本号行完全一致，含 debug 下不可点）、诊断导出、
  * 重置（红字＋二次确认 ResetConfirmDialogs 不动）、开源库列表。
  * RIME 版本行不画（他定不要；现状也没有）。
