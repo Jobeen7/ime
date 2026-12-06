@@ -16,11 +16,11 @@
 # 列表读取），并同步核对六处适配是否仍成立（见 README.md）。
 set -euo pipefail
 
-VERSION="v18.2.1"
+VERSION="v18.2.3"
 ASSET="rime-wanxiang-lite.zip"
 URL="https://github.com/amzxyz/rime-wanxiang/releases/download/${VERSION}/${ASSET}"
-EXPECTED_SIZE=24082340
-EXPECTED_SHA256="f4941c819e3180bec1346ed3be84ae87df0fd580c105f3b358fce7ab9d76481e"
+EXPECTED_SIZE=24101966
+EXPECTED_SHA256="a706930d135a34a8a03cd5d2243480a75b1bff2fd88a9e0d8b7ebb7f16f8e1da"
 # model/predict.marisa 的登记 sha256（与 README.md「model/ 的来源」一致）
 MARISA_SHA256="bcd55c3e7b149a5611cde4d027781710f50533c90e67ab9fc7824e96ff62701d"
 
