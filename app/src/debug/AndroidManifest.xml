@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 仅 debug 变体：把设置页全部导出，便于用 adb 逐个点测（release 不受影响）。 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <activity android:name=".ui.AboutActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.AiActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.AppearanceActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.BackupActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.ClipboardActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.CloudVoicePluginsActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.ExternalActionActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.FileBrowserActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.FilesActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.HomeActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.InitActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.InputStatsActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.KeyboardMenuSettingsActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.KeyboardSettingsActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.KeyboardThemeActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.LogActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.MainActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.PhraseActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.PredictionSettingsActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.RimeActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.SchemaSettingsActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.SchemeUpdateActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.SetupActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.SymbolBarSettingsActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.ToolbarActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.ToolsActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.UserDictActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.VoiceSettingsActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name=".ui.WordCreationActivity" android:exported="true" tools:replace="android:exported" />
+    </application>
+</manifest>

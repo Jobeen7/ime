@@ -274,12 +274,19 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
 
             // 语法模型是万象专属：非万象目录不显示模型区（含下载按钮）。
             if (updateSource is WanxiangUpdateManager.UpdateSource.Wanxiang) {
-            SettingsGroup(title = stringResource(R.string.schema_model_grammar)) {
+            // 这一组只有一行，且行标题本身就是「语法模型」——
+            // 再用 SettingsGroup(title = 语法模型) 会让页面上出现两个「语法模型」。
+            // 去掉分组标题，只留行标题。
+            ScreenComponent.GroupCard {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .rowAnchor(stringResource(R.string.schema_model_grammar))
-                        .padding(vertical = 12.dp),
+                        .padding(
+                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listRowHorizontalPadding,
+                            vertical = 12.dp,
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -312,13 +319,11 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                             modifier = Modifier.size(22.dp),
                         )
                         grammarDownloading -> ProgressButton(grammarProgress)
-                        grammarLanguage != null -> Button(
+                        grammarLanguage != null -> com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                            text = stringResource(R.string.download),
                             onClick = { downloadGrammar(grammarLanguage!!) },
                             enabled = !updating && !updatePending && !deployBusy,
-                            shape = MaterialTheme.shapes.large,
-                        ) {
-                            Text(stringResource(R.string.download), fontSize = rowSubFontSize)
-                        }
+                        )
                     }
                 }
             }
@@ -444,55 +449,33 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(22.dp),
                         )
-                        Button(
+                        com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                            text = stringResource(R.string.schema_update_check),
                             onClick = { checkWanxiangUpdate() },
-                            shape = MaterialTheme.shapes.large,
-                        ) {
-                            Text(
-                                stringResource(R.string.schema_update_check),
-                                fontSize = rowSubFontSize,
-                                maxLines = 1,
-                            )
-                        }
+                        )
                     }
                     updating -> ProgressButton(
                         progress = updateProgress?.let {
                             if (it.total > 0L) it.downloaded.toFloat() / it.total.toFloat() else 0f
                         } ?: 0f,
                     )
-                    checkingUpdate -> Button(
+                    checkingUpdate -> com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                        text = stringResource(R.string.schema_update_checking),
                         onClick = {},
                         enabled = false,
-                        shape = MaterialTheme.shapes.large,
-                    ) {
-                        Text(
-                            stringResource(R.string.schema_update_checking),
-                            fontSize = rowSubFontSize,
-                            maxLines = 1,
-                        )
-                    }
-                    info?.hasUpdate == true -> Button(
+                    )
+                    info?.hasUpdate == true -> com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                        text = stringResource(R.string.schema_update_start),
                         onClick = { startWanxiangUpdate(info) },
                         enabled = !grammarDownloading && !grammarPending && !deployBusy,
-                        shape = MaterialTheme.shapes.large,
-                    ) {
-                        Text(
-                            stringResource(R.string.schema_update_start),
-                            fontSize = rowSubFontSize,
-                        )
-                    }
+                        selected = true,
+                    )
                     // 无官方源时不提供检查按钮（状态区已说明原因）。
                     updateSource !is WanxiangUpdateManager.UpdateSource.Wanxiang -> {}
-                    else -> Button(
+                    else -> com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                        text = stringResource(R.string.schema_update_check),
                         onClick = { checkWanxiangUpdate() },
-                        shape = MaterialTheme.shapes.large,
-                    ) {
-                        Text(
-                            stringResource(R.string.schema_update_check),
-                            fontSize = rowSubFontSize,
-                            maxLines = 1,
-                        )
-                    }
+                    )
                 }
             }
     }
@@ -508,13 +491,20 @@ private fun UpdateInfoRow(
         modifier = Modifier
             .fillMaxWidth()
             .rowAnchor(label)
-            .padding(vertical = 12.dp),
+            // 卡内 24dp 横向必须每行自带（GroupCard 只给纵向 6dp）。
+            // 少了它标签贴左边框、右侧的值顶到右边框。
+            .padding(
+                horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                    .listRowHorizontalPadding,
+                vertical = 12.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // 与标准行（PrismRow）的副标题用同一个令牌，避免同一页两种灰。
+            color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
             modifier = Modifier.weight(1f),
         )
         Text(
@@ -522,6 +512,7 @@ private fun UpdateInfoRow(
             style = MaterialTheme.typography.bodyMedium,
             color = valueColor,
             maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
     }
 }

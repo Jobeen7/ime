@@ -295,18 +295,6 @@ fun ToolbarScreen(onBack: () -> Unit) {
                 onHideChange = { persist(data.copy(hideToolbar = it)) },
                 onEditCurrent = { enterEdit() },
                 onOpenToolbars = { page = ToolbarPage.TOOLBARS },
-                onNewToolbar = {
-                    toolbarFormId = null
-                    toolbarFormOpen = true
-                },
-                onNewNamedFunction = {
-                    namedFormId = null
-                    namedFormOpen = true
-                },
-                onEditNamedFunction = { id ->
-                    namedFormId = id
-                    namedFormOpen = true
-                },
             )
             ToolbarPage.EDIT -> ToolbarEditPage(
                 title = editTitle(),
@@ -582,9 +570,6 @@ private fun ToolbarMainPage(
     onHideChange: (Boolean) -> Unit,
     onEditCurrent: () -> Unit,
     onOpenToolbars: () -> Unit,
-    onNewToolbar: () -> Unit,
-    onNewNamedFunction: () -> Unit,
-    onEditNamedFunction: (String) -> Unit,
 ) {
     val state = data.skins[skinId] ?: ToolbarSkinState()
     val context = LocalContext.current
@@ -614,17 +599,22 @@ private fun ToolbarMainPage(
             ),
         )
     }
+    // 2026-12-07 重做：原来 3 组 7 行铺满近三屏，其中「当前工具栏（默认工具栏）」
+    // 与「自定义工具栏」两行的 onClick 都指向同一个管理页，属重复入口。
+    // 现在压成两张卡：①当前工具栏／编辑按钮／隐藏工具栏 ②命名功能（新建收进
+    // 组标题右侧的 ＋）。每行从两行行高（标题＋副标题）改成单行（标题＋行尾灰字）。
     SettingsGroup(title = stringResource(R.string.toolbar_current)) {
-        NavRow(
+        ToolbarValueRow(
             title = activeToolbar?.name ?: stringResource(R.string.toolbar_default),
-            subtitle = stringResource(R.string.toolbar_button_count, currentCount),
+            value = stringResource(R.string.toolbar_button_count, currentCount),
             onClick = onOpenToolbars,
         )
-        NavRow(
+        com.jobeen.ime.ui.theme.prism.PrismRowDivider()
+        ToolbarValueRow(
             title = stringResource(R.string.toolbar_edit_buttons),
-            subtitle = stringResource(R.string.toolbar_edit_current_hint),
             onClick = onEditCurrent,
         )
+        com.jobeen.ime.ui.theme.prism.PrismRowDivider()
         // 隐藏工具栏：全局开关（不分皮肤），开＝只藏中间按钮区
         // （首尾固定槽与候选不受影响，条高不变），改动在工具栏
         // 下次刷新时生效（与工具栏编辑同口径）。
@@ -634,50 +624,47 @@ private fun ToolbarMainPage(
             onCheckedChange = onHideChange,
         )
     }
-    SettingsGroup(title = stringResource(R.string.toolbar_custom_toolbars)) {
-        NavRow(
-            title = stringResource(R.string.toolbar_custom_toolbars),
-            subtitle = stringResource(R.string.toolbar_toolbar_count, data.customToolbars.size),
-            onClick = onOpenToolbars,
-        )
-        NavRow(
-            title = stringResource(R.string.toolbar_new_toolbar),
-            onClick = onNewToolbar,
-        )
-    }
-    // 命名功能（S9）：多动作组合的命名表；行点按进编辑对话框，
-    // 行形态与自定义工具栏列表行同式（名在上、动作数灰字在下）。
-    SettingsGroup(title = stringResource(R.string.toolbar_named_functions)) {
-        if (data.namedFunctions.isEmpty()) {
-            Text(
-                text = stringResource(R.string.toolbar_no_named_functions),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 12.dp),
-            )
-        }
-        data.namedFunctions.values.forEach { fn ->
-            NavRow(
-                title = fn.name,
-                subtitle = stringResource(
-                    R.string.toolbar_named_function_action_count,
-                    fn.actions.size,
-                ),
-                onClick = { onEditNamedFunction(fn.id) },
-            )
-        }
-        NavRow(
-            title = stringResource(R.string.toolbar_new_named_function),
-            onClick = onNewNamedFunction,
-        )
-    }
-    Text(
-        text = stringResource(R.string.toolbar_main_note),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
-    )
+    // 2026-12-07：命名功能整组从主页移除（用户：「这个应该是没有用的，可以删除」）。
+    // 一组只有一个「暂无命名功能」空卡＋一个新建按钮，却占掉半屏，收益不抵成本。
+    // 功能本体（ToolbarUserStore.namedFunctions／命名功能表单与动作选择对话框）
+    // 一行代码没删：已绑定到自定义按钮上的命名功能照常工作，只是主页不再给
+    // 新建／编辑入口。若要恢复，把这个 SettingsGroup 块贴回此处即可。
     Spacer(Modifier.height(20.dp))
+}
+
+/**
+ * 紧凑单行：标题在左、值在右（灰字）＋›。
+ * 工具栏主页用它替掉「标题＋副标题」两行行高的 NavRow——选项没几条，
+ * 两行行高会让页面凭空长出一倍。
+ */
+@Composable
+private fun ToolbarValueRow(
+    title: String,
+    onClick: () -> Unit,
+    value: String? = null,
+) {
+    com.jobeen.ime.ui.theme.prism.PrismRow(
+        title = title,
+        onClick = onClick,
+        trailing = if (value == null) {
+            null
+        } else {
+            {
+                androidx.compose.foundation.layout.Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = value,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
+                        color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    com.jobeen.ime.ui.theme.prism.PrismChevron()
+                }
+            }
+        },
+    )
 }
 
 @Composable
@@ -709,7 +696,7 @@ private fun ToolbarEditPage(
             text = stringResource(R.string.toolbar_empty_note),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 24.dp, vertical =  12.dp),
         )
     }
     // 每钮一张卡：名·id 在上、图标行在中、控件行（开关＋上移＋下移＋删除）在下右对齐。
@@ -735,6 +722,13 @@ private fun ToolbarEditPage(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        // 卡内 24dp 横向必须每行自带（PrismCard 只给纵向 6dp），
+                        // 否则名/id 会直接贴在卡片左边框上（2026-12-07 实测截图）。
+                        .padding(
+                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listRowHorizontalPadding,
+                            vertical = 10.dp,
+                        )
                         .then(
                             if (customDef != null) {
                                 Modifier.clickable { onEditCustom(entry.ref) }
@@ -765,7 +759,11 @@ private fun ToolbarEditPage(
                             if (customDef != null) onEditCustom(entry.ref)
                             else onIconPick(entry.ref)
                         }
-                        .padding(vertical = 12.dp),
+                        .padding(
+                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listRowHorizontalPadding,
+                            vertical = 12.dp,
+                        ),
                 ) {
                     Text(
                         text = stringResource(R.string.toolbar_icon),
@@ -783,9 +781,20 @@ private fun ToolbarEditPage(
                 Row(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            // 右侧只给 12dp：行尾是 Material IconButton，它自带
+                            // 12dp 触控内边距（48dp 盒套 24dp 图标），补到 24dp
+                            // 之后垃圾桶图标的右缘才和上面「默认」的右缘同线。
+                            start = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listRowHorizontalPadding,
+                            end = 12.dp,
+                            top = 4.dp,
+                            bottom = 4.dp,
+                        ),
                 ) {
-                    Switch(
+                    com.jobeen.ime.ui.theme.prism.PrismSwitch(
                         checked = entry.enabled,
                         onCheckedChange = { checked ->
                             val next = list.toMutableList()
@@ -840,14 +849,12 @@ private fun ToolbarEditPage(
         horizontalArrangement = Arrangement.Center,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Button(
+        com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+            text = stringResource(R.string.toolbar_add_button),
+            leadingIcon = Icons.Filled.Add,
             onClick = onAdd,
             enabled = !full,
-        ) {
-            Icon(imageVector = Icons.Filled.Add, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text(text = stringResource(R.string.toolbar_add_button))
-        }
+        )
     }
     if (full) {
         Text(
@@ -981,12 +988,12 @@ private fun ToolbarIconPickerDialog(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                Button(
+                com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                    text = stringResource(R.string.toolbar_icon_upload_image),
                     onClick = { imagePicker.launch(arrayOf("image/*")) },
                     modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(text = stringResource(R.string.toolbar_icon_upload_image))
-                }
+                    height = 44.dp,
+                )
                 if (imageError) {
                     Text(
                         text = stringResource(R.string.toolbar_image_error),
@@ -1314,12 +1321,13 @@ private fun ToolbarToolbarsPage(
     onOpenForm: (String) -> Unit,
     onNew: () -> Unit,
 ) {
-    OutlinedButton(
+    com.jobeen.ime.ui.theme.prism.PrismWideButton(
+        text = stringResource(R.string.toolbar_select_toolbar),
         onClick = onSelect,
+        primary = false,
         modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(text = stringResource(R.string.toolbar_select_toolbar))
-    }
+        height = 44.dp,
+    )
     Spacer(Modifier.height(8.dp))
     SettingsGroup(title = stringResource(R.string.toolbar_custom_toolbars)) {
         if (data.customToolbars.isEmpty()) {
@@ -1327,14 +1335,20 @@ private fun ToolbarToolbarsPage(
                 text = stringResource(R.string.toolbar_no_toolbars),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 12.dp),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical =  12.dp),
             )
         }
         data.customToolbars.values.forEach { config ->
             val isActive = config.id == activeId
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // 卡内 24dp 横向每行自带（PrismCard 只给纵向 6dp）。
+                    .padding(
+                        horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                            .listRowHorizontalPadding,
+                    ),
             ) {
                 Column(
                     modifier = Modifier
@@ -1375,14 +1389,13 @@ private fun ToolbarToolbarsPage(
             }
         }
     }
-    Button(
+    com.jobeen.ime.ui.theme.prism.PrismWideButton(
+        text = stringResource(R.string.toolbar_new_toolbar),
+        leadingIcon = Icons.Filled.Add,
         onClick = onNew,
         modifier = Modifier.fillMaxWidth(),
-    ) {
-        Icon(imageVector = Icons.Filled.Add, contentDescription = null)
-        Spacer(Modifier.width(8.dp))
-        Text(text = stringResource(R.string.toolbar_new_toolbar))
-    }
+        height = 44.dp,
+    )
     Spacer(Modifier.height(20.dp))
 }
 
@@ -1408,7 +1421,7 @@ private fun ToolbarSelectDialog(
                         text = stringResource(R.string.toolbar_no_toolbars),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical =  12.dp),
                     )
                 }
                 data.customToolbars.values.forEach { config ->
@@ -1594,7 +1607,7 @@ private fun ToolbarCustomSlotRow(
     if (binding != null &&
         binding.action.valueRule == WhitelistAction.ValueRule.REQUIRED
     ) {
-        OutlinedTextField(
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
             shape = MaterialTheme.shapes.medium,
             value = binding.value ?: "",
             onValueChange = onValueChange,
@@ -1763,7 +1776,7 @@ private fun ToolbarNamedFunctionActionRow(
         onClick = onPick,
     )
     if (binding.action.valueRule == WhitelistAction.ValueRule.REQUIRED) {
-        OutlinedTextField(
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
             shape = MaterialTheme.shapes.medium,
             value = binding.value ?: "",
             onValueChange = onValueChange,
@@ -1825,7 +1838,7 @@ private fun ToolbarNamedFunctionFormDialog(
         },
         body = {
             Column {
-                OutlinedTextField(
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = name,
                     onValueChange = { name = it },
@@ -1866,16 +1879,15 @@ private fun ToolbarNamedFunctionFormDialog(
                         canMoveDown = index < actions.size - 1,
                     )
                 }
-                Button(
+                com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                    text = stringResource(R.string.toolbar_named_function_add_action),
+                    leadingIcon = Icons.Filled.Add,
                     onClick = { pickIndex = actions.size },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp),
-                ) {
-                    Icon(imageVector = Icons.Filled.Add, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(text = stringResource(R.string.toolbar_named_function_add_action))
-                }
+                    height = 44.dp,
+                )
                 if (errorText != null) {
                     Text(
                         text = errorText!!,
@@ -1886,15 +1898,14 @@ private fun ToolbarNamedFunctionFormDialog(
                 }
                 if (existing != null) {
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
+                    com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                        text = stringResource(R.string.toolbar_delete),
                         onClick = { confirmDelete = true },
+                        primary = false,
+                        contentColor = MaterialTheme.colorScheme.error,
                         modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.toolbar_delete),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
+                        height = 44.dp,
+                    )
                 }
             }
         },
@@ -2053,19 +2064,22 @@ private fun ToolbarCustomFormDialog(
                     CustomDisplayKind.entries.forEach { entry ->
                         val selected = kind == entry
                         if (selected) {
-                            Button(onClick = {}) {
-                                Text(text = customKindLabel(entry))
-                            }
+                            com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                                text = customKindLabel(entry),
+                                onClick = {},
+                                selected = true,
+                            )
                         } else {
-                            OutlinedButton(onClick = { kind = entry }) {
-                                Text(text = customKindLabel(entry))
-                            }
+                            com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                                text = customKindLabel(entry),
+                                onClick = { kind = entry },
+                            )
                         }
                         Spacer(Modifier.width(8.dp))
                     }
                 }
                 if (kind != CustomDisplayKind.IMAGE) {
-                    OutlinedTextField(
+                    com.jobeen.ime.ui.theme.prism.PrismTextField(
                         shape = MaterialTheme.shapes.medium,
                         value = display,
                         onValueChange = { display = it },
@@ -2084,20 +2098,18 @@ private fun ToolbarCustomFormDialog(
                             .padding(vertical = 4.dp),
                     )
                 } else {
-                    Button(
+                    com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                        text = if (imageFile != null) {
+                            stringResource(R.string.toolbar_image_picked, imageFile!!)
+                        } else {
+                            stringResource(R.string.toolbar_pick_image)
+                        },
                         onClick = { imagePicker.launch(arrayOf("image/*")) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp),
-                    ) {
-                        Text(
-                            text = if (imageFile != null) {
-                                stringResource(R.string.toolbar_image_picked, imageFile!!)
-                            } else {
-                                stringResource(R.string.toolbar_pick_image)
-                            },
-                        )
-                    }
+                        height = 44.dp,
+                    )
                     if (imageError) {
                         Text(
                             text = stringResource(R.string.toolbar_image_error),
@@ -2189,15 +2201,14 @@ private fun ToolbarCustomFormDialog(
                 }
                 if (existing != null) {
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
+                    com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                        text = stringResource(R.string.toolbar_delete),
                         onClick = { confirmDelete = true },
+                        primary = false,
+                        contentColor = MaterialTheme.colorScheme.error,
                         modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.toolbar_delete),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
+                        height = 44.dp,
+                    )
                 }
             }
         },
@@ -2415,7 +2426,7 @@ private fun ToolbarToolbarFormDialog(
         },
         body = {
             Column {
-                OutlinedTextField(
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = name,
                     onValueChange = { name = it },
@@ -2464,15 +2475,14 @@ private fun ToolbarToolbarFormDialog(
                 }
                 if (existing != null) {
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
+                    com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                        text = stringResource(R.string.toolbar_delete),
                         onClick = { confirmDelete = true },
+                        primary = false,
+                        contentColor = MaterialTheme.colorScheme.error,
                         modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.toolbar_delete),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
+                        height = 44.dp,
+                    )
                 }
             }
         },

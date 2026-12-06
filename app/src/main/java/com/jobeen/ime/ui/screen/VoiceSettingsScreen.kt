@@ -240,25 +240,29 @@ fun VoiceSettingsScreen(
         // 行在同一张 GroupCard 内（标题＋副标题行式，分隔线按
         // Jime 统一装饰系统不画）；提示小字与用法说明保留在行间／页底。
 
-        // 裸行（2026-10-29 23:00 Lee 裁图）：标题＋开关，无卡片、无行内说明。
-        SwitchRow(
-            title = stringResource(R.string.voice_input_enable),
-            checked = voiceEnabled,
-            onCheckedChange = {
-                // V-低1（WO36）：落盘失败时给 toast 明示，不再静默回弹；
-                // toast 做法与相邻设置页同款（ToastUtil.showToast）。
-                // 回弹逻辑本身不动：UI 永远显示 store 真值。
-                if (voiceSwitchSaveFailed(voiceSwitchStore.setEnabled(it))) {
-                    ToastUtil.showToast(
-                        context,
-                        context.getString(R.string.voice_input_switch_save_failed),
-                    )
-                }
-                // V-低1：UI 永远显示 store 真值——写盘失败时 setEnabled
-                // 不翻内存，重读回滚本地态，不无条件跟随拨动值。
-                voiceEnabled = voiceSwitchStore.enabled
-            },
-        )
+        // 启用开关：原来是一行「裸行」（无卡片）直接放在页面背景上，
+        // 而这一页其余所有行都在 GroupCard 里，全应用也只有这一处这样。
+        // 收进卡片，和其它设置页统一。
+        GroupCard {
+            SwitchRow(
+                title = stringResource(R.string.voice_input_enable),
+                checked = voiceEnabled,
+                onCheckedChange = {
+                    // V-低1（WO36）：落盘失败时给 toast 明示，不再静默回弹；
+                    // toast 做法与相邻设置页同款（ToastUtil.showToast）。
+                    // 回弹逻辑本身不动：UI 永远显示 store 真值。
+                    if (voiceSwitchSaveFailed(voiceSwitchStore.setEnabled(it))) {
+                        ToastUtil.showToast(
+                            context,
+                            context.getString(R.string.voice_input_switch_save_failed),
+                        )
+                    }
+                    // V-低1：UI 永远显示 store 真值——写盘失败时 setEnabled
+                    // 不翻内存，重读回滚本地态，不无条件跟随拨动值。
+                    voiceEnabled = voiceSwitchStore.enabled
+                },
+            )
+        }
         Spacer(Modifier.height(12.dp))
         GroupCard {
             // 麦克风权限行（2026-10-29 23:37 推导）：无副标题，状态进标题
@@ -308,6 +312,14 @@ fun VoiceSettingsScreen(
                 } else {
                     MaterialTheme.colorScheme.error
                 },
+                // 这行提示原来连 modifier 都没有：没有横向内边距，
+                // 文字从卡片左边框一直铺到右边框（截图实测顶出边界）。
+                // GroupCard 只给纵向 6dp，卡内 24dp 必须每行自带。
+                modifier = Modifier.padding(
+                    horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                        .listRowHorizontalPadding,
+                    vertical = 2.dp,
+                ),
             )
         }
         // 本地语音模型行：点按即原模型卡动作（未下载／有新版→下载，

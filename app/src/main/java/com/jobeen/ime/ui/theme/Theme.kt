@@ -17,11 +17,18 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.jobeen.ime.data.manager.KeyboardManager.Theme.MODE_DARK
+import com.jobeen.ime.ui.theme.prism.LocalPrismAmbient
+import com.jobeen.ime.ui.theme.prism.PrismPaletteStore
+import com.jobeen.ime.ui.theme.prism.PrismTheme
+import com.jobeen.ime.ui.theme.prism.PrismType
+import com.jobeen.ime.ui.theme.prism.defaultAmbient
+import com.jobeen.ime.ui.theme.prism.prismColorsOf
 import com.jobeen.ime.data.manager.KeyboardManager.Theme.MODE_LIGHT
 
 object ExpressiveShapes {
@@ -151,13 +158,29 @@ fun ImeTheme(
         else -> isSystemInDarkTheme()
     }
 
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+    // 九套外观配色：选中项作为应用强调色，写盘持久化（PrismPaletteStore）。
+    val paletteCtx = LocalContext.current
+    PrismPaletteStore.ensureLoaded(paletteCtx)
+    val palette = PrismPaletteStore.current()
+
+    val baseScheme = when {
+        // 莫奈配色本身就是「跟随壁纸」，不管调用方传没传 dynamicColor 都取动态色。
+        (dynamicColor || palette.dynamic) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
+    }
+    val colorScheme = if (palette.dynamic) {
+        // 莫奈：强调色已经是壁纸主色，不再覆盖，否则等于把动态色改回固定色。
+        baseScheme
+    } else {
+        baseScheme.copy(        // 浅色下主色偏亮：分段控选中态是 primary 底 + onPrimary 字（实测 2.84:1），
+            // accent 文字（预览配色 4.28:1）也不够；浅色统一压深 22%。
+            primary = if (darkTheme) palette.accent else androidx.compose.ui.graphics.lerp(palette.accent, androidx.compose.ui.graphics.Color.Black, 0.22f),
+            onPrimary = if (palette.accent.luminance() > 0.55f) Color.Black else Color.White,
+        )
     }
 
     // 卡片面与页面动态开关解耦：只要系统支持动态取色就取动态容器色。
@@ -177,12 +200,67 @@ fun ImeTheme(
 
     // 卡片面：分组卡＝colorScheme.surface，弹出卡＝surfaceContainerHigh；
     // 页面用 background，靠色阶分层，不跟随壁纸取色。
-    CompositionLocalProvider(LocalMonetCardColor provides colorScheme.surface) {
+    // 表现层：在原有 M3 配色之上叠加 上游/prism_ui 的设计令牌
+    // （四级表面、iOS 字阶、26dp 分组圆角、页面极光场），
+    // 组件层（ScreenComponent / SettingsPage）只读这些令牌。
+    // 上游 ThemeView 的两项设置直接进渲染：
+    // 纯黑（pureBlack）把深色的页面底色压到 #000，极光同时关掉；
+    // 字号（textScale）改 fontScale，不动 density，布局不变只放大文字。
+    val themeSettings = com.jobeen.ime.ui.theme.prism.PrismThemeSettings
+    val pureBlack = themeSettings.pureBlack && darkTheme
+    val baseColors = prismColorsOf(colorScheme)
+    val prismColors = if (pureBlack) baseColors.copy(page = Color.Black) else baseColors
+    val prismAmbient = remember(prismColors, colorScheme.primary, pureBlack) {
+        if (pureBlack) {
+            com.jobeen.ime.ui.theme.prism.PrismAmbient(
+                base = Color.Black,
+                topWash = Color.Black,
+                blobs = emptyList(),
+            )
+        } else {
+            defaultAmbient(prismColors, colorScheme.primary)
+        }
+    }
+    val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+    CompositionLocalProvider(
+        // 卡面色改为半透明：配合 ImeActivity 的 PrismRefractionHost/PrismBackdrop，
+        // 所有使用 LocalMonetCardColor 的卡片都会透出背后的极光与内容。
+        LocalMonetCardColor provides colorScheme.surface.copy(
+            alpha = if (prismColors.isDark) 0.62f else 0.76f,
+        ),
+        PrismTheme.LocalColors provides prismColors,
+        PrismTheme.LocalType provides PrismType.Default,
+        LocalPrismAmbient provides prismAmbient,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,
             shapes = ExpressiveShapesScheme,
-            content = content,
+            content = {
+                // 主题切换：一帧切新色 + 旧帧快照淡出（上游 theme_cross_fade.dart 同构）。
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides
+                        androidx.compose.ui.unit.Density(
+                            baseDensity.density,
+                            baseDensity.fontScale * themeSettings.textScale,
+                        ),
+                    // 默认文字色统一到 prismColors.label（= scheme.onSurface）。
+                    //
+                    // 为什么必须在这里给：PrismCard / GlassSurface 是自绘的 Box，
+                    // 不是 Material3 的 Surface，**不会**设置 LocalContentColor，
+                    // 于是任何没写 color 的 Text 都退化成框架默认的近黑色。
+                    // 实测后果：常用语列表的条目标题「谢谢」在深色卡片上几乎是黑的，
+                    // 而同一页上面的「常用语输入码」是白色 —— 同一个应用里两种字色。
+                    // 在主题根节点给一次，所有没显式指定颜色的文字就都对齐了；
+                    // Surface / Button 这类组件仍会用自己的 contentColorFor 覆盖，不受影响。
+                    androidx.compose.material3.LocalContentColor provides prismColors.label,
+                ) {
+                    com.jobeen.ime.ui.theme.prism.PrismThemeCrossFade(
+                        fadeKey = darkTheme to palette.key,
+                        scrimColor = colorScheme.background,
+                    ) { content() }
+                }
+            },
         )
     }
 

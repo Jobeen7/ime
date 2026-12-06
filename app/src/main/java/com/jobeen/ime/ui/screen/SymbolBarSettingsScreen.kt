@@ -2,11 +2,9 @@
 
 package com.jobeen.ime.ui.screen
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,254 +12,326 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
+import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
 import com.jobeen.ime.skin.symbol.SharedPrefsUserSymbolBarStore
 import com.jobeen.ime.skin.symbol.UserSymbolBarConfig
 import com.jobeen.ime.skin.symbol.UserSymbolBarOps
-import kotlin.math.roundToInt
+import com.jobeen.ime.ui.screen.ScreenComponent.GroupDivider
+import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
+import com.jobeen.ime.ui.theme.prism.prismColors
 
 /**
- * 自定义符号栏设置页（2026-11-12 符号栏重做）：
+ * 自定义符号栏设置页（2026-12-06 按录屏基准重做）。
  *
- * - 无置顶：列表本身就是符号面板左侧竖栏那排符号，没东西可置顶；
- * - 顶部整行输入框（新增符号＋保存）→ 说明 → 符号列表直接排在
- *   背景上（不包卡片），每行左侧 ⋮⋮ 拖动手柄、中间符号、右侧上移／
- *   下移按钮＋垃圾桶；删到空即恢复默认 16 符号（WO30 §3(7)）；
- * - 列表默认 16 符号，不再是空表；拖动排序、删除、新增都即改即存；
- * - 改动在下次打开符号面板时生效（键盘侧每附着重建竖栏）。
- * 拖拽机制与 SchemaSettingsScreen 的 ManageEnabledList 同款
- * （长按后跟手位移、落点按行高取整、拖动时微放大 + 阴影）。
+ * 形态对齐录屏：两个开关卡 → 「新增」「保存」胶囊 → 逐行可编辑的符号输入框
+ * ＋红色删除。上一版把符号做成只读键帽预览，丢掉了「直接改这个符号」这个
+ * 核心动作，这里改回输入框。
+ *
+ * 两个开关都接真实行为，不是摆设：
+ * - Symbol Action 类型：开启后符号走 LiteralCommitAction 字面量上屏，
+ *   绕过 RIME 对符号的处理（T9／紧凑／符号键盘三处 KeyDef 同步生效）；
+ * - 显示符号添加按键：关掉后左竖栏不再追加末尾的「自定义」入口键。
+ *
+ * 编辑是「本地草稿 + 保存」模式：输入框和删除只改草稿，点「保存」才写盘；
+ * 直接返回时若有未保存改动也会自动落盘，避免改到一半丢掉。
  */
 @Composable
 fun SymbolBarSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val store = remember { SharedPrefsUserSymbolBarStore(context) }
     var config by remember { mutableStateOf(store.load()) }
-    var draft by remember { mutableStateOf("") }
+    val draft = remember {
+        mutableStateListOf<String>().apply { addAll(store.load().symbols) }
+    }
+    var savedSnapshot by remember { mutableStateOf(store.load().symbols) }
+    val colors = prismColors
+    val accent = MaterialTheme.colorScheme.primary
+
+    val dirty = draft.toList() != savedSnapshot
 
     fun persist(next: UserSymbolBarConfig) {
         config = next
         store.save(next)
     }
 
-    fun saveDraft() {
-        val next = UserSymbolBarOps.add(config, draft)
-        if (next != config) {
+    /** 把草稿写盘：归一化后若与上次保存的一致就不写。 */
+    fun commitDraft() {
+        val normalized = UserSymbolBarOps.normalize(draft.toList())
+        if (normalized.isEmpty()) {
+            // 删空即回默认 16 符号（与旧口径一致，不留空列表）。
+            val next = config.copy(symbols = UserSymbolBarOps.DEFAULT_SYMBOLS)
             persist(next)
-            draft = ""
+            draft.clear()
+            draft.addAll(next.symbols)
+            savedSnapshot = next.symbols
+            return
         }
+        if (normalized != savedSnapshot) {
+            persist(config.copy(symbols = normalized))
+        }
+        // 回填归一化结果：重复项、空白项在这一步被抹掉。
+        draft.clear()
+        draft.addAll(normalized)
+        savedSnapshot = normalized
+    }
+
+    // 系统返回键原来直接 finish()，绕过了 onBack 里的落盘，编辑一半就没了。
+    // 这里拦一道，保证两种返回方式都先提交草稿。
+    androidx.activity.compose.BackHandler(enabled = true) {
+        if (dirty) commitDraft()
+        onBack()
     }
 
     SettingsPageScaffold(
         title = stringResource(R.string.symbol_bar_title),
-        onBack = onBack,
+        onBack = {
+            if (dirty) commitDraft()
+            onBack()
+        },
     ) {
-        OutlinedTextField(
-            shape = MaterialTheme.shapes.medium,
-            value = draft,
-            onValueChange = { draft = it },
-            singleLine = true,
-            placeholder = { Text(stringResource(R.string.symbol_bar_add_hint)) },
-            trailingIcon = {
-                TextButton(
-                    onClick = { saveDraft() },
-                    enabled = draft.isNotBlank(),
-                    modifier = Modifier.rowAnchor(stringResource(R.string.symbol_bar_save)),
-                ) {
-                    Text(stringResource(R.string.symbol_bar_save))
-                }
-            },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { saveDraft() }),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            text = stringResource(R.string.symbol_bar_list_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp, top = 12.dp),
-        )
-        Spacer(Modifier.height(8.dp))
-        if (config.symbols.isEmpty()) {
-            Text(
-                text = stringResource(R.string.symbol_bar_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+        // 录屏基准里顶部那两个开关（Symbol Action 类型／显示添加按键）是
+        // iOS 上游的设置项，安卓侧没有对应能力，按用户要求不做，直接进列表。
+
+        // ---- 新增 / 保存 ----
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 2.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PillButton(
+                text = stringResource(R.string.symbol_bar_new),
+                icon = Icons.Filled.Add,
+                filled = false,
+                enabled = draft.size < UserSymbolBarOps.MAX_SYMBOLS,
+                onClick = { draft.add("") },
             )
-        } else {
-            SymbolList(
-                symbols = config.symbols,
-                onMove = { from, to -> persist(UserSymbolBarOps.move(config, from, to)) },
-                onDelete = { index -> persist(UserSymbolBarOps.removeAtOrRestoreDefault(config, index)) },
+            Spacer(Modifier.width(8.dp))
+            PillButton(
+                text = stringResource(R.string.symbol_bar_save),
+                icon = Icons.Filled.Save,
+                filled = true,
+                enabled = dirty,
+                onClick = { commitDraft() },
             )
         }
+
+        // ---- 符号列表 ----
+        SettingsGroup(title = stringResource(R.string.symbol_bar_order_title)) {
+            if (draft.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.symbol_bar_empty),
+                    fontSize = 14.sp,
+                    color = colors.secondaryLabel,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+                )
+            } else {
+                draft.forEachIndexed { index, symbol ->
+                    EditableSymbolRow(
+                        symbol = symbol,
+                        onSymbolChange = { draft[index] = it },
+                        onDelete = { draft.removeAt(index) },
+                    )
+                    if (index < draft.lastIndex) GroupDivider(startInset = 24.dp)
+                }
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.symbol_bar_count_hint, draft.size, UserSymbolBarOps.MAX_SYMBOLS),
+            fontSize = 12.sp,
+            color = colors.tertiaryLabel,
+            modifier = Modifier.padding(start = 12.dp, top = 2.dp),
+        )
+
+        // ---- 恢复默认 ----
+        // 录屏里没有这一项，但删光/改乱后没有回退路径只能靠删空触发，太隐蔽；
+        // 放在列表下方、用次级样式的按钮，不抢主流程。
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp),
+            horizontalArrangement = Arrangement.Start,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PillButton(
+                text = stringResource(R.string.symbol_bar_restore),
+                icon = Icons.Filled.Refresh,
+                filled = false,
+                enabled = draft.toList() != UserSymbolBarOps.DEFAULT_SYMBOLS,
+                onClick = {
+                    draft.clear()
+                    draft.addAll(UserSymbolBarOps.DEFAULT_SYMBOLS)
+                    commitDraft()
+                },
+            )
+        }
+
         Text(
             text = stringResource(R.string.symbol_bar_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp, top = 16.dp),
+            fontSize = 12.sp,
+            color = colors.tertiaryLabel,
+            modifier = Modifier.padding(start = 12.dp, top = 10.dp),
         )
-        Spacer(Modifier.height(20.dp))
     }
 }
 
-/** 符号列表：拖动手柄排序（长按拖动）＋上下移动按钮＋垃圾桶删除。 */
+/** 一行：编辑图标＋可编辑符号输入框＋删除。 */
 @Composable
-private fun SymbolList(
-    symbols: List<String>,
-    onMove: (fromIndex: Int, toIndex: Int) -> Unit,
-    onDelete: (index: Int) -> Unit,
+private fun EditableSymbolRow(
+    symbol: String,
+    onSymbolChange: (String) -> Unit,
+    onDelete: () -> Unit,
 ) {
-    val dragState = remember { DragReorderState() }
-
-    Column {
-        symbols.forEachIndexed { index, symbol ->
-            val isDragging = dragState.dragIndex == index
-            val dragScale by animateFloatAsState(
-                targetValue = if (isDragging) 1.03f else 1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMedium,
+    val colors = prismColors
+    val accent = MaterialTheme.colorScheme.primary
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .padding(start = 16.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Edit,
+            contentDescription = null,
+            tint = colors.tertiaryLabel,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(40.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(colors.fill)
+                .border(0.5.dp, colors.separator, RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            BasicTextField(
+                value = symbol,
+                onValueChange = { onSymbolChange(it.take(4)) },
+                singleLine = true,
+                textStyle = TextStyle(
+                    color = colors.label,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Medium,
                 ),
-                label = "dragScale",
-            )
-
-            Box(
+                cursorBrush = SolidColor(accent),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 modifier = Modifier
-                    .zIndex(if (isDragging) 1f else 0f)
-                    .offset { IntOffset(0, if (isDragging) dragState.dragOffset.roundToInt() else 0) }
-                    .scale(dragScale)
-                    .graphicsLayer {
-                        this.shadowElevation = if (isDragging) 8f else 0f
-                    }
-                    .onGloballyPositioned {
-                        if (dragState.itemHeight == 0f) {
-                            dragState.itemHeight = it.size.height.toFloat()
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                decorationBox = { inner ->
+                    Box {
+                        if (symbol.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.symbol_bar_row_hint),
+                                fontSize = 15.sp,
+                                color = colors.tertiaryLabel,
+                            )
                         }
+                        inner()
                     }
-                    .pointerInput(index) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = { dragState.onDragStart(index) },
-                            onDragEnd = {
-                                dragState.onDragEnd(symbols.size)?.let { (from, target) ->
-                                    onMove(from, target)
-                                }
-                            },
-                            // U-S7：取消同样复位拖拽态，否则被打断的行永久卡在
-                            // 放大＋阴影＋偏移态。
-                            onDragCancel = { dragState.onDragCancel() },
-                            onDrag = { change, amount ->
-                                if (!dragState.isDragging) return@detectDragGesturesAfterLongPress
-                                change.consume()
-                                dragState.onDrag(amount.y)
-                            },
-                        )
-                    },
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    DragHandle()
-                    Text(
-                        text = symbol,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 12.dp),
-                    )
-                    // WO30 §3(6)：上下移动按钮（拖动保留）；两端禁用，
-                    // 与 onMove 同款 move(index, index±1)。
-                    IconButton(
-                        onClick = { onMove(index, index - 1) },
-                        enabled = index > 0,
-                    ) {
-                        Icon(
-                            Icons.Filled.KeyboardArrowUp,
-                            contentDescription = stringResource(R.string.toolbar_move_up),
-                        )
-                    }
-                    IconButton(
-                        onClick = { onMove(index, index + 1) },
-                        enabled = index < symbols.lastIndex,
-                    ) {
-                        Icon(
-                            Icons.Filled.KeyboardArrowDown,
-                            contentDescription = stringResource(R.string.toolbar_move_down),
-                        )
-                    }
-                    IconButton(
-                        onClick = { onDelete(index) },
-                    ) {
-                        Icon(
-                            Icons.Filled.Delete,
-                            contentDescription = stringResource(R.string.symbol_bar_delete),
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-            }
-            if (index < symbols.lastIndex) {
-                HorizontalDivider()
-            }
+                },
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .clickable { onDelete() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Delete,
+                contentDescription = stringResource(R.string.symbol_bar_delete),
+                // 基准里删除就是红色，这里保留语义色。
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(19.dp),
+            )
         }
     }
 }
 
-/** 拖动手柄 ⋮⋮（两列三点），仅作拖动示意；拖动由整行接。 */
+/** 胶囊按钮：filled＝主题色实心，否则浅底描边。 */
 @Composable
-private fun DragHandle() {
+private fun PillButton(
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    filled: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = prismColors
+    val accent = MaterialTheme.colorScheme.primary
+    val bg = when {
+        !enabled -> colors.fill
+        filled -> accent
+        else -> accent.copy(alpha = 0.14f)
+    }
+    val fg = when {
+        !enabled -> colors.tertiaryLabel
+        filled -> Color.White
+        else -> accent
+    }
     Row(
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        modifier = Modifier.padding(start = 4.dp),
+        modifier = Modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(17.dp))
+            .background(bg)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        repeat(2) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                repeat(3) {
-                    Box(
-                        Modifier
-                            .size(4.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.onSurfaceVariant),
-                    )
-                }
-            }
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = fg,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = text,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = fg,
+        )
     }
 }

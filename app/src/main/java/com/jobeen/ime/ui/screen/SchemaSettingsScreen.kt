@@ -1,5 +1,6 @@
 package com.jobeen.ime.ui.screen
 
+import com.jobeen.ime.ui.theme.prism.GlassListCard
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
@@ -893,153 +894,82 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
         if (uri != null) runImportPick(uri)
     }
 
-    Scaffold(
-        topBar = {
-            // 导入进行中顶栏跟随流程态：标题为导入方案（下载交接的导入
-            // 进行中标题为下载方案）；返回在导入进行中禁用（导入跑完
-            // 才落盘收尾，关页不中断它）。其余为原顶栏。
-            val inImportFlow = importBusy
-            val inDownloadFlow = downloadPage || downloadFormOpen ||
-                downloadRunning || downloadError != null
-            TopAppBar(
-                title = {
-                    Text(
-                        stringResource(
-                            when {
-                                inImportFlow ->
-                                    if (downloadPage) R.string.schema_download
-                                    else R.string.schema_import
-                                dirBrowser -> R.string.schema_dir_switch
-                                inDownloadFlow -> R.string.schema_download
-                                else -> R.string.schema_settings
-                            },
-                        ),
-                        fontSize = barFontSize,
-                        fontWeight = FontWeight.Bold,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = {
-                            when {
-                                downloadFormOpen -> {
-                                    downloadFormOpen = false
-                                    downloadFormError = null
-                                }
-                                // 下载进行中返回即取消（尚未安装，取消安全）。
-                                downloadRunning -> cancelDownload()
-                                downloadError != null -> downloadError = null
-                                downloadPage -> downloadPage = false
-                                // 目录浏览：详情先回列表，列表再关浏览页。
-                                dirDetail != null -> dirDetail = null
-                                dirBrowser -> dirBrowser = false
-                                // 管理页返回即放弃草稿（保存 pill 才是提交口）。
-                                editMode -> editMode = false
-                                else -> {
-                                    saveOrder(prefs, currentDir, enabledSchemas)
-                                    onBack()
-                                }
-                            }
-                        },
-                        enabled = !importBusy && !dirSwitching,
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
-                            modifier = Modifier.scale(0.8f),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                },
-                actions = {
-                    // 下载列表页右上角 ＋：新增下载条目（表单页 / 进行中 /
-                    // 错误页不给，防流程中途切走）。
-                    if (downloadPage && !importBusy &&
-                        !downloadFormOpen &&
-                        !downloadRunning && downloadError == null
-                    ) {
-                        IconButton(onClick = { openDownloadForm(null) }) {
-                            Icon(
-                                Icons.Filled.Add,
-                                contentDescription = stringResource(R.string.schema_download_add),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    } else if (inImportFlow || inDownloadFlow || dirBrowser) {
-                        // 导入 / 下载流程页与目录浏览页不给菜单与编辑入口，
-                        // 防流程中途切走状态。
-                    } else if (!editMode) {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(
-                                Icons.Filled.MoreVert,
-                                contentDescription = stringResource(R.string.schema_menu_more),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                            // 菜单卡面＝莫奈色（2026-10-30 莫奈色轮）。
-                            containerColor = LocalMonetCardColor.current,
-                        ) {
-                            // 第三期新增「下载方案」：打开已保存下载条目列表。
-                            // 切换 / 部署 / 导入校验 / 下载进行中禁用。
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.schema_download)) },
-                                enabled = !dirSwitching && !deployRunning && !importBusy &&
-                                    !downloadRunning,
-                                onClick = {
-                                    menuExpanded = false
-                                    loadDownloadEntries()
-                                    downloadPage = true
-                                },
-                            )
-                            // 第二期新增「导入方案」：SAF 选 zip，走暂存校验流程。
-                            // 切换 / 部署进行中禁用（维护期守卫与一期同口径）。
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.schema_import)) },
-                                enabled = !dirSwitching && !deployRunning && !importBusy &&
-                                    !downloadRunning,
-                                onClick = {
-                                    menuExpanded = false
-                                    // MIME 放宽到 */*：部分文件管理器给 zip
-                                    // 标别的类型会拦选；非 zip 由复制后的
-                                    // magic 校验拦（NOT_ZIP），.cskin 本身
-                                    // 是 zip、过 magic 后走正常校验流程。
-                                    importLauncher.launch(arrayOf("*/*"))
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.schema_list_edit)) },
-                                onClick = {
-                                    menuExpanded = false
-                                    editMode = true
-                                },
-                            )
-                            // 多目录新增「方案目录切换」：浏览根下各方案目录，
-                            // 点“使用此文件夹”整套切换并重新部署。
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.schema_dir_switch)) },
-                                enabled = !dirSwitching && !deployRunning && !importBusy &&
-                                    !downloadRunning,
-                                onClick = {
-                                    menuExpanded = false
-                                    dirDetail = null
-                                    dirBrowser = true
-                                },
-                            )
-                        }
-                    }
-                },
-            )
+    // 2026-12-06 顶栏统一 + 玻璃菜单：
+    //   1) 原来是 Material TopAppBar（左对齐粗体标题 + 完整回退箭头），
+    //      和其余子页的「居中小标题 + 细箭头」是两种顶栏；
+    //   2) ⋯ 菜单原来是 Material DropdownMenu —— 它在独立 Popup 窗口里绘制，
+    //      采样不到主窗口的背板图层，只能退化成一块不透明莫奈色卡片。
+    // 顶栏换成 SettingsPageLazyScaffold（正文各自带 verticalScroll，页边距自带，
+    // 所以 horizontalPadding = 0），菜单换成同窗口玻璃弹层 PrismGlassMenu。
+    val inImportFlow = importBusy
+    val inDownloadFlow = downloadPage || downloadFormOpen ||
+        downloadRunning || downloadError != null
+    Box(Modifier.fillMaxSize()) {
+    SettingsPageLazyScaffold(
+        // 顶栏标题跟随流程态：导入/下载/目录浏览各有自己的标题。
+        title = stringResource(
+            when {
+                inImportFlow ->
+                    if (downloadPage) R.string.schema_download else R.string.schema_import
+                dirBrowser -> R.string.schema_dir_switch
+                inDownloadFlow -> R.string.schema_download
+                else -> R.string.schema_settings
+            },
+        ),
+        // 返回跟随流程态：表单/下载/错误/目录浏览先退一层，最后才离开本页。
+        onBack = {
+            when {
+                downloadFormOpen -> {
+                    downloadFormOpen = false
+                    downloadFormError = null
+                }
+                // 下载进行中返回即取消（尚未安装，取消安全）。
+                downloadRunning -> cancelDownload()
+                downloadError != null -> downloadError = null
+                downloadPage -> downloadPage = false
+                // 目录浏览：详情先回列表，列表再关浏览页。
+                dirDetail != null -> dirDetail = null
+                dirBrowser -> dirBrowser = false
+                // 管理页返回即放弃草稿（保存 pill 才是提交口）。
+                editMode -> editMode = false
+                else -> {
+                    saveOrder(prefs, currentDir, enabledSchemas)
+                    onBack()
+                }
+            }
         },
-    ) { padding ->
+        backEnabled = !importBusy && !dirSwitching,
+        horizontalPadding = 0.dp,
+        actions = {
+            // 下载列表页右上角 ＋：新增下载条目（表单页 / 进行中 /
+            // 错误页不给，防流程中途切走）。
+            if (downloadPage && !importBusy &&
+                !downloadFormOpen &&
+                !downloadRunning && downloadError == null
+            ) {
+                com.jobeen.ime.ui.theme.prism.PrismIconButton(
+                    icon = Icons.Filled.Add,
+                    contentDescription = stringResource(R.string.schema_download_add),
+                    onClick = { openDownloadForm(null) },
+                )
+            } else if (inImportFlow || inDownloadFlow || dirBrowser) {
+                // 导入 / 下载流程页与目录浏览页不给菜单与编辑入口，
+                // 防流程中途切走状态。
+            } else if (!editMode) {
+                com.jobeen.ime.ui.theme.prism.PrismIconButton(
+                    icon = Icons.Filled.MoreVert,
+                    contentDescription = stringResource(R.string.schema_menu_more),
+                    onClick = { menuExpanded = true },
+                )
+            }
+        },
+    ) {
         // 导入等待页整体替换列表内容（无确认页、无错误页，失败只 toast）。
         if (importBusy) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
+                    
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -1051,7 +981,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-            return@Scaffold
+            return@SettingsPageLazyScaffold
         }
         // 第三期下载页整体替换列表内容（表单 / 进度 / 错误 / 条目列表）。
         // 导入等待分支在前：下载成功后的导入仍走等待页。
@@ -1063,18 +993,13 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(padding)
+                    
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Spacer(Modifier.height(4.dp))
-                Card(
+                GlassListCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = LocalMonetCardColor.current,
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 ) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         InCardTextField(
@@ -1083,9 +1008,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                             onValueChange = { downloadFormName = it },
                         )
                         Spacer(Modifier.height(8.dp))
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        )
+                        com.jobeen.ime.ui.theme.prism.PrismHairline()
                         Spacer(Modifier.height(8.dp))
                         InCardTextField(
                             label = stringResource(R.string.schema_download_url),
@@ -1096,13 +1019,8 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Card(
+                GlassListCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = LocalMonetCardColor.current,
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 ) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1113,19 +1031,15 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Spacer(Modifier.weight(1f))
-                            TextButton(
+                            com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                                text = stringResource(R.string.schema_download_add_header),
                                 onClick = { downloadFormHeaders.add("" to "") },
-                            ) {
-                                Text(stringResource(R.string.schema_download_add_header))
-                            }
+                            )
                         }
                         downloadFormHeaders.forEachIndexed { index, header ->
                             if (index > 0) {
                                 Spacer(Modifier.height(8.dp))
-                                HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outlineVariant
-                                        .copy(alpha = 0.5f),
-                                )
+                                com.jobeen.ime.ui.theme.prism.PrismHairline()
                                 Spacer(Modifier.height(8.dp))
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1180,35 +1094,29 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.height(12.dp))
-                Button(
+                com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                    text = stringResource(R.string.schema_download_save),
                     onClick = { submitDownloadForm() },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.inverseSurface,
-                        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                    ),
-                ) {
-                    Text(stringResource(R.string.schema_download_save))
-                }
-                TextButton(
+                    height = 46.dp,
+                )
+                com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                    text = stringResource(R.string.schema_download_cancel),
                     onClick = {
                         downloadFormOpen = false
                         downloadFormError = null
                     },
                     modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.schema_download_cancel))
-                }
+                )
                 Spacer(Modifier.height(16.dp))
             }
-            return@Scaffold
+            return@SettingsPageLazyScaffold
         }
         if (downloadRunning) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
+                    
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -1251,18 +1159,21 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = { cancelDownload() }) {
-                    Text(stringResource(R.string.schema_download_cancel_download))
-                }
+                com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                    text = stringResource(R.string.schema_download_cancel_download),
+                    onClick = { cancelDownload() },
+                    primary = false,
+                    height = 44.dp,
+                )
             }
-            return@Scaffold
+            return@SettingsPageLazyScaffold
         }
         if (downloadError != null) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(padding)
+                    
                     .padding(horizontal = 16.dp),
             ) {
                 Spacer(Modifier.height(16.dp))
@@ -1272,18 +1183,21 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.error,
                 )
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = { downloadError = null }) {
-                    Text(stringResource(R.string.schema_banner_close))
-                }
+                com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                    text = stringResource(R.string.schema_banner_close),
+                    onClick = { downloadError = null },
+                    primary = false,
+                    height = 44.dp,
+                )
             }
-            return@Scaffold
+            return@SettingsPageLazyScaffold
         }
         if (downloadPage) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(padding)
+                    
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -1298,13 +1212,8 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     // 下载列表：一张分组卡片，行 = 名 + 中间截断 URL +
                     // 蓝色下载圆钮；行点按与圆钮同义（打开预填表单补 Header
                     // 后下载——Header 从不持久化，故重下载必经表单）。
-                    Card(
+                    GlassListCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(
-                            containerColor = LocalMonetCardColor.current,
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     ) {
                         Column {
                             downloadEntries.forEachIndexed { index, entry ->
@@ -1369,7 +1278,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(16.dp))
             }
-            return@Scaffold
+            return@SettingsPageLazyScaffold
         }
         // 多目录浏览页：根下目录列表 / 目录详情（方案表）+ 底部使用栏。
         if (dirBrowser) {
@@ -1382,16 +1291,16 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 onUseDir = { switchDirectory(it) },
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
+                    
                     .padding(horizontal = 16.dp),
             )
-            return@Scaffold
+            return@SettingsPageLazyScaffold
         }
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(padding)
+                
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -1401,12 +1310,10 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
             // 卡片随之消失）。最小 UI，不另起页面。
             val migrationError = migrationErrorText
             if (migrationError != null) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                    ),
+                com.jobeen.ime.ui.theme.prism.PrismCard(
+                    style = com.jobeen.ime.ui.theme.prism.GlassStyle.regular(
+                        com.jobeen.ime.ui.theme.prism.prismColors.isDark,
+                    ).copy(tint = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f)),
                 ) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Text(
@@ -1421,7 +1328,9 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onErrorContainer,
                         )
-                        TextButton(onClick = {
+                        com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                            text = stringResource(R.string.schema_switch_retry),
+                            onClick = {
                             scope.launch {
                                 withContext(Dispatchers.IO) {
                                     SchemeDirs.ensureMigrated(
@@ -1431,9 +1340,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                                 }
                                 migrationErrorText = SchemeDirs.migrationError(context)
                             }
-                        }) {
-                            Text(stringResource(R.string.schema_switch_retry))
-                        }
+                        })
                     }
                 }
             }
@@ -1549,13 +1456,8 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 // 列表编辑页确认。当前方案排首位（loadSchemas 已把
                 // 当前方案移到首位），无障碍状态描述标明，不用底色
                 // 高亮区分。
-                Card(
+                GlassListCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = LocalMonetCardColor.current,
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 ) {
                     Column {
                         enabledSchemas.forEachIndexed { index, schema ->
@@ -1610,6 +1512,51 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
             }
 
         }
+    }
+
+        // ⋯ 玻璃弹层：与 ReferenceSettingsScreen 的弹层同一套观感。
+        // 每项的可用性与原来 DropdownMenuItem 的 enabled 逐项对齐。
+        com.jobeen.ime.ui.theme.prism.PrismGlassMenu(
+            expanded = menuExpanded,
+            onDismiss = { menuExpanded = false },
+            // 右上角对齐到顶栏 ⋯ 按钮的右下角（Material 的标准落点）。
+            offset = com.jobeen.ime.ui.theme.prism.topBarMenuOffset(),
+            items = listOf(
+                // 第三期新增「下载方案」：打开已保存下载条目列表。
+                // 切换 / 部署 / 导入校验 / 下载进行中禁用。
+                com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
+                    label = stringResource(R.string.schema_download),
+                    enabled = !dirSwitching && !deployRunning && !importBusy && !downloadRunning,
+                    onClick = {
+                        loadDownloadEntries()
+                        downloadPage = true
+                    },
+                ),
+                // 第二期新增「导入方案」：SAF 选 zip，走暂存校验流程。
+                com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
+                    label = stringResource(R.string.schema_import),
+                    enabled = !dirSwitching && !deployRunning && !importBusy && !downloadRunning,
+                    onClick = {
+                        // MIME 放宽到 */*：部分文件管理器给 zip 标别的类型会拦选；
+                        // 非 zip 由复制后的 magic 校验拦（NOT_ZIP）。
+                        importLauncher.launch(arrayOf("*/*"))
+                    },
+                ),
+                com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
+                    label = stringResource(R.string.schema_list_edit),
+                    onClick = { editMode = true },
+                ),
+                // 多目录新增「方案目录切换」：浏览根下各方案目录。
+                com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
+                    label = stringResource(R.string.schema_dir_switch),
+                    enabled = !dirSwitching && !deployRunning && !importBusy && !downloadRunning,
+                    onClick = {
+                        dirDetail = null
+                        dirBrowser = true
+                    },
+                ),
+            ),
+        )
     }
 
     // 管理页保存的部署进度框：部署中不可关闭；失败时明示并可关闭
@@ -1712,23 +1659,16 @@ private fun SchemaManageContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.weight(1f))
-            Button(
+            com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                text = stringResource(R.string.schema_manage_save),
                 onClick = { onSave(draftEnabled.toList()) },
                 enabled = draftEnabled.isNotEmpty(),
-                shape = MaterialTheme.shapes.large,
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
-            ) {
-                Text(stringResource(R.string.schema_manage_save), fontSize = 14.sp)
-            }
+                height = 44.dp,
+            )
         }
         Spacer(Modifier.height(4.dp))
-        Card(
+        GlassListCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(
-                containerColor = LocalMonetCardColor.current,
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         ) {
             ManageEnabledList(
                 items = draftEnabled,
@@ -1745,13 +1685,8 @@ private fun SchemaManageContent(
             modifier = Modifier.padding(horizontal = 4.dp),
         )
         Spacer(Modifier.height(4.dp))
-        Card(
+        GlassListCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(
-                containerColor = LocalMonetCardColor.current,
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         ) {
             Column {
                 draftAvailable.forEachIndexed { index, item ->
@@ -2053,13 +1988,8 @@ private fun SchemeDirBrowserContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    Card(
+                    GlassListCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(
-                            containerColor = LocalMonetCardColor.current,
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     ) {
                         Column {
                             dirs.forEachIndexed { index, dir ->
@@ -2134,13 +2064,8 @@ private fun SchemeDirBrowserContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    Card(
+                    GlassListCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(
-                            containerColor = LocalMonetCardColor.current,
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     ) {
                         Column {
                             schemes.forEachIndexed { index, id ->
@@ -2187,15 +2112,15 @@ private fun SchemeDirBrowserContent(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
-            Button(
-                onClick = {
-                    val target = detailDir ?: return@Button
+            com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                text = stringResource(R.string.schema_dir_use),
+                onClick = use@{ 
+                    val target = detailDir ?: return@use
                     onUseDir(target)
                 },
                 enabled = detailDir != null && detailDir != currentDir && !switching,
-            ) {
-                Text(stringResource(R.string.schema_dir_use))
-            }
+                height = 44.dp,
+            )
         }
     }
 }

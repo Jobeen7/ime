@@ -24,12 +24,11 @@ import org.junit.Test
 class MainSettingsCatalogTest {
 
     private val entries = listOf(
-        MainSettingEntry("schema", "输入方案", "选择与管理输入方案", MainSettingGroup.INPUT_CANDIDATE),
-        MainSettingEntry("rime", "RIME", "部署、同步与方案目录", MainSettingGroup.INPUT_CANDIDATE),
+        MainSettingEntry("schema", "输入方案", "选择与管理输入方案", MainSettingGroup.INPUT),
+        MainSettingEntry("rime", "RIME", "部署、同步与方案目录", MainSettingGroup.INPUT),
         MainSettingEntry("keyboard", "键盘布局", "按键音、振动、高度与手势", MainSettingGroup.KEYBOARD),
         MainSettingEntry("skin", "键盘皮肤", "皮肤库、导入与颜色模式", MainSettingGroup.KEYBOARD),
         MainSettingEntry("appearance", "外观", "视频背景、全局样式、字体与应用外观", MainSettingGroup.APPEARANCE),
-        MainSettingEntry("about", "关于我们", "版本、诊断与开发者信息", MainSettingGroup.ADVANCED_ABOUT),
     )
 
 
@@ -169,9 +168,9 @@ class MainSettingsCatalogTest {
         val keys = catalogPages().map { it.key }
         assertEquals(
             listOf(
-                "schema", "scheme_update", "rime", "candidates", "skin", "keyboard",
-                "keyboardMenu", "toolbar", "symbol_bar", "appearance", "clipboard", "phrase", "ai", "voice", "stats", "userdict",
-                "backup", "files", "about",
+                "schema", "scheme_update", "rime", "keyboard", "candidates", "skin",
+                "keyboardMenu", "toolbar", "symbol_bar", "appearance", "phrase", "clipboard", "ai", "voice", "stats",
+                "userdict", "backup", "files",
             ),
             keys,
         )
@@ -220,15 +219,16 @@ class MainSettingsCatalogTest {
 
     @Test
     fun directPageForGroup_singlePage_returnsEntry() {
+        // 夹具里外观组只有 1 页 → 单页直达；关于组已并入底栏，不再存在于目录。
         assertEquals("appearance", directPageForGroup(entries, MainSettingGroup.APPEARANCE)?.key)
-        assertEquals("about", directPageForGroup(entries, MainSettingGroup.ADVANCED_ABOUT)?.key)
+        assertNull(directPageForGroup(entries, MainSettingGroup.KEYBOARD))
     }
 
     @Test
     fun directPageForGroup_multiPageOrEmpty_returnsNull() {
         assertNull(directPageForGroup(entries, MainSettingGroup.KEYBOARD))
-        assertNull(directPageForGroup(entries, MainSettingGroup.INPUT_CANDIDATE))
-        assertNull(directPageForGroup(entries, MainSettingGroup.DATA_BACKUP))
+        assertNull(directPageForGroup(entries, MainSettingGroup.INPUT))
+        assertNull(directPageForGroup(entries, MainSettingGroup.DATA))
     }
 
     @Test
@@ -236,12 +236,11 @@ class MainSettingsCatalogTest {
         // 真实目录：外观组与关于组各仅 1 页，其余组均为多页；
         // 单页组点按直达（不经组页），多页组仍进组页，返回落点为主页。
         val real = catalogPages().map { MainSettingEntry(it.key, "", "", it.group) }
-        assertEquals("appearance", directPageForGroup(real, MainSettingGroup.APPEARANCE)?.key)
-        assertEquals("about", directPageForGroup(real, MainSettingGroup.ADVANCED_ABOUT)?.key)
-        assertNull(directPageForGroup(real, MainSettingGroup.INPUT_CANDIDATE))
+        assertNull(directPageForGroup(real, MainSettingGroup.APPEARANCE))
+        assertNull(directPageForGroup(real, MainSettingGroup.INPUT))
         assertNull(directPageForGroup(real, MainSettingGroup.KEYBOARD))
-        assertNull(directPageForGroup(real, MainSettingGroup.CONVENIENCE))
-        assertNull(directPageForGroup(real, MainSettingGroup.DATA_BACKUP))
+        assertNull(directPageForGroup(real, MainSettingGroup.TOOLS))
+        assertNull(directPageForGroup(real, MainSettingGroup.DATA))
     }
 
 
@@ -289,10 +288,10 @@ class MainSettingsCatalogTest {
 
     @Test
     fun catalogPageKeys_matchCatalogPages_noGhostKeys() {
-        // 深链键表由目录派生：19 键齐全，已删的 scripts／skin_editor
+        // 深链键表由目录派生：18 键齐全（about 已并入底栏，不再是主页页键），已删的 scripts／skin_editor
         // 两页不在目录里，也不得出现在键表里。
         val keys = catalogPageKeys()
-        assertEquals(19, keys.size)
+        assertEquals(18, keys.size)
         assertEquals(catalogPages().map { it.key }.toSet(), keys)
         assertFalse(keys.contains("scripts"))
         assertFalse(keys.contains("skin_editor"))
@@ -310,7 +309,7 @@ class MainSettingsCatalogTest {
 
     @Test
     fun deepLinkRoutes_everyCatalogKeyToItself_noGhostRoutes() {
-        // 深链直配与目录一致：19 个目录键各路由到自身；
+        // 深链直配与目录一致：18 个目录键各路由到自身；
         // 幽灵键 scripts／skin_editor 今天点深链也是空跳过，删后仍不导航。
         for (key in catalogPages().map { it.key }) {
             val target = DeepLinkRouter.resolve(

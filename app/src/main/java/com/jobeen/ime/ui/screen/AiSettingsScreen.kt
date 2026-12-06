@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -28,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,6 +42,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.jobeen.ime.R
 import com.jobeen.ime.data.ai.AiInstructionRunner
@@ -90,6 +97,14 @@ fun AiSettingsScreen(
     var confirmRunId by rememberSaveable { mutableStateOf<String?>(null) }
     // 每条指令的服务商选择器：当前展开菜单的指令 id（null＝全收起）。
     var providerMenuForId by rememberSaveable { mutableStateOf<String?>(null) }
+    // 弹层要按 id 找到被点的那条指令（菜单项是「换服务商」，得带着指令本身）。
+    val providerMenuTarget = instructions.firstOrNull { it.id == providerMenuForId }
+    // 服务商菜单的锚点：被点那一行的**右缘 x** 与**下沿 y**（dp）。
+    // 面板右缘要对齐到行的右缘（而不是屏幕右缘），否则会冲出卡片边框。
+    var providerMenuAt by remember { mutableStateOf(DpOffset.Zero) }
+    // 被点那一行的上沿：下方放不下时菜单翻到它上方（最后一行「回复」就是这种情况）。
+    var providerMenuRowTop by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
     val confirmRun = instructions.firstOrNull { it.id == confirmRunId }
     var confirmRunInput by rememberSaveable { mutableStateOf("") }
     var runName by remember { mutableStateOf("") }
@@ -126,6 +141,10 @@ fun AiSettingsScreen(
         return cm?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
     }
 
+    // 2026-12-06：每条指令的「服务商」选择原来用 Material DropdownMenu ——
+    // 它在独立 Popup 窗口里绘制，采样不到主窗口的背板图层，只能是不透明
+    // 莫奈色卡片。改成同窗口玻璃弹层，锚点用该行的屏幕坐标算。
+    Box(Modifier.fillMaxSize()) {
     SettingsPageScaffold(
         title = stringResource(R.string.ai_title),
         onBack = onBack,
@@ -136,20 +155,33 @@ fun AiSettingsScreen(
         ) {
             for (provider in providers) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    // 卡内 24dp 横向必须每行自带：GroupCard（PrismCard）只给纵向 6dp。
+                    // 原来只有 fillMaxWidth()，服务商名和指令名直接贴在卡片左边框上，
+                    // 而同一张卡里的「新增服务器」是缩进的 —— 一张卡里两种左边距。
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listRowHorizontalPadding,
+                            vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listTwoLineRowVerticalPadding,
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = provider.name,
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                            // 深色实测 1.48:1：这行原来没指定颜色，吃了 Scaffold 的
+                            // 默认 LocalContentColor（近黑），夜里几乎看不见。
+                            color = com.jobeen.ime.ui.theme.prism.prismColors.label,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = models[provider.id]?.modelID ?: provider.baseURL,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                            color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -165,7 +197,16 @@ fun AiSettingsScreen(
                 }
             }
             val newProviderName = stringResource(R.string.ai_new_provider)
-            TextButton(onClick = {
+            com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                text = stringResource(R.string.ai_provider_add),
+                leadingIcon = Icons.Filled.Add,
+                contentColor = MaterialTheme.colorScheme.primary,
+                // 与卡内其它行同一条左边缘（PrismCard 只给纵向 6dp，
+                // 24dp 横向必须每行自带）。
+                modifier = Modifier.padding(
+                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
+                ),
+                onClick = {
                 val fresh = AIProvider(
                     id = UUID.randomUUID().toString(),
                     name = newProviderName,
@@ -177,17 +218,14 @@ fun AiSettingsScreen(
                     refreshTick++
                     editingId = fresh.id
                 }
-            }) {
-                Icon(Icons.Filled.Add, contentDescription = null)
-                Text(text = stringResource(R.string.ai_provider_add))
-            }
+            })
         }
         editing?.let { provider ->
             ScreenComponent.GroupCard {
                 Text(
                     text = stringResource(R.string.ai_provider_edit),
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical =  8.dp),
                 )
                 var name by rememberSaveable(provider.id) { mutableStateOf(provider.name) }
                 var baseUrl by rememberSaveable(provider.id) { mutableStateOf(provider.baseURL) }
@@ -198,13 +236,13 @@ fun AiSettingsScreen(
                 var enabled by rememberSaveable(provider.id) { mutableStateOf(provider.isEnabled) }
                 var modelId by rememberSaveable(provider.id) { mutableStateOf(models[provider.id]?.modelID.orEmpty()) }
                 var baseUrlError by rememberSaveable(provider.id) { mutableStateOf(false) }
-                OutlinedTextField(
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = name, onValueChange = { name = it },
                     label = { Text(stringResource(R.string.ai_provider_name)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = baseUrl, onValueChange = { baseUrl = it; baseUrlError = false },
                     label = { Text(stringResource(R.string.ai_provider_base_url)) },
@@ -215,16 +253,16 @@ fun AiSettingsScreen(
                     Text(
                         text = stringResource(R.string.ai_base_url_scheme_error),
                         color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
                     )
                 }
-                OutlinedTextField(
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = apiPath, onValueChange = { apiPath = it },
                     label = { Text(stringResource(R.string.ai_provider_api_path)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = token, onValueChange = { token = it },
                     label = { Text(stringResource(R.string.ai_provider_token)) },
@@ -234,23 +272,23 @@ fun AiSettingsScreen(
                 )
                 Text(
                     text = stringResource(R.string.ai_provider_token_info),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedTextField(
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = modelId, onValueChange = { modelId = it },
                     label = { Text(stringResource(R.string.ai_provider_model)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = timeout, onValueChange = { timeout = it },
                     label = { Text(stringResource(R.string.ai_provider_timeout)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = temperature, onValueChange = { temperature = it },
                     label = { Text(stringResource(R.string.ai_provider_temperature)) },
@@ -264,15 +302,19 @@ fun AiSettingsScreen(
                 )
                 Row(modifier = Modifier.fillMaxWidth()) {
                     Spacer(modifier = Modifier.weight(1f))
-                    TextButton(onClick = { editingId = null }) {
-                        Text(stringResource(R.string.cancel))
-                    }
-                    TextButton(onClick = {
+                    com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                        text = stringResource(R.string.cancel),
+                        onClick = { editingId = null },
+                    )
+                    com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                        text = stringResource(R.string.save),
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        onClick = save@{
                         // C-L-15：保存时校验 scheme——https 放行，http
                         // 只放行局域网；不合规则拒存并在地址框下标红提示。
                         if (!isAllowedBaseUrl(baseUrl.trim())) {
                             baseUrlError = true
-                            return@TextButton
+                            return@save
                         }
                         scope.launch {
                             val saved = provider.copy(
@@ -304,9 +346,8 @@ fun AiSettingsScreen(
                             editingId = null
                             refreshTick++
                         }
-                    }) {
-                        Text(stringResource(R.string.save))
-                    }
+                    },
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -316,72 +357,92 @@ fun AiSettingsScreen(
             defaultExpanded = defaultExpanded(GROUP_AI_INSTRUCTIONS),
         ) {
             for (instruction in instructions) {
+                // 本行的下沿与右缘（dp）。必须**每行各存一份**：
+                // 之前是每一行都往共用的 providerMenuAt 里写，最后写的是
+                // 列表末行，于是点第 1 行的 GLM 弹出来却挂在第 4 行下面
+                // （2026-12-06 用户实测截图）。改成行内 remember + 点按时才写入。
+                var rowBottomDp by remember(instruction.id) { mutableFloatStateOf(0f) }
+                var rowTopDp by remember(instruction.id) { mutableFloatStateOf(0f) }
+                var rowRightDp by remember(instruction.id) { mutableFloatStateOf(0f) }
+                // 2026-12-07：**保持单行**（标题/副标题左列 + 服务商 + 运行）。
+                // 曾经试过让副标题独占整行，结果整卡行高被拉高、和上下两张卡
+                // 的节奏对不上（用户：「你改的位置不对了啊，高了」）。改为把
+                // 过长的副标题文案本身收短（见 AiSeeds.instructions），
+                // 左列 weight(1f) 就不会被长服务商名压到只剩省略号。
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    // 卡内 24dp 横向必须每行自带：GroupCard（PrismCard）只给纵向 6dp。
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { coords ->
+                            val pos = coords.positionInRoot()
+                            rowTopDp = with(density) { pos.y.toDp().value }
+                            rowBottomDp = with(density) {
+                                (pos.y + coords.size.height).toDp().value
+                            }
+                            rowRightDp = with(density) {
+                                (pos.x + coords.size.width).toDp().value
+                            }
+                        }
+                        .padding(
+                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listRowHorizontalPadding,
+                            vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listTwoLineRowVerticalPadding,
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = instruction.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = instruction.detail,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    Text(
+                        text = instruction.name,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = instruction.detail,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     }
                     // 每条指令自选服务商（2026-11-30 他令换 GLM）：
                     // 当前服务商名即按钮，点开列出全部服务商，选完即存
                     // 到该指令的 providerID；运行器按此 id 取服务商。
-                    Box {
-                        TextButton(onClick = { providerMenuForId = instruction.id }) {
-                            Text(
-                                // 首帧库未读完时 providers 为空，用种子
-                                // 兜底显示名；都找不到才显示“未配置”。
-                                text = providers.firstOrNull { it.id == instruction.providerID }?.name
-                                    ?: AiSeeds.providers.firstOrNull { it.id == instruction.providerID }?.name
-                                    ?: stringResource(R.string.ai_no_provider),
-                                maxLines = 1,
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = providerMenuForId == instruction.id,
-                            onDismissRequest = { providerMenuForId = null },
-                        ) {
-                            for (provider in providers) {
-                                DropdownMenuItem(
-                                    text = { Text(provider.name) },
-                                    onClick = {
-                                        providerMenuForId = null
-                                        scope.launch {
-                                            repository.updateInstruction(
-                                                instruction.copy(providerID = provider.id),
-                                            )
-                                            refreshTick++
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                    }
-                    TextButton(
+                    com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                        text = providers.firstOrNull { it.id == instruction.providerID }?.name
+                            ?: AiSeeds.providers.firstOrNull { it.id == instruction.providerID }?.name
+                            ?: stringResource(R.string.ai_no_provider),
+                        // 深色下 TextButton 默认主色标签压在玻璃上只有 1.48:1，
+                        // 改正文色 + 下划线表示可点。
+                        contentColor = com.jobeen.ime.ui.theme.prism.prismColors.label,
+                        underline = true,
                         onClick = {
-                            if (running) return@TextButton
+                        // 纵向挂在被点那一行下面。
+                        // 横向右缘 = 该行右缘 = 卡片右边框（行是 fillMaxWidth，
+                        // 一路铺到卡片内容区右边界），与顶栏 ⋯ 菜单同一条线：
+                        // 面板右缘压在卡片边框上，不留缝也不越界。
+                        providerMenuAt = DpOffset(rowRightDp.dp, rowBottomDp.dp)
+                        providerMenuRowTop = rowTopDp.dp
+                        providerMenuForId = instruction.id
+                    },
+                    )
+                    // 两个文字按钮之间必须留白：自绘按钮不再有 Material 的
+                    // 12dp 内边距，紧挨着会显示成「DeepSeek运行」。
+                    Spacer(Modifier.width(10.dp))
+                    com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                        text = stringResource(R.string.ai_run),
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        enabled = !running,
+                        onClick = run@{
+                            if (running) return@run
                             // C-L-17：运行先弹确认框（目标服务商名＋将发送
                             // 内容前 200 字），确认后才发；剪贴板文本在
                             // 点击时快照，确认期间变了也不改已确认的内容。
                             confirmRunInput = clipboardText()
                             confirmRunId = instruction.id
                         },
-                        enabled = !running,
-                    ) {
-                        Text(stringResource(R.string.ai_run))
-                    }
+                    )
                 }
             }
             if (runName.isNotEmpty()) {
@@ -398,31 +459,37 @@ fun AiSettingsScreen(
                 if (runErrorText.isNotEmpty()) {
                     Text(
                         text = runErrorText,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
                         color = MaterialTheme.colorScheme.error,
                     )
                 } else if (runResult.isNotEmpty()) {
                     Text(
                         text = runResult,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
                     )
-                    TextButton(onClick = {
+                    com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                        text = stringResource(R.string.ai_copy_result),
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        onClick = {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                         cm?.setPrimaryClip(ClipData.newPlainText("ai", runResult))
-                    }) {
-                        Text(stringResource(R.string.ai_copy_result))
-                    }
+                    })
                 } else if (running) {
                     Text(
                         text = stringResource(R.string.ai_running),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            TextButton(onClick = { confirmReset = true }) {
-                Text(stringResource(R.string.ai_reset_instructions))
-            }
+            com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                text = stringResource(R.string.ai_reset_instructions),
+                contentColor = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(
+                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
+                ),
+                onClick = { confirmReset = true },
+            )
         }
     }
 
@@ -510,5 +577,26 @@ fun AiSettingsScreen(
             },
             dismissText = stringResource(R.string.cancel),
         )
+
+        // 服务商玻璃弹层：锚在该行左下角。
     }
+    }
+            com.jobeen.ime.ui.theme.prism.PrismGlassMenu(
+                expanded = providerMenuForId != null,
+                onDismiss = { providerMenuForId = null },
+                anchor = providerMenuAt,
+                anchorTopY = providerMenuRowTop,
+                items = providers.map { provider ->
+                    com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
+                        label = provider.name,
+                    ) {
+                        val target = providerMenuTarget ?: return@PrismGlassMenuItem
+                        providerMenuForId = null
+                        scope.launch {
+                            repository.updateInstruction(target.copy(providerID = provider.id))
+                            refreshTick++
+                        }
+                    }
+                },
+            )
 }

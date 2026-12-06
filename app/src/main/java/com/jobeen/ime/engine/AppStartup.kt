@@ -82,6 +82,9 @@ object AppStartup {
             if (resourcesReady) {
                 runStep("setupEngine") { setupEngine(context) }
             } else {
+                (context.applicationContext as ImeApplication).notifyState(
+                    ImeApplication.AppState.Failed,
+                )
                 android.util.Log.w(
                     "AppStartup",
                     "step setupEngine skipped, blocked by incomplete step: releaseResourcesIfNeeded"
@@ -185,6 +188,17 @@ object AppStartup {
 
         val app = context.applicationContext as ImeApplication
         app.notifyState(ImeApplication.AppState.ResourcePreparing)
+        // 资源包自检：assets 里没有 resource.zip 时直接给出可读原因。
+        // resource.zip 是 gitignored 生成物（见 build.gradle.kts D-L3），
+        // 干净检出后漏跑 tools/wanxiang-builtin/build-resource.sh 就会出现
+        // 「assets 打开失败 → 步失败 → 引擎被跳过 → 初始化页无声转圈」。
+        if (runCatching { context.assets.open(RESOURCE_ASSET).close() }.isFailure) {
+            app.reportStartupError(
+                "安装包缺少 assets/$RESOURCE_ASSET：请先运行 " +
+                    "tools/wanxiang-builtin/build-resource.sh 再打包"
+            )
+            error("assets/$RESOURCE_ASSET missing in APK")
+        }
         runBlocking(Dispatchers.IO) {
             // 差量解压（清单缺失/非法时内部全量重解，合同与旧 extract 一致）：
             // 返回 false（任一单文件二次 rename 仍失败，或修剪失败）即整体

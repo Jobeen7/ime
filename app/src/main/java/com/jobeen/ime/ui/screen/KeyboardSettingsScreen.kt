@@ -38,16 +38,25 @@ import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SliderRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
+import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Vibration
+import androidx.compose.material.icons.outlined.Gesture
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.AspectRatio
+import androidx.compose.material.icons.outlined.Tune
+import com.jobeen.ime.ui.SettingsRoutes
+import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.Code
 
 /** 键盘设置内部分类（2026-10-29 批量第 3 项）：原“按键设置”大组按
  * 参考分类拆为 6 类，先列分类、点进分类页；偏好键与回调一律不动。 */
-private enum class KeyboardCategory {
+internal enum class KeyboardCategory {
     SOUND, HAPTICS, GESTURE, DISPLAY, LAYOUT, BEHAVIOR,
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun KeyboardSettingsScreen(onBack: () -> Unit) {
+fun KeyboardSettingsScreen(onBack: () -> Unit, initialCategory: String? = null) {
     val context = LocalContext.current
 
     var keySoundEnabled by remember {
@@ -195,7 +204,12 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
         }
     }
 
-    var category by remember { mutableStateOf<KeyboardCategory?>(null) }
+    // 支持从设置页直接落到某个分类（输入行为 / 按键音与震动），避免三行都停在列表页。
+    var category by remember(initialCategory) {
+        mutableStateOf(
+            initialCategory?.let { name -> KeyboardCategory.entries.firstOrNull { it.name == name } },
+        )
+    }
     BackHandler(enabled = category != null) { category = null }
 
     SettingsPageScaffold(
@@ -213,6 +227,23 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                         icon = categoryIcon(cat),
                     )
                 }
+                // 2026-12-06：键盘菜单、符号栏不再是设置主页的一级行——
+                // 它们是键盘的子项，和「键盘设置」并列没有道理。收到这里，
+                // 主页因此从 7 行收回 5 行，功能入口一个没少。
+                ScreenComponent.GroupDivider()
+                NavRow(
+                    title = stringResource(R.string.keyboard_menu_title),
+                    subtitle = stringResource(R.string.row_sub_keyboard_menu),
+                    onClick = { com.jobeen.ime.ui.SettingsRoutes.open(context, "keyboardMenu") },
+                    icon = Icons.Outlined.Keyboard,
+                )
+                ScreenComponent.GroupDivider()
+                NavRow(
+                    title = stringResource(R.string.symbol_bar_title),
+                    subtitle = stringResource(R.string.row_sub_symbol_bar),
+                    onClick = { com.jobeen.ime.ui.SettingsRoutes.open(context, "symbol_bar") },
+                    icon = Icons.Outlined.Code,
+                )
             }
             Spacer(Modifier.height(20.dp))
         } else {
@@ -259,57 +290,36 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                                     stringResource(R.string.key_custom_sound_none)
                                 },
                                 trailing = {
-                                    Button(
+                                    com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                                        text = stringResource(R.string.key_custom_sound_pick),
                                         onClick = { soundPicker.launch(arrayOf("audio/*")) },
                                         enabled = keySoundEnabled && customSoundEnabled,
-                                        shape = MaterialTheme.shapes.large,
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                    ) {
-                                        Text(
-                                            stringResource(R.string.key_custom_sound_pick),
-                                            fontSize = 13.sp,
-                                            maxLines = 1,
-                                        )
-                                    }
+                                    )
                                 },
                             )
                             if (customSoundPath.isNotEmpty()) {
                                 ActionRow(
                                     title = stringResource(R.string.key_custom_sound_clear),
                                     trailing = {
-                                        Button(
+                                        com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                                            text = stringResource(R.string.key_custom_sound_clear),
                                             onClick = {
                                                 runCatching { java.io.File(customSoundPath).delete() }
                                                 customSoundPath = ""
                                                 KeyboardManager.Keyboard.Feedback.setCustomSoundPath(context, "")
                                             },
-                                            shape = MaterialTheme.shapes.large,
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                        ) {
-                                            Text(
-                                                stringResource(R.string.key_custom_sound_clear),
-                                                fontSize = 13.sp,
-                                                maxLines = 1,
-                                            )
-                                        }
+                                        )
                                     },
                                 )
                             }
                             ActionRow(
                                 title = stringResource(R.string.key_sound_preview),
                                 trailing = {
-                                    Button(
+                                    com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                                        text = stringResource(R.string.key_sound_preview),
                                         onClick = { InputFeedbacks.previewSoundEffect(context) },
                                         enabled = keySoundEnabled,
-                                        shape = MaterialTheme.shapes.large,
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                    ) {
-                                        Text(
-                                            stringResource(R.string.key_sound_preview),
-                                            fontSize = 13.sp,
-                                            maxLines = 1,
-                                        )
-                                    }
+                                    )
                                 },
                             )
                             if (customSoundError) {
@@ -506,6 +516,10 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                                     hideSymbol = it
                                     KeyboardManager.Keyboard.Display.setHideSymbol(context, it)
                                 },
+                                // 说明原来是一段裸 Text：没有横向内边距，贴着卡片左边缘
+                                // 被裁切，两句还挤在一起。改成开关自己的副标题。
+                                subtitle = stringResource(R.string.display_hide_symbol_note),
+                                subtitleMaxLines = 2,
                                 showDivider = true,
                             )
                             SwitchRow(
@@ -515,17 +529,9 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                                     hideHint = it
                                     KeyboardManager.Keyboard.Display.setHideHint(context, it)
                                 },
+                                subtitle = stringResource(R.string.display_hide_hint_note),
+                                subtitleMaxLines = 2,
                                 showDivider = true,
-                            )
-                            Text(
-                                text = stringResource(R.string.display_hide_symbol_note),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = stringResource(R.string.display_hide_hint_note),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             SliderRow(
                                 title = stringResource(R.string.key_corner_radius),
@@ -658,10 +664,10 @@ private fun categorySubtitle(category: KeyboardCategory): String = when (categor
 }
 
 private fun categoryIcon(category: KeyboardCategory): ImageVector = when (category) {
-    KeyboardCategory.SOUND -> Icons.Filled.VolumeUp
-    KeyboardCategory.HAPTICS -> Icons.Filled.Vibration
-    KeyboardCategory.GESTURE -> Icons.Filled.Gesture
-    KeyboardCategory.DISPLAY -> Icons.Filled.Style
-    KeyboardCategory.LAYOUT -> Icons.Filled.AspectRatio
-    KeyboardCategory.BEHAVIOR -> Icons.Filled.Tune
+    KeyboardCategory.SOUND -> Icons.Outlined.VolumeUp
+    KeyboardCategory.HAPTICS -> Icons.Outlined.Vibration
+    KeyboardCategory.GESTURE -> Icons.Outlined.Gesture
+    KeyboardCategory.DISPLAY -> Icons.Outlined.Palette
+    KeyboardCategory.LAYOUT -> Icons.Outlined.AspectRatio
+    KeyboardCategory.BEHAVIOR -> Icons.Outlined.Tune
 }

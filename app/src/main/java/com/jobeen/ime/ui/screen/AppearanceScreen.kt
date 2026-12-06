@@ -5,6 +5,10 @@ package com.jobeen.ime.ui.screen
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,6 +50,19 @@ import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import com.jobeen.ime.ui.screen.SettingsPageScaffold
 import com.jobeen.ime.ui.theme.AppAppearanceMode
 import java.io.ByteArrayOutputStream
+import androidx.compose.material.icons.outlined.TextFormat
+import androidx.compose.material.icons.outlined.BrightnessMedium
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import com.jobeen.ime.ui.theme.prism.PrismMotion
+import com.jobeen.ime.ui.theme.prism.prismColors
+import com.jobeen.ime.ui.theme.prism.prismType
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
 
 /**
  * 外观页：分类列表页（与键盘设置同构）。主页行＝字体／应用外观，
@@ -57,18 +74,14 @@ fun AppearanceScreen(
     mode: AppAppearanceMode,
     onModeChange: (AppAppearanceMode) -> Unit,
     onBack: () -> Unit,
+    // 设置主页「键盘字体」直接进字体分组、「应用外观」直接进外观分组，
+    // 与 iOS 上游 2.2.0 的层级一致（不再是外观页里的二级列表）。
+    initialCategory: AppearanceCategory? = null,
 ) {
     val context = LocalContext.current
-    var showModeDialog by remember { mutableStateOf(false) }
-    // 2026-11-01 默认跟随系统：选项为跟随系统／莫奈色／亮色／暗色
-    // （与枚举顺序一致；标签与 modeValues 按下标配对，增项须同序增标签）。
-    val modeLabels = listOf(
-        stringResource(R.string.app_appearance_follow_system),
-        stringResource(R.string.app_appearance_monet),
-        stringResource(R.string.app_appearance_light),
-        stringResource(R.string.app_appearance_dark),
-    )
-    val modeValues = AppAppearanceMode.entries
+    // 2026-12-06：删掉 showModeDialog / modeLabels / modeValues。顶栏那套
+    // 「深浅模式」菜单已并入 PrismThemePage 的「主题模式」组，这里的对话框
+    // 再没有任何地方把它置 true，是纯死代码（且是同一功能的第二入口）。
 
     // ---- 字体 ----
     var fontChoices by remember {
@@ -131,9 +144,10 @@ fun AppearanceScreen(
     // 分类列表页（与键盘设置同构）：主页为分类行列表，点行进各详情页；
     // 皮肤行直达皮肤库页，不另开详情页。顶栏标题仍为外观，子页标题在组内，
     // 主页之下不再有标题为外观的长单页。
-    var category by remember { mutableStateOf<AppearanceCategory?>(null) }
+    var category by remember { mutableStateOf(initialCategory) }
     BackHandler(enabled = category != null) { category = null }
 
+    var showTopMenu by remember { mutableStateOf(false) }
     SettingsPageScaffold(
         title = stringResource(R.string.appearance_title),
         onBack = { if (category != null) category = null else onBack() },
@@ -144,12 +158,12 @@ fun AppearanceScreen(
                 NavRow(
                     title = stringResource(R.string.fonts_title),
                     onClick = { category = AppearanceCategory.FONTS },
-                    icon = Icons.Filled.TextFields,
+                    icon = Icons.Outlined.TextFormat,
                 )
                 NavRow(
                     title = stringResource(R.string.app_appearance),
                     onClick = { category = AppearanceCategory.APP },
-                    icon = Icons.Filled.BrightnessMedium,
+                    icon = Icons.Outlined.BrightnessMedium,
                 )
             }
             Spacer(Modifier.height(20.dp))
@@ -182,34 +196,16 @@ fun AppearanceScreen(
                     }
                 }
                 AppearanceCategory.APP -> {
-                    SettingsGroup(title = stringResource(R.string.app_appearance)) {
-                        NavRow(
-                            title = stringResource(R.string.app_appearance),
-                            subtitle = modeLabels[modeValues.indexOf(mode)],
-                            onClick = { showModeDialog = true },
-                        )
-                    }
-                    Text(
-                        text = stringResource(R.string.app_appearance_monet_note),
-                        modifier = Modifier.padding(start = 4.dp),
+                    // 上游 ThemeView 全量移植：主题模式/深色模式/主题色/
+                    // 导航栏/标签动画/液态玻璃/字体/字号，逐项一个「小屏预览」行。
+                    PrismThemePage(
+                        mode = mode,
+                        onModeChange = onModeChange,
+                        onOpenFonts = { category = AppearanceCategory.FONTS },
                     )
-                    Spacer(Modifier.height(20.dp))
                 }
             }
         }
-    }
-
-    if (showModeDialog) {
-        SingleChoiceDialog(
-            title = stringResource(R.string.app_appearance),
-            options = modeLabels,
-            selectedIndex = modeValues.indexOf(mode),
-            onSelect = { index ->
-                onModeChange(modeValues[index])
-                showModeDialog = false
-            },
-            onDismiss = { showModeDialog = false },
-        )
     }
 
     // 导入字体管理（施工单 9 特征 2）：列表＋逐个删除确认；删除后 purge
@@ -382,5 +378,5 @@ private fun fontChoiceLabel(choice: FontChoice?): String = when (choice) {
     is FontChoice.Imported -> stringResource(R.string.font_imported)
 }
 
-private enum class AppearanceCategory { FONTS, APP }
+enum class AppearanceCategory { FONTS, APP }
 

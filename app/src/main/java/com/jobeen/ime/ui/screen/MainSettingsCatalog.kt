@@ -10,12 +10,24 @@ import com.jobeen.ime.base.util.TextUtil
  * 只做导航／呈现层模型：不含点击动作、不含偏好键、不碰键盘服务。
  */
 enum class MainSettingGroup(val key: String) {
-    INPUT_CANDIDATE("input_candidate"),
+    /** 输入与方案：方案选择、方案更新、RIME 部署、候选与预测。 */
+    INPUT("input"),
+
+    /** 键盘：布局、皮肤、菜单、工具栏、符号栏。 */
     KEYBOARD("keyboard"),
+
+    /** 外观：应用外观、字体、全局样式。 */
     APPEARANCE("appearance"),
-    CONVENIENCE("convenience"),
-    DATA_BACKUP("data_backup"),
-    ADVANCED_ABOUT("advanced_about"),
+
+    /** 文件与传输：方案文件、备份与恢复。 */
+    FILES("files"),
+
+    /** 数据管理：用户词库、常用语、剪贴板。 */
+    DATA("data"),
+
+    /** 工具与服务：AI、语音、输入统计。 */
+    TOOLS("tools"),
+
 }
 
 /** 主设置页一行：标题＋副标题＋所属组；点击动作由调用方按键映射，不进模型。副标题可空：无副标题的行传 null，渲染时跳过副标题。 */
@@ -73,7 +85,7 @@ data class CatalogPage(
 }
 
 /**
- * 目录行：页内静态偏好行。动态标题的行（字体角色、已选词典、
+ * 目录行：页内静态偏好行。动态标题的行（字体角色、已选词库、
  * 带版本号的更新行）不进索引：标题不稳定，搜不到也定不了位。
  * sectionRes＝行所在分段（键盘分类、候选分组等），用于结果路径；
  * focusTitleRes＝点结果后定位的标题：缺省为行标题本身；键盘行
@@ -88,25 +100,24 @@ data class CatalogRow(
 
 /** 入口页：与主页行一一对应，键与主页行键一致。 */
 fun catalogPages(): List<CatalogPage> = listOf(
-    CatalogPage("schema", R.string.schema_settings, R.string.row_sub_schema_settings, MainSettingGroup.INPUT_CANDIDATE),
-    CatalogPage("scheme_update", R.string.schema_update_title, R.string.row_sub_scheme_update, MainSettingGroup.INPUT_CANDIDATE),
-    CatalogPage("rime", R.string.rime_title, R.string.row_sub_rime, MainSettingGroup.INPUT_CANDIDATE),
-    CatalogPage("candidates", R.string.prediction_candidates, R.string.row_sub_candidates, MainSettingGroup.INPUT_CANDIDATE),
-    CatalogPage("skin", R.string.keyboard_theme, R.string.row_sub_skin, MainSettingGroup.KEYBOARD),
+    CatalogPage("schema", R.string.schema_settings, R.string.row_sub_schema_settings, MainSettingGroup.INPUT),
+    CatalogPage("scheme_update", R.string.schema_update_title, R.string.row_sub_scheme_update, MainSettingGroup.INPUT),
+    CatalogPage("rime", R.string.rime_title, R.string.row_sub_rime, MainSettingGroup.INPUT),
     CatalogPage("keyboard", R.string.keyboard_settings, R.string.row_sub_keyboard, MainSettingGroup.KEYBOARD),
+    CatalogPage("candidates", R.string.prediction_candidates, R.string.row_sub_candidates, MainSettingGroup.KEYBOARD),
+    CatalogPage("skin", R.string.keyboard_theme, R.string.row_sub_skin, MainSettingGroup.APPEARANCE),
     CatalogPage("keyboardMenu", R.string.keyboard_menu_title, R.string.row_sub_keyboard_menu, MainSettingGroup.KEYBOARD),
     CatalogPage("toolbar", R.string.toolbar_title, R.string.toolbar_settings_desc, MainSettingGroup.KEYBOARD),
     CatalogPage("symbol_bar", R.string.symbol_bar_title, R.string.row_sub_symbol_bar, MainSettingGroup.KEYBOARD),
     CatalogPage("appearance", R.string.appearance_title, R.string.row_sub_appearance, MainSettingGroup.APPEARANCE),
-    CatalogPage("clipboard", R.string.clipboard_manager, R.string.row_sub_clipboard, MainSettingGroup.CONVENIENCE),
-    CatalogPage("phrase", R.string.phrase_title, R.string.row_sub_phrase, MainSettingGroup.CONVENIENCE),
-    CatalogPage("ai", R.string.ai_title, R.string.row_sub_ai, MainSettingGroup.CONVENIENCE),
-    CatalogPage("voice", R.string.voice_settings, R.string.row_sub_voice, MainSettingGroup.CONVENIENCE),
-    CatalogPage("stats", R.string.input_stats_title, R.string.row_sub_stats, MainSettingGroup.CONVENIENCE),
-    CatalogPage("userdict", R.string.user_dict, R.string.row_sub_userdict, MainSettingGroup.DATA_BACKUP),
-    CatalogPage("backup", R.string.backup_restore, R.string.row_sub_backup, MainSettingGroup.DATA_BACKUP),
-    CatalogPage("files", R.string.schema_files, R.string.row_sub_files, MainSettingGroup.DATA_BACKUP),
-    CatalogPage("about", R.string.about_us, R.string.row_sub_about, MainSettingGroup.ADVANCED_ABOUT),
+    CatalogPage("phrase", R.string.phrase_title, R.string.row_sub_phrase, MainSettingGroup.DATA),
+    CatalogPage("clipboard", R.string.clipboard_manager, R.string.row_sub_clipboard, MainSettingGroup.DATA),
+    CatalogPage("ai", R.string.ai_title, R.string.row_sub_ai, MainSettingGroup.TOOLS),
+    CatalogPage("voice", R.string.voice_settings, R.string.row_sub_voice, MainSettingGroup.TOOLS),
+    CatalogPage("stats", R.string.input_stats_title, R.string.row_sub_stats, MainSettingGroup.TOOLS),
+    CatalogPage("userdict", R.string.user_dict, R.string.row_sub_userdict, MainSettingGroup.DATA),
+    CatalogPage("backup", R.string.backup_restore, R.string.row_sub_backup, MainSettingGroup.FILES),
+    CatalogPage("files", R.string.schema_files, R.string.row_sub_files, MainSettingGroup.FILES),
 )
 
 /** 目录页键集合：深链路由与导航分发共用此单一来源，不另手写键表。 */
@@ -175,7 +186,7 @@ fun catalogRows(): List<CatalogRow> = listOf(
         R.string.voice_local_model,
     ),
     CatalogRow(R.string.cloud_voice_plugins, "voice", R.string.cloud_voice_plugins),
-    // 词典：造词／手动备份／定期同步／高级。
+    // 词库：造词／手动备份／定期同步／高级。
     CatalogRow(R.string.word_creation_title, "userdict", R.string.word_creation_title),
     CatalogRow(R.string.user_dict_export, "userdict", R.string.user_dict_manual_backup),
     CatalogRow(R.string.user_dict_import, "userdict", R.string.user_dict_manual_backup),
@@ -188,9 +199,6 @@ fun catalogRows(): List<CatalogRow> = listOf(
     CatalogRow(R.string.user_dict_download_schemes, "userdict", R.string.user_dict_advanced),
     CatalogRow(R.string.user_dict_deleted_words, "userdict", R.string.user_dict_advanced),
     // 关于：无分段。
-    CatalogRow(R.string.about_diag_export, "about"),
-    CatalogRow(R.string.about_reset, "about"),
-    CatalogRow(R.string.licenses_index, "about"),
     // 外观：应用外观。
     CatalogRow(R.string.app_appearance, "appearance", R.string.app_appearance),
     // 方案更新：语法模型＋本地信息（远程信息行须先联网检查才出现，不进索引）。
@@ -235,7 +243,7 @@ fun catalogRows(): List<CatalogRow> = listOf(
  * 残留到下一个脚手架页——搜索跳转只给消费页写标题。
  */
 val FOCUS_CONSUMING_PAGE_KEYS: Set<String> = setOf(
-    "about", "ai", "appearance", "backup", "candidates", "clipboard",
+    "ai", "appearance", "backup", "candidates", "clipboard",
     "keyboard", "keyboardMenu", "phrase", "rime", "scheme_update", "symbol_bar",
     "toolbar", "userdict", "voice", "word_creation",
 )

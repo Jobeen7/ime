@@ -2,36 +2,16 @@
 
 package com.jobeen.ime.ui
 
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.Composable
 import com.jobeen.ime.ui.screen.BuiltinThemeScreen
-import com.jobeen.ime.ui.theme.AppAppearance
-import com.jobeen.ime.ui.theme.ImeTheme
 
-/** 键盘皮肤页 Activity（与 AppearanceActivity 同构：只承托页面，不持状态）。 */
-class KeyboardThemeActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent {
-            val mode = remember { AppAppearance.getMode(this) }
-            val systemDark = isSystemInDarkTheme()
-            ImeTheme(
-                themeMode = AppAppearance.themeModeFor(mode, systemDark),
-                dynamicColor = AppAppearance.useDynamicColorFor(
-                    mode,
-                    android.os.Build.VERSION.SDK_INT,
-                ),
-            ) {
-                BuiltinThemeScreen(
-                    onBack = { finish() },
-                    onColorModeChanged = { recreate() },
-                )
-            }
-        }
+/** 键盘皮肤页：同样继承 ImeActivity，补上极光底与底栏。 */
+class KeyboardThemeActivity : ImeActivity() {
+    @Composable
+    override fun Content() {
+        BuiltinThemeScreen(
+            onBack = { finish() },
+            onColorModeChanged = { recreate() },
+        )
     }
 }

@@ -11,18 +11,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jobeen.ime.base.deeplink.DeepLinkRouter
-import com.jobeen.ime.base.util.appScope
-import com.jobeen.ime.data.manager.EngineDeployState
-import com.jobeen.ime.engine.rime.daemon.RimeDaemon
-import com.jobeen.ime.engine.rime.daemon.RimeSession
+import com.jobeen.ime.BuildConfig
 import com.jobeen.ime.ImeApplication
 import com.jobeen.ime.data.manager.KeyboardManager
 import com.jobeen.ime.input.ImeInputMethodService
-import com.jobeen.ime.ui.screen.MainScreen
 
 class MainActivity : ImeActivity() {
+    override val dockIndex: Int get() = 1
+
+    override val backToHomeOnBack: Boolean get() = true
     private val initLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -33,7 +31,9 @@ class MainActivity : ImeActivity() {
             finish()
             return@registerForActivityResult
         }
-        if (!isImeConfigured()) {
+        // debug：三星不允许 adb 改默认输入法，Setup 页会与主界面来回弹；
+        // 调试构建直接跳过该引导（配合 SetupActivity 的跳过入口）。
+        if (!isImeConfigured() && !BuildConfig.DEBUG) {
             setupImeLauncher.launch(Intent(this, SetupActivity::class.java))
         }
     }
@@ -41,13 +41,11 @@ class MainActivity : ImeActivity() {
     private val setupImeLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        if (result.resultCode != RESULT_OK) finish()
+        // debug 版：三星不允许 adb 改默认输入法，SetupActivity 返回 CANCELED
+        // 时旧行为直接 finish() 本页 → 表现为「点开 jime 一闪就回桌面」。
+        // 调试构建保留本页，配合 SetupActivity 的「跳过（调试用）」进主界面。
+        if (result.resultCode != RESULT_OK && !BuildConfig.DEBUG) finish()
     }
-
-    // FAB 会话：按名共享，复用引擎，不随本页销毁而停引擎。
-    // 运行状态不再本地持有：部署订阅 EngineDeployState.running，
-    // 同步订阅 FabSyncState.running（进程级，两处 Activity 共用）。
-    private var fabSession: RimeSession? = null
 
     /**
      * 红条状态：从系统输入法设置读当前 IME（复用 isImeConfigured，不另写
@@ -89,6 +87,12 @@ class MainActivity : ImeActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // 点底栏「主页/设置」时重建一次，让底栏高亮跟着换（同一页只换选中态）。
+        if (intent.hasExtra(ImeActivity.EXTRA_DOCK_INDEX)) {
+            handleDeepLink(intent)
+            recreate()
+            return
+        }
         handleDeepLink(intent)
     }
 
@@ -101,9 +105,6 @@ class MainActivity : ImeActivity() {
         val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
         imm.showInputMethodPicker()
     }
-
-    private fun fabSession(): RimeSession =
-        fabSession ?: RimeDaemon.createSession(FAB_SESSION_NAME).also { fabSession = it }
 
     // POST_NOTIFICATIONS 申请（WO52 13.1）：Android 13+ 运行时申请，
     // 每安装只问一次；拒绝不拦任何功能，完成通知静默（见
@@ -137,7 +138,7 @@ class MainActivity : ImeActivity() {
         val initState = ImeApplication.getInstance().state.value
         if (initState != ImeApplication.AppState.Finished) {
             initLauncher.launch(Intent(this, InitActivity::class.java))
-        } else if (!isImeConfigured()) {
+        } else if (!isImeConfigured() && !BuildConfig.DEBUG) {
             setupImeLauncher.launch(Intent(this, SetupActivity::class.java))
         }
     }
@@ -149,71 +150,14 @@ class MainActivity : ImeActivity() {
      * 深链已由路由层过滤），直接抛错、不静默跳过。
      */
     private fun openSettingsPage(pageKey: String) {
-        when (pageKey) {
-            "schema" -> startActivity(Intent(this, SchemaSettingsActivity::class.java))
-            "scheme_update" -> startActivity(Intent(this, SchemeUpdateActivity::class.java))
-            "rime" -> startActivity(Intent(this, RimeActivity::class.java))
-            "candidates" -> startActivity(Intent(this, PredictionSettingsActivity::class.java))
-            "keyboard" -> startActivity(Intent(this, KeyboardSettingsActivity::class.java))
-            "skin" -> startActivity(Intent(this, KeyboardThemeActivity::class.java))
-            "keyboardMenu" -> startActivity(Intent(this, KeyboardMenuSettingsActivity::class.java))
-            "toolbar" -> startActivity(Intent(this, ToolbarActivity::class.java))
-            "symbol_bar" -> startActivity(Intent(this, SymbolBarSettingsActivity::class.java))
-            "appearance" -> startActivity(Intent(this, AppearanceActivity::class.java))
-            "clipboard" -> startActivity(Intent(this, ClipboardActivity::class.java))
-            "phrase" -> startActivity(Intent(this, PhraseActivity::class.java))
-            "ai" -> startActivity(Intent(this, AiActivity::class.java))
-            "voice" -> startActivity(Intent(this, VoiceSettingsActivity::class.java))
-            "stats" -> startActivity(Intent(this, InputStatsActivity::class.java))
-            "userdict" -> startActivity(Intent(this, UserDictActivity::class.java))
-            "backup" -> startActivity(Intent(this, BackupActivity::class.java))
-            "files" -> startActivity(
-                Intent(
-                    Intent.ACTION_VIEW,
-                    DocumentsContract.buildRootUri(
-                        AppFilesDocumentsProvider.AUTHORITY,
-                        AppFilesDocumentsProvider.ROOT_ID,
-                    ),
-                ),
-            )
-            "about" -> startActivity(Intent(this, AboutActivity::class.java))
-            else -> error("未知设置页键：$pageKey")
-        }
+        SettingsRoutes.open(this, pageKey)
     }
 
     @Composable
     override fun Content() {
-        val deployRunning by EngineDeployState.running.collectAsStateWithLifecycle()
-        val syncRunning by FabSyncState.running.collectAsStateWithLifecycle()
-        // 应用主题已删除：恒跟随系统（迁移见
-        // KeyboardManager.Theme.migrateToSystem / getMode）。
-        MainScreen(
-            onOpenImeSetup = {
-                setupImeLauncher.launch(
-                    Intent(this@MainActivity, SetupActivity::class.java)
-                )
-            },
-            onOpenPage = ::openSettingsPage,
-            isImeConfigured = imeConfiguredState.value,
-            onOpenImePicker = { showImePicker() },
-            onDeploy = { FabActions.deploy(this@MainActivity, appScope) },
-            onSync = {
-                FabActions.sync(
-                    this@MainActivity,
-                    appScope,
-                    sessionProvider = { fabSession() },
-                    onNotConfigured = {
-                        startActivity(
-                            Intent(this@MainActivity, UserDictActivity::class.java),
-                        )
-                    },
-                )
-            },
-            deployRunning = deployRunning,
-            syncRunning = syncRunning,
-            deepLinkPageKey = pendingDeepLinkPageKey.value,
-            onDeepLinkConsumed = { pendingDeepLinkPageKey.value = null },
-        )
+        // 设置页按上游 2.2.0：一张卡 3 行。FAB 栈（部署/同步）在主页，
+        // 与上游一致——部署/同步是主页的悬浮动作，不属于设置。
+        com.jobeen.ime.ui.screen.ReferenceSettingsScreen(onOpen = ::openSettingsPage)
     }
 
     private fun isImeConfigured(): Boolean {
@@ -226,9 +170,5 @@ class MainActivity : ImeActivity() {
             Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
         val ourId = ourComponent.flattenToShortString()
         return isEnabled && currentId == ourId
-    }
-
-    companion object {
-        private const val FAB_SESSION_NAME = "home-fab"
     }
 }

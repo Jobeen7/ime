@@ -97,7 +97,7 @@ fun PhraseSettingsScreen(
         title = stringResource(R.string.phrase_title),
         onBack = onBack,
     ) {
-        OutlinedTextField(
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
             shape = MaterialTheme.shapes.medium,
             value = query,
             onValueChange = { query = it },
@@ -130,14 +130,12 @@ fun PhraseSettingsScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(
+            com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                text = stringResource(R.string.phrase_add),
+                leadingIcon = Icons.Filled.Add,
                 onClick = { creating = true },
                 modifier = Modifier.rowAnchor(stringResource(R.string.phrase_add)),
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = null)
-                Spacer(Modifier.width(4.dp))
-                Text(stringResource(R.string.phrase_add))
-            }
+            )
         }
         if (phrases.isEmpty()) {
             Text(
@@ -146,7 +144,7 @@ fun PhraseSettingsScreen(
                 ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+                modifier = Modifier.padding(start = 24.dp, top = 8.dp),
             )
         } else {
             ScreenComponent.GroupCard {
@@ -154,13 +152,25 @@ fun PhraseSettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 8.dp),
+                            // GroupCard（PrismCard）只给纵向 6dp，卡内横向 24dp 要每行自带。
+                            // 这里原来只有 vertical：条目标题贴着卡片左边框，
+                            // 右侧的置顶/编辑/删除图标直接压在右边框上被裁。
+                            .padding(
+                                horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                    .listRowHorizontalPadding,
+                                vertical = 8.dp,
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
+                            // 用设计令牌而不是 MaterialTheme 字阶：标准行（PrismRow）
+                            // 是 prismType.body(17sp) + prismColors.label，
+                            // 这里原来用 bodyLarge(16sp) 且没给 color，跟上面开关行的
+                            // 标题字色字号都对不上，同一页里出现两种字。
                             Text(
                                 text = phrase.label,
-                                style = MaterialTheme.typography.bodyLarge,
+                                style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                                color = com.jobeen.ime.ui.theme.prism.prismColors.label,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -170,8 +180,8 @@ fun PhraseSettingsScreen(
                                     if (phrase.shortcut.isNotEmpty()) append(" · ${phrase.shortcut}")
                                     if (phrase.category.isNotEmpty()) append(" · ${phrase.category}")
                                 },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                                color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -277,7 +287,7 @@ private fun PhraseEditPage(
         ),
         onBack = onBack,
     ) {
-        OutlinedTextField(
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
             shape = MaterialTheme.shapes.medium,
             value = text,
             onValueChange = { text = it },
@@ -287,7 +297,7 @@ private fun PhraseEditPage(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
             shape = MaterialTheme.shapes.medium,
             value = label,
             onValueChange = { label = it },
@@ -296,7 +306,7 @@ private fun PhraseEditPage(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
             shape = MaterialTheme.shapes.medium,
             value = shortcut,
             onValueChange = {
@@ -312,7 +322,7 @@ private fun PhraseEditPage(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
             shape = MaterialTheme.shapes.medium,
             value = category,
             onValueChange = { category = it },
@@ -321,7 +331,7 @@ private fun PhraseEditPage(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
             shape = MaterialTheme.shapes.medium,
             value = tags,
             onValueChange = { tags = it },
@@ -348,29 +358,26 @@ private fun PhraseEditPage(
             )
             Spacer(Modifier.height(8.dp))
         }
-        TextButton(onClick = { variables.add(VariableDraft("", "", false)) }) {
-            Icon(Icons.Filled.Add, contentDescription = null)
-            Spacer(Modifier.width(4.dp))
-            Text(stringResource(R.string.phrase_add))
-        }
+        com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+            text = stringResource(R.string.phrase_add),
+            leadingIcon = Icons.Filled.Add,
+            onClick = { variables.add(VariableDraft("", "", false)) },
+        )
         Spacer(Modifier.height(16.dp))
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(
+            com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                text = stringResource(R.string.phrase_save),
                 onClick = { save() },
                 enabled = text.isNotBlank(),
-            ) {
-                Text(stringResource(R.string.phrase_save))
-            }
+                selected = true,
+            )
             Spacer(Modifier.width(8.dp))
             if (phrase != null) {
-                TextButton(
+                com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                    text = stringResource(R.string.phrase_delete),
                     onClick = { showDeleteConfirm = true },
-                ) {
-                    Text(
-                        stringResource(R.string.phrase_delete),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+                    contentColor = MaterialTheme.colorScheme.error,
+                )
             }
         }
     }
@@ -413,7 +420,7 @@ private fun VariableRow(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OutlinedTextField(
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
             shape = MaterialTheme.shapes.medium,
             value = draft.key,
             onValueChange = { draft.key = it },
@@ -422,7 +429,7 @@ private fun VariableRow(
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(8.dp))
-        OutlinedTextField(
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
             shape = MaterialTheme.shapes.medium,
             value = draft.value,
             onValueChange = { draft.value = it },
@@ -431,7 +438,7 @@ private fun VariableRow(
             modifier = Modifier.weight(1f),
         )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Switch(checked = draft.isSecure, onCheckedChange = { draft.isSecure = it })
+            com.jobeen.ime.ui.theme.prism.PrismSwitch(checked = draft.isSecure, onCheckedChange = { draft.isSecure = it })
             Text(
                 text = stringResource(R.string.sensitive_label),
                 style = MaterialTheme.typography.bodySmall,

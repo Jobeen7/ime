@@ -52,8 +52,8 @@ import timber.log.Timber
  * 方案列表管理 = 跳转现有管理页；通知开关 = 键盘 RIME 通知；
  * 同步文件夹与完整远程路径均可点按编辑：文件夹名是目录同步的远端
  * 文件夹标识（对齐 Rime 原生多设备同步的 installation_id 角色，改后
- * 下次同步即以新文件夹为词典合并对象）；完整路径 = 同步根／文件夹／
- * 当前目录，编辑时只允许改同步路径与文件夹，服务器地址仍归用户词典页。
+ * 下次同步即以新文件夹为词库合并对象）；完整路径 = 同步根／文件夹／
+ * 当前目录，编辑时只允许改同步路径与文件夹，服务器地址仍归用户词库页。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,7 +102,7 @@ fun RimeScreen(
         refreshAll()
     }
 
-    // U-M7：显示态只在首次组合读一次时，去用户词典页改完 WebDAV 配置、
+    // U-M7：显示态只在首次组合读一次时，去用户词库页改完 WebDAV 配置、
     // 去皮肤库换完皮肤再返回，本页仍显示旧值；回页（ON_RESUME）即重读。
     // 首次打开即生成并持久化 UUID（之后重置会清掉它，见 RimeSyncPrefs）。
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -192,9 +192,18 @@ fun RimeScreen(
                     )
                     Text(
                         text = stringResource(R.string.rime_notice_desc),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
+                        // GroupCard（PrismCard）只给纵向 6dp，卡内横向 24dp 必须每行自带。
+                        // 这里原来只有 top/bottom，说明文字直接贴到卡片左边缘。
+                        modifier = Modifier.padding(
+                            start = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listRowHorizontalPadding,
+                            end = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listRowHorizontalPadding,
+                            top = 4.dp,
+                            bottom = 6.dp,
+                        ),
                     )
                 }
             }
@@ -205,17 +214,26 @@ fun RimeScreen(
                         .fillMaxWidth()
                         .clickable { uuidEdit = syncFolderUuid }
                         .rowAnchor(stringResource(R.string.rime_sync_folder))
-                        .padding(vertical = 12.dp),
+                        .padding(
+                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listRowHorizontalPadding,
+                            vertical = 12.dp,
+                        ),
                 ) {
                     Text(
                         text = stringResource(R.string.rime_sync_folder),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.body,
                         modifier = Modifier.weight(1f),
                     )
+                    // UUID 是 36 个字符，内联放右侧必然顶到卡片边缘。
+                    // 给它固定权重 + 单行省略，标题才不会被挤成 0 宽。
                     Text(
                         text = syncFolderUuid,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1.4f),
                     )
                 }
                 Column(
@@ -224,11 +242,15 @@ fun RimeScreen(
                             pathEdit = syncRemotePath
                         }
                         .rowAnchor(stringResource(R.string.rime_sync_folder_path))
-                        .padding(vertical = 12.dp),
+                        .padding(
+                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listRowHorizontalPadding,
+                            vertical = 12.dp,
+                        ),
                 ) {
                     Text(
                         text = stringResource(R.string.rime_sync_folder_path),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.body,
                     )
                     Text(
                         text = if (webdavConfigured) {
@@ -236,7 +258,7 @@ fun RimeScreen(
                         } else {
                             stringResource(R.string.rime_sync_folder_unconfigured)
                         },
-                        style = MaterialTheme.typography.bodySmall,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp),
                     )
@@ -268,11 +290,15 @@ fun RimeScreen(
                             }
                         }
                         .rowAnchor(stringResource(R.string.rime_sync_cleanup_orphans))
-                        .padding(vertical = 12.dp),
+                        .padding(
+                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listRowHorizontalPadding,
+                            vertical = 12.dp,
+                        ),
                 ) {
                     Text(
                         text = stringResource(R.string.rime_sync_cleanup_orphans),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.body,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -293,7 +319,7 @@ fun RimeScreen(
             onDismissRequest = { uuidEdit = null },
             title = stringResource(R.string.rime_sync_folder_edit_title),
             body = {
-                OutlinedTextField(
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = text,
                     onValueChange = { text = it },
@@ -328,7 +354,7 @@ fun RimeScreen(
             onDismissRequest = { pathEdit = null },
             title = stringResource(R.string.rime_sync_folder_path_edit_title),
             body = {
-                OutlinedTextField(
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = text,
                     onValueChange = { text = it },
@@ -420,7 +446,7 @@ private enum class PathEditOutcome { OK, INVALID, SERVER_CHANGED }
  * - 末尾必须为当前目录名（URL 编码后），否则 INVALID；
  * - 倒数第二段为文件夹名，须单段合法，否则 INVALID；
  * - 剩余前缀必须为当前服务器（或其下路径），否则 SERVER_CHANGED
- *   （服务器地址改动请到用户词典页，那里连同账号密码一起改）。
+ *   （服务器地址改动请到用户词库页，那里连同账号密码一起改）。
  * 成功时写回 syncPath 与文件夹名。
  */
 private fun applyEditedRemotePath(context: Context, input: String): PathEditOutcome {

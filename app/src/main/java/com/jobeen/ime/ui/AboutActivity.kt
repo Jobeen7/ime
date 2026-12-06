@@ -5,6 +5,9 @@ import androidx.compose.runtime.Composable
 import com.jobeen.ime.ui.screen.AboutScreen
 
 class AboutActivity : ImeActivity() {
+    override val dockIndex: Int get() = 4
+
+    override val backToHomeOnBack: Boolean get() = true
     @Composable
     override fun Content() {
         AboutScreen(

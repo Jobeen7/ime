@@ -26,7 +26,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 
-/** 独立造词页状态（2026-10-29 批量第 5 项）：词语＋编码 → 导入当前词典 */
+/** 独立造词页状态（2026-10-29 批量第 5 项）：词语＋编码 → 导入当前词库 */
 class WordCreationUiState {
     var word by mutableStateOf("")
     var code by mutableStateOf("")
@@ -51,7 +51,12 @@ fun WordCreationScreen(
         onBack = onBack,
     ) {
             GroupCard {
-                OutlinedTextField(
+                // GroupCard（PrismCard）本身只有纵向 6dp，卡内横向 24dp 要由每行自己给
+                // （PrismRow 的默认内边距）。这里两个输入框和一个按钮原来只写了
+                // vertical，结果横向直接顶到卡片边框上：输入框比下面的词库行宽一截，
+                // 按钮更是压出边框、底边还被卡片圆角切掉。
+                val rowPad = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = state.word,
                     onValueChange = { state.word = it },
@@ -59,9 +64,9 @@ fun WordCreationScreen(
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp),
+                        .padding(horizontal = rowPad, vertical = 8.dp),
                 )
-                OutlinedTextField(
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = state.code,
                     onValueChange = { state.code = it },
@@ -69,7 +74,7 @@ fun WordCreationScreen(
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp),
+                        .padding(horizontal = rowPad, vertical = 8.dp),
                 )
                 when (val dicts = state.dicts) {
                     null -> CircularProgressIndicator(
@@ -82,7 +87,7 @@ fun WordCreationScreen(
                             text = stringResource(R.string.word_creation_no_dict),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical =  10.dp),
                         )
                     } else if (dicts.size > 1) {
                         NavRow(
@@ -95,11 +100,12 @@ fun WordCreationScreen(
                             text = state.selectedDict.orEmpty(),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical =  10.dp),
                         )
                     }
                 }
-                Button(
+                com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                    text = stringResource(R.string.word_creation_import),
                     onClick = onImport,
                     enabled = !state.busy &&
                         state.word.isNotBlank() &&
@@ -107,10 +113,9 @@ fun WordCreationScreen(
                         state.selectedDict != null,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 12.dp),
-                ) {
-                    Text(stringResource(R.string.word_creation_import))
-                }
+                        .padding(horizontal = rowPad, vertical = 12.dp),
+                    height = 44.dp,
+                )
             }
             state.error?.let { error ->
                 Spacer(Modifier.height(8.dp))
@@ -118,7 +123,7 @@ fun WordCreationScreen(
                     text = error,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 4.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp),
                 )
             }
             state.result?.let { result ->
@@ -127,7 +132,7 @@ fun WordCreationScreen(
                     text = result,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp),
                 )
             }
     }

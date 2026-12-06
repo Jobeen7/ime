@@ -34,6 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.jobeen.ime.ui.theme.prism.PrismCorner
 import androidx.compose.ui.unit.sp
 import com.jobeen.ime.BuildConfig
 import com.jobeen.ime.R
@@ -53,6 +54,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.rowSubFontSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.jobeen.ime.ui.SettingsRoutes
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -292,14 +294,16 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
     SettingsPageScaffold(
         title = stringResource(R.string.about_us),
         onBack = onBack,
+        // 关于页是底栏第五个页签，本身就是根页，返回无处可回；
+        // 画箭头会让它和另外四个页签页的顶栏不一致，这里不画。
+        showBack = false,
     ) {
 
-            Card(
+            // 2026-12-06 统一风格：这里原来是一张 Material Card（半透明实色 +
+            // 硬描边），压在极光上是一块不采样背景的板；改成 PrismCard 后
+            // 与设置页所有卡同一套玻璃链（tint/rim/hairline 都一致）。
+            com.jobeen.ime.ui.theme.prism.PrismCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = LocalMonetCardColor.current,
-                ),
             ) {
                 Column(
                     modifier = Modifier
@@ -310,7 +314,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                     Box(
                         modifier = Modifier
                             .size(100.dp)
-                            .clip(RoundedCornerShape(2.dp))
+                            .clip(RoundedCornerShape(PrismCorner.xs))
                             .clickable(onClick = onOpenLogs),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -386,32 +390,14 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                                     fontSize = rowSubFontSize,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                downloadedFile != null -> Button(
+                                downloadedFile != null -> com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                                    text = stringResource(R.string.update_install_now),
                                     onClick = { tryInstall() },
-                                    shape = MaterialTheme.shapes.small,
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                        horizontal = 10.dp,
-                                        vertical = 2.dp,
-                                    ),
-                                ) {
-                                    Text(
-                                        stringResource(R.string.update_install_now),
-                                        fontSize = rowSubFontSize,
-                                    )
-                                }
-                                else -> Button(
+                                )
+                                else -> com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                                    text = stringResource(R.string.update_download_install),
                                     onClick = { startDownload() },
-                                    shape = MaterialTheme.shapes.small,
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                        horizontal = 10.dp,
-                                        vertical = 2.dp,
-                                    ),
-                                ) {
-                                    Text(
-                                        stringResource(R.string.update_download_install),
-                                        fontSize = rowSubFontSize,
-                                    )
-                                }
+                                )
                             }
                         },
                         showDivider = true,
@@ -426,14 +412,11 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End,
                             ) {
-                                androidx.compose.material3.TextButton(
+                                com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                                    text = stringResource(R.string.update_cancel_download),
                                     onClick = { cancelDownload() },
-                                ) {
-                                    Text(
-                                        stringResource(R.string.update_cancel_download),
-                                        fontSize = rowSubFontSize,
-                                    )
-                                }
+                                    contentColor = MaterialTheme.colorScheme.primary,
+                                )
                             }
                         }
                     }
@@ -447,18 +430,23 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
             // 点击后弹出的二次确认警告保留（ResetConfirmDialogs）。
             // 运行日志组已按 B 删掉，只留导出诊断日志。
             GroupCard {
+                // 主题入口归关于页首行（与 iOS 上游一致：关于 → 主题 → 配色列表）。
+                // 2026-12-06 一度挪到设置主页，属于误判，已改回。
+                NavRow(
+                    title = "外观与主题",
+                    onClick = { SettingsRoutes.open(context, "appearance") },
+                )
                 NavRow(
                     title = stringResource(R.string.about_diag_export),
                     onClick = { scope.launch { exportDiag() } },
                 )
                 NavRow(
-                    title = stringResource(R.string.about_reset),
-                    onClick = { if (!resetting) resetStep = 1 },
-                    titleColor = MaterialTheme.colorScheme.error,
-                )
-                NavRow(
                     title = stringResource(R.string.licenses_index),
                     onClick = { showLicenses = true },
+                )
+                NavRow(
+                    title = stringResource(R.string.about_reset),
+                    onClick = { if (!resetting) resetStep = 1 },
                 )
             }
             if (resetting) {

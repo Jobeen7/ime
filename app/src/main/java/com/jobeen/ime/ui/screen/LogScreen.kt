@@ -90,16 +90,15 @@ fun LogScreen(onBack: () -> Unit) {
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.app_logs), fontSize = barFontSize, fontWeight = FontWeight.Medium) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                    }
-                },
-                actions = {
+    // 2026-12-06 顶栏统一：原来这里是 Material TopAppBar（左对齐粗体标题 +
+    // 完整回退箭头），和其余子页的「居中小标题 + 细箭头」是两种顶栏。
+    // 正文是 LazyColumn，套不进会纵向滚动的 SettingsPageScaffold，
+    // 改用同一顶栏、内容自滚的懒列脚手架。
+    SettingsPageLazyScaffold(
+        title = stringResource(R.string.app_logs),
+        onBack = onBack,
+        horizontalPadding = 0.dp,
+        actions = {
                     val crash = pendingCrash
                     if (crash != null) {
                         val copiedLabel = stringResource(R.string.crash_copied)
@@ -182,17 +181,19 @@ fun LogScreen(onBack: () -> Unit) {
                         Icon(Icons.Filled.DeleteSweep, contentDescription = stringResource(R.string.clear_logs))
                     }
                 },
-                
-            )
-        },
-    ) { padding ->
-        Column(
+    ) {
+        // 2026-12-06 统一观感：原来是 Material 的纯色底
+        // （surfaceContainerLowest）—— 整页唯一一块不透明黑块，和其余页面的
+        // 玻璃卡完全不是一套。改成玻璃面板，背后的极光透进来。
+        com.jobeen.ime.ui.theme.prism.GlassSurface(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .padding(8.dp)
-                .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
+            cornerRadius = 26.dp,
         ) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+            ) {
             // 最近崩溃的发生时间：记录只读不删，没有时间用户无从判断
             // 顶栏那个入口是几天前的旧崩溃还是刚刚发生的
             val crash = pendingCrash
@@ -213,12 +214,20 @@ fun LogScreen(onBack: () -> Unit) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
+                // 底部留出悬浮底栏的高度（21+62+8 ≈ 91dp，再加呼吸位），
+                // 否则最后一条日志会压在底栏玻璃下面读不到。
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    start = 8.dp,
+                    end = 8.dp,
+                    top = 8.dp,
+                    bottom = 112.dp,
+                ),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 itemsIndexed(entries, key = { _, entry -> entry.seq }) { _, entry ->
                     LogLine(entry)
                 }
+            }
             }
         }
     }

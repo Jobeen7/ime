@@ -21,16 +21,16 @@
     <string name="expand_border">绘制展开键边框</string>
     <!-- 键盘设置内部分类（2026-10-29 批量第 3 项） -->
     <string name="kb_cat_sound">声音</string>
-    <string name="kb_cat_sound_desc">按键音开关</string>
+    <string name="kb_cat_sound_desc">按键音开关与音量</string>
     <string name="kb_cat_haptics">触感</string>
-    <string name="kb_cat_haptics_desc">振动、跟随系统与强度</string>
+    <string name="kb_cat_haptics_desc">振动强度与跟随系统</string>
     <string name="kb_cat_gesture">手势</string>
-    <string name="kb_cat_gesture_desc">滑动触发距离</string>
+    <string name="kb_cat_gesture_desc">滑动触发与距离调节</string>
     <string name="kb_cat_display">按键显示</string>
-    <string name="kb_cat_display_desc">边框、圆角、间隔与视觉效果</string>
-    <string name="kb_cat_layout_desc">高度、边距与系统边距</string>
+    <string name="kb_cat_display_desc">边框圆角与视觉效果</string>
+    <string name="kb_cat_layout_desc">高度边距与系统边距</string>
     <string name="kb_cat_behavior">输入行为</string>
-    <string name="kb_cat_behavior_desc">符号自动成对</string>
+    <string name="kb_cat_behavior_desc">符号成对与上屏行为</string>
     <!-- 候选页分组（2026-10-29 批量第 3 项） -->
     <string name="candidate_content">候选内容</string>
     <string name="candidate_window">窗口显示</string>
@@ -105,17 +105,17 @@
     <string name="user_dict_periodic_last_failed">失败</string>
     <!-- 批量第 5 项：独立造词页 -->
     <string name="word_creation_title">独立造词</string>
-    <string name="word_creation_desc">词语＋编码，导入当前词典</string>
+    <string name="word_creation_desc">按词语与编码快速造词</string>
     <string name="word_creation_word">词语</string>
     <string name="word_creation_code">编码</string>
-    <string name="word_creation_dict">目标词典</string>
+    <string name="word_creation_dict">目标词库</string>
     <string name="word_creation_import">导入</string>
     <string name="word_creation_imported">已导入：%1$s（%2$s）</string>
     <string name="word_creation_empty">请填写词语和编码</string>
     <string name="word_creation_invalid">词语或编码不能包含换行或制表符</string>
     <string name="word_creation_failed">导入失败</string>
     <string name="word_creation_none">没有导入任何词条</string>
-    <string name="word_creation_no_dict">暂无词典</string>
+    <string name="word_creation_no_dict">暂无词库</string>
     <!-- 批量第 5 项：行内联想 -->
     <string name="candidate_inline_suggestion">行内联想</string>
     <string name="candidate_inline_suggestion_note">组字气泡后以淡色显示首选候选，仅作预览，不改变输入</string>
@@ -154,14 +154,22 @@
     <!-- Main settings regrouping: search + group cards + subtitles -->
     <string name="main_group_input_candidate">输入与候选</string>
     <string name="main_group_input_candidate_desc">方案、词库与候选显示</string>
+    <string name="main_group_input">输入与方案</string>
+    <string name="main_group_input_desc">方案、部署与候选</string>
     <string name="main_group_keyboard">键盘</string>
     <string name="main_group_keyboard_desc">布局与皮肤</string>
     <string name="main_group_appearance">外观</string>
     <string name="main_group_appearance_desc">字体与应用外观</string>
+    <string name="main_group_tools">工具</string>
+    <string name="main_group_tools_desc">常用语、剪贴板、语音与统计</string>
     <string name="main_group_convenience">便捷功能</string>
     <string name="main_group_convenience_desc">剪切板、语音与输入统计</string>
+    <string name="main_group_files">文件与传输</string>
+    <string name="main_group_files_desc">方案文件与备份恢复</string>
+    <string name="main_group_data">数据管理</string>
+    <string name="main_group_data_desc">词库、常用语与剪贴板</string>
     <string name="main_group_data_backup">数据与备份</string>
-    <string name="main_group_data_backup_desc">词典、备份与文件</string>
+    <string name="main_group_data_backup_desc">词库、备份与文件</string>
     <string name="main_group_advanced_about">关于我们</string>
     <string name="main_search_hint">搜索设置</string>
     <string name="main_search_empty">没有匹配的设置</string>
@@ -205,11 +213,11 @@
     <string name="fab_deploy_failed">部署失败，请稍后重试</string>
     <string name="fab_deploy_busy">部署进行中，请稍后再试</string>
     <string name="fab_dict_sync_success">用户词同步完成</string>
-    <string name="fab_dict_sync_partial">用户词同步完成：%1$d 个词典失败</string>
+    <string name="fab_dict_sync_partial">用户词同步完成：%1$d 个词库失败</string>
     <string name="fab_sync_failed">同步失败</string>
     <string name="fab_sync_busy">同步进行中，请稍后再试</string>
-    <string name="fab_sync_not_configured">请先到用户词典页填写 WebDAV 配置</string>
-    <string name="fab_sync_engine_not_ready">词典服务未就绪，请稍后重试</string>
+    <string name="fab_sync_not_configured">请先到用户词库页填写 WebDAV 配置</string>
+    <string name="fab_sync_engine_not_ready">词库服务未就绪，请稍后重试</string>
     <!-- 第一期方案切换：列表编辑 / 切换横幅 -->
     <string name="schema_menu_more">更多操作</string>
     <string name="schema_enabled_only_footnote">此处仅显示当前已启用的方案。如需增删或排序，请点击右上角“…”→“方案列表编辑”。</string>
@@ -303,7 +311,7 @@
     <string name="rime_sync_folder_path_edit_title">编辑完整远程路径</string>
     <string name="rime_sync_folder_invalid">文件夹名不能为空，不能包含 / \ 或空白</string>
     <string name="rime_sync_path_invalid">路径格式不对，末尾必须是当前目录名</string>
-    <string name="rime_sync_path_server_changed">服务器地址请到用户词典页修改，这里只能改同步路径与文件夹</string>
+    <string name="rime_sync_path_server_changed">服务器地址请到用户词库页修改，这里只能改同步路径与文件夹</string>
     <string name="about_reset_confirm1_msg">此操作不可撤销，确定要继续吗？</string>
     <string name="about_reset_confirm2_title">再次确认</string>
     <string name="about_reset_confirm2_msg">确定要清除全部设置并回到默认状态吗？</string>
@@ -526,7 +534,7 @@
     <string name="model_prediction_enable">启用预测</string>
     <string name="email_suffix_enable">邮箱后缀候选</string>
     <string name="rare_characters_enable">生僻字</string>
-    <string name="rare_characters_enable_desc">显示生僻字；佢、嘅、咗、冇排到第一、二页</string>
+    <string name="rare_characters_enable_desc">候选优先显示生僻字</string>
     <string name="menu_traditional_chinese">繁体输入</string>
     <string name="menu_emoji_input">表情输入</string>
     <string name="menu_ascii_mode">英文输入</string>
@@ -560,7 +568,7 @@
     <string name="voice_tag_streaming">流式</string>
     <string name="voice_tag_custom">自定义</string>
     <string name="cloud_voice_plugins">云端语音插件</string>
-    <string name="cloud_voice_plugins_desc">可选的云端识别（默认离线）</string>
+    <string name="cloud_voice_plugins_desc">云端识别，默认离线</string>
 
     <string name="cloud_voice_opt_in">开启云端语音</string>
     <string name="cloud_voice_opt_in_desc">关闭时一律使用本机离线识别；开启后仍需选择插件并填写密钥才会走云端。</string>
@@ -637,7 +645,7 @@
     <string name="candidate_show_index">显示序列号</string>
     <string name="candidate_show_comment">显示注释</string>
     <string name="candidate_swipe_paging">滑动翻页</string>
-    <string name="candidate_swipe_paging_desc">开：滑动翻页（批量追加候选）；关：原生分页（按页切换候选）。浮动候选窗开启时始终用原生分页。</string>
+    <string name="candidate_swipe_paging_desc">滑动翻页或原生分页</string>
     <string name="candidate_manual_paging_button">手动翻页按钮</string>
     <string name="candidate_fill_mode">候选栏填充</string>
     <string name="candidate_fill_never">从不填充</string>
@@ -659,7 +667,7 @@
     <string name="open_url_confirm_cancel">取消</string>
     <string name="empty_attribution_tag"/>
     <string name="attribution_label">键盘震动反馈</string>
-    <string name="user_dict">用户词典</string>
+    <string name="user_dict">用户词库</string>
     <string name="backup_restore">备份与还原</string>
     <string name="backup_title">备份与还原</string>
     <string name="backup_intro">把全部设置、剪贴板历史、常用语、选词偏好与输入统计打包成一个加密文件（.jbk）；语音纠错与候选搭配学习记录不在备份内。备份口令经 20 万次迭代派生密钥后 AES-256 加密，口令不保存在任何地方，丢失口令将无法还原。</string>
@@ -688,9 +696,9 @@
     <string name="backup_restore_interrupted_journal_corrupt">还原记录已损坏，快照已保留；回滚暂不可用，请重新导入备份文件或忽略。</string>
     <string name="user_dict_manual_backup">手动备份</string>
     <string name="user_dict_export">导出用户词</string>
-    <string name="user_dict_export_desc">导出为文本文件，可发送到另一台设备导入</string>
+    <string name="user_dict_export_desc">导出文本文件到另一设备</string>
     <string name="user_dict_import">导入用户词</string>
-    <string name="user_dict_import_desc">从文本文件合并导入，不会删除已有词</string>
+    <string name="user_dict_import_desc">从文本文件合并导入</string>
     <string name="user_dict_webdav_sync">WebDAV 同步</string>
     <string name="user_dict_server">服务器地址</string>
     <string name="user_dict_server_hint">https://dav.jianguoyun.com/dav/</string>
@@ -701,13 +709,13 @@
     <string name="user_dict_save">保存</string>
     <string name="user_dict_upload">上传到服务器</string>
     <string name="user_dict_download">从服务器下载</string>
-    <string name="user_dict_download_hint">可跨词典名选择 · 上次：%1$s</string>
+    <string name="user_dict_download_hint">可跨词库名选择 · 上次：%1$s</string>
     <string name="user_dict_upload_schemes">上传方案目录</string>
-    <string name="user_dict_upload_schemes_hint">将全部方案目录上传到服务器</string>
+    <string name="user_dict_upload_schemes_hint">上传方案目录到服务器</string>
     <string name="user_dict_download_schemes">下载方案目录</string>
-    <string name="user_dict_download_schemes_hint">从服务器下载方案目录到本地</string>
+    <string name="user_dict_download_schemes_hint">从服务器拉取方案目录</string>
     <string name="user_dict_deleted_words">已删除的词</string>
-    <string name="user_dict_deleted_words_hint">长按候选词删除的词，可在此恢复</string>
+    <string name="user_dict_deleted_words_hint">已删除词可在此恢复</string>
     <string name="user_dict_deleted_words_empty">暂无已删除的词</string>
     <string name="user_dict_restore">恢复</string>
     <string name="user_dict_deleted_words_restored">已恢复，下次同步后其他设备也会恢复</string>
@@ -716,15 +724,15 @@
     <string name="user_dict_pick_remote">选择服务器上的备份文件</string>
     <string name="user_dict_remote_empty">服务器上没有备份文件</string>
     <string name="user_dict_downloading_from">正在下载 %1$s，输入法将短暂重启…</string>
-    <string name="user_dict_no_dict">暂无用户词典</string>
-    <string name="user_dict_load_failed">词典列表加载失败，请重试</string>
+    <string name="user_dict_no_dict">暂无用户词库</string>
+    <string name="user_dict_load_failed">词库列表加载失败，请重试</string>
     <string name="user_dict_retry">重试</string>
-    <string name="user_dict_switch_dict">点击切换词典</string>
+    <string name="user_dict_switch_dict">点击切换当前词库</string>
     <string name="user_dict_advanced">高级</string>
     <string name="user_dict_allow_http">允许明文 HTTP</string>
     <string name="user_dict_allow_http_desc">默认关闭，WebDAV 只允许 HTTPS。仅当服务器是局域网自建、没有 HTTPS 时才开启</string>
     <string name="user_dict_allow_http_confirm_title">开启明文 HTTP？</string>
-    <string name="user_dict_allow_http_confirm_msg">明文 HTTP 不加密传输：同一网络中的其他人可能截获你的 WebDAV 账号密码和全部词典内容。仅在可信的局域网自建服务器上开启。</string>
+    <string name="user_dict_allow_http_confirm_msg">明文 HTTP 不加密传输：同一网络中的其他人可能截获你的 WebDAV 账号密码和全部词库内容。仅在可信的局域网自建服务器上开启。</string>
     <string name="user_dict_allow_http_confirm_ok">我了解风险，开启</string>
     <string name="user_dict_cancel">取消</string>
 
@@ -792,14 +800,16 @@
     <string name="toolbar_default">默认工具栏</string>
     <string name="toolbar_button_count">%1$d 个按钮</string>
     <string name="toolbar_toolbar_count">%1$d 个</string>
+    <!-- 组标题右侧 ＋ 按钮的短文案（长版「新建命名功能」放不下）。 -->
+    <string name="toolbar_new">新建</string>
     <string name="toolbar_edit_buttons">编辑按钮</string>
     <string name="toolbar_edit_named">编辑：%1$s</string>
-    <string name="toolbar_edit_current_hint">编辑当前工具栏的按钮</string>
+    <string name="toolbar_edit_current_hint">编辑当前工具栏按钮</string>
     <string name="toolbar_custom_toolbars">自定义工具栏</string>
     <string name="toolbar_new_toolbar">新建自定义工具栏</string>
     <string name="toolbar_select_toolbar">选择自定义工具栏</string>
     <string name="toolbar_hide_toolbar">隐藏工具栏</string>
-    <string name="toolbar_main_note">换皮肤后各存各的，互不干扰；列表为空时回落皮肤或默认工具栏；改动在工具栏下次刷新时生效。</string>
+    <string name="toolbar_main_note">换皮肤后各存各的；改动在工具栏下次刷新时生效。</string>
     <string name="toolbar_empty_note">列表为空时用皮肤或默认工具栏。</string>
     <string name="toolbar_add_button">添加按钮</string>
     <string name="toolbar_full_note">已满 %1$d 个，无法再添加。</string>
@@ -879,12 +889,32 @@
     <string name="symbol_bar_empty">未添加自定义符号</string>
     <string name="symbol_bar_note">修改在下次打开符号面板时生效。</string>
     <string name="symbol_bar_delete">删除</string>
+    <!-- 2026-12-06 符号栏设置页重做：分组标题与计数提示 -->
+    <string name="symbol_bar_count_hint">已添加 %1$d / %2$d 个，重复符号会自动忽略</string>
+    <string name="symbol_bar_add_title">添加符号</string>
+    <string name="symbol_bar_add_placeholder">输入符号，如 ★</string>
+    <string name="symbol_bar_order_title">符号顺序</string>
+    <string name="symbol_bar_misc_title">其他</string>
+    <string name="symbol_bar_restore">恢复默认符号</string>
+    <string name="symbol_bar_restore_desc">回到出厂的 16 个符号</string>
+    <string name="symbol_bar_restore_action">恢复</string>
+    <!-- 2026-12-06 按录屏基准重做：两个开关 + 新增/保存 + 可编辑行 -->
+    <string name="symbol_bar_new">新增</string>
+    <string name="symbol_bar_row_hint">输入符号</string>
     <!-- 键盘菜单管理（WO52 12-⑨） -->
     <string name="keyboard_menu_title">键盘菜单设置</string>
     <string name="row_sub_keyboard_menu">键盘菜单选项自定义</string>
     <string name="keyboard_menu_desc">列表就是键盘菜单里的顺序，点上移／下移调整顺序，点垃圾桶移出菜单。</string>
     <string name="keyboard_menu_addable">可添加：</string>
     <string name="keyboard_menu_note">修改在下次打开键盘菜单时生效；全部移出后菜单为空。</string>
+    <!-- 2026-12-06 键盘菜单设置页重做：分组标题与操作 -->
+    <string name="keyboard_menu_order_title">菜单顺序</string>
+    <string name="keyboard_menu_addable_title">可添加</string>
+    <string name="keyboard_menu_misc_title">其他</string>
+    <string name="keyboard_menu_empty">菜单里还没有任何入口</string>
+    <string name="keyboard_menu_add">添加</string>
+    <string name="keyboard_menu_restore">恢复默认菜单</string>
+    <string name="keyboard_menu_restore_desc">回到出厂的菜单顺序与内容</string>
     <string name="action_commit_direct">提交文字</string>
     <string name="action_literal_newline">换行</string>
     <string name="action_enter">回车</string>
@@ -1005,7 +1035,7 @@
     <string name="font_import">导入文件…</string>
     <string name="font_imported">已导入字体文件</string>
     <string name="font_manage_imported">管理已导入字体</string>
-    <string name="font_manage_imported_desc">查看与删除已导入的字体文件</string>
+    <string name="font_manage_imported_desc">查看与删除已导入字体</string>
     <string name="font_manage_empty">暂无已导入字体。</string>
     <string name="font_delete">删除</string>
     <string name="font_delete_confirm">确定要删除“%1$s”吗？删除后文件将被移除。</string>
@@ -1133,11 +1163,11 @@
     <string name="user_dict_http_restored">已恢复仅允许 HTTPS</string>
     <string name="user_dict_periodic_on">已开启后台定期同步</string>
     <string name="user_dict_periodic_off">已关闭后台定期同步</string>
-    <string name="user_dict_list_failed">词典列表加载失败</string>
+    <string name="user_dict_list_failed">词库列表加载失败</string>
     <string name="user_dict_exporting">正在导出…</string>
     <string name="user_dict_export_failed">导出失败</string>
-    <string name="user_dict_empty">用户词典为空</string>
-    <string name="user_dict_share_subject">用户词典（%1$s，共 %2$d 个词）</string>
+    <string name="user_dict_empty">用户词库为空</string>
+    <string name="user_dict_share_subject">用户词库（%1$s，共 %2$d 个词）</string>
     <string name="user_dict_export_chooser">导出用户词（%1$s）</string>
     <string name="user_dict_importing">正在导入…</string>
     <string name="user_dict_no_words_in_file">文件中没有可导入的词</string>

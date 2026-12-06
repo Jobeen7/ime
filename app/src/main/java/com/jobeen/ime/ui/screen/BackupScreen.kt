@@ -63,12 +63,10 @@ fun BackupScreen(
     ) {
             // 中断还原提示（D-S2）：上次还原被进程杀死中断，journal 仍在。
             state.interruptedRestore?.let { info ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                    ),
+                com.jobeen.ime.ui.theme.prism.PrismCard(
+                    style = com.jobeen.ime.ui.theme.prism.GlassStyle.regular(
+                        com.jobeen.ime.ui.theme.prism.prismColors.isDark,
+                    ).copy(tint = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f)),
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -110,24 +108,21 @@ fun BackupScreen(
                         androidx.compose.foundation.layout.Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Button(
+                            com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                                text = stringResource(R.string.backup_restore_interrupted_reimport),
                                 onClick = onPickRestoreFile,
                                 enabled = state.busyText == null,
-                            ) {
-                                Text(stringResource(R.string.backup_restore_interrupted_reimport))
-                            }
-                            OutlinedButton(
+                            )
+                            com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                                text = stringResource(R.string.backup_restore_interrupted_rollback),
                                 onClick = onRollbackInterruptedRestore,
                                 enabled = state.busyText == null && info.snapshotAvailable,
-                            ) {
-                                Text(stringResource(R.string.backup_restore_interrupted_rollback))
-                            }
-                            OutlinedButton(
+                            )
+                            com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                                text = stringResource(R.string.backup_restore_interrupted_dismiss),
                                 onClick = onDismissInterruptedRestore,
                                 enabled = state.busyText == null,
-                            ) {
-                                Text(stringResource(R.string.backup_restore_interrupted_dismiss))
-                            }
+                            )
                         }
                     }
                 }
@@ -139,31 +134,30 @@ fun BackupScreen(
                 Text(
                     text = stringResource(R.string.backup_intro),
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical =  8.dp),
                 )
             }
 
             Spacer(Modifier.height(20.dp))
 
-            Button(
+            com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                text = stringResource(R.string.backup_create),
                 onClick = { state.showCreatePasswordDialog = true },
                 enabled = state.busyText == null,
                 modifier = Modifier.fillMaxWidth()
                     .rowAnchor(stringResource(R.string.backup_create)),
-            ) {
-                Text(stringResource(R.string.backup_create))
-            }
+            )
 
             Spacer(Modifier.height(8.dp))
 
-            OutlinedButton(
+            com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                text = stringResource(R.string.backup_restore_from_file),
                 onClick = onPickRestoreFile,
                 enabled = state.busyText == null,
+                primary = false,
                 modifier = Modifier.fillMaxWidth()
                     .rowAnchor(stringResource(R.string.backup_restore_from_file)),
-            ) {
-                Text(stringResource(R.string.backup_restore_from_file))
-            }
+            )
 
             Spacer(Modifier.height(12.dp))
 
@@ -190,7 +184,7 @@ fun BackupScreen(
             title = stringResource(R.string.backup_create),
             body = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    com.jobeen.ime.ui.theme.prism.PrismTextField(
                         shape = MaterialTheme.shapes.medium,
                         value = pw,
                         onValueChange = { pw = it; error = null },
@@ -200,7 +194,7 @@ fun BackupScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
+                    com.jobeen.ime.ui.theme.prism.PrismTextField(
                         shape = MaterialTheme.shapes.medium,
                         value = pw2,
                         onValueChange = { pw2 = it; error = null },
@@ -242,7 +236,7 @@ fun BackupScreen(
             onDismissRequest = { state.showRestorePasswordDialog = false },
             title = stringResource(R.string.backup_restore_from_file),
             body = {
-                OutlinedTextField(
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = pw,
                     onValueChange = { pw = it },

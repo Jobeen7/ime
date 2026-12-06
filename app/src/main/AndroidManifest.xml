@@ -21,7 +21,7 @@
 
     <!-- 外部调用面（WO52 4.1）：仅与 Jime 同签名的应用可调起 ExternalActionActivity -->
     <permission
-        android:name="com.jobeen.ime.permission.EXTERNAL_ACTION"
+        android:name="${applicationId}.permission.EXTERNAL_ACTION"
         android:protectionLevel="signature" />
     <!-- 后台定期同步：跨重启持久化任务需此权限（JobScheduler setPersisted） -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -80,7 +80,7 @@
 
         <activity
             android:name=".ui.SetupActivity"
-            android:exported="false"
+            android:exported="true"
             android:label="@string/ime_setup_title"
             android:launchMode="singleTop"
             android:theme="@style/Theme.Ime" />
@@ -115,10 +115,10 @@
 
         <activity
             android:name=".ui.ExternalActionActivity"
-            android:exported="true"
+            android:exported="false"
             android:excludeFromRecents="true"
             android:noHistory="true"
-            android:permission="com.jobeen.ime.permission.EXTERNAL_ACTION"
+            android:permission="${applicationId}.permission.EXTERNAL_ACTION"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="com.jobeen.ime.action.DEPLOY" />
@@ -147,6 +147,13 @@
             android:exported="false"
             android:screenOrientation="fullSensor"
             tools:replace="screenOrientation" />
+
+        <activity
+            android:name=".ui.FileBrowserActivity"
+            android:exported="false"
+            android:label="应用文件"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Ime" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -242,6 +249,24 @@
             android:theme="@style/Theme.Ime" />
 
         <activity
+            android:name=".ui.HomeActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Ime" />
+
+        <activity
+            android:name=".ui.FilesActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Ime" />
+
+        <activity
+            android:name=".ui.ToolsActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Ime" />
+
+        <activity
             android:name=".ui.LogActivity"
             android:exported="false"
             android:label="@string/app_logs"
@@ -283,7 +308,7 @@
 
         <service
             android:name=".input.ImeInputMethodService"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter>

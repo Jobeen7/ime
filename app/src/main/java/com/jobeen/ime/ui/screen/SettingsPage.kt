@@ -13,10 +13,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Box
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -40,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -47,7 +56,14 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.jobeen.ime.ui.theme.prism.GlassStyle
+import com.jobeen.ime.ui.theme.prism.GlassSurface
+import com.jobeen.ime.ui.theme.prism.PrismCorner
+import com.jobeen.ime.ui.theme.prism.PrismIconButton
+import com.jobeen.ime.ui.theme.prism.prismColors
+import com.jobeen.ime.ui.theme.prism.prismType
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -94,6 +110,10 @@ object PendingFocus {
  * 通用设置页脚手架：所有设置页共用同一结构，不再各写 Scaffold。
  * 顶栏＝返回＋标题＋可选操作；内容＝纵向滚动列，左右 16dp 页边距；
  * focusTitle（或 PendingFocus）命中时滚动定位到该标题行。
+ *
+ * @param showBack 是否画左上角返回。底栏五个页签页（主页/设置/文件/工具/关于）
+ *   本身就是根页，返回无处可回，只有二级页才需要箭头——关于页因此传 false，
+ *   与另外四个页签页的顶栏一致。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,8 +122,11 @@ fun SettingsPageScaffold(
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
     focusTitle: String? = null,
+    showBack: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // 悬浮底栏约占 88dp，再留 24dp 呼吸位。
+    val dockClearance = 112.dp
     val scrollState = rememberScrollState()
     val registry = remember { RowAnchorRegistry() }
     val pendingTitle = remember {
@@ -111,28 +134,47 @@ fun SettingsPageScaffold(
     }
     val targetTitle = focusTitle ?: pendingTitle
     Scaffold(
+        // 页面底色由 Activity 根的极光场提供，脚手架透明才能透出玻璃背景。
+        containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
+            CenterAlignedTopAppBar(
                 title = {
+                    // iOS 上游录屏（2026-12-05）顶栏是「居中小标题」：17sp 半粗，
+                    // 不是安卓常见的大标题；照基准把 pageTitle 收成 subheadline 尺寸。
                     Text(
                         text = title,
-                        fontSize = ScreenComponent.barFontSize,
-                        fontWeight = FontWeight.Medium,
+                        style = prismType.pageTitle.copy(fontSize = 17.sp),
+                        fontWeight = FontWeight.SemiBold,
+                        color = prismColors.label,
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = null,
-                        )
+                    if (showBack) {
+                        // 12dp + TopAppBar 自带的 4dp = 16dp，与卡片左边框对齐
+                        // （原来 8dp → 实际 12dp，与右侧 16dp 不对称）。
+                        Box(Modifier.padding(start = 12.dp)) {
+                            // 基准里返回是细箭头「‹」，不是 Material 的完整回退箭头。
+                            PrismIconButton(
+                                icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = null,
+                                onClick = onBack,
+                            )
+                        }
                     }
                 },
-                actions = actions,
+                actions = {
+                    // 与 SettingsPageLazyScaffold 同理：补到 16dp，
+                    // 让 ⋯ 按钮右缘、卡片右边框、玻璃菜单右缘三者同线。
+                    androidx.compose.foundation.layout.Row(
+                        modifier = Modifier.padding(end = 12.dp),
+                    ) { actions() }
+                },
                 // 顶栏不设背景，透出窗口底色；
                 // TopAppBar 默认用 surface，比列表底色更亮，会把顶栏和内容切成两块。
+                // 顶栏透明：标题直接压在极光场上，滚动内容从它下面穿过。
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent,
                 ),
             )
         },
@@ -150,8 +192,12 @@ fun SettingsPageScaffold(
                     .onGloballyPositioned { coords: LayoutCoordinates ->
                         registry.columnY = coords.positionInRoot().y
                     },
-                content = content,
-            )
+            ) {
+                content()
+                // 末尾留出底栏高度：内容自己滚动时，最后一行（用户词库页的
+                // 「同步路径」输入框就是这个位置）也能滚到底栏之上完整露出。
+                Spacer(Modifier.height(dockClearance))
+            }
         }
         LaunchedEffect(targetTitle) {
             val wanted = targetTitle ?: return@LaunchedEffect
@@ -168,6 +214,16 @@ fun SettingsPageScaffold(
  * 懒列设置页脚手架：与通用脚手架同一顶栏与页边距，但内容自身滚动
  * （LazyColumn 等懒列不能嵌进纵向滚动列）。搜索定位不适用此类页
  * （仅页级结果，无行级定位），故不提供注册表与定位逻辑。
+ *
+ * 2026-12-06 统一：顶栏与 [SettingsPageScaffold] 逐项对齐——居中小标题
+ * 17sp 半粗、细箭头「‹」返回、透明底。之前这里用的是
+ * `prismType.pageTitle`（19sp）+ Material 的完整回退箭头，
+ * 和别的子页并排看是两种顶栏（输入统计、许可、运行日志、云端语音插件、
+ * 输入方案都挂在这个脚手架上）。
+ *
+ * [horizontalPadding] 供正文自己已经带 16dp 页边距的页面传 0dp，
+ * 避免叠加成 32dp；[showBack]/[backEnabled] 供二级流程页（导入进行中、
+ * 详情态）控制返回箭头。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -175,31 +231,54 @@ fun SettingsPageLazyScaffold(
     title: String,
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
+    showBack: Boolean = true,
+    backEnabled: Boolean = true,
+    horizontalPadding: androidx.compose.ui.unit.Dp = 16.dp,
     content: @Composable () -> Unit,
 ) {
     Scaffold(
+        // 页面底色由 Activity 根的极光场提供，脚手架透明才能透出玻璃背景。
+        containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
+            CenterAlignedTopAppBar(
                 title = {
                     Text(
                         text = title,
-                        fontSize = ScreenComponent.barFontSize,
-                        fontWeight = FontWeight.Medium,
+                        style = prismType.pageTitle.copy(fontSize = 17.sp),
+                        fontWeight = FontWeight.SemiBold,
+                        color = prismColors.label,
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = null,
-                        )
+                    if (showBack) {
+                        // 12dp + TopAppBar 自带的 4dp = 16dp，与卡片左边框对齐
+                        // （原来 8dp → 实际 12dp，与右侧 16dp 不对称）。
+                        Box(Modifier.padding(start = 12.dp)) {
+                            PrismIconButton(
+                                icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = null,
+                                onClick = onBack,
+                                enabled = backEnabled,
+                            )
+                        }
                     }
                 },
-                actions = actions,
+                actions = {
+                    // 右侧内边距补到 16dp：TopAppBar 自己给 actions 留 4dp，
+                    // 再加 12dp = 16dp，与卡片右边框、页面水平内边距同一条线。
+                    // 原来这里是裸的 actions（右缘只到 4dp）：于是 ⋯ 按钮在 4dp、
+                    // 卡片边框在 16dp、玻璃菜单右缘对齐卡片边框 —— 三者差 12dp，
+                    // 用户看就是「菜单没挂在按钮上」（2026-12-06）。
+                    androidx.compose.foundation.layout.Row(
+                        modifier = Modifier.padding(end = 12.dp),
+                    ) { actions() }
+                },
                 // 顶栏不设背景，透出窗口底色；
                 // TopAppBar 默认用 surface，比列表底色更亮，会把顶栏和内容切成两块。
+                // 顶栏透明：标题直接压在极光场上，滚动内容从它下面穿过。
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent,
                 ),
             )
         },
@@ -208,8 +287,13 @@ fun SettingsPageLazyScaffold(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp),
-            content = { content() },
+                .padding(horizontal = horizontalPadding),
+            content = {
+                content()
+                // 内容滚动到底栏下方（底栏玻璃要采样到真实的行），
+                // 这里补出等高的手指可达区，避免末行被底栏挡住。
+                Spacer(Modifier.height(150.dp))
+            },
         )
     }
 }
@@ -248,14 +332,64 @@ fun SettingsDialog(
     bodyPadding: PaddingValues = PaddingValues(horizontal = 24.dp),
     containerColor: Color? = null,
 ) {
-    Dialog(onDismissRequest = onDismissRequest) {
-        Card(
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(
-                // 弹出卡片面＝surfaceContainerHigh（缺省）；调用方可显式覆盖。
-                // 框内分区卡为 surface，两层色阶区分。
-                containerColor = containerColor ?: MaterialTheme.colorScheme.surfaceContainerHigh,
-            ),
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        // 弹窗自绘整屏，才能在弹窗窗口里自己铺一层「可采样的背板」。
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+      // 同一窗口里重画一份极光并录成 LayerBackdrop：玻璃面板与录制子树是
+      // 兄弟节点，能真的 drawBackdrop 采样（跨窗口的 Dialog 采不到主窗口背板，
+      // 所以必须在弹窗窗口内重建一份）。
+      val dialogBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
+      Box(
+          modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+          contentAlignment = androidx.compose.ui.Alignment.Center,
+      ) {
+        Box(
+            modifier = androidx.compose.ui.Modifier
+                .matchParentSize()
+                .layerBackdrop(dialogBackdrop),
+        ) {
+          com.jobeen.ime.ui.theme.prism.PrismBackdrop()
+          // 遮罩压到 0.18：太厚会把极光压成一块灰，弹窗里的玻璃就只剩
+          // 一层平色（上游 的 alert 背后是全彩壁纸，靠玻璃自己去压）。
+          Box(
+              modifier = androidx.compose.ui.Modifier
+                  .matchParentSize()
+                  .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.18f)),
+          )
+        }
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.jobeen.ime.ui.theme.prism.LocalGlassBackdrop provides dialogBackdrop,
+        ) {
+        // 上游 dialog.dart:35 alert 进场 404ms：淡入＋由 0.92 放大到 1。
+        val enter = androidx.compose.runtime.remember {
+            androidx.compose.animation.core.Animatable(0f)
+        }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            enter.animateTo(
+                1f,
+                androidx.compose.animation.core.tween(
+                    durationMillis = com.jobeen.ime.ui.theme.prism.PrismMotion.DialogMs,
+                    easing = com.jobeen.ime.ui.theme.prism.PrismMotion.EaseOutCubic,
+                ),
+            )
+        }
+        // 对话框＝prism 的 alert：34dp 圆角液态玻璃，模糊更厚、底色更实，
+        // 保证文字压在任意背景上都可读；调用方显式传色时以它的色相为准。
+        GlassSurface(
+            modifier = Modifier
+                .widthIn(max = 360.dp)
+                .graphicsLayer {
+                    alpha = enter.value
+                    val grow = 0.92f + 0.08f * enter.value
+                    scaleX = grow
+                    scaleY = grow
+                },
+            cornerRadius = PrismCorner.alert,
+            style = GlassStyle.menu(prismColors.isDark).let { base ->
+                containerColor?.let { base.copy(tint = it.copy(alpha = 0.94f)) } ?: base
+            },
         ) {
             val scroll = rememberScrollState()
             Column(
@@ -266,7 +400,8 @@ fun SettingsDialog(
             ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = prismType.title2,
+                    color = prismColors.label,
                     modifier = Modifier.padding(horizontal = 24.dp),
                 )
                 if (description != null) {
@@ -282,12 +417,10 @@ fun SettingsDialog(
                     Spacer(Modifier.height(16.dp))
                 }
                 sections.forEach { (sectionTitle, sectionContent) ->
-                    Card(
+                    // 弹窗内分组也用玻璃卡，避免一块不透明 surface 压在糊底下。
+                    com.jobeen.ime.ui.theme.prism.GlassListCard(
                         modifier = Modifier.padding(horizontal = 24.dp),
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                        ),
+                        cornerRadius = com.jobeen.ime.ui.theme.prism.PrismCorner.listGroup,
                     ) {
                         Column(
                             modifier = Modifier
@@ -324,18 +457,26 @@ fun SettingsDialog(
                         else Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    actions.forEach { action ->
-                        TextButton(onClick = action.onClick, enabled = action.enabled) {
-                            Text(
-                                text = action.text,
-                                color = action.color
-                                    ?: MaterialTheme.colorScheme.primary,
-                            )
+                    actions.forEachIndexed { index, action ->
+                        if (index > 0) {
+                            // 自绘文字按钮没有 Material TextButton 自带的 12dp
+                            // 横向内边距，相邻两个按钮之间必须自己给间距，
+                            // 否则会粘成「取消保存」。
+                            Spacer(Modifier.width(12.dp))
                         }
+                        com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                            text = action.text,
+                            onClick = action.onClick,
+                            enabled = action.enabled,
+                            contentColor = action.color
+                                ?: MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
             }
         }
+        }
+      }
     }
 }
 

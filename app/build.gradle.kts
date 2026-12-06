@@ -64,8 +64,8 @@ fun readBundledWanxiangVersionForStamp(): String {
         minSdk = 24
         //noinspection OldTargetApi
         targetSdk = 36
-        versionCode = 231
-        versionName = "1.1.21"
+        versionCode = 232
+        versionName = "1.1.21.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // 应用名/输入法名不写在 strings.xml 里：debug 需要在同一资源名上
@@ -133,9 +133,9 @@ fun readBundledWanxiangVersionForStamp(): String {
         debug {
             // debug 带 .debug 后缀，与正式版不同包名：同机可并存，
             // 跑仪器测试/调试装包不会覆盖或清掉正式版的数据
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = ".glass"
             // 同机并存时与正式版区分应用名/输入法名，避免启用错输入法
-            resValue("string", "app_name", "Jime Debug")
+            resValue("string", "app_name", "Jime Glass")
             val ksPath = project.findProperty("JIME_STORE_FILE") as String?
             if (ksPath != null && file(ksPath).exists()) {
                 signingConfig = signingConfigs.getByName("jimeStable")
@@ -253,6 +253,11 @@ ksp {
 }
 
 dependencies {
+    // Kyant0 AndroidLiquidGlass (Backdrop)
+    implementation("io.github.kyant0:backdrop:2.0.2")
+    // Kyant0 的 shapes 库（Capsule / RoundedRectangle）：backdrop 只把它当 runtime
+    // 传递依赖，编译期拿不到 Capsule，必须显式声明。官方底栏的圆角形状就来自这里。
+    implementation("io.github.kyant0:shapes:1.2.1")
     // sherpa-onnx 1.13.5-qnn：唯一本地 AAR，来源 k2-fsa/sherpa-onnx releases；
     // sha256: 49fb0cb0e8ff126471080886f47cae6e71fc253ce0e348036da4c7ca7dd74f3a
     implementation(files("libs/sherpa-onnx-1.13.5-qnn.aar"))

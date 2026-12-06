@@ -17,16 +17,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -37,7 +33,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -64,7 +59,6 @@ import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
-import com.jobeen.ime.ui.screen.ScreenComponent.barFontSize
 import com.jobeen.ime.ui.screen.ScreenComponent.rowSubFontSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -307,41 +301,18 @@ fun CloudVoicePluginsScreen(
         detailPlugin = null
     }
 
-    Scaffold(
-        topBar = {
-            val detail = detailPlugin
-            TopAppBar(
-                title = {
-                    Text(
-                        text = if (detail != null) {
-                            val displayNameRes = builtinDisplayName(detail.id)
-                            if (displayNameRes != null) {
-                                stringResource(displayNameRes)
-                            } else {
-                                detail.id
-                            }
-                        } else {
-                            stringResource(R.string.cloud_voice_plugins)
-                        },
-                        fontSize = barFontSize,
-                        fontWeight = FontWeight.Bold,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = {
-                        if (detailPlugin != null) detailPlugin = null else onBack()
-                    }) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
-                            modifier = Modifier.scale(0.8f),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                },
-            )
-        },
-    ) { padding ->
+    // 2026-12-06 顶栏统一：原来是 Material TopAppBar（左对齐粗体标题 +
+    // 完整回退箭头），改成与其余子页一致的居中小标题 + 细箭头。
+    // 正文各自带 verticalScroll，所以用内容自滚的懒列脚手架，
+    // 页边距由正文自己给（horizontalPadding = 0）。
+    SettingsPageLazyScaffold(
+        title = detailPlugin?.let { detail ->
+            val displayNameRes = builtinDisplayName(detail.id)
+            if (displayNameRes != null) stringResource(displayNameRes) else detail.id
+        } ?: stringResource(R.string.cloud_voice_plugins),
+        onBack = { if (detailPlugin != null) detailPlugin = null else onBack() },
+        horizontalPadding = 0.dp,
+    ) {
         val detail = detailPlugin
         if (detail != null) {
             val isPreferred = preferred == detail.id
@@ -351,7 +322,7 @@ fun CloudVoicePluginsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
+                    
                     .padding(horizontal = 16.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -494,7 +465,7 @@ fun CloudVoicePluginsScreen(
                             } else {
                                 MaterialTheme.colorScheme.error
                             },
-                            modifier = Modifier.padding(vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical =  4.dp),
                         )
                     }
                     if (!isPreferred) {
@@ -548,7 +519,7 @@ fun CloudVoicePluginsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                
                 .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -570,7 +541,7 @@ fun CloudVoicePluginsScreen(
                     text = stringResource(R.string.cloud_voice_opt_in_desc),
                     fontSize = rowSubFontSize,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical =  6.dp),
                 )
                 NavRow(
                     title = stringResource(R.string.cloud_voice_import),
@@ -605,7 +576,7 @@ fun CloudVoicePluginsScreen(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        modifier = Modifier.padding(vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical =  4.dp),
                     )
                 }
                 if (plugins.isEmpty()) {
@@ -613,7 +584,7 @@ fun CloudVoicePluginsScreen(
                         text = stringResource(R.string.cloud_voice_no_plugins),
                         fontSize = rowSubFontSize,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical =  6.dp),
                     )
                 }
                 for (plugin in plugins) {
@@ -625,7 +596,14 @@ fun CloudVoicePluginsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { openDetail(plugin) }
-                            .padding(vertical = 6.dp),
+                            // 之前只有 vertical：插件行横向贴到卡片边框上，
+                            // 右侧「内置 / 需填密钥」两个标签直接顶出边界（截图实测被裁）。
+                            // 与同卡片里的 NavRow 对齐，统一用 24dp。
+                            .padding(
+                                horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                    .listRowHorizontalPadding,
+                                vertical = 6.dp,
+                            ),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             val displayNameRes = builtinDisplayName(plugin.id)
@@ -873,7 +851,7 @@ fun CloudVoicePluginsScreen(
             title = inputDecl.label,
             scrollable = false,
             body = {
-                OutlinedTextField(
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = textValue,
                     onValueChange = { textValue = it },
@@ -996,7 +974,7 @@ private fun SecretFieldRow(
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
+            com.jobeen.ime.ui.theme.prism.PrismTextField(
                 shape = MaterialTheme.shapes.medium,
                 value = text,
                 onValueChange = { text = it },
@@ -1005,7 +983,8 @@ private fun SecretFieldRow(
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(8.dp))
-            TextButton(
+            com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                text = stringResource(R.string.cloud_voice_save),
                 onClick = {
                     if (text.isNotEmpty()) {
                         secrets.put(pluginId, decl.key, text)
@@ -1014,19 +993,16 @@ private fun SecretFieldRow(
                         onChanged()
                     }
                 },
-            ) {
-                Text(stringResource(R.string.cloud_voice_save))
-            }
-            TextButton(
+            )
+            com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                text = stringResource(R.string.cloud_voice_clear),
                 onClick = {
                     secrets.clear(pluginId, decl.key)
                     text = ""
                     filled = false
                     onChanged()
                 },
-            ) {
-                Text(stringResource(R.string.cloud_voice_clear))
-            }
+            )
         }
     }
 }
