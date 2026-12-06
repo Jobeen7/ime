@@ -53,6 +53,15 @@ import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SliderRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
+import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Vibration
+import androidx.compose.material.icons.outlined.Gesture
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.AspectRatio
+import androidx.compose.material.icons.outlined.Tune
+import com.jobeen.ime.ui.SettingsRoutes
+import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.Code
 
 /** v5 长滚动单页：候选词入口＋按键显示＋布局＋手势＋输入行为全展开，
  * 符号栏设置只留一行导航行（点开独立页，不整页展开）；
@@ -60,7 +69,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun KeyboardSettingsScreen(onBack: () -> Unit) {
+fun KeyboardSettingsScreen(onBack: () -> Unit, initialCategory: String? = null) {
     val context = LocalContext.current
 
     var swipeThreshold by remember {

@@ -18,34 +18,23 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -317,160 +306,23 @@ fun BuiltinThemeScreen(
         toast(themeCodeCopiedText)
     }
 
+    // 2026-12-06 顶栏 ⋮ 菜单换成同窗口玻璃弹层（PrismGlassMenu 要铺满整页，
+    // 所以提到页面根的 Box 里）。Material DropdownMenu 在独立 Popup 窗口里
+    // 绘制，采样不到主窗口的背板图层，只能是一块不透明莫奈色卡片。
+    Box(Modifier.fillMaxSize()) {
     SettingsPageScaffold(
         title = stringResource(R.string.keyboard_theme),
         onBack = onBack,
         actions = {
-            // 顶栏 ⋮ 菜单（原库页 :636-641 写法：Box 包 IconButton＋
-            // DropdownMenu，挂在 actions 的 RowScope 内对齐右上角）。
             // 7 项固定顺序（2026-11-18 Jobeen 定，一个不多一个不少）：
             // 扫码导入／分享／导出／浅色／深色／跟随系统／重置内置。
             // 导入皮肤／创建空白皮肤／复制内置主题／批量删除／开发模式
             // 开关是已删的自定义皮肤功能，一律不加。
-            Box {
-                IconButton(onClick = { showTopMenu = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more))
-                }
-                DropdownMenu(
-                    expanded = showTopMenu,
-                    onDismissRequest = { showTopMenu = false },
-                ) {
-                    // 1. 扫码导入（原库页 :699-704 原样；字串用
-                    // skin_lib_scan_import“扫码导入”）。
-                    // 点按先弹来源选择（相机／相册，简意 :525-549），
-                    // 不直接进相机——菜单里仍只有 7 项，不加入口。
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.skin_lib_scan_import)) },
-                        // 行首图标：扫码（v5 屏 14 菜单第 1 行 qr）。
-                        leadingIcon = {
-                            Icon(
-                                Icons.Filled.QrCodeScanner,
-                                contentDescription = null,
-                            )
-                        },
-                        onClick = {
-                            showTopMenu = false
-                            showScanSourceDialog = true
-                        },
-                    )
-                    // 2. 分享（原库页顶栏版 :709-724 的作用对象是生效中
-                    // 的自定义皮肤；内置主题走 ThemeCode 二维码链路，
-                    // 即简意 shareTheme() :203-223：当前主题编成二维码
-                    // PNG 调系统分享；无生效皮肤分支在本页无触发条件，
-                    // 当前主题恒可解析，见 currentTheme 注释）。
-                    // 菜单文案用短词“分享”（R.string.share）；字串
-                    // skin_lib_share_skin 仍是“分享皮肤”，留给下方
-                    // 系统分享面板标题（shareChooserTitleText）用。
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.share)) },
-                        // 行首图标：分享（v5 屏 14 菜单第 2 行 share）。
-                        leadingIcon = {
-                            Icon(
-                                Icons.Filled.Share,
-                                contentDescription = null,
-                            )
-                        },
-                        onClick = {
-                            showTopMenu = false
-                            val code = ThemeCode.encode(currentTheme())
-                            qrCodeText = code
-                            shareTheme(code)
-                        },
-                    )
-                    // 3. 导出（简意导出选择器 :440-479 的作用是挑主题
-                    // 生成二维码；本页当前主题已确定，直接出二维码
-                    // 对话框，框内分享／复制码／关闭见下方 showQrDialog）。
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.skin_lib_export_skin)) },
-                        // 行首图标：导出（v5 屏 14 菜单第 3 行 download）。
-                        leadingIcon = {
-                            Icon(
-                                Icons.Filled.Download,
-                                contentDescription = null,
-                            )
-                        },
-                        onClick = {
-                            showTopMenu = false
-                            qrCodeText = ThemeCode.encode(currentTheme())
-                            showQrDialog = true
-                        },
-                    )
-                    // 4-6. 颜色模式（三项直列，当前项右侧写“默认”；顺序 LIGHT／
-                    // DARK／SYSTEM，即浅色／深色／跟随系统，跟随系统紧贴
-                    // 重置内置——2026-11-18 Jobeen 定，不用 entries 的
-                    // SYSTEM／LIGHT／DARK 定义顺序；原库页 :759-774
-                    // 照原样：持久化后本地置 mode、记一笔、调
-                    // onColorModeChanged() 让 Activity 重建使本页主题生效）。
-                    for (mode in listOf(SkinColorMode.LIGHT, SkinColorMode.DARK, SkinColorMode.SYSTEM)) {
-                        val label = when (mode) {
-                            SkinColorMode.SYSTEM -> stringResource(R.string.keyboard_theme_follow_system)
-                            SkinColorMode.LIGHT -> stringResource(R.string.color_mode_light)
-                            SkinColorMode.DARK -> stringResource(R.string.color_mode_dark)
-                        }
-                        DropdownMenuItem(
-                            text = { Text(label) },
-                            // 行首图标按模式取（v5 屏 14：浅色 sun／深色 moon／
-                            // 跟随系统 half 半圆）；选中态在行右侧写“默认”
-                            // （builtinThemeDefaultText，即 R.string.builtin_theme_default，
-                            // 与默认卡同串），取代行首对勾图标。
-                            leadingIcon = {
-                                Icon(
-                                    when (mode) {
-                                        SkinColorMode.LIGHT -> Icons.Filled.LightMode
-                                        SkinColorMode.DARK -> Icons.Filled.DarkMode
-                                        SkinColorMode.SYSTEM -> Icons.Filled.BrightnessAuto
-                                    },
-                                    contentDescription = null,
-                                )
-                            },
-                            trailingIcon = if (mode == colorMode) {
-                                {
-                                    Text(
-                                        builtinThemeDefaultText,
-                                        fontSize = 15.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                            onClick = {
-                                showTopMenu = false
-                                SkinLibraryPrefs.setColorMode(context, mode)
-                                colorMode = mode
-                                DiagLog.i(
-                                    "library", "color_mode_changed",
-                                    mapOf("mode" to mode.stored),
-                                )
-                                onColorModeChanged()
-                            },
-                        )
-                    }
-                    // 7. 重置内置（原库页 :805-813：红字项，点按只弹确认框，
-                    // 确认逻辑见下方 showResetConfirm 对话框）。
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                stringResource(R.string.skin_lib_reset_builtin),
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        },
-                        // 行首图标：重置（v5 屏 14 菜单第 7 行 rotate-ccw），
-                        // 与红字同色。
-                        leadingIcon = {
-                            Icon(
-                                Icons.Filled.RestartAlt,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                        },
-                        onClick = {
-                            showTopMenu = false
-                            showResetConfirm = true
-                        },
-                    )
-                }
-            }
+            com.jobeen.ime.ui.theme.prism.PrismIconButton(
+                icon = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.more),
+                onClick = { showTopMenu = true },
+            )
         },
     ) {
         // 内置主题卡（原库页 853-935：主题设置页脱钩后，库页为内置主题
@@ -610,31 +462,23 @@ fun BuiltinThemeScreen(
             onDismissRequest = { showScanSourceDialog = false },
             title = stringResource(R.string.keyboard_theme_scan_source),
             body = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                        text = stringResource(R.string.keyboard_theme_scan_camera),
                         onClick = {
                             showScanSourceDialog = false
                             launchQrScan()
                         },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.keyboard_theme_scan_camera),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    TextButton(
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                        text = stringResource(R.string.keyboard_theme_scan_gallery),
                         onClick = {
                             showScanSourceDialog = false
                             galleryLauncher.launch("image/*")
                         },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.keyboard_theme_scan_gallery),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             },
             actions = listOf(
@@ -724,6 +568,73 @@ fun BuiltinThemeScreen(
             dismissText = stringResource(R.string.cancel),
         )
     }
+    }
+            com.jobeen.ime.ui.theme.prism.PrismGlassMenu(
+                expanded = showTopMenu,
+                onDismiss = { showTopMenu = false },
+                // 右上角对齐到顶栏 ⋯ 按钮的右下角（Material 的标准落点）。
+                offset = com.jobeen.ime.ui.theme.prism.topBarMenuOffset(),
+                items = buildList {
+                    // 1. 扫码导入（点按先弹来源选择，不直接进相机）。
+                    add(
+                        com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
+                            label = stringResource(R.string.skin_lib_scan_import),
+                        ) { showScanSourceDialog = true },
+                    )
+                    // 2. 分享：当前主题编成二维码 PNG 调系统分享。
+                    add(
+                        com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
+                            label = stringResource(R.string.share),
+                        ) {
+                            val code = ThemeCode.encode(currentTheme())
+                            qrCodeText = code
+                            shareTheme(code)
+                        },
+                    )
+                    // 3. 导出：当前主题直接出二维码对话框。
+                    add(
+                        com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
+                            label = stringResource(R.string.skin_lib_export_skin),
+                        ) {
+                            qrCodeText = ThemeCode.encode(currentTheme())
+                            showQrDialog = true
+                        },
+                    )
+                    // 4-6. 颜色模式（当前项打勾；顺序 LIGHT／DARK／SYSTEM）。
+                    for (mode in listOf(
+                        SkinColorMode.LIGHT,
+                        SkinColorMode.DARK,
+                        SkinColorMode.SYSTEM,
+                    )) {
+                        val label = when (mode) {
+                            SkinColorMode.SYSTEM ->
+                                stringResource(R.string.keyboard_theme_follow_system)
+                            SkinColorMode.LIGHT -> stringResource(R.string.color_mode_light)
+                            SkinColorMode.DARK -> stringResource(R.string.color_mode_dark)
+                        }
+                        add(
+                            com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
+                                label = (if (mode == colorMode) "✓ " else "") + label,
+                            ) {
+                                SkinLibraryPrefs.setColorMode(context, mode)
+                                colorMode = mode
+                                DiagLog.i(
+                                    "library", "color_mode_changed",
+                                    mapOf("mode" to mode.stored),
+                                )
+                                onColorModeChanged()
+                            },
+                        )
+                    }
+                    // 7. 重置内置（红字项，点按只弹确认框）。
+                    add(
+                        com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
+                            label = stringResource(R.string.skin_lib_reset_builtin),
+                            danger = true,
+                        ) { showResetConfirm = true },
+                    )
+                },
+            )
 }
 
 /**
@@ -744,65 +655,71 @@ private fun BuiltinThemeCard(
     // 选中态：边框固定 2dp，只换颜色（不用边框 1dp→2dp 加粗做状态，
     // 粗细变化会让卡内预览轻微移位）。卡内留白与标题字号走 GroupCard 口径。
     val borderColor = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+    // 2026-12-06：Material 的 clip+background(LocalMonetCardColor)+border → 玻璃面。
+    // LocalMonetCardColor 虽然是半透明，但它是「一块平色」，背后极光不会折射；
+    // 换成 GlassSurface 后与页面其它卡片同材质，描边单独画在玻璃之上。
+    val cardShape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
     // 卡下作者行（v5 屏 14：每张卡下方居中写作者“BIN”，13sp 次要色、
     // 上距 6dp；2026-09-27 定作者为 BIN）。外层 Column 承接调用方传的
     // weight，卡体自身 fillMaxWidth，一行两个／落日半宽＋占位的排布不动。
     Column(modifier = modifier) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.large)
-                .background(LocalMonetCardColor.current)
-                .border(
-                    width = 2.dp,
-                    color = borderColor,
-                    shape = MaterialTheme.shapes.large,
-                )
-                .clickable(enabled = enabled, onClick = onClick),
+        com.jobeen.ime.ui.theme.prism.GlassSurface(
+            modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick),
+            cornerRadius = 16.dp,
         ) {
-            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Box {
-                    SkinMiniPreview(
-                        palette = miniPreviewPalette(theme.colors),
-                        layoutRows = genericPreviewRows(),
-                    )
-                    if (isActive) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(4.dp)
-                                .size(20.dp)
-                                .background(MaterialTheme.colorScheme.primary, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Filled.Check,
-                                contentDescription = stringResource(R.string.skin_lib_active),
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
+        Column(modifier = Modifier.padding(8.dp)) {
+            Box {
+                SkinMiniPreview(
+                    palette = miniPreviewPalette(theme.colors),
+                    layoutRows = genericPreviewRows(),
+                )
+                if (isActive) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(4.dp)
+                            .size(20.dp)
+                            .background(MaterialTheme.colorScheme.primary, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Filled.Check,
+                            contentDescription = stringResource(R.string.skin_lib_active),
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(14.dp),
+                        )
                     }
                 }
-                Text(
-                    label ?: theme.name,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 17.sp,
-                    lineHeight = 22.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
             }
+            Text(
+                label ?: theme.name,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 6.dp),
+            )
         }
-        Text(
-            "BIN",
-            fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        // 描边画在玻璃之上（GlassSurface 本身不带描边参数）：
+        // 选中 2dp 强调色、未选中 1dp 发丝 outline。
+        Box(
+            Modifier
+                .matchParentSize()
+                .border(
+                    width = if (isActive) 2.dp else 1.dp,
+                    color = borderColor,
+                    shape = cardShape,
+                ),
         )
+    }
+    Text(
+        "BIN",
+        fontSize = 13.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+    )
     }
 }
 

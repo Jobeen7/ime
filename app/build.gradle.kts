@@ -253,6 +253,11 @@ ksp {
 }
 
 dependencies {
+    // Kyant0 AndroidLiquidGlass (Backdrop)
+    implementation("io.github.kyant0:backdrop:2.0.2")
+    // Kyant0 的 shapes 库（Capsule / RoundedRectangle）：backdrop 只把它当 runtime
+    // 传递依赖，编译期拿不到 Capsule，必须显式声明。官方底栏的圆角形状就来自这里。
+    implementation("io.github.kyant0:shapes:1.2.1")
     // sherpa-onnx 1.13.5-qnn：唯一本地 AAR，来源 k2-fsa/sherpa-onnx releases；
     // sha256: 49fb0cb0e8ff126471080886f47cae6e71fc253ce0e348036da4c7ca7dd74f3a
     implementation(files("libs/sherpa-onnx-1.13.5-qnn.aar"))

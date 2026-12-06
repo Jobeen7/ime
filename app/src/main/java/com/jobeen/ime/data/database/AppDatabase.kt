@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AIProvider::class, AIProviderModel::class, AISystemPrompt::class, AIUserPrompt::class,
         AIInstruction::class, AIConversation::class, AIMessage::class,
     ],
-    version = 23,
+    version = 24,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -65,7 +65,7 @@ abstract class AppDatabase : RoomDatabase() {
 
         private fun build(context: Context, name: String): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24)
                 .addCallback(VACUUM_CALLBACK)
                 .addCallback(AI_SEED_CALLBACK)
                 .build()
@@ -495,6 +495,35 @@ abstract class AppDatabase : RoomDatabase() {
                 "UPDATE `AISystemPrompt` SET `body` = ? WHERE `id` = ?",
                 arrayOf<Any?>(polish.body, polish.id),
             )
+        }
+
+        // v24：两条指令副标题收短（2026-12-07 用户：「你还不如将长的副标题
+        // 修改的短一点」）。指令行是「标题/副标题左列 + 服务商名 + 运行」
+        // 单行布局，选了 DeepSeek 这类长服务商名后左列只剩约 14 个汉字宽，
+        // 17 字的旧文案会被省略号截断。只改「id 是种子行且 detail 仍是旧
+        // 文案」的行——用户自己编辑过的副标题不动；无结构变更。
+        private val MIGRATION_23_24: Migration = Migration(
+            startVersion = 23,
+            endVersion = 24,
+        ) { db ->
+            val shorten = listOf(
+                Triple(
+                    "00000000-0000-4000-8000-000000000203",
+                    "按点名的语气改写剪贴板里的文字",
+                    "按点名语气改写文字",
+                ),
+                Triple(
+                    "00000000-0000-4000-8000-000000000204",
+                    "替剪贴板里的消息拟一条回复",
+                    "替剪贴板消息拟回复",
+                ),
+            )
+            for ((id, old, new) in shorten) {
+                db.execSQL(
+                    "UPDATE `AIInstruction` SET `detail` = ? WHERE `id` = ? AND `detail` = ?",
+                    arrayOf<Any?>(new, id, old),
+                )
+            }
         }
 
         private val MIGRATION_21_22: Migration = Migration(

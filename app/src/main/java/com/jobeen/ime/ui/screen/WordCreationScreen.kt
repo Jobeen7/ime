@@ -10,13 +10,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -35,7 +31,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 
-/** 独立造词页状态（2026-10-29 批量第 5 项）：词语＋编码 → 导入当前词典 */
+/** 独立造词页状态（2026-10-29 批量第 5 项）：词语＋编码 → 导入当前词库 */
 class WordCreationUiState {
     var word by mutableStateOf("")
     var code by mutableStateOf("")
@@ -55,12 +51,19 @@ fun WordCreationScreen(
     onImport: () -> Unit,
 ) {
     var showDictDialog by remember { mutableStateOf(false) }
+    // 行横向留白（PrismRow 默认内边距）：输入框、导入按钮共用，提至函数级，
+    // 免得 SettingsGroup 里的按钮够不着 GroupCard 内的局部 val。
+    val rowPad = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding
     SettingsPageScaffold(
         title = stringResource(R.string.word_creation_title),
         onBack = onBack,
     ) {
-            SettingsGroup(title = stringResource(R.string.ui_wordcreation_content_group)) {
-                OutlinedTextField(
+            GroupCard {
+                // GroupCard（PrismCard）本身只有纵向 6dp，卡内横向 24dp 要由每行自己给
+                // （PrismRow 的默认内边距）。这里两个输入框和一个按钮原来只写了
+                // vertical，结果横向直接顶到卡片边框上：输入框比下面的词库行宽一截，
+                // 按钮更是压出边框、底边还被卡片圆角切掉。
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = state.word,
                     onValueChange = { state.word = it },
@@ -68,9 +71,9 @@ fun WordCreationScreen(
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp),
+                        .padding(horizontal = rowPad, vertical = 8.dp),
                 )
-                OutlinedTextField(
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = state.code,
                     onValueChange = { state.code = it },
@@ -78,7 +81,7 @@ fun WordCreationScreen(
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp),
+                        .padding(horizontal = rowPad, vertical = 8.dp),
                 )
             }
             SettingsGroup(title = stringResource(R.string.ui_wordcreation_dict_group)) {
@@ -103,7 +106,7 @@ fun WordCreationScreen(
                             text = stringResource(R.string.word_creation_no_dict),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical =  10.dp),
                         )
                     } else if (dicts.size > 1) {
                         NavRow(
@@ -112,73 +115,44 @@ fun WordCreationScreen(
                             onClick = { if (!state.busy) showDictDialog = true },
                         )
                     } else {
-                        // 单本也走 NavRow，不可点、副标题说明仅一本。
-                        NavRow(
-                            title = state.selectedDict.orEmpty(),
-                            subtitle = stringResource(R.string.ui_wordcreation_only_dict),
-                            onClick = {},
-                            showDivider = false,
-                        )
-                    }
-                }
-            }
-            Button(
-                onClick = onImport,
-                enabled = !state.busy &&
-                    state.word.isNotBlank() &&
-                    state.code.isNotBlank() &&
-                    state.selectedDict != null,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                if (state.busy) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.dp,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                }
-                Text(stringResource(R.string.word_creation_import))
-            }
-            state.error?.let { error ->
-                Spacer(Modifier.height(20.dp))
-                GroupCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Filled.Warning,
-                            contentDescription = stringResource(R.string.word_creation_failed),
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(12.dp))
                         Text(
-                            text = error,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-            state.result?.let { result ->
-                Spacer(Modifier.height(20.dp))
-                GroupCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = stringResource(R.string.ui_wordcreation_success_desc),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            text = result,
+                            text = state.selectedDict.orEmpty(),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical =  10.dp),
                         )
                     }
                 }
+                com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                    text = stringResource(R.string.word_creation_import),
+                    onClick = onImport,
+                    enabled = !state.busy &&
+                        state.word.isNotBlank() &&
+                        state.code.isNotBlank() &&
+                        state.selectedDict != null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = rowPad, vertical = 12.dp),
+                    height = 44.dp,
+                )
+            }
+            state.error?.let { error ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+            }
+            state.result?.let { result ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = result,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
             }
     }
 

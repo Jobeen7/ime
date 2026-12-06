@@ -91,6 +91,19 @@ class ImeApplication : Application() {
             runCatching { File("/proc/self/cmdline").readText() }.getOrNull()
     }
 
+    /**
+     * 初始化失败的可读原因（诊断用）：AppStartup 各步失败只记日志、
+     * 状态机此前没有承载失败原因的通道，初始化页只能无声转圈。
+     * 这里由失败点写入一句话，InitActivity 直接显示，便于无 adb 现场定位。
+     */
+    @Volatile
+    var startupError: String? = null
+        private set
+
+    fun reportStartupError(message: String) {
+        startupError = message
+    }
+
     fun notifyState(state: AppState) {
         _state.value = state
     }
@@ -98,6 +111,13 @@ class ImeApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // 主题设置（纯黑／悬浮底栏／标签动画／液态玻璃档位／字号）必须在
+        // 任何界面组合之前读盘。原来只在 PrismThemePage 里 ensureLoaded，
+        // 于是冷启动后这五项全是默认值：设了「纯黑」重启就变回标准深色、
+        // 设了「停靠」底栏又浮起来、设了「淡入」切页又变成滑动，
+        // 直到手动进一次外观页才「忽然生效」。放在这里一次读盘（几 KB
+        // 的 SharedPreferences）即可，后续调用由 loaded 标志幂等短路。
+        com.jobeen.ime.ui.theme.prism.PrismThemeSettings.ensureLoaded(this)
         CrashTrap.install(this)
         // 诊断日志基建（详设十三章）：崩溃仍由 CrashTrap 单点落盘，
         // 本设施记 v3 子系统的结构化元数据日志，供日志页导出
@@ -139,6 +159,7 @@ class ImeApplication : Application() {
                     // A-S1：launch 层面抛错／取消时置 Failed，不再永久卡 Starting。
                     // CancellationException 也重抛（取消语义不改写）；其余异常重抛
                     // 后由 handler 记日志（与旧行为一致）。
+                    startupError = e.message ?: e.toString()
                     notifyState(AppState.Failed)
                     throw e
                 }

@@ -238,7 +238,10 @@ object AiSeeds {
         AIInstruction(
             id = "00000000-0000-4000-8000-000000000203",
             name = "改写语气",
-            detail = "按点名的语气改写剪贴板里的文字",
+            // 副标题受「标题 + 服务商名 + 运行」三列挤压，选了 DeepSeek 这类
+            // 长名字后左列只剩 ~14 个汉字宽，17 字的旧文案会被省略号截断。
+            // 收紧到 9 字，任何服务商名下都能完整显示（见 MIGRATION_23_24）。
+            detail = "按点名语气改写文字",
             systemPromptID = "00000000-0000-4000-8000-000000000005",
             userPromptID = "00000000-0000-4000-8000-000000000007",
             providerID = GLM_PROVIDER_ID,
@@ -247,7 +250,7 @@ object AiSeeds {
         AIInstruction(
             id = "00000000-0000-4000-8000-000000000204",
             name = "回复",
-            detail = "替剪贴板里的消息拟一条回复",
+            detail = "替剪贴板消息拟回复",
             systemPromptID = "00000000-0000-4000-8000-000000000006",
             userPromptID = "00000000-0000-4000-8000-000000000007",
             providerID = GLM_PROVIDER_ID,

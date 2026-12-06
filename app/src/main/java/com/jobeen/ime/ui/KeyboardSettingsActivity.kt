@@ -10,6 +10,11 @@ class KeyboardSettingsActivity : ImeActivity() {
     override fun Content() {
         KeyboardSettingsScreen(
             onBack = { finish() },
+            initialCategory = intent?.getStringExtra(EXTRA_CATEGORY),
         )
+    }
+
+    companion object {
+        const val EXTRA_CATEGORY = "keyboard_category"
     }
 }

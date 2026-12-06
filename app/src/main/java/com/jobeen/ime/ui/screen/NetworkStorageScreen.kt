@@ -73,7 +73,7 @@ class NetworkStorageUiState {
     var noticeMessage by mutableStateOf<String?>(null)
 }
 
-private fun formatTime(time: Long, neverText: String): String {
+fun formatTime(time: Long, neverText: String): String {
     if (time <= 0L) return neverText
     return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(time))
 }

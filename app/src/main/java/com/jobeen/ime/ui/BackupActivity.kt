@@ -78,6 +78,12 @@ class BackupActivity : ImeActivity() {
 
     @Composable
     override fun Content() {
+        androidx.compose.runtime.LaunchedEffect(intent?.getStringExtra(EXTRA_MODE)) {
+            when (intent?.getStringExtra(EXTRA_MODE)) {
+                MODE_BACKUP -> uiState.showCreatePasswordDialog = true
+                MODE_RESTORE -> openDocumentLauncher.launch(arrayOf("*/*"))
+            }
+        }
         BackupScreen(
             state = uiState,
             onBack = { finish() },
@@ -160,6 +166,12 @@ class BackupActivity : ImeActivity() {
     }
 
     companion object {
+        const val EXTRA_MODE = "backup_mode"
+
+        const val MODE_BACKUP = "backup"
+
+        const val MODE_RESTORE = "restore"
+
         private const val KEY_PENDING_PASSWORD = "pending_backup_password"
         private const val KEY_PENDING_RESTORE_URI = "pending_restore_uri"
     }
@@ -203,4 +215,5 @@ class BackupActivity : ImeActivity() {
             }
         }
     }
+
 }

@@ -24,11 +24,9 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.List
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -572,14 +570,12 @@ private fun ToolbarSinglePage(
         horizontalArrangement = Arrangement.Center,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Button(
+        com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+            text = stringResource(R.string.toolbar_add_button),
+            leadingIcon = Icons.Filled.Add,
             onClick = onAdd,
             enabled = !full,
-        ) {
-            Icon(imageVector = Icons.Filled.Add, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text(text = stringResource(R.string.toolbar_add_button))
-        }
+        )
     }
     if (full) {
         Text(
@@ -830,12 +826,12 @@ private fun ToolbarIconPickerDialog(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                Button(
+                com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                    text = stringResource(R.string.toolbar_icon_upload_image),
                     onClick = { imagePicker.launch(arrayOf("image/*")) },
                     modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(text = stringResource(R.string.toolbar_icon_upload_image))
-                }
+                    height = 44.dp,
+                )
                 if (imageError) {
                     Text(
                         text = stringResource(R.string.toolbar_image_error),
@@ -1259,7 +1255,7 @@ private fun ToolbarCustomSlotRow(
     if (binding != null &&
         binding.action.valueRule == WhitelistAction.ValueRule.REQUIRED
     ) {
-        OutlinedTextField(
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
             shape = MaterialTheme.shapes.medium,
             value = binding.value ?: "",
             onValueChange = onValueChange,
@@ -1489,7 +1485,7 @@ private fun ToolbarCustomFormDialog(
                     showDivider = false,
                 )
                 if (kind != CustomDisplayKind.IMAGE) {
-                    OutlinedTextField(
+                    com.jobeen.ime.ui.theme.prism.PrismTextField(
                         shape = MaterialTheme.shapes.medium,
                         value = display,
                         onValueChange = { display = it },
@@ -1508,20 +1504,18 @@ private fun ToolbarCustomFormDialog(
                             .padding(vertical = 4.dp),
                     )
                 } else {
-                    Button(
+                    com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                        text = if (imageFile != null) {
+                            stringResource(R.string.toolbar_image_picked, imageFile!!)
+                        } else {
+                            stringResource(R.string.toolbar_pick_image)
+                        },
                         onClick = { imagePicker.launch(arrayOf("image/*")) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp),
-                    ) {
-                        Text(
-                            text = if (imageFile != null) {
-                                stringResource(R.string.toolbar_image_picked, imageFile!!)
-                            } else {
-                                stringResource(R.string.toolbar_pick_image)
-                            },
-                        )
-                    }
+                        height = 44.dp,
+                    )
                     if (imageError) {
                         Text(
                             text = stringResource(R.string.toolbar_image_error),
@@ -1624,15 +1618,14 @@ private fun ToolbarCustomFormDialog(
                 }
                 if (existing != null) {
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
+                    com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                        text = stringResource(R.string.toolbar_delete),
                         onClick = { confirmDelete = true },
+                        primary = false,
+                        contentColor = MaterialTheme.colorScheme.error,
                         modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.toolbar_delete),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
+                        height = 44.dp,
+                    )
                 }
             }
         },

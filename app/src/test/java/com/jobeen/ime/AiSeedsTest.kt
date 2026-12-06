@@ -135,7 +135,7 @@ class AiSeedsTest {
             AiSeeds.instructions.first { it.name == "翻译" }.detail,
         )
         assertEquals(
-            "替剪贴板里的消息拟一条回复",
+            "替剪贴板消息拟回复",
             AiSeeds.instructions.first { it.name == "回复" }.detail,
         )
     }

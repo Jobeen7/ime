@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,12 +41,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.jobeen.ime.ui.theme.prism.PrismCorner
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jobeen.ime.BuildConfig
 import com.jobeen.ime.R
 import com.jobeen.ime.data.manager.KeyboardManager
 import com.jobeen.ime.input.ImeInputMethodService
@@ -68,6 +72,16 @@ class SetupActivity : ImeActivity() {
             isImeDefault = isImeDefault,
             onOpenImeSettings = { openImeSettings() },
             onShowImePicker = { showImePicker() },
+            onSkip = if (BuildConfig.DEBUG) {
+                {
+                    // 调试入口：三星不允许 adb 改默认输入法，SetupActivity 的
+                    // 「进入设置」只能跳系统页；这里直接放行进主界面，避免
+                    // 每次验证都被默认输入法卡死。仅 debug 构建可见。
+                    setResult(RESULT_OK)
+                    startActivity(Intent(this@SetupActivity, MainActivity::class.java))
+                    finish()
+                }
+            } else null,
             onFinish = {
                 if (isImeEnabled && isImeDefault) {
                     setResult(RESULT_OK)
@@ -122,15 +136,17 @@ class SetupActivity : ImeActivity() {
 private fun SetupScreen(
     isImeEnabled: Boolean,
     isImeDefault: Boolean,
+    onSkip: (() -> Unit)? = null,
     onOpenImeSettings: () -> Unit,
     onShowImePicker: () -> Unit,
     onFinish: () -> Unit,
 ) {
     val isConfigured = isImeEnabled && isImeDefault
 
+    // 液态玻璃：根 Surface 改透明，让 ImeActivity 的 PrismBackdrop 极光透出来。
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background,
+        color = Color.Transparent,
     ) {
         Column(
             modifier = Modifier
@@ -195,26 +211,25 @@ private fun SetupScreen(
                 label = "buttonScale",
             )
 
-            Button(
+            // 2026-12-06：Material Button（surface 实色 + 阴影）→ 通栏玻璃/强调色按钮。
+            // 已配置时用强调色实心（主行动），未配置时退回玻璃面（还是「进入设置」这一步）。
+            com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                text = if (isConfigured) stringResource(R.string.start_using)
+                else stringResource(R.string.enter_settings),
                 onClick = onFinish,
+                primary = isConfigured,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
                     .scale(buttonScale),
-                shape = ExpressiveShapes.medium,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = if (isConfigured) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
-                elevation = ButtonDefaults.buttonElevation(
-                    defaultElevation = if (isConfigured) 4.dp else 0.dp,
-                ),
-            ) {
-                Text(
-                    text = if (isConfigured) stringResource(R.string.start_using)
-                    else stringResource(R.string.enter_settings),
-                    fontWeight = FontWeight.Bold,
+                height = 52.dp,
+            )
+
+            if (onSkip != null) {
+                Spacer(Modifier.height(8.dp))
+                com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                    text = "跳过（调试用）",
+                    onClick = onSkip,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
 
@@ -245,18 +260,17 @@ private fun SetupStatusCard(
         label = "iconColor",
     )
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = ExpressiveShapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = if (isComplete) {
-                successContainer
+    // 2026-12-06：Material 半透明实色卡 → 玻璃卡（背后极光透进来），
+    // 完成态用 successContainer 着色，与其余页面的分组卡同一套材质。
+    com.jobeen.ime.ui.theme.prism.PrismCard(
+        style = com.jobeen.ime.ui.theme.prism.GlassStyle.regular(
+            com.jobeen.ime.ui.theme.prism.prismColors.isDark,
+        ).copy(
+            tint = if (isComplete) {
+                successContainer.copy(alpha = 0.55f)
             } else {
-                MaterialTheme.colorScheme.surface
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
             },
-        ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = if (isComplete) 2.dp else 1.dp,
         ),
     ) {
         Column(
@@ -292,10 +306,7 @@ private fun SetupStatusCard(
 
             Spacer(Modifier.height(10.dp))
 
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                thickness = 0.5.dp,
-            )
+            com.jobeen.ime.ui.theme.prism.PrismHairline()
 
             Spacer(Modifier.height(10.dp))
 
@@ -307,23 +318,16 @@ private fun SetupStatusCard(
 
             if (!isComplete) {
                 Spacer(Modifier.height(14.dp))
-                Button(
+                // 2026-12-06：Material Button（surfaceVariant 实色 + 阴影）→ 玻璃面按钮，
+                // 文字保留错误色（这是「未完成」状态下的引导动作）。
+                com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                    text = actionText,
                     onClick = onAction,
+                    primary = false,
+                    contentColor = MaterialTheme.colorScheme.error,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = ExpressiveShapes.small,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
-                    elevation = ButtonDefaults.buttonElevation(
-                        defaultElevation = 2.dp,
-                    ),
-                ) {
-                    Text(
-                        actionText,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
+                    height = 46.dp,
+                )
             }
         }
     }

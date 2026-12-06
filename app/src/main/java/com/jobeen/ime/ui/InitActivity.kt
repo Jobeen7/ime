@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jobeen.ime.BuildConfig
 import com.jobeen.ime.ImeApplication
 import com.jobeen.ime.R
 
@@ -51,6 +54,12 @@ class InitActivity : ImeActivity() {
         val app = ImeApplication.getInstance()
 
         val initState by app.state.collectAsStateWithLifecycle()
+        // 失败原因（AppStartup 写入）：有值时直接显示在本页，避免无声转圈。
+        val startupError = app.startupError
+        // 安装包自检：resource.zip 是否随包（漏跑 build-resource.sh 的包会缺）
+        val hasResAsset = remember {
+            runCatching { app.assets.open("resource.zip").close() }.isSuccess
+        }
 
         // 应-O8：初始化失败/超时态。AppState 只有
         // Starting/ResourcePreparing/EngineStarting/Finished 四态、
@@ -84,12 +93,22 @@ class InitActivity : ImeActivity() {
                 setResult(RESULT_OK)
                 finish()
             }
+            // 失败态不再等超时：立即展示原因与重试/退出入口。
+            if (initState == ImeApplication.AppState.Failed) {
+                timedOut = true
+            }
         }
 
             val (titleRes, descRes) = when (initState) {
                 ImeApplication.AppState.ResourcePreparing -> R.string.initializing to R.string.initializing_desc
                 ImeApplication.AppState.EngineStarting -> R.string.starting_engine to R.string.starting_engine_desc
                 else -> R.string.initializing to R.string.initializing_desc
+            }
+            // 诊断口径：缺包时直接说缺包，不再沿用「正在释放资源文件」
+            val shownDesc = when {
+                !hasResAsset -> "安装包缺少 assets/resource.zip（资源未随包打包）"
+                startupError != null -> startupError
+                else -> null
             }
 
             Surface(
@@ -124,21 +143,32 @@ class InitActivity : ImeActivity() {
                                 textAlign = TextAlign.Center,
                             )
 
+                            if (shownDesc != null) {
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    text = shownDesc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+
                             Spacer(Modifier.height(24.dp))
 
                             // 重试 = 重新计时再等一轮：进程内重跑初始化
                             // 不安全（AppStartup 步骤失败被吞、引擎切换
                             // 不可重入），故不重启引擎；若后台仍在跑，
                             // 本轮内完成仍会走 Finished 分支正常退出。
-                            Button(
+                            com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                                text = stringResource(R.string.schema_switch_retry),
                                 onClick = {
                                     timedOut = false
                                     timeoutStartMs = SystemClock.elapsedRealtime()
                                     timeoutAttempt++
                                 },
-                            ) {
-                                Text(stringResource(R.string.schema_switch_retry))
-                            }
+                                modifier = Modifier.width(200.dp),
+                                height = 44.dp,
+                            )
 
                             Spacer(Modifier.height(8.dp))
 
@@ -146,14 +176,14 @@ class InitActivity : ImeActivity() {
                             // 不杀后台初始化、不重启应用；要全新重跑
                             // 初始化需退出应用后重新打开（进程重建时
                             // AppStartup 自然重走全程）。
-                            TextButton(
+                            com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                                text = stringResource(R.string.schema_banner_close),
                                 onClick = {
                                     setResult(RESULT_CANCELED)
                                     finish()
                                 },
-                            ) {
-                                Text(stringResource(R.string.schema_banner_close))
-                            }
+                                modifier = Modifier.width(200.dp),
+                            )
                         }
                     } else {
                         Column(
@@ -177,10 +207,23 @@ class InitActivity : ImeActivity() {
                             Spacer(Modifier.height(8.dp))
 
                             Text(
-                                text = stringResource(descRes),
+                                text = shownDesc ?: stringResource(descRes),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                color = if (shownDesc != null) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                },
                                 textAlign = TextAlign.Center,
+                            )
+
+                            // 构建标识：现场无 adb 时凭这一行就能确认装的是哪一包
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                text = "build ${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE}) · " +
+                                    if (hasResAsset) "res✓" else "res✗",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
                             )
                         }
                     }

@@ -25,11 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.jobeen.ime.R
@@ -56,7 +53,6 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.jobeen.ime.input.stats.InputStats
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
-import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -221,44 +217,24 @@ fun InputStatsScreen(onBack: () -> Unit) {
         }
     }
 
+    // 2026-12-06 顶栏 ⋯ 菜单：Material DropdownMenu 在独立 Popup 窗口里绘制，
+    // 采样不到主窗口的背板图层，只能是一块不透明莫奈色卡片。换成同窗口
+    // 玻璃弹层 PrismGlassMenu（它要铺满整页，所以提到 Box 里、页面根节点上）。
+    Box(Modifier.fillMaxSize()) {
     SettingsPageLazyScaffold(
         title = stringResource(R.string.input_stats_title),
         onBack = onBack,
         actions = {
-            IconButton(onClick = { showShareDialog = true }) {
-                Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.share))
-            }
-            IconButton(onClick = { showMenu = true }) {
-                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more))
-            }
-            DropdownMenu(
-                expanded = showMenu,
-                onDismissRequest = { showMenu = false },
-                // 菜单卡面与对话框一致：surfaceContainerHigh。
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.stats_clear_data)) },
-                    onClick = {
-                        showMenu = false
-                        showClearConfirm = true
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.stats_clear_fastest)) },
-                    onClick = {
-                        showMenu = false
-                        showClearFastestConfirm = true
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.stats_backup_restore)) },
-                    onClick = {
-                        showMenu = false
-                        showBackupDialog = true
-                    },
-                )
-            }
+            com.jobeen.ime.ui.theme.prism.PrismIconButton(
+                icon = Icons.Filled.Share,
+                contentDescription = stringResource(R.string.share),
+                onClick = { showShareDialog = true },
+            )
+            com.jobeen.ime.ui.theme.prism.PrismIconButton(
+                icon = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.more),
+                onClick = { showMenu = true },
+            )
         },
     ) {
         LazyColumn(
@@ -369,22 +345,46 @@ fun InputStatsScreen(onBack: () -> Unit) {
             }
             item { Spacer(Modifier.height(20.dp)) }
             item {
-                // 方案行：NavRow（标题＋当前方案灰色摘要），整行可点，
-                // 高度走共享行口径。
-                NavRow(
-                    title = stringResource(R.string.stats_choose_scheme),
-                    subtitle = (scheme?.ifBlank { stringResource(R.string.stats_unknown_scheme) }
-                        ?: stringResource(R.string.schema_manage_all)) +
-                        if (period == InputStats.Period.DAY &&
-                            stats.total.chars == 0L
-                        ) {
-                            stringResource(R.string.stats_just_started)
-                        } else {
-                            ""
-                        },
-                    onClick = { showSchemeDialog = true },
-                    showDivider = false,
-                )
+                // 方案行：单行＋点按开方案选择对话框（图示为纯文本行，
+                // 此处为功能保留的呈现偏离，等否决）。
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showSchemeDialog = true }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.stats_scheme_line,
+                            scheme?.ifBlank { stringResource(R.string.stats_unknown_scheme) }
+                                ?: stringResource(R.string.schema_manage_all),
+                            if (period == InputStats.Period.DAY &&
+                                stats.total.chars == 0L
+                            ) {
+                                stringResource(R.string.stats_just_started)
+                            } else {
+                                ""
+                            },
+                        ),
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (p in InputStats.Period.entries) {
+                        val label = segmentLabel(p, text)
+                        // 2026-12-06：Material 的 Button + OutlinedButton 分段选择
+                        // → 玻璃小胶囊（选中＝强调色实心）。
+                        com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                            text = label,
+                            onClick = { period = p; scheme = null },
+                            selected = p == period,
+                        )
+                    }
+                }
             }
             item { Spacer(Modifier.height(20.dp)) }
             item {
@@ -401,8 +401,12 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 // 分段四项：上屏次数／输入字数／击键次数／误触率；
                 // 0 值显“—”（与图示零数据态一致）。
                 val t = stats.total
-                SettingsGroup(title = segmentLabel(period, text)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                com.jobeen.ime.ui.theme.prism.PrismCard {
+                    Column(
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(segmentLabel(period, text), fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             StatMetric(
                                 stringResource(R.string.stats_commits),
@@ -433,8 +437,12 @@ fun InputStatsScreen(onBack: () -> Unit) {
             item {
                 // 速度卡：极速（全局最快单日）／均速（本期全局均速，
                 // 不受方案过滤影响，与 hero 同口径）。
-                SettingsGroup(title = stringResource(R.string.stats_input_speed)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                com.jobeen.ime.ui.theme.prism.PrismCard {
+                    Column(
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(stringResource(R.string.stats_input_speed), fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             StatMetric(
                                 stringResource(R.string.stats_fastest),
@@ -458,8 +466,12 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 val double = wl.wordLen2
                 val multi = wl.wordLen3 + wl.wordLen4plus
                 val wlTotal = single + double + multi
-                SettingsGroup(title = stringResource(R.string.stats_word_len_dist)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                com.jobeen.ime.ui.theme.prism.PrismCard {
+                    Column(
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(stringResource(R.string.stats_word_len_dist), fontWeight = FontWeight.Bold)
                         for ((label, count) in listOf(
                             stringResource(R.string.stats_word_len_1) to single,
                             stringResource(R.string.stats_word_len_2) to double,
@@ -502,12 +514,18 @@ fun InputStatsScreen(onBack: () -> Unit) {
             }
             item {
                 // 码长分布卡：无干净采集源，只留空态（不建脏近似采集）。
-                SettingsGroup(title = stringResource(R.string.stats_code_len_dist)) {
-                    Text(
-                        stringResource(R.string.stats_no_data),
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                com.jobeen.ime.ui.theme.prism.PrismCard {
+                    Column(
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(stringResource(R.string.stats_code_len_dist), fontWeight = FontWeight.Bold)
+                        Text(
+                            stringResource(R.string.stats_no_data),
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             item {
@@ -515,8 +533,12 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 // 过滤影响；历史为 0%，向前采集）。
                 val heat = heroStats.heat
                 val heatTotal = heat.values.sum()
-                SettingsGroup(title = stringResource(R.string.stats_keyboard_heat)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                com.jobeen.ime.ui.theme.prism.PrismCard {
+                    Column(
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(stringResource(R.string.stats_keyboard_heat), fontWeight = FontWeight.Bold)
                         for (rowKeys in InputStats.HEAT_GRID) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -768,7 +790,26 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 ),
             ),
         )
+
     }
+    }
+            com.jobeen.ime.ui.theme.prism.PrismGlassMenu(
+                expanded = showMenu,
+                onDismiss = { showMenu = false },
+                // 右上角对齐到顶栏 ⋯ 按钮的右下角（Material 的标准落点）。
+                offset = com.jobeen.ime.ui.theme.prism.topBarMenuOffset(),
+                items = listOf(
+                    com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
+                        label = stringResource(R.string.stats_clear_data),
+                    ) { showClearConfirm = true },
+                    com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
+                        label = stringResource(R.string.stats_clear_fastest),
+                    ) { showClearFastestConfirm = true },
+                    com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
+                        label = stringResource(R.string.stats_backup_restore),
+                    ) { showBackupDialog = true },
+                ),
+            )
 }
 
 private enum class ShareOption { SHORT, LONG, IMAGE }

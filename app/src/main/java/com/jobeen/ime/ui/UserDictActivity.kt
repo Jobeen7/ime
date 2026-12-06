@@ -39,14 +39,14 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * 用户词典：手动导出/导入 + WebDAV 同步。
+ * 用户词库：手动导出/导入 + WebDAV 同步。
  *
- * 打开时创建 Rime 会话以加载词典列表；导入（本地文件/WebDAV 下载）为合并操作，
+ * 打开时创建 Rime 会话以加载词库列表；导入（本地文件/WebDAV 下载）为合并操作，
  * 导入/导出使用热路径直接操作运行中引擎的词库，无需停止 Rime，导入后立即生效。
  */
 class UserDictActivity : ImeActivity() {
     // C-L-42：uiState 从 Activity 字段移到 ViewModel——旋转重建
-    // 后状态保留（busy／词典列表／对话框等）；SavedStateHandle
+    // 后状态保留（busy／词库列表／对话框等）；SavedStateHandle
     // 记 busy＋任务 runId，进程被杀后重建仍能恢复“传输进行中”。
     private val viewModel: UserDictViewModel by viewModels()
     private val uiState get() = viewModel.uiState
@@ -257,7 +257,7 @@ class UserDictActivity : ImeActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             val snapshot = UserDictMergeSafety.readBackupMeta(filesDir, dict)
             withContext(Dispatchers.Main) {
-                // 切词典后才回来的旧结果不覆盖当前词典的显示。
+                // 切词库后才回来的旧结果不覆盖当前词库的显示。
                 if (selectedDict() != dict) return@withContext
                 uiState.backupInfo = snapshot?.let {
                     val time = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
@@ -525,7 +525,7 @@ class UserDictActivity : ImeActivity() {
             return
         }
         // 先列出服务器上的备份文件：电脑端（万象 base，wanxiang）与手机端
-        // （lite/T9，wanxiang_lite）词典名不同，需让用户选择下载哪一个
+        // （lite/T9，wanxiang_lite）词库名不同，需让用户选择下载哪一个
         setBusy(getString(R.string.user_dict_fetching_files))
         lifecycleScope.launch {
             val listResult = WebDavSync.listRemoteFiles()

@@ -28,10 +28,11 @@ import androidx.compose.ui.unit.dp
 import com.jobeen.ime.R
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
+import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
 
-/** 用户词典设置界面的 UI 状态，由 UserDictActivity 持有并更新 */
+/** 用户词库设置界面的 UI 状态，由 UserDictActivity 持有并更新 */
 class UserDictUiState {
     var dicts by mutableStateOf<List<String>?>(null)
     var selectedDict by mutableStateOf<String?>(null)
@@ -62,7 +63,7 @@ class UserDictUiState {
     var backupInfo by mutableStateOf<String?>(null)
     var noticeTitle by mutableStateOf("")
     var noticeMessage by mutableStateOf<String?>(null)
-    /** 词典列表加载失败（超时/异常）时为真：区别于“加载中”（null）和“确实为空”（空表）。
+    /** 词库列表加载失败（超时/异常）时为真：区别于“加载中”（null）和“确实为空”（空表）。
      * 失败不锁死为空表，界面出重试入口；切后台再回来时 Activity 也会重载。 */
     var dictsLoadFailed by mutableStateOf(false)
 }
@@ -118,7 +119,7 @@ fun UserDictScreen(
 
             when {
                 dicts == null && state.dictsLoadFailed -> {
-                    // 加载失败态：不冒充“暂无词典”，给重试入口。
+                    // 加载失败态：不冒充“暂无词库”，给重试入口。
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -131,9 +132,10 @@ fun UserDictScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(12.dp))
-                        Button(onClick = onRetryDictList) {
-                            Text(stringResource(R.string.user_dict_retry))
-                        }
+                        com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                            text = stringResource(R.string.user_dict_retry),
+                            onClick = onRetryDictList,
+                        )
                     }
                 }
                 dicts == null -> {
@@ -175,6 +177,9 @@ fun UserDictScreen(
                                 onClick = { if (!state.busy) showDictDialog = true },
                             )
                         }
+                    }
+
+                    SettingsGroup(title = "造词") {
                         NavRow(
                             title = stringResource(R.string.word_creation_title),
                             subtitle = stringResource(R.string.word_creation_desc),
@@ -193,15 +198,44 @@ fun UserDictScreen(
                             icon = FeatherIcons.download,
                             onClick = { if (enabled) onImport() },
                         )
-                        SwitchRow(
-                            title = stringResource(R.string.user_dict_allow_http),
-                            subtitle = stringResource(R.string.user_dict_allow_http_desc),
-                            checked = state.webdavAllowHttp,
-                            onCheckedChange = { wantOn ->
-                                // 开启必须先弹风险确认；关闭直接生效
-                                if (wantOn) showHttpRiskConfirm = true else onAllowHttpChange(false)
-                            },
-                            enabled = !state.busy,
+                    }
+
+                    SettingsGroup(title = stringResource(R.string.user_dict_advanced)) {
+                        Column(Modifier.padding(vertical = 8.dp)) {
+                            SwitchRow(
+                                title = stringResource(R.string.user_dict_allow_http),
+                                checked = state.webdavAllowHttp,
+                                onCheckedChange = { wantOn ->
+                                    // 开启必须先弹风险确认；关闭直接生效
+                                    if (wantOn) showHttpRiskConfirm = true else onAllowHttpChange(false)
+                                },
+                                enabled = !state.busy,
+                            )
+                            Text(
+                                text = stringResource(R.string.user_dict_allow_http_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                // 卡内 24dp 横向每行自带（PrismCard 只给纵向），
+                                // 否则说明文字会贴到卡片左边框上。
+                                modifier = Modifier.padding(
+                                    start = 24.dp,
+                                    end = 24.dp,
+                                    bottom = 6.dp,
+                                ),
+                            )
+                        }
+                        NavRow(
+                            title = stringResource(R.string.user_dict_upload),
+                            subtitle = stringResource(R.string.user_dict_last_upload, formatTime(state.lastUpload, stringResource(R.string.user_dict_never))),
+                            onClick = { if (enabled) onUpload() },
+                        )
+                        NavRow(
+                            title = stringResource(R.string.user_dict_download),
+                            subtitle = stringResource(
+                                R.string.user_dict_download_hint,
+                                formatTime(state.lastDownload, stringResource(R.string.user_dict_never)),
+                            ),
+                            onClick = { if (enabled) onDownload() },
                         )
                         NavRow(
                             title = stringResource(R.string.user_dict_upload_schemes),
@@ -266,9 +300,10 @@ fun UserDictScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(word, Modifier.weight(1f))
-                                TextButton(onClick = { onRestoreDeletedWord(word) }) {
-                                    Text(stringResource(R.string.user_dict_restore))
-                                }
+                                com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                                    text = stringResource(R.string.user_dict_restore),
+                                    onClick = { onRestoreDeletedWord(word) },
+                                )
                             }
                         }
                     }

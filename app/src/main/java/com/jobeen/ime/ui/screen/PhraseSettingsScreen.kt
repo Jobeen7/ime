@@ -2,13 +2,11 @@
 
 package com.jobeen.ime.ui.screen
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,11 +16,9 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -99,7 +95,7 @@ fun PhraseSettingsScreen(
         title = stringResource(R.string.phrase_title),
         onBack = onBack,
     ) {
-        OutlinedTextField(
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
             shape = MaterialTheme.shapes.medium,
             value = query,
             onValueChange = { query = it },
@@ -134,13 +130,15 @@ fun PhraseSettingsScreen(
             )
         }
         Spacer(Modifier.height(12.dp))
-        // “新建”收进卡片做 NavRow（不做卡外裸 TextButton）。
-        ScreenComponent.GroupCard {
-            ScreenComponent.NavRow(
-                title = stringResource(R.string.phrase_add),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                text = stringResource(R.string.phrase_add),
+                leadingIcon = Icons.Filled.Add,
                 onClick = { creating = true },
-                icon = Icons.Filled.Add,
-                showDivider = false,
+                modifier = Modifier.rowAnchor(stringResource(R.string.phrase_add)),
             )
         }
         if (phrases.isEmpty()) {
@@ -150,7 +148,7 @@ fun PhraseSettingsScreen(
                 ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+                modifier = Modifier.padding(start = 24.dp, top = 8.dp),
             )
         } else {
             ScreenComponent.GroupCard {
@@ -161,14 +159,25 @@ fun PhraseSettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { editing = phrase }
-                            .padding(vertical = 12.dp),
+                            // GroupCard（PrismCard）只给纵向 6dp，卡内横向 24dp 要每行自带。
+                            // 这里原来只有 vertical：条目标题贴着卡片左边框，
+                            // 右侧的置顶/编辑/删除图标直接压在右边框上被裁。
+                            .padding(
+                                horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                    .listRowHorizontalPadding,
+                                vertical = 8.dp,
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
+                            // 用设计令牌而不是 MaterialTheme 字阶：标准行（PrismRow）
+                            // 是 prismType.body(17sp) + prismColors.label，
+                            // 这里原来用 bodyLarge(16sp) 且没给 color，跟上面开关行的
+                            // 标题字色字号都对不上，同一页里出现两种字。
                             Text(
                                 text = phrase.label,
-                                style = MaterialTheme.typography.bodyLarge,
+                                style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                                color = com.jobeen.ime.ui.theme.prism.prismColors.label,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -178,8 +187,8 @@ fun PhraseSettingsScreen(
                                     if (phrase.shortcut.isNotEmpty()) append(" · ${phrase.shortcut}")
                                     if (phrase.category.isNotEmpty()) append(" · ${phrase.category}")
                                 },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                                color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -264,68 +273,74 @@ private fun PhraseEditPage(
         ),
         onBack = onBack,
     ) {
-        // 字段按“内容／标识／变量”分三组进卡片，不再裸堆。
-        ScreenComponent.SettingsGroup(title = stringResource(R.string.ui_phrase_edit_group_content)) {
-            OutlinedTextField(
-                shape = MaterialTheme.shapes.medium,
-                value = text,
-                onValueChange = { text = it },
-                label = { Text(stringResource(R.string.phrase_text_hint)) },
-                placeholder = { Text(stringResource(R.string.phrase_input_hint)) },
-                minLines = 2,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        ScreenComponent.SettingsGroup(title = stringResource(R.string.ui_phrase_edit_group_identity)) {
-            OutlinedTextField(
-                shape = MaterialTheme.shapes.medium,
-                value = label,
-                onValueChange = { label = it },
-                label = { Text(stringResource(R.string.phrase_label_hint)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                shape = MaterialTheme.shapes.medium,
-                value = shortcut,
-                onValueChange = {
-                    shortcut = it.lowercase()
-                    shortcutError = null
-                },
-                label = { Text(stringResource(R.string.phrase_shortcut_label)) },
-                placeholder = { Text(stringResource(R.string.phrase_shortcut_hint)) },
-                singleLine = true,
-                isError = shortcutError != null,
-                supportingText = shortcutError?.let { { Text(stringResource(it)) } },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                shape = MaterialTheme.shapes.medium,
-                value = category,
-                onValueChange = { category = it },
-                label = { Text(stringResource(R.string.phrase_category_label)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                shape = MaterialTheme.shapes.medium,
-                value = tags,
-                onValueChange = { tags = it },
-                label = { Text(stringResource(R.string.phrase_tags_label)) },
-                placeholder = { Text(stringResource(R.string.phrase_tags_hint)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        ScreenComponent.SettingsGroup(title = stringResource(R.string.phrase_variables_label)) {
-            Text(
-                text = stringResource(R.string.phrase_variables_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
+            shape = MaterialTheme.shapes.medium,
+            value = text,
+            onValueChange = { text = it },
+            label = { Text(stringResource(R.string.phrase_text_hint)) },
+            placeholder = { Text(stringResource(R.string.phrase_input_hint)) },
+            minLines = 2,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
+            shape = MaterialTheme.shapes.medium,
+            value = label,
+            onValueChange = { label = it },
+            label = { Text(stringResource(R.string.phrase_label_hint)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
+            shape = MaterialTheme.shapes.medium,
+            value = shortcut,
+            onValueChange = {
+                shortcut = it.lowercase()
+                shortcutError = null
+            },
+            label = { Text(stringResource(R.string.phrase_shortcut_label)) },
+            placeholder = { Text(stringResource(R.string.phrase_shortcut_hint)) },
+            singleLine = true,
+            isError = shortcutError != null,
+            supportingText = shortcutError?.let { { Text(stringResource(it)) } },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
+            shape = MaterialTheme.shapes.medium,
+            value = category,
+            onValueChange = { category = it },
+            label = { Text(stringResource(R.string.phrase_category_label)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
+            shape = MaterialTheme.shapes.medium,
+            value = tags,
+            onValueChange = { tags = it },
+            label = { Text(stringResource(R.string.phrase_tags_label)) },
+            placeholder = { Text(stringResource(R.string.phrase_tags_hint)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = stringResource(R.string.phrase_variables_label),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(
+            text = stringResource(R.string.phrase_variables_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        variables.forEachIndexed { index, draft ->
+            VariableRow(
+                draft = draft,
+                onRemove = { variables.removeAt(index) },
             )
             Spacer(Modifier.height(8.dp))
             variables.forEachIndexed { index, draft ->
@@ -341,26 +356,26 @@ private fun PhraseEditPage(
                 Text(stringResource(R.string.phrase_add))
             }
         }
+        com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+            text = stringResource(R.string.phrase_add),
+            leadingIcon = Icons.Filled.Add,
+            onClick = { variables.add(VariableDraft("", "", false)) },
+        )
+        Spacer(Modifier.height(16.dp))
         Row(modifier = Modifier.fillMaxWidth()) {
-            // 保存是主操作：用 Button；删除保留文字按钮＋红色。
-            Button(
+            com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                text = stringResource(R.string.phrase_save),
                 onClick = { save() },
                 enabled = text.isNotBlank(),
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                Text(stringResource(R.string.phrase_save))
-            }
+                selected = true,
+            )
             Spacer(Modifier.width(8.dp))
             if (phrase != null) {
-                TextButton(
+                com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                    text = stringResource(R.string.phrase_delete),
                     onClick = { showDeleteConfirm = true },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.phrase_delete),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+                    contentColor = MaterialTheme.colorScheme.error,
+                )
             }
         }
     }
@@ -399,42 +414,37 @@ private fun VariableRow(
     draft: VariableDraft,
     onRemove: () -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            OutlinedTextField(
-                shape = MaterialTheme.shapes.medium,
-                value = draft.key,
-                onValueChange = { draft.key = it },
-                label = { Text(stringResource(R.string.ui_phrase_variable_key)) },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(8.dp))
-            OutlinedTextField(
-                shape = MaterialTheme.shapes.medium,
-                value = draft.value,
-                onValueChange = { draft.value = it },
-                label = { Text(stringResource(R.string.ui_phrase_variable_value)) },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = onRemove) {
-                Icon(
-                    Icons.Filled.Delete,
-                    contentDescription = stringResource(R.string.phrase_delete),
-                )
-            }
-        }
-        // 敏感开关不再是裸 Switch＋小字：走 SwitchRow（标题＋一行说明）。
-        ScreenComponent.SwitchRow(
-            title = stringResource(R.string.ui_phrase_variable_secure_title),
-            subtitle = stringResource(R.string.ui_phrase_variable_secure_desc),
-            checked = draft.isSecure,
-            onCheckedChange = { draft.isSecure = it },
-            showDivider = false,
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
+            shape = MaterialTheme.shapes.medium,
+            value = draft.key,
+            onValueChange = { draft.key = it },
+            label = { Text("key") },
+            singleLine = true,
+            modifier = Modifier.weight(1f),
         )
+        Spacer(Modifier.width(8.dp))
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
+            shape = MaterialTheme.shapes.medium,
+            value = draft.value,
+            onValueChange = { draft.value = it },
+            label = { Text("value") },
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            com.jobeen.ime.ui.theme.prism.PrismSwitch(checked = draft.isSecure, onCheckedChange = { draft.isSecure = it })
+            Text(
+                text = stringResource(R.string.sensitive_label),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onClick = onRemove) {
+            Icon(Icons.Filled.Delete, contentDescription = null)
+        }
     }
 }

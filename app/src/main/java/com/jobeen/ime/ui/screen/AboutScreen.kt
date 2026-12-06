@@ -16,7 +16,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +53,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.rowSubFontSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.jobeen.ime.ui.SettingsRoutes
 
 /**
  * 关于 tab 内容（v3，A）：关于 tab 就是关于内容本身，不跳子页，
@@ -355,79 +355,56 @@ fun AboutContent(onOpenAppearance: () -> Unit) {
             )
         }
 
-        // 查到新版后在行内内联展开（随应用信息行点按触发，逻辑不变）：
-        // 一行版本信息 + 操作按钮，下载中时下方再出一行进度条。
-        // 只有点「检查更新」才会走到这里。
-        updateInfo?.let { info ->
-            GroupCard {
-                ActionRow(
-                    title = stringResource(R.string.update_found_version, info.version),
-                    subtitle = stringResource(
-                        R.string.update_package_size,
-                        android.text.format.Formatter.formatFileSize(context, info.apkSize),
-                    ),
-                    trailing = {
-                        when {
-                            downloading -> Text(
-                                stringResource(R.string.update_downloading, downloadPercent),
-                                fontSize = rowSubFontSize,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // 查到新版后在行内内联展开（随版本号点按触发，逻辑不变）：
+            // 一行版本信息 + 操作按钮，下载中时下方再出一行进度条。
+            // 只有点「检查更新」才会走到这里。
+            updateInfo?.let { info ->
+                GroupCard {
+                    ActionRow(
+                        title = stringResource(R.string.update_found_version, info.version),
+                        subtitle = stringResource(
+                            R.string.update_package_size,
+                            android.text.format.Formatter.formatFileSize(context, info.apkSize),
+                        ),
+                        trailing = {
+                            when {
+                                downloading -> Text(
+                                    stringResource(R.string.update_downloading, downloadPercent),
+                                    fontSize = rowSubFontSize,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                downloadedFile != null -> com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                                    text = stringResource(R.string.update_install_now),
+                                    onClick = { tryInstall() },
+                                )
+                                else -> com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                                    text = stringResource(R.string.update_download_install),
+                                    onClick = { startDownload() },
+                                )
+                            }
+                        },
+                        showDivider = true,
+                    )
+                    if (downloading) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            androidx.compose.material3.LinearProgressIndicator(
+                                progress = { downloadPercent / 100f },
+                                modifier = Modifier.fillMaxWidth(),
                             )
-                            downloadedFile != null -> Button(
-                                onClick = { tryInstall() },
-                                shape = MaterialTheme.shapes.small,
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                    horizontal = 10.dp,
-                                    vertical = 8.dp,
-                                ),
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
                             ) {
-                                Text(
-                                    stringResource(R.string.update_install_now),
-                                    fontSize = rowSubFontSize,
-                                )
-                            }
-                            else -> Button(
-                                onClick = { startDownload() },
-                                shape = MaterialTheme.shapes.small,
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                    horizontal = 10.dp,
-                                    vertical = 8.dp,
-                                ),
-                            ) {
-                                Text(
-                                    stringResource(R.string.update_download_install),
-                                    fontSize = rowSubFontSize,
-                                )
-                            }
-                        }
-                    },
-                    showDivider = false,
-                )
-                if (downloading) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        androidx.compose.material3.LinearProgressIndicator(
-                            progress = { downloadPercent / 100f },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            androidx.compose.material3.TextButton(
-                                onClick = { cancelDownload() },
-                            ) {
-                                Text(
-                                    stringResource(R.string.update_cancel_download),
-                                    fontSize = rowSubFontSize,
+                                com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                                    text = stringResource(R.string.update_cancel_download),
+                                    onClick = { cancelDownload() },
+                                    contentColor = MaterialTheme.colorScheme.primary,
                                 )
                             }
                         }
                     }
                 }
             }
-        }
 
         if (BuildConfig.DEBUG) {
             Text(

@@ -7,10 +7,10 @@ import androidx.lifecycle.ViewModel
 import com.jobeen.ime.ui.screen.UserDictUiState
 
 /**
- * 用户词典页状态持有者（C-L-42）：
+ * 用户词库页状态持有者（C-L-42）：
  *
  * - uiState 原是 Activity 字段，旋转重建后整页状态（进行中 busy、
- *   词典列表、WebDAV 字段、对话框）全丢；移到 ViewModel 后旋转
+ *   词库列表、WebDAV 字段、对话框）全丢；移到 ViewModel 后旋转
  *   只重建 View，状态保留；
  * - SavedStateHandle 只记 busy＋任务 runId（进程被杀后重建仍能
  *   恢复“传输进行中”提示；其余字段重进页时由 Activity 从

@@ -281,14 +281,12 @@ fun VoiceSettingsScreen(
         // 无图标；分隔线按 Jime 统一装饰系统不画）；提示小字与用法
         // 说明保留在卡下页底。
 
-        // 语音总开关：单独一颗胶囊（图标＋标题＋开关，无副标题，v5 屏 17）。
-        // 原副标题“关闭后，长按空格与语音按钮都不会启动语音输入”
-        // （R.string.ui_voice_input_enable_desc）按设计图去掉，不再显示；
-        // 开关行为一字不动，仍以 store 真值为准。
+        // 启用开关：原来是一行「裸行」（无卡片）直接放在页面背景上，
+        // 而这一页其余所有行都在 GroupCard 里，全应用也只有这一处这样。
+        // 收进卡片，和其它设置页统一。
         GroupCard {
             SwitchRow(
-                title = stringResource(R.string.voice_input_enable_short),
-                icon = FeatherIcons.mic,
+                title = stringResource(R.string.voice_input_enable),
                 checked = voiceEnabled,
                 onCheckedChange = {
                     // V-低1（WO36）：落盘失败时给 toast 明示，不再静默回弹；
@@ -304,7 +302,6 @@ fun VoiceSettingsScreen(
                     // 不翻内存，重读回滚本地态，不无条件跟随拨动值。
                     voiceEnabled = voiceSwitchStore.enabled
                 },
-                showDivider = false,
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -327,6 +324,14 @@ fun VoiceSettingsScreen(
                     )
                     runCatching { context.startActivity(intent) }
                 },
+                // 这行提示原来连 modifier 都没有：没有横向内边距，
+                // 文字从卡片左边框一直铺到右边框（截图实测顶出边界）。
+                // GroupCard 只给纵向 6dp，卡内 24dp 必须每行自带。
+                modifier = Modifier.padding(
+                    horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                        .listRowHorizontalPadding,
+                    vertical = 2.dp,
+                ),
             )
             VoiceValueRow(
                 title = stringResource(R.string.voice_preferred_input),
@@ -471,10 +476,11 @@ private fun VoiceValueRow(
     value: String? = null,
     onClick: (() -> Unit)? = null,
     showDivider: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

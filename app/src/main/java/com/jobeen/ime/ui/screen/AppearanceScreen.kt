@@ -2,31 +2,28 @@
 
 package com.jobeen.ime.ui.screen
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Card
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.BrightnessMedium
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,459 +32,351 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
+import com.jobeen.ime.data.keyboard.theme.FontChoice
+import com.jobeen.ime.data.keyboard.theme.FontRole
+import com.jobeen.ime.data.keyboard.theme.GlobalFonts
+import android.content.Context
+import android.text.format.Formatter
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import com.jobeen.ime.ui.screen.SettingsPageScaffold
-import com.jobeen.ime.ui.theme.AppAppearance
 import com.jobeen.ime.ui.theme.AppAppearanceMode
-import com.jobeen.ime.ui.theme.BottomBarMode
-import com.jobeen.ime.ui.theme.LiquidGlassMode
-import com.jobeen.ime.ui.theme.TabAnimationMode
-import com.jobeen.ime.ui.theme.ThemeAccent
-import com.jobeen.ime.ui.theme.ThemeColorStyle
+import java.io.ByteArrayOutputStream
+import androidx.compose.material.icons.outlined.TextFormat
+import androidx.compose.material.icons.outlined.BrightnessMedium
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import com.jobeen.ime.ui.theme.prism.PrismMotion
+import com.jobeen.ime.ui.theme.prism.prismColors
+import com.jobeen.ime.ui.theme.prism.prismType
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
 
 /**
- * 外观页（v5 屏 24）：应用外观——4 个模式行内单选，选完立即生效；
- * 字体分类已搬到键盘字体页（FontSettingsScreen）。
- * 主题设置（主题色彩／配色风格／底栏／选项卡动画／液态玻璃）各为一组，
- * 行形态复用 NavRow（标题＋当前值副标题＋›），点行弹 SettingsDialog
- * 单选（色点选择器见 [ThemeColorDialog]），与其它设置页同款。
- * 模式改完由 AppearanceActivity 重建 Activity 落地（旧机制照搬）；
- * 主题设置改完只更新 state 即时生效（值在组合里读），不重建。
+ * 外观页：分类列表页（与键盘设置同构）。主页行＝字体／应用外观，
+ * 各行进各详情页；各详情页内容复用旧长页的各段，不新做设置项、不改行为。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppearanceScreen(
     mode: AppAppearanceMode,
     onModeChange: (AppAppearanceMode) -> Unit,
-    themeSettings: AppAppearance.ThemeSettings,
-    onThemeSettingsChange: (AppAppearance.ThemeSettings) -> Unit,
     onBack: () -> Unit,
+    // 设置主页「键盘字体」直接进字体分组、「应用外观」直接进外观分组，
+    // 与 iOS 上游 2.2.0 的层级一致（不再是外观页里的二级列表）。
+    initialCategory: AppearanceCategory? = null,
 ) {
-    // 2026-11-01 默认跟随系统：选项为跟随系统／莫奈色／亮色／暗色
-    // （与枚举顺序一致；标签与 modeValues 按下标配对，增项须同序增标签）。
-    val modeLabels = listOf(
-        stringResource(R.string.app_appearance_follow_system),
-        stringResource(R.string.app_appearance_monet),
-        stringResource(R.string.app_appearance_light),
-        stringResource(R.string.app_appearance_dark),
-    )
-    val modeValues = AppAppearanceMode.entries
+    val context = LocalContext.current
+    // 2026-12-06：删掉 showModeDialog / modeLabels / modeValues。顶栏那套
+    // 「深浅模式」菜单已并入 PrismThemePage 的「主题模式」组，这里的对话框
+    // 再没有任何地方把它置 true，是纯死代码（且是同一功能的第二入口）。
 
-    var colorDialog by remember { mutableStateOf(false) }
-    var hexDialog by remember { mutableStateOf(false) }
-    var styleDialog by remember { mutableStateOf(false) }
-    var bottomBarDialog by remember { mutableStateOf(false) }
-    var tabAnimDialog by remember { mutableStateOf(false) }
-    var glassDialog by remember { mutableStateOf(false) }
+    // ---- 字体 ----
+    var fontChoices by remember {
+        mutableStateOf(FontRole.entries.associateWith { GlobalFonts.getChoice(context, it) })
+    }
+    var fontTarget by remember { mutableStateOf<FontRole?>(null) }
+    var fontImportError by remember { mutableStateOf(false) }
+    // 导入字体管理（施工单 9 特征 2）：列表在点行时现取，不在组合中做文件 IO。
+    var showManageFonts by remember { mutableStateOf(false) }
+    var managedFonts by remember { mutableStateOf<List<GlobalFonts.ImportedFont>>(emptyList()) }
+    var fontDeleteTarget by remember { mutableStateOf<GlobalFonts.ImportedFont?>(null) }
+    var pendingFontRole by remember { mutableStateOf<FontRole?>(null) }
+    val fontPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        val role = pendingFontRole
+        pendingFontRole = null
+        if (uri == null || role == null) return@rememberLauncherForActivityResult
+        fontImportError = false
+        val imported = runCatching {
+            val input = context.contentResolver.openInputStream(uri) ?: return@runCatching null
+            input.use { stream ->
+                val out = ByteArrayOutputStream()
+                val buf = ByteArray(8192)
+                var total = 0L
+                var overflow = false
+                while (true) {
+                    val n = stream.read(buf)
+                    if (n < 0) break
+                    total += n
+                    if (total > GlobalFonts.MAX_IMPORT_BYTES) {
+                        overflow = true
+                        break
+                    }
+                    out.write(buf, 0, n)
+                }
+                if (overflow) return@runCatching null
+                val bytes = out.toByteArray()
+                val mime = context.contentResolver.getType(uri)
+                val ext = when (mime) {
+                    "font/ttf", "application/x-font-ttf" -> "ttf"
+                    "font/otf", "application/x-font-opentype" -> "otf"
+                    else -> uri.lastPathSegment
+                        ?.substringAfterLast('.', "")
+                        ?.lowercase()
+                        .orEmpty()
+                }
+                GlobalFonts.importFont(context, bytes, ext)
+            }
+        }.getOrNull()
+        when (imported) {
+            is GlobalFonts.ImportResult.Ok -> {
+                GlobalFonts.setChoice(context, role, FontChoice.Imported(imported.fileId))
+                fontChoices = FontRole.entries.associateWith { GlobalFonts.getChoice(context, it) }
+            }
+            else -> fontImportError = true
+        }
+    }
 
-    val styleLabels = listOf(
-        stringResource(R.string.color_style_vivid),
-        stringResource(R.string.color_style_tinted),
-        stringResource(R.string.color_style_monochrome),
-    )
-    val styleValues = ThemeColorStyle.entries
-    val bottomBarLabels = listOf(
-        stringResource(R.string.bottom_bar_floating),
-        stringResource(R.string.bottom_bar_fixed),
-    )
-    val bottomBarValues = BottomBarMode.entries
-    val tabAnimLabels = listOf(
-        stringResource(R.string.tab_animation_slide),
-        stringResource(R.string.tab_animation_fade),
-    )
-    val tabAnimValues = TabAnimationMode.entries
-    val glassLabels = listOf(
-        stringResource(R.string.liquid_glass_none),
-        stringResource(R.string.liquid_glass_standard),
-        stringResource(R.string.liquid_glass_ultra),
-    )
-    val glassValues = LiquidGlassMode.entries
+    // 分类列表页（与键盘设置同构）：主页为分类行列表，点行进各详情页；
+    // 皮肤行直达皮肤库页，不另开详情页。顶栏标题仍为外观，子页标题在组内，
+    // 主页之下不再有标题为外观的长单页。
+    var category by remember { mutableStateOf(initialCategory) }
+    BackHandler(enabled = category != null) { category = null }
 
+    var showTopMenu by remember { mutableStateOf(false) }
     SettingsPageScaffold(
         title = stringResource(R.string.appearance_title),
-        onBack = onBack,
+        onBack = { if (category != null) category = null else onBack() },
     ) {
-        SettingsGroup(title = stringResource(R.string.app_appearance)) {
-            for ((index, value) in modeValues.withIndex()) {
-                // 行底分隔线：末行不画；本行按压时不画（同 NavRow 口径）。
-                val modeInteractionSource = remember { MutableInteractionSource() }
-                val modePressed by modeInteractionSource.collectIsPressedAsState()
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(
-                                interactionSource = modeInteractionSource,
-                                indication = LocalIndication.current,
-                                role = Role.Button,
-                            ) { onModeChange(value) }
-                            .padding(vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = modeLabels[index],
-                            fontSize = 17.sp,
-                            lineHeight = 22.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        RadioButton(
-                            selected = value == mode,
-                            onClick = { onModeChange(value) },
-                            colors = RadioButtonDefaults.colors(
-                                selectedColor = MaterialTheme.colorScheme.primary,
-                                unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                        )
-                    }
-                    if (index < modeValues.lastIndex && !modePressed) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
-                            thickness = 0.75.dp,
+        val open = category
+        if (open == null) {
+            GroupCard {
+                NavRow(
+                    title = stringResource(R.string.fonts_title),
+                    onClick = { category = AppearanceCategory.FONTS },
+                    icon = Icons.Outlined.TextFormat,
+                )
+                NavRow(
+                    title = stringResource(R.string.app_appearance),
+                    onClick = { category = AppearanceCategory.APP },
+                    icon = Icons.Outlined.BrightnessMedium,
+                )
+            }
+            Spacer(Modifier.height(20.dp))
+        } else {
+            when (open) {
+                AppearanceCategory.FONTS -> {
+                    SettingsGroup(title = stringResource(R.string.fonts_title)) {
+                        if (fontImportError) {
+                            Text(
+                                text = stringResource(R.string.font_import_failed),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                        for (role in FontRole.entries) {
+                            NavRow(
+                                title = fontRoleLabel(role),
+                                subtitle = fontChoiceLabel(fontChoices[role]),
+                                onClick = { fontTarget = role },
+                            )
+                        }
+                        NavRow(
+                            title = stringResource(R.string.font_manage_imported),
+                            subtitle = stringResource(R.string.font_manage_imported_desc),
+                            onClick = {
+                                managedFonts = GlobalFonts.listImported(context)
+                                showManageFonts = true
+                            },
                         )
                     }
                 }
+                AppearanceCategory.APP -> {
+                    // 上游 ThemeView 全量移植：主题模式/深色模式/主题色/
+                    // 导航栏/标签动画/液态玻璃/字体/字号，逐项一个「小屏预览」行。
+                    PrismThemePage(
+                        mode = mode,
+                        onModeChange = onModeChange,
+                        onOpenFonts = { category = AppearanceCategory.FONTS },
+                    )
+                }
             }
         }
-        // 单行卡无组头——组头与行标题同词会连着出现两次。
-        GroupCard {
-            NavRow(
-                title = stringResource(R.string.theme_color_title),
-                subtitle = themeColorLabel(themeSettings.themeColor),
-                onClick = { colorDialog = true },
-                showDivider = false,
-            )
-        }
-        // 单行卡无组头——组头与行标题同词会连着出现两次。
-        GroupCard {
-            NavRow(
-                title = stringResource(R.string.color_style_title),
-                subtitle = styleLabels[styleValues.indexOf(themeSettings.colorStyle)],
-                onClick = { styleDialog = true },
-                showDivider = false,
-            )
-        }
-        // 单行卡无组头——组头与行标题同词会连着出现两次。
-        GroupCard {
-            NavRow(
-                title = stringResource(R.string.bottom_bar_title),
-                subtitle = bottomBarLabels[bottomBarValues.indexOf(themeSettings.bottomBar)],
-                onClick = { bottomBarDialog = true },
-                showDivider = false,
-            )
-        }
-        // 单行卡无组头——组头与行标题同词会连着出现两次。
-        GroupCard {
-            NavRow(
-                title = stringResource(R.string.tab_animation_title),
-                subtitle = tabAnimLabels[tabAnimValues.indexOf(themeSettings.tabAnimation)],
-                onClick = { tabAnimDialog = true },
-                showDivider = false,
-            )
-        }
-        // 单行卡无组头——组头与行标题同词会连着出现两次。
-        GroupCard {
-            NavRow(
-                title = stringResource(R.string.liquid_glass_title),
-                subtitle = glassLabels[glassValues.indexOf(themeSettings.liquidGlass)],
-                onClick = { glassDialog = true },
-                showDivider = false,
-            )
-        }
     }
 
-    if (colorDialog) {
-        ThemeColorDialog(
-            current = themeSettings.themeColor,
-            onSelect = {
-                onThemeSettingsChange(themeSettings.copy(themeColor = it))
-                colorDialog = false
-            },
-            onCustom = { hexDialog = true },
-            onDismiss = { colorDialog = false },
-        )
-    }
-    if (hexDialog) {
-        CustomColorDialog(
-            initialHex = themeSettings.themeColor?.let { "%06X".format(it and 0xFFFFFF) } ?: "",
-            onConfirm = {
-                onThemeSettingsChange(themeSettings.copy(themeColor = it))
-                hexDialog = false
-                colorDialog = false
-            },
-            onDismiss = { hexDialog = false },
-        )
-    }
-    if (styleDialog) {
-        SingleChoiceDialog(
-            title = stringResource(R.string.color_style_title),
-            options = styleLabels,
-            selectedIndex = styleValues.indexOf(themeSettings.colorStyle),
-            onSelect = {
-                onThemeSettingsChange(themeSettings.copy(colorStyle = styleValues[it]))
-                styleDialog = false
-            },
-            onDismiss = { styleDialog = false },
-        )
-    }
-    if (bottomBarDialog) {
-        SingleChoiceDialog(
-            title = stringResource(R.string.bottom_bar_title),
-            options = bottomBarLabels,
-            selectedIndex = bottomBarValues.indexOf(themeSettings.bottomBar),
-            onSelect = {
-                onThemeSettingsChange(themeSettings.copy(bottomBar = bottomBarValues[it]))
-                bottomBarDialog = false
-            },
-            onDismiss = { bottomBarDialog = false },
-        )
-    }
-    if (tabAnimDialog) {
-        SingleChoiceDialog(
-            title = stringResource(R.string.tab_animation_title),
-            options = tabAnimLabels,
-            selectedIndex = tabAnimValues.indexOf(themeSettings.tabAnimation),
-            onSelect = {
-                onThemeSettingsChange(themeSettings.copy(tabAnimation = tabAnimValues[it]))
-                tabAnimDialog = false
-            },
-            onDismiss = { tabAnimDialog = false },
-        )
-    }
-    if (glassDialog) {
-        SingleChoiceDialog(
-            title = stringResource(R.string.liquid_glass_title),
-            options = glassLabels,
-            selectedIndex = glassValues.indexOf(themeSettings.liquidGlass),
-            onSelect = {
-                onThemeSettingsChange(themeSettings.copy(liquidGlass = glassValues[it]))
-                glassDialog = false
-            },
-            onDismiss = { glassDialog = false },
-        )
-    }
-}
-
-/** 主题色行副标题：跟随系统／#RRGGBB（色点无名，以 hex 为名）。 */
-@Composable
-private fun themeColorLabel(argb: Int?): String {
-    if (argb == null) return stringResource(R.string.app_appearance_follow_system)
-    return "#%06X".format(argb and 0xFFFFFF)
-}
-
-/**
- * 主题色彩点选择器（对端主题页同款布局：首点跟随系统、8 色点、末点＋自定义）：
- * 每行 5 点（对话框 24dp 内边距下 6 点放不下，见交回报告），点 40dp、
- * 间距 10dp；选中点描 primary 2dp 环＋白勾；跟随系统点取 surfaceVariant
- * 底＋右下角链形角标；自定义格底色为已存自定义色（未存时 surfaceVariant）。
- * Android 没有系统取色器可接（无取色 Intent），自定义＝hex 输入框
- * （见 [CustomColorDialog]），写清于交回报告。
- */
-@Composable
-private fun ThemeColorDialog(
-    current: Int?,
-    onSelect: (Int?) -> Unit,
-    onCustom: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val isCustom = current != null && current !in ThemeAccent.DEFAULT_COLORS
-    val cells: List<Int?> = listOf(null) + ThemeAccent.DEFAULT_COLORS
-    SettingsDialog(
-        onDismissRequest = onDismiss,
-        title = stringResource(R.string.theme_color_title),
-        body = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (row in cells.chunked(5)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for (cell in row) {
-                            ThemeColorDot(
-                                color = cell?.let { Color(it) },
-                                selected = current == cell ||
-                                    (cell == null && current == null),
-                                onClick = { onSelect(cell) },
-                            )
+    // 导入字体管理（施工单 9 特征 2）：列表＋逐个删除确认；删除后 purge
+    // 由 GlobalFonts.deleteImported 一次完成（删文件＋清引用＋版本＋1＋清缓存）。
+    if (showManageFonts) {
+        SettingsDialog(
+            onDismissRequest = { showManageFonts = false },
+            title = stringResource(R.string.font_manage_imported),
+            body = {
+                Column {
+                    if (managedFonts.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.font_manage_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        for (font in managedFonts) {
+                            val usedByLabels = mutableListOf<String>()
+                            for (role in font.usedBy) usedByLabels.add(fontRoleLabel(role))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text(
+                                        text = font.fileId,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = Formatter.formatFileSize(context, font.sizeBytes) +
+                                            " · " + if (usedByLabels.isEmpty()) {
+                                                stringResource(R.string.font_manage_unused)
+                                            } else {
+                                                stringResource(
+                                                    R.string.font_manage_used_by,
+                                                    usedByLabels.joinToString("、"),
+                                                )
+                                            },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                IconButton(onClick = { fontDeleteTarget = font }) {
+                                    Icon(
+                                        Icons.Filled.Delete,
+                                        contentDescription = stringResource(R.string.font_delete),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // 自定义格：单独一行末尾（与 8 色点同行会超宽，见上）。
-                    CustomColorDot(
-                        color = if (isCustom) Color(current!!) else null,
-                        selected = isCustom,
-                        onClick = onCustom,
-                    )
-                }
-            }
-        },
-        actions = listOf(
-            SettingsDialogAction(
-                text = stringResource(R.string.cancel),
-                onClick = onDismiss,
+            },
+            actions = listOf(
+                SettingsDialogAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = { showManageFonts = false },
+                ),
             ),
-        ),
-    )
-}
-
-/** 色点：40dp 圆，选中描环＋白勾；null＝跟随系统（灰底＋链形角标）。 */
-@Composable
-private fun ThemeColorDot(
-    color: Color?,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(color ?: MaterialTheme.colorScheme.surfaceVariant)
-            .then(
-                if (selected) {
-                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                } else {
-                    Modifier
-                },
-            )
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (color == null) {
-            Box(
-                modifier = Modifier
-                    .size(16.dp)
-                    .align(Alignment.BottomEnd)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Link,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(10.dp),
-                )
-            }
-        }
-        if (selected) {
-            Icon(
-                imageVector = FeatherIcons.check,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(20.dp),
-            )
-        }
+        )
     }
-}
 
-/** 自定义格：＋号；已存自定义色时底色即该色、选中描环。 */
-@Composable
-private fun CustomColorDot(
-    color: Color?,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(color ?: MaterialTheme.colorScheme.surfaceVariant)
-            .then(
-                if (selected) {
-                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+    val deleteTarget = fontDeleteTarget
+    if (deleteTarget != null) {
+        val usedByLabels = mutableListOf<String>()
+        for (role in deleteTarget.usedBy) usedByLabels.add(fontRoleLabel(role))
+        SettingsConfirmDialog(
+            onDismissRequest = { fontDeleteTarget = null },
+            title = deleteTarget.fileId,
+            text = stringResource(R.string.font_delete_confirm, deleteTarget.fileId) +
+                if (usedByLabels.isEmpty()) {
+                    ""
                 } else {
-                    Modifier
+                    "\n" + stringResource(
+                        R.string.font_delete_used_by,
+                        usedByLabels.joinToString("、"),
+                    )
                 },
-            )
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = FeatherIcons.plus,
-            contentDescription = null,
-            tint = if (color != null && color.luminance() < 0.5f) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
+            confirmText = stringResource(R.string.font_delete),
+            onConfirm = {
+                GlobalFonts.deleteImported(context, deleteTarget.fileId)
+                managedFonts = GlobalFonts.listImported(context)
+                fontChoices = FontRole.entries.associateWith { GlobalFonts.getChoice(context, it) }
+                fontDeleteTarget = null
+            },
+            dismissText = stringResource(R.string.cancel),
+            confirmColor = MaterialTheme.colorScheme.error,
+        )
+    }
+
+    val role = fontTarget
+    if (role != null) {
+        val fontLabels = listOf(
+            stringResource(R.string.font_follow),
+            stringResource(R.string.font_sans),
+            stringResource(R.string.font_serif),
+            stringResource(R.string.font_mono),
+            stringResource(R.string.font_import),
+        )
+        val choice = fontChoices[role] ?: FontChoice.Follow
+        val selected = when (choice) {
+            FontChoice.Follow -> 0
+            is FontChoice.System -> when (choice.family) {
+                "sans-serif" -> 1
+                "serif" -> 2
+                "monospace" -> 3
+                else -> 0
+            }
+            is FontChoice.Imported -> 4
+        }
+        SingleChoiceDialog(
+            title = fontRoleLabel(role),
+            options = fontLabels,
+            selectedIndex = selected,
+            onSelect = { index ->
+                fontTarget = null
+                when (index) {
+                    0 -> GlobalFonts.setChoice(context, role, FontChoice.Follow)
+                    1 -> GlobalFonts.setChoice(
+                        context, role, FontChoice.System("sans-serif"),
+                    )
+                    2 -> GlobalFonts.setChoice(
+                        context, role, FontChoice.System("serif"),
+                    )
+                    3 -> GlobalFonts.setChoice(
+                        context, role, FontChoice.System("monospace"),
+                    )
+                    4 -> {
+                        pendingFontRole = role
+                        fontPicker.launch(arrayOf("*/*"))
+                    }
+                }
+                fontChoices = FontRole.entries.associateWith { GlobalFonts.getChoice(context, it) }
+            },
+            onDismiss = { fontTarget = null },
         )
     }
 }
 
-/**
- * 自定义颜色（hex 输入）：Android 无系统取色器可接，取最简单形态——
- * 6 位 hex 输入框＋实时预览点，合法才可确认。确认即存为主题色。
- */
+/** 字体角色名。 */
 @Composable
-private fun CustomColorDialog(
-    initialHex: String,
-    onConfirm: (Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var hex by remember { mutableStateOf(initialHex) }
-    val valid = hex.matches(Regex("^[0-9a-fA-F]{6}$"))
-    val preview = if (valid) {
-        Color(0xFF000000.toInt() or hex.toInt(16))
-    } else {
-        null
+private fun fontRoleLabel(role: FontRole): String = stringResource(
+    when (role) {
+        FontRole.KEY -> R.string.font_role_key
+        FontRole.CANDIDATE -> R.string.font_role_candidate
+        FontRole.COMMENT -> R.string.font_role_comment
+        FontRole.INDEX -> R.string.font_role_index
+        FontRole.POPUP -> R.string.font_role_popup
+        FontRole.PREEDIT -> R.string.font_role_preedit
+        FontRole.TOOLBAR -> R.string.font_role_toolbar
+        FontRole.SIDEPANEL -> R.string.font_role_sidepanel
+    },
+)
+
+/** 字体选择副标题（导入文件不显示无意义的内部 id）。 */
+@Composable
+private fun fontChoiceLabel(choice: FontChoice?): String = when (choice) {
+    null, FontChoice.Follow -> stringResource(R.string.font_follow)
+    is FontChoice.System -> when (choice.family) {
+        "sans-serif" -> stringResource(R.string.font_sans)
+        "serif" -> stringResource(R.string.font_serif)
+        "monospace" -> stringResource(R.string.font_mono)
+        else -> stringResource(R.string.font_follow)
     }
-    SettingsDialog(
-        onDismissRequest = onDismiss,
-        title = stringResource(R.string.theme_color_custom),
-        body = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(
-                                preview ?: MaterialTheme.colorScheme.surfaceVariant,
-                            ),
-                    )
-                    OutlinedTextField(
-                        value = hex,
-                        onValueChange = { hex = it.take(6) },
-                        label = { Text(stringResource(R.string.theme_color_hex_hint)) },
-                        isError = hex.isNotEmpty() && !valid,
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (hex.isNotEmpty() && !valid) {
-                    Text(
-                        text = stringResource(R.string.theme_color_hex_invalid),
-                        color = MaterialTheme.colorScheme.error,
-                        fontSize = 14.sp,
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-            }
-        },
-        actions = listOf(
-            SettingsDialogAction(
-                text = stringResource(R.string.cancel),
-                onClick = onDismiss,
-            ),
-            SettingsDialogAction(
-                text = stringResource(R.string.settings_slider_confirm),
-                enabled = valid,
-                onClick = { preview?.let { onConfirm(it.toArgb()) } },
-            ),
-        ),
-    )
+    is FontChoice.Imported -> stringResource(R.string.font_imported)
 }
+
+enum class AppearanceCategory { FONTS, APP }
+

@@ -22,7 +22,7 @@ import com.jobeen.ime.R
  * 目录页：主页入口页。标题／副标题以字符串资源记，
  * 调用方（可组合函数内）解析后供渲染用。
  * route＝可选导航目标：为空时按 key 本身导航；非空时按该值导航，
- * 值须为目录页键（今天 19 页全为空，即 key 即导航目标）。
+ * 值须为目录页键（今天 22 页全为空，即 key 即导航目标）。
  */
 data class CatalogPage(
     val key: String,

@@ -23,9 +23,9 @@ import timber.log.Timber
 
 /**
  * 独立造词页（2026-10-29 批量第 5 项）：
- * 词语＋编码 → 走与词典页导入同一合并口径（临时文件＋分块导入，
+ * 词语＋编码 → 走与词库页导入同一合并口径（临时文件＋分块导入，
  * 经引擎线程串行，不与查词/学词并发访问同一词库），导入后立即生效。
- * 本页自带独立引擎会话（不复用词典页会话，两页可同时在返回栈）。
+ * 本页自带独立引擎会话（不复用词库页会话，两页可同时在返回栈）。
  */
 class WordCreationActivity : ImeActivity() {
     private val uiState = WordCreationUiState()
@@ -51,7 +51,7 @@ class WordCreationActivity : ImeActivity() {
     override fun onDestroy() {
         super.onDestroy()
         if (!isChangingConfigurations) {
-            // U-M2：与用户词典页同口径——在途作业（加载／造词导入均经本会话
+            // U-M2：与用户词库页同口径——在途作业（加载／造词导入均经本会话
             // 做原生调用）先落定再销毁会话，不与在途原生调用竞跑。
             val inFlight = lifecycleScope.coroutineContext[Job]?.children?.toList().orEmpty()
             CoroutineScope(Dispatchers.IO).launch {
