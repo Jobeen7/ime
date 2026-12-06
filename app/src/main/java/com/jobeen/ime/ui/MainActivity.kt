@@ -9,6 +9,7 @@ import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import com.jobeen.ime.base.deeplink.DeepLinkRouter
@@ -155,6 +156,16 @@ class MainActivity : ImeActivity() {
 
     @Composable
     override fun Content() {
+        // 深链待导航页键：旧 MainScreen 消费后清掉；合入玻璃后 MainScreen 已
+        // 不再是导航宿主，改由本页在组合期消费——有键即打开目标页并清掉，
+        // 否则 jime:// 深链只会落到设置主页、目标页永远打不开。
+        val pendingKey = pendingDeepLinkPageKey.value
+        LaunchedEffect(pendingKey) {
+            if (pendingKey != null) {
+                pendingDeepLinkPageKey.value = null
+                openSettingsPage(pendingKey)
+            }
+        }
         // 设置页按上游 2.2.0：一张卡 3 行。FAB 栈（部署/同步）在主页，
         // 与上游一致——部署/同步是主页的悬浮动作，不属于设置。
         com.jobeen.ime.ui.screen.ReferenceSettingsScreen(onOpen = ::openSettingsPage)

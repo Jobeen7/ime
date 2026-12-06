@@ -269,23 +269,26 @@ fun RimeScreen(
                         .clickable(enabled = webdavConfigured && !cleanupBusy) {
                             scope.launch {
                                 cleanupBusy = true
-                                val result = WebDavSync.listUuidRootEntries(syncFolderUuid)
-                                cleanupBusy = false
-                                result.onSuccess { entries ->
-                                    if (entries.isEmpty()) {
+                                try {
+                                    val result = WebDavSync.listUuidRootEntries(syncFolderUuid)
+                                    result.onSuccess { entries ->
+                                        if (entries.isEmpty()) {
+                                            toast(
+                                                context.getString(R.string.rime_sync_cleanup_empty)
+                                            )
+                                        } else {
+                                            cleanupEntries = entries
+                                        }
+                                    }.onFailure {
+                                        // 取消不是失败（S-M1）：不报失败提示。
+                                        if (DeepErrorMapper.isCancellation(it)) return@onFailure
+                                        Timber.w(it, "Rime sync cleanup list failed")
                                         toast(
-                                            context.getString(R.string.rime_sync_cleanup_empty)
+                                            DeepErrorMapper.userMessage(context, it),
                                         )
-                                    } else {
-                                        cleanupEntries = entries
                                     }
-                                }.onFailure {
-                                    // 取消不是失败（S-M1）：不报失败提示。
-                                    if (DeepErrorMapper.isCancellation(it)) return@onFailure
-                                    Timber.w(it, "Rime sync cleanup list failed")
-                                    toast(
-                                        DeepErrorMapper.userMessage(context, it),
-                                    )
+                                } finally {
+                                    cleanupBusy = false
                                 }
                             }
                         }
@@ -417,31 +420,34 @@ fun RimeScreen(
                     cleanupEntries = null
                     scope.launch {
                         cleanupBusy = true
-                        var deleted = 0
-                        var failed = 0
-                        for (entry in doomed) {
-                            if (WebDavSync.deleteRemoteFile(
-                                    WebDavSync.uuidFileUrl(syncFolderUuid, entry.name)
-                                )
-                            ) {
-                                deleted++
-                            } else {
-                                failed++
+                        try {
+                            var deleted = 0
+                            var failed = 0
+                            for (entry in doomed) {
+                                if (WebDavSync.deleteRemoteFile(
+                                        WebDavSync.uuidFileUrl(syncFolderUuid, entry.name)
+                                    )
+                                ) {
+                                    deleted++
+                                } else {
+                                    failed++
+                                }
                             }
-                        }
-                        cleanupBusy = false
-                        var msg = context.getString(
-                            R.string.rime_sync_cleanup_done,
-                            deleted,
-                            dirCount,
-                        )
-                        if (failed > 0) {
-                            msg += context.getString(
-                                R.string.rime_sync_cleanup_failed_count,
-                                failed,
+                            var msg = context.getString(
+                                R.string.rime_sync_cleanup_done,
+                                deleted,
+                                dirCount,
                             )
+                            if (failed > 0) {
+                                msg += context.getString(
+                                    R.string.rime_sync_cleanup_failed_count,
+                                    failed,
+                                )
+                            }
+                            toast(msg)
+                        } finally {
+                            cleanupBusy = false
                         }
-                        toast(msg)
                     }
             },
             dismissText = stringResource(R.string.cancel),
