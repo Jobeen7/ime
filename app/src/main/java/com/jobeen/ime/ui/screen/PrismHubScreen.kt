@@ -6,6 +6,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
@@ -75,9 +78,17 @@ fun PrismHubScreen(
             )
             .padding(horizontal = 16.dp),
     ) {
-        Spacer(Modifier.height(12.dp))
+        // 顶栏与 CenterAlignedTopAppBar 对齐（关于页是参照）：
+        // 上方吃 statusBars inset，标题行高 64dp（与顶栏内容区同高），
+        // 标题／⋯ 中心落在 inset + 32dp。之前这里是固定 Spacer(12dp)、
+        // 行高随内容（58dp），不吃 inset，标题／⋯ 比关于页高约 15dp。
+        Spacer(
+            Modifier.height(
+                WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+            ),
+        )
         androidx.compose.foundation.layout.Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().height(64.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
             // iOS 上游录屏（2026-12-05 基准）页签页顶栏是「居中小标题 17sp 半粗
