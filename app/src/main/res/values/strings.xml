@@ -562,7 +562,7 @@
     <string name="cloud_voice_plugins_desc">云端识别，默认离线</string>
 
     <string name="cloud_voice_opt_in">开启云端语音</string>
-    <string name="cloud_voice_opt_in_desc">关闭时一律使用本机离线识别；开启后仍需选择插件并填写密钥才会走云端。</string>
+    <string name="cloud_voice_opt_in_desc">关闭时一律使用本机离线识别，不走云端；\n开启后仍需选择插件并填写密钥才会走云端。</string>
     <string name="cloud_voice_import">导入插件脚本</string>
     <string name="cloud_voice_no_plugins">尚未导入插件，可从上方导入脚本文件</string>
     <string name="cloud_voice_preferred">已选</string>

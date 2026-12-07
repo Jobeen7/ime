@@ -601,19 +601,35 @@ fun CloudVoicePluginsScreen(
                                 vertical = 6.dp,
                             ),
                     ) {
+                        // 2026-12-08 域名隐藏：列表行只留名／版本／状态；
+                        // 域名仍在 PluginMeta.hosts 里（详情页、导入确认、接口调用都用它），
+                        // 只是列表不显示。
+                        val displayNameRes = builtinDisplayName(plugin.id)
+                        val row = cloudPluginRowDisplay(
+                            plugin = plugin,
+                            displayName = if (displayNameRes != null) {
+                                stringResource(displayNameRes)
+                            } else {
+                                plugin.id
+                            },
+                            isPreferred = isPreferred,
+                            budgetDisabled = budgetDisabled,
+                            missingKeys = missingKeys,
+                        )
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            val displayNameRes = builtinDisplayName(plugin.id)
                             Text(
-                                text = if (displayNameRes != null) {
-                                    stringResource(displayNameRes)
-                                } else {
-                                    plugin.id
-                                },
+                                text = row.name,
                                 fontSize = rowSubFontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f),
                             )
-                            if (BuiltinPlugins.isBuiltin(plugin.id)) {
+                            Text(
+                                text = row.version,
+                                fontSize = rowSubFontSize,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 4.dp),
+                            )
+                            if (row.isBuiltin) {
                                 Text(
                                     text = stringResource(R.string.cloud_voice_builtin),
                                     fontSize = rowSubFontSize,
@@ -621,19 +637,19 @@ fun CloudVoicePluginsScreen(
                                     modifier = Modifier.padding(horizontal = 4.dp),
                                 )
                             }
-                            if (isPreferred) {
+                            if (row.isPreferred) {
                                 Text(
                                     text = stringResource(R.string.cloud_voice_preferred),
                                     fontSize = rowSubFontSize,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
-                            } else if (budgetDisabled) {
+                            } else if (row.budgetDisabled) {
                                 Text(
                                     text = stringResource(R.string.cloud_voice_budget_disabled),
                                     fontSize = rowSubFontSize,
                                     color = MaterialTheme.colorScheme.error,
                                 )
-                            } else if (missingKeys) {
+                            } else if (row.missingKeys) {
                                 Text(
                                     text = stringResource(R.string.cloud_voice_secret_missing),
                                     fontSize = rowSubFontSize,
@@ -641,13 +657,6 @@ fun CloudVoicePluginsScreen(
                                 )
                             }
                         }
-                        Text(
-                            text = stringResource(R.string.cloud_voice_hosts) + "：" +
-                                plugin.hosts.joinToString("、") +
-                                " · " + plugin.version,
-                            fontSize = rowSubFontSize,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
             }
@@ -1002,6 +1011,35 @@ private fun SecretFieldRow(
         }
     }
 }
+
+/**
+ * 插件列表行显示模型：只含名／版本／状态，不含域名
+ * （2026-12-08 用户令：列表隐藏域名，域名仍在 [PluginMeta.hosts] 里供详情页／导入确认／接口调用用）。
+ */
+internal data class CloudPluginRowDisplay(
+    val name: String,
+    val version: String,
+    val isBuiltin: Boolean,
+    val isPreferred: Boolean,
+    val budgetDisabled: Boolean,
+    val missingKeys: Boolean,
+)
+
+/** 由元数据拼列表行显示模型：域名不进模型（列表不显示域名）。 */
+internal fun cloudPluginRowDisplay(
+    plugin: PluginMeta,
+    displayName: String,
+    isPreferred: Boolean,
+    budgetDisabled: Boolean,
+    missingKeys: Boolean,
+): CloudPluginRowDisplay = CloudPluginRowDisplay(
+    name = displayName,
+    version = plugin.version,
+    isBuiltin = BuiltinPlugins.isBuiltin(plugin.id),
+    isPreferred = isPreferred,
+    budgetDisabled = budgetDisabled,
+    missingKeys = missingKeys,
+)
 
 /** 内置插件展示名（插件身份显示）；非内置返回 null，用原始 id。 */
 internal fun builtinDisplayName(id: String): Int? = when (id) {
