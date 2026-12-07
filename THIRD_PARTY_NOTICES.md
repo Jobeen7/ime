@@ -67,13 +67,13 @@ Jime 基于开源组件构建。本文件是随应用分发的第三方组件索
 | 组件 | 用途 | 版权 | 许可证 |
 |---|---|---|---|
 | prism_ui（chen08209） | 玻璃底栏与主题切换的界面实现：上游 Flutter（Dart）源码移植为 Kotlin | Copyright (c) chen08209 | GPL-3.0 |
-| backdrop（kyant0，`io.github.kyant0:backdrop:2.0.2`） | 玻璃 backdrop 渲染 | kyant0 | 未独立核实（见下注） |
+| backdrop（kyant0，`io.github.kyant0:backdrop:2.0.2`） | 玻璃 backdrop 渲染 | kyant0 | Apache-2.0 |
 | shapes（kyant0，`io.github.kyant0:shapes:1.2.1`） | 形状库 | kyant0 | Apache-2.0 |
 | Fcitx5 for Android | 侧栏面板渲染（`SidePanelRender.kt`） | Copyright 2021-2026 Fcitx5 for Android Contributors | LGPL-2.1-or-later |
 
 prism_ui 移植文件：`DockLens.kt`、`LiquidPrismDock.kt`、`PrismComponents.kt`、`PrismThemeSettings.kt`、`PrismMotion.kt`、`ImeActivity.kt`（页签切换与转场段），对应上游 `prism_ui/lib/navigation_dock.dart`、`lib/pages/home.dart`、`lib/views/theme.dart` 等。
 
-注：backdrop 的上游仓库地址未能定位（`Kyant0/Backdrop` 与 `Kyant0/AndroidBackdrop` 均无法访问），其许可证未能独立核实；shapes 已确认为 Apache-2.0。
+注：backdrop 上游仓库为 `Kyant0/AndroidLiquidGlass`，其 LICENSE 已核实为 Apache-2.0（2026-12-07）；shapes 同为 Apache-2.0。
 
 ## 数据与方案
 
