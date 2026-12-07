@@ -54,9 +54,9 @@ import com.jobeen.ime.ui.theme.prism.prismColors
 import com.jobeen.ime.ui.theme.prism.prismType
 
 /**
- * 上游 `lib/views/theme.dart` 的 ThemeView，逐项搬到 jime 的外观页。
+ * 上游 `lib/views/theme.dart` 的 ThemeView，逐项移植到 jime 的外观页。
  *
- * 版式也照抄：每一项是一张「小屏预览 + 名称 + 选中勾」的行
+ * 版式也按上游移植：每一项是一张「小屏预览 + 名称 + 选中勾」的行
  * （上游 的 `PreviewChoiceGroup` + `MiniScreenThumb`），
  * 顶部先给一张当前主题的实时预览卡（`ThemeLivePreview`）。
  */

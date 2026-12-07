@@ -66,8 +66,8 @@ import kotlin.math.roundToInt
  * 设置页 FAB 栈（部署 / 同步）。
  *
  * 来源：上游仓库 Jobeen7/ime 的 `ui/screen/MainScreen.kt`（2026-11-12 定稿）
- * 里那段「辅助触控式悬浮钮」，原样搬到玻璃版设置页。**几何、手感、常量
- * 全部照抄，不重新设计**：
+ * 里那段「辅助触控式悬浮钮」，原样移植到玻璃版设置页。**几何、手感、常量
+ * 全部按上游移植，不重新设计**：
  * - 主钮 56dp 实心蓝绿 [FabBlue]，米白 [FabCream] 八臂星芒
  *   （32dp 画布、dotR 12.2dp、圆点半径 2.3dp、臂宽 2.5dp、每臂 45°）；
  * - 星芒平时静止，点按转一圈（[FAB_SPIN_STEP_DEGREES] / [FAB_SPIN_DURATION_MS]）；

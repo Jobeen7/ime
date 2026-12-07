@@ -113,7 +113,7 @@ uniform float2 uFrost;     // 采样半径 px
 uniform float2 uHaze;      // 雾份额、雾模糊半径 dp
 uniform float4 uGlow;      // rgb、w = 对比度
 
-// 与 .frag 同名常量，数值照抄。
+// 与 .frag 同名常量，数值与 .frag 保持一致。
 const float kLine = 0.67;
 const float kLineCap = 0.298;
 const float kEndShade = 3.0;

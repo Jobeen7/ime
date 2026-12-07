@@ -14,7 +14,7 @@ import kotlin.math.min
 import kotlin.math.sign
 
 /**
- * 底栏选中透镜：照抄对端 FloatingNavigationBar（prism_ui/lib/navigation_dock.dart，2407 行）。
+ * 底栏选中透镜：移植自对端 FloatingNavigationBar（prism_ui/lib/navigation_dock.dart，2407 行）。
  *
  * 抄单（逐项出处；视频为 Jobeen 发的对端切换视频 video/9a/9a17d8e8….mp4，24.2 秒，
  * 底栏逐帧 /tmp/flclash-tab/，24fps）：

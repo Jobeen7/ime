@@ -165,8 +165,8 @@ fun PrismGlassMenu(
  * - 收在边框内侧 12dp → 用户红框圈出「面板右缘与卡片边框之间的缝」，判「没修好」。
  * 所以取「正好压在边框上」。
  *
- * 注意不能照抄 上游 的 `anchor.right - width`（prism_ui/lib/popup.dart:1314）：
- * 顶栏 IconButton 是 48dp、右缘距窗口边只有 4dp，照抄就是贴屏幕边。
+ * 注意不能照搬上游的 `anchor.right - width`（prism_ui/lib/popup.dart:1314）：
+ * 顶栏 IconButton 是 48dp、右缘距窗口边只有 4dp，照搬就是贴屏幕边。
  *
  * 纵向：状态栏 + 64dp（顶栏高）+ 8dp（列表上内边距）= +72dp，
  * 面板上沿正好压在卡片上边框上。

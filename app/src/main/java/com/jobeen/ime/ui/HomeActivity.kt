@@ -15,7 +15,7 @@ import com.jobeen.ime.ui.screen.HomeHubScreen
  *
  * 位置与上游一致——上游 `MainScreen` 就是主页，那段「辅助触控式悬浮钮」
  * 一直是主页的悬浮动作，不是设置页的。几何与手感见
- * [com.jobeen.ime.ui.screen.PrismFabOverlay]（照抄上游源码）。
+ * [com.jobeen.ime.ui.screen.PrismFabOverlay]（移植自上游源码）。
  */
 class HomeActivity : ImeActivity() {
     override val dockIndex: Int get() = 0

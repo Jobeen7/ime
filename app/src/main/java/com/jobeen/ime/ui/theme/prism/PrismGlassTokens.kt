@@ -3,7 +3,7 @@
 package com.jobeen.ime.ui.theme.prism
 
 /*
- * prism_ui 的配色换算，**逐条照抄**，不要在这里改数值。
+ * prism_ui 的配色换算，**逐条移植**，不要在这里改数值。
  *
  * 来源（上游 的 plugins/prism_ui，main 分支）：
  *   lib/surface.dart        SurfaceLevel：page / card / block / inset

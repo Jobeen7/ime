@@ -25,7 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.jobeen.ime.ui.theme.prism.rememberLifecycleGatedLayerBackdrop
 import com.jobeen.ime.ui.theme.prism.PrismBackdrop
 import com.jobeen.ime.ui.theme.AppAppearance
 import com.jobeen.ime.ui.theme.AppAppearanceMode
@@ -120,8 +120,10 @@ abstract class ImeActivity : ComponentActivity() {
             // bgBackdrop   录「极光背景」，卡片、按钮、弹层采样它；
             // contentBackdrop 录「整页内容」，底栏（兄弟节点）采样它，
             //               于是滚动时行文字会真的从底栏玻璃内部穿过。
-            val bgBackdrop = rememberLayerBackdrop()
-            val contentBackdrop = rememberLayerBackdrop()
+            // P2-6b: 背板图层只在可见时存在——onStop 时离组释放显存，
+            // onStart 时重建（见 rememberLifecycleGatedLayerBackdrop）。
+            val bgBackdrop = rememberLifecycleGatedLayerBackdrop()
+            val contentBackdrop = rememberLifecycleGatedLayerBackdrop()
             // 订阅主题状态：切换主题只重组、不重建 Activity，交叉淡入才有画面。
             AppAppearanceState.observe()
             ImeTheme(themeMode = AppAppearance.themeMode(this), dynamicColor = AppAppearanceState.useDynamicColor(this)) {
@@ -135,17 +137,29 @@ abstract class ImeActivity : ComponentActivity() {
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .layerBackdrop(contentBackdrop),
+                            .then(
+                                if (contentBackdrop != null) {
+                                    Modifier.layerBackdrop(contentBackdrop)
+                                } else {
+                                    Modifier
+                                },
+                            ),
                     ) {
                         // 极光场再单独录一层 bgBackdrop，给内容里的玻璃卡采样
                         // （bgBackdrop 的子树里只有极光、没有卡片，不会递归）。
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .layerBackdrop(bgBackdrop),
+                                .then(
+                                    if (bgBackdrop != null) {
+                                        Modifier.layerBackdrop(bgBackdrop)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                         ) { PrismBackdrop() }
 
-                        // 页签切换：照抄 上游 的两档（lib/pages/home.dart:325-331）。
+                        // 页签切换：移植自上游的两档（lib/pages/home.dart:325-331）。
                         //   SLIDE → PageView.animateToPage，kTabScrollDuration 300ms，Curves.easeOut
                         //   FADE  → _FadeTabPage 抵掉滑动、原地交叉淡入，220ms，Curves.easeInOut
                         // 注意 FADE 档在 上游 里**没有任何位移**（只有 Opacity 1-|delta|）。

@@ -11,7 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 
 /**
- * 上游 `lib/views/theme.dart` 里 ThemeView 的全部设置项，逐项搬到 jime。
+ * 上游 `lib/views/theme.dart` 里 ThemeView 的全部设置项，逐项移植到 jime。
  *
  * 对应关系（上游 → 这里）：
  * - `_ThemeModeItem`      主题模式      → 复用 AppAppearanceMode（已有）

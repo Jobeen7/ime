@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -329,7 +328,9 @@ fun SettingsDialog(
       // 同一窗口里重画一份极光并录成 LayerBackdrop：玻璃面板与录制子树是
       // 兄弟节点，能真的 drawBackdrop 采样（跨窗口的 Dialog 采不到主窗口背板，
       // 所以必须在弹窗窗口内重建一份）。
-      val dialogBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
+      // P2-6b: 弹窗背板同样只在可见时存在
+      // （见 rememberLifecycleGatedLayerBackdrop）。
+      val dialogBackdrop = com.jobeen.ime.ui.theme.prism.rememberLifecycleGatedLayerBackdrop()
       Box(
           modifier = androidx.compose.ui.Modifier.fillMaxSize(),
           contentAlignment = androidx.compose.ui.Alignment.Center,
@@ -337,7 +338,13 @@ fun SettingsDialog(
         Box(
             modifier = androidx.compose.ui.Modifier
                 .matchParentSize()
-                .layerBackdrop(dialogBackdrop),
+                .then(
+                    if (dialogBackdrop != null) {
+                        Modifier.layerBackdrop(dialogBackdrop)
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
           com.jobeen.ime.ui.theme.prism.PrismBackdrop()
           // 遮罩压到 0.18：太厚会把极光压成一块灰，弹窗里的玻璃就只剩
