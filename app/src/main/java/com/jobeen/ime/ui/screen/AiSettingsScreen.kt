@@ -79,7 +79,7 @@ import java.util.UUID
  * 已知范围：对话历史只存不聊（无完整对话 UI，数据层＋指令直达已接好）。
  */
 
-/** 测速固定句（Trime-Mie AiTextSettingsActivity.test 同款固定句）。 */
+/** 测速固定句（上游 AiTextSettingsActivity.test 同款固定句）。 */
 const val SPEED_TEST_SENTENCE = "你好，很高兴认识你。"
 
 /**
@@ -131,7 +131,7 @@ fun AiSettingsScreen(
     var runError by remember { mutableStateOf("") }
     var runErrorEvent by remember { mutableStateOf<AiStreamEvent.Error?>(null) }
     var running by remember { mutableStateOf(false) }
-    // 测速（Trime-Mie 设置页“测试 AI 润色／测试翻译”按钮口径＋TTFT 计时）：
+    // 测速（上游设置页“测试 AI 润色／测试翻译”按钮口径＋TTFT 计时）：
     // 固定句走首条指令当前选中的服务商，测首字时间（TTFT）和总耗时，
     // 只显示结果，不改默认服务商、不改任何指令。
     var speedTestRunning by remember { mutableStateOf(false) }

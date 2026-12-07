@@ -133,7 +133,7 @@ class VerificationCodeExtractorTest {
 
     /** 4–8 位全长＋中/繁/日/英关键词，关键词前后都认。 */
     @Test
-    fun cyimeKeywordsAllLengths() {
+    fun keywordsAllLengths() {
         for (code in listOf("0123", "012345", "0123456", "01234567")) {
             for (word in listOf("验证码", "确认码", "認証コード", "確認コード", "認証番号", "OTP", "verification code", "ワンタイムパスワード")) {
                 assertEquals("$word $code", code, VerificationCodeExtractor.extract("$word: $code"))
@@ -144,14 +144,14 @@ class VerificationCodeExtractorTest {
 
     /** 全角数字归一化＋前导零保留。 */
     @Test
-    fun cyimeFullWidthDigits() {
+    fun fullWidthDigits() {
         assertEquals("012345", VerificationCodeExtractor.extract("確認コードは０１２３４５です。"))
         assertEquals("012345", VerificationCodeExtractor.extract("確認コード（6桁）は012345です。"))
     }
 
     /** 无关数字不误抽＋必须有关键词锚点＋诱饵排除。 */
     @Test
-    fun cyimeIgnoresUnrelatedNumbers() {
+    fun ignoresUnrelatedNumbers() {
         assertNull(VerificationCodeExtractor.extract("订单123456，金额8888，电话13812345678"))
         assertEquals("123456", VerificationCodeExtractor.extract("客服4001234567，验证码123456，5分钟内有效。"))
         assertNull(VerificationCodeExtractor.extract("验证码123456789"))
@@ -165,7 +165,7 @@ class VerificationCodeExtractorTest {
 
     /** 两个候选码同样可信 → 不猜，返回 null（上游 口径）。 */
     @Test
-    fun cyimeDoesNotGuessBetweenEquallyPlausibleCodes() {
+    fun doesNotGuessBetweenEquallyPlausibleCodes() {
         assertNull(VerificationCodeExtractor.extract("验证码:1234，确认码:5678"))
     }
 

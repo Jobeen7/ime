@@ -17,7 +17,7 @@ import kotlin.math.sign
  * 底栏选中透镜：移植自对端 FloatingNavigationBar（prism_ui/lib/navigation_dock.dart，2407 行）。
  *
  * 抄单（逐项出处；视频为 Jobeen 发的对端切换视频 video/9a/9a17d8e8….mp4，24.2 秒，
- * 底栏逐帧 /tmp/flclash-tab/，24fps）：
+ * 底栏逐帧 /tmp/tab-frames/，24fps）：
  * 1. 透镜位置是连续值，下标当 double，在 dock 内插值：navigation_dock.dart:1116
  *    `_lens = _Spring(this, _selectedIndex.toDouble())`；centerAt/lensAt :217-237。
  * 2. 按下即动：:1384-1397 `_handlePointerDown` → `_press`；:1430-1441 `_press`：
