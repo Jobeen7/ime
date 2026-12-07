@@ -73,14 +73,11 @@ import com.jobeen.ime.ui.theme.prism.prismType
  * 15pt 副标题、最小高 44dp；开关＝iOS 51×31 圆角开关；尾随箭头 18dp。
  *
  * 对外 API（SettingsGroup / GroupCard / NavRow / SwitchRow / ActionRow /
- * SliderRow / WarningCard / ProgressButton / 两个对话框）签名单一不变，
+ * SliderRow / ProgressButton / 两个对话框）签名单一不变，
  * 因此 20 多个设置页无需改调用点即可整体换风格；行标题仍逐行登记
  * rowAnchor，搜索定位与折叠分组行为不变。
  */
 object ScreenComponent {
-    /** 顶栏标题字号（prism pageTitle 24/30 半粗）。 */
-    val barFontSize = 22.sp
-
     /** 行标题字号（prism body 17/22）。 */
     val rowFontSize = 17.sp
 
@@ -269,31 +266,6 @@ object ScreenComponent {
                 }
             },
         )
-    }
-
-    /** 提示卡：琥珀色玻璃面板（内容流中的 Inline Alert，非 Banner）。 */
-    @Composable
-    fun WarningCard(
-        modifier: Modifier = Modifier,
-        content: @Composable ColumnScope.() -> Unit,
-    ) {
-        val dark = prismColors.isDark
-        val container = MaterialTheme.colorScheme.tertiaryContainer
-        GlassSurface(
-            modifier = modifier.fillMaxWidth(),
-            cornerRadius = PrismCorner.listGroup,
-            style = GlassStyle.tinted(container, dark).copy(
-                tint = container.copy(alpha = if (dark) 0.55f else 0.72f),
-                rim = if (dark) 0.16f else 0.24f,
-            ),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                content = { content() },
-            )
-        }
     }
 
     /** 开关行：标题＋副标题＋iOS 开关；整行可点即切换。 */

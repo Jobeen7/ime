@@ -33,6 +33,10 @@ import androidx.compose.ui.Modifier
  * 2026-12-06 收口：「键盘菜单设置」「符号栏设置」原来各占一级一行，但它们
  * 本质是键盘的子项，和「键盘设置」并列没有道理；现在并入键盘设置的二级
  * 列表（KeyboardSettingsScreen 里两行入口），主页只留真正的一级功能。
+ *
+ * 两套目录的分工（P2-12）：这里的 HubRow 是导航来源（主页显示哪些入口）；
+ * 深链与焦点定位的来源是 MainSettingsCatalog.kt（catalogPageKeys 供
+ * DeepLinkRouter 校验深链键，catalogRows 供焦点标题）。加页时两处都要对上。
  */
 private val SETTINGS_ROWS = listOf(
     HubRow("keyboard", "键盘设置", "候选栏与按键布局调整", Icons.Outlined.Tune),

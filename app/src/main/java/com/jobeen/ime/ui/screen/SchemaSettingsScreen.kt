@@ -221,7 +221,6 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
             .build()
     }
     // 回调内不可用 stringResource，提前在组合阶段解析
-    val msgDirSwitchFailed = stringResource(R.string.schema_dir_switch_failed)
     val msgManageDeployFailed = stringResource(R.string.schema_manage_deploy_failed)
     val msgManageDeployTimeout = stringResource(R.string.schema_deploy_timeout)
     // SAF 复制失败 toast 同口径：launch 块内 context.getString 是

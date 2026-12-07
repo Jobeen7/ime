@@ -1,6 +1,6 @@
 # Jime
 
-基于 Rime 引擎的安卓手机输入法：内置万象拼音方案，支持九宫格与全键盘，语音输入完全离线。
+基于 Rime 引擎的安卓手机输入法：内置万象拼音方案，支持九宫格与全键盘，语音输入默认离线；云端语音为可选项，默认关闭。
 
 Jime 为日常打字而做：它会记住你的选词习惯，常用词越打越靠前；方案与词库可以多目录管理、在线更新；你的词库与设置可以通过 WebDAV 同步、在本机加密备份。打字全程离线，不上传输入内容。
 
@@ -22,7 +22,7 @@ Jime 为日常打字而做：它会记住你的选词习惯，常用词越打越
 
 ### 语音
 
-- 完全离线的语音输入，边说边出字，不联网也能用
+- 默认离线的语音输入，边说边出字，不联网也能用；云端语音为可选项，默认关闭，开启后音频发往所选服务商
 - 会从你手动改过的词里学生词，专名、人名越用越准
 - 录音时自动暂停其他媒体播放，密码框等敏感场景自动停用
 
@@ -52,16 +52,25 @@ Jime 为日常打字而做：它会记住你的选词习惯，常用词越打越
 3. 首次启用会自动部署内置方案，稍等片刻即可输入
 4. 语音输入需先在 Jime 设置中下载语音模型（离线使用，下载后不再联网）
 
+## 从源码构建
+
+干净检出后本地没有原生依赖与内置方案包（两者均被 `.gitignore` 排除），直接打包会得到打不出字的应用。按顺序跑：
+
+1. `bash install-deps.sh`——拉取原生依赖到 `app/src/main/cpp/deps`（Boost、librime 等，全部锁定 commit；需联网）。
+2. `bash tools/wanxiang-builtin/build-resource.sh`——下载官方万象方案包并打成内置方案包 `app/src/main/assets/resource.zip`（需联网）。
+3. `./gradlew assembleRelease`——release 签名需在 `gradle.properties` 配置 `JIME_STORE_FILE`、`JIME_STORE_PASSWORD`、`JIME_KEY_ALIAS`、`JIME_KEY_PASSWORD`（或以 `-P` 参数传入）；未配置时 release 构建直接失败，不出未签名包。
+
 ## 隐私
 
 - 打字输入全程在本机离线完成，不上传输入内容
-- 联网只用于更新检查、模型下载，以及你主动配置的 WebDAV 同步
+- 联网只用于更新检查、模型下载、你主动配置的 WebDAV 同步，以及你主动使用的 AI 指令与云端语音（默认关闭）
 - 从网络下载的文件以 SHA-256 摘要校验为主，校验通过才安装使用；应用更新包在官方未提供摘要时，下载环节仅以文件大小校验，签名不一致由系统安装器拒绝
 - 详细说明见 [PRIVACY.md](PRIVACY.md)
 
 ## 文档与许可证
 
 - 键盘主题数据格式说明见 [docs/theme-format.md](docs/theme-format.md)
+- 本版移除的功能见 [docs/release-notes-1.1.21.2.md](docs/release-notes-1.1.21.2.md)（皮肤导入、布局编辑器、悬浮键盘、分词、T9 快捷符号已移除）
 - 隐私说明见 [PRIVACY.md](PRIVACY.md)
 - 第三方组件与许可证见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
-- 本项目以 BSD-3-Clause 许可证发布，见 [LICENSE](LICENSE)。输入引擎基于 librime，拼音方案来自[万象拼音](https://github.com/amzxyz/rime-wanxiang)，离线语音识别基于 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)，详见第三方声明。
+- 本项目以 GNU GPL-3.0 许可证发布，见 [LICENSE](LICENSE)。仓库内存在不同许可证的文件，各文件以其 SPDX 头为准（mixed licensing, per-file SPDX header governs）。输入引擎基于 librime，拼音方案来自[万象拼音](https://github.com/amzxyz/rime-wanxiang)，离线语音识别基于 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)，详见第三方声明。

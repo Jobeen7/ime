@@ -64,8 +64,8 @@ fun readBundledWanxiangVersionForStamp(): String {
         minSdk = 24
         //noinspection OldTargetApi
         targetSdk = 36
-        versionCode = 234
-        versionName = "1.1.21.3"
+        versionCode = 235
+        versionName = "1.1.21.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // 应用名/输入法名不写在 strings.xml 里：debug 需要在同一资源名上
@@ -288,4 +288,56 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     debugImplementation(libs.androidx.compose.ui.tooling)
+}
+
+// 设计令牌静态守卫（P2-10）：禁止在 ui/screen 下新增硬编码令牌——
+// Color(0x…)、fontSize = N.sp、RoundedCornerShape(N.dp) 一律走 PrismTokens。
+// 现存命中已登记在 tools/design-tokens-baseline.txt（基线，只减不增）：
+// 基线外的命中即失败；基线里已不存在的条目只警告（文件迁移后基线自会缩水）。
+// 白名单：LogScreen.kt（终端配色）整文件不扫；PrismTokens 本身在 ui/theme
+// 下，不在扫描范围。挂在 lint 下，CI 的 lint 步骤与本地 lint 都会跑。
+tasks.register("checkDesignTokens") {
+    group = "verification"
+    description = "Forbids new hardcoded design tokens under ui/screen (baseline: tools/design-tokens-baseline.txt)."
+    val screenDir = layout.projectDirectory.dir("src/main/java/com/jobeen/ime/ui/screen")
+    val baselineFile = rootProject.file("tools/design-tokens-baseline.txt")
+    inputs.dir(screenDir)
+    inputs.file(baselineFile)
+    doLast {
+        val patterns = listOf(
+            "COLOR" to Regex("Color\\(0x"),
+            "FONT_SIZE" to Regex("fontSize\\s*=\\s*\\d+(\\.\\d+)?\\.sp"),
+            "CORNER" to Regex("RoundedCornerShape\\(\\d+(\\.\\d+)?\\.dp"),
+        )
+        val baseline = if (baselineFile.exists()) {
+            baselineFile.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.toSet()
+        } else {
+            emptySet()
+        }
+        val found = mutableSetOf<String>()
+        screenDir.asFile.walkTopDown()
+            .filter { it.isFile && it.name.endsWith(".kt") && it.name != "LogScreen.kt" }
+            .forEach { file ->
+                file.readLines().forEachIndexed { index, line ->
+                    patterns.forEach { (name, regex) ->
+                        if (regex.containsMatchIn(line)) {
+                            found += "app/src/main/java/com/jobeen/ime/ui/screen/${file.name}:${index + 1}:$name"
+                        }
+                    }
+                }
+            }
+        val fresh = found - baseline
+        val stale = baseline - found
+        stale.forEach { logger.warn("checkDesignTokens: stale baseline entry (already migrated, remove it): $it") }
+        if (fresh.isNotEmpty()) {
+            throw GradleException(
+                "checkDesignTokens: ${fresh.size} new hardcoded design token(s) under ui/screen (use PrismTokens instead):\n" +
+                    fresh.sorted().joinToString("\n")
+            )
+        }
+        logger.lifecycle("checkDesignTokens: ${found.size} token(s), 0 new, ${stale.size} stale baseline entries.")
+    }
+}
+tasks.named("lint") {
+    dependsOn("checkDesignTokens")
 }

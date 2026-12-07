@@ -6,6 +6,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.BasicFileAttributes
 import java.util.concurrent.TimeUnit
+import timber.log.Timber
 
 /**
  * 逐文件改动检测（D-M1，fcitx `BackupFileTree.write()` 形状）：
@@ -80,6 +81,9 @@ internal class BackupChangeGuard {
     fun mark(file: File): FileMark? = try {
         if (hasNioFile) nioMark(file) else ioMark(file)
     } catch (e: Exception) {
+        // 标记失败不静默吞：null 会让调用方按“变了”处理（备份失败并
+        // 向用户报错），此处只补落盘日志供排查。
+        Timber.w(e, "Backup change-guard mark failed: ${file.name}")
         null
     }
 

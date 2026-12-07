@@ -18,6 +18,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # versionCode 递增检查要读全部历史 tag，不能只检当前提交。
+          fetch-depth: 0
 
       - name: Verify tag matches versionName
         run: |
@@ -31,3 +34,26 @@ jobs:
             exit 1
           fi
           echo "tag $GITHUB_REF_NAME matches versionName $v"
+
+      - name: Verify versionCode strictly increases
+        run: |
+          cur=$(sed -n 's/^ *versionCode = \([0-9]*\)/\1/p' app/build.gradle.kts)
+          if [ -z "$cur" ]; then
+            echo "versionCode not found in app/build.gradle.kts"
+            exit 1
+          fi
+          prev_tag=$(git tag --sort=-v:refname --list 'v*' | grep -v "^$GITHUB_REF_NAME$" | head -n 1)
+          if [ -z "$prev_tag" ]; then
+            echo "no previous version tag, skipping monotonic check"
+            exit 0
+          fi
+          prev=$(git show "$prev_tag:app/build.gradle.kts" | sed -n 's/^ *versionCode = \([0-9]*\)/\1/p')
+          if [ -z "$prev" ]; then
+            echo "versionCode not found in $prev_tag, skipping monotonic check"
+            exit 0
+          fi
+          if [ "$cur" -le "$prev" ]; then
+            echo "versionCode $cur is not greater than previous $prev ($prev_tag)"
+            exit 1
+          fi
+          echo "versionCode $cur > $prev ($prev_tag)"

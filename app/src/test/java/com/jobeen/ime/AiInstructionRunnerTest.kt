@@ -53,6 +53,8 @@ class AiInstructionRunnerTest {
 
         override suspend fun getModelsByProviderId(providerId: String): List<AIProviderModel> =
             AiSeeds.models.filter { it.providerId == providerId }
+
+        override suspend fun getAllModels(): List<AIProviderModel> = AiSeeds.models
     }
 
     private class CapturingClient : AiChatClient {

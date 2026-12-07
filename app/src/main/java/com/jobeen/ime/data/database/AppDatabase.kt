@@ -372,6 +372,10 @@ abstract class AppDatabase : RoomDatabase() {
         // 只动独立库一侧。历史迁移中对残表的操作（1_2 建表、8_9 /
         // 10_11 加列、12_13 建索引）保留在链上不动——低版本直升设备
         // 仍要顺链走到这里把表删掉。
+        // 已接受的数据丢失：本迁移内无保留动作，走到 v14 时残表里
+        // 未迁走的旧剪贴板行直接丢弃。当年的一次性运行时搬运已在
+        // 更早版本跑完、搬运代码已退场（见 ClipboardDatabase KDoc），
+        // 现役设备均已迁完，无法再补保留，故记为已接受、不重写历史迁移。
         private val MIGRATION_13_14: Migration = Migration(
             startVersion = 13,
             endVersion = 14,

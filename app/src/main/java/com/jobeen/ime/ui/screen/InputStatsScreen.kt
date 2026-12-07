@@ -259,6 +259,8 @@ fun InputStatsScreen(onBack: () -> Unit) {
             item {
                 // Hero 卡：五阶段位 pill＋Lv＋EXP 条＋累计／迅速／精准；
                 // 渐变用 Jime 主题色，不用图示暗红。
+                // m11：与标准 GroupCard 同一套卡内边距（横向 24dp、纵向 18dp，
+                // 与 About hero 卡已修好的值一致），原 16.dp 全向留白不对齐。
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -271,7 +273,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                             ),
                             MaterialTheme.shapes.large,
                         )
-                        .padding(16.dp),
+                        .padding(horizontal = 24.dp, vertical = 18.dp),
                 ) {
                     val onHero = MaterialTheme.colorScheme.onPrimaryContainer
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

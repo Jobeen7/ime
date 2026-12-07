@@ -32,6 +32,7 @@ interface AiDataSource {
     suspend fun getProviderById(id: String): AIProvider?
     suspend fun getModelById(id: String): AIProviderModel?
     suspend fun getModelsByProviderId(providerId: String): List<AIProviderModel>
+    suspend fun getAllModels(): List<AIProviderModel>
 }
 
 /**
@@ -157,6 +158,7 @@ class AiRepository(
     suspend fun deleteProvider(id: String) = providers.deleteById(id)
 
     override suspend fun getModelsByProviderId(providerId: String): List<AIProviderModel> = models.getByProviderId(providerId)
+    override suspend fun getAllModels(): List<AIProviderModel> = models.getAll()
     override suspend fun getModelById(id: String): AIProviderModel? = models.getById(id)
     suspend fun insertModel(model: AIProviderModel) = models.insert(model)
     suspend fun updateModel(model: AIProviderModel) = models.update(model)

@@ -437,56 +437,6 @@ fun PrismIconButton(
     }
 }
 
-/** 页标题区：prism pageTitle（24/30 半粗）＋可选副标题。 */
-@Composable
-fun PrismPageTitle(
-    title: String,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-) {
-    val colors = prismColors
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(top = 4.dp, bottom = PrismMetrics.appBarContentGap),
-    ) {
-        Text(
-            text = title,
-            style = prismType.pageTitle,
-            color = colors.label,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (subtitle != null) {
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = prismType.subheadline,
-                color = colors.secondaryLabel,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-/** 组尾脚注：13/18 三级文字色，与 prism 的 ListFooter 同构。 */
-@Composable
-fun PrismFooter(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = prismType.footnote,
-        color = prismColors.tertiaryLabel,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(
-                start = PrismMetrics.listRowHorizontalPadding,
-                end = PrismMetrics.listRowHorizontalPadding,
-                top = 8.dp,
-            ),
-    )
-}
-
 /** 底部坞的一项：图标 + 标签。 */
 data class PrismDockItem(
     val icon: ImageVector,

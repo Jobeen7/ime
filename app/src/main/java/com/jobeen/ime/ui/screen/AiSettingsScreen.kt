@@ -118,9 +118,8 @@ fun AiSettingsScreen(
         withContext(Dispatchers.IO) {
             repository.ensureSeeded()
             val loadedProviders = repository.getProviders()
-            val allModels = loadedProviders.flatMap { p ->
-                repository.getModelsByProviderId(p.id)
-            }
+            // 一次查询全量模型再按服务商分组，不再每服务商查一次（N+1）。
+            val allModels = repository.getAllModels()
             // 每家服务商只展示默认模型（无默认时取第一个）。
             models = loadedProviders.associate { p ->
                 p.id to (allModels.firstOrNull { it.id == p.defaultModelId }

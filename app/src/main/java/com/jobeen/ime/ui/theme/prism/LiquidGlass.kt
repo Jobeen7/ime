@@ -141,9 +141,6 @@ data class GlassStyle(
 /** 页面背景极光场；由 ImeTheme 提供，玻璃面板据此折射。 */
 val LocalPrismAmbient = staticCompositionLocalOf<PrismAmbient?> { null }
 
-/** 是否允许装饰性动效；关掉后玻璃仍成立，只是不动。 */
-val LocalPrismMotion = staticCompositionLocalOf { true }
-
 /**
  * 由配色推导默认极光场：底色 + 三团高彩度光斑。
  *

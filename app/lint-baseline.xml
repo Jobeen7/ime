@@ -41,7 +41,7 @@
         errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/AppFilesScreen.kt"
-            line="74"
+            line="72"
             column="33"/>
     </issue>
 
@@ -52,7 +52,7 @@
         errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/AppFilesScreen.kt"
-            line="75"
+            line="73"
             column="26"/>
     </issue>
 
@@ -96,7 +96,7 @@
         errorLine2="                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/MainActivity.kt"
-            line="122"
+            line="105"
             column="42"/>
     </issue>
 
@@ -114,11 +114,11 @@
     <issue
         id="ConfigurationScreenWidthHeight"
         message="Using Configuration.screenWidthDp instead of LocalWindowInfo.current.containerSize"
-        errorLine1="                            androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp"
-        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="                            LocalConfiguration.current.screenWidthDp"
+        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/ImeActivity.kt"
-            line="140"
+            line="162"
             column="29"/>
     </issue>
 
@@ -129,7 +129,7 @@
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/BuiltinThemeScreen.kt"
-            line="574"
+            line="570"
             column="37"/>
     </issue>
 
@@ -140,7 +140,7 @@
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/BuiltinThemeScreen.kt"
-            line="580"
+            line="576"
             column="37"/>
     </issue>
 
@@ -151,7 +151,7 @@
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/BuiltinThemeScreen.kt"
-            line="590"
+            line="586"
             column="37"/>
     </issue>
 
@@ -162,7 +162,7 @@
         errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/BuiltinThemeScreen.kt"
-            line="604"
+            line="600"
             column="33"/>
     </issue>
 
@@ -173,7 +173,7 @@
         errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/BuiltinThemeScreen.kt"
-            line="605"
+            line="601"
             column="52"/>
     </issue>
 
@@ -184,7 +184,7 @@
         errorLine2="                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/BuiltinThemeScreen.kt"
-            line="606"
+            line="602"
             column="51"/>
     </issue>
 
@@ -195,7 +195,7 @@
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/BuiltinThemeScreen.kt"
-            line="625"
+            line="621"
             column="37"/>
     </issue>
 
@@ -206,7 +206,7 @@
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/CloudVoicePluginsScreen.kt"
-            line="265"
+            line="261"
             column="28"/>
     </issue>
 
@@ -217,7 +217,7 @@
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/CloudVoicePluginsScreen.kt"
-            line="269"
+            line="265"
             column="28"/>
     </issue>
 
@@ -228,7 +228,7 @@
         errorLine2="                        ^">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/CloudVoicePluginsScreen.kt"
-            line="275"
+            line="271"
             column="25"/>
     </issue>
 
@@ -239,7 +239,7 @@
         errorLine2="                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/CloudVoicePluginsScreen.kt"
-            line="478"
+            line="474"
             column="41"/>
     </issue>
 
@@ -250,7 +250,7 @@
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/CloudVoicePluginsScreen.kt"
-            line="494"
+            line="490"
             column="37"/>
     </issue>
 
@@ -261,7 +261,7 @@
         errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/CloudVoicePluginsScreen.kt"
-            line="565"
+            line="561"
             column="33"/>
     </issue>
 
@@ -272,7 +272,7 @@
         errorLine2="                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/CloudVoicePluginsScreen.kt"
-            line="765"
+            line="761"
             column="44"/>
     </issue>
 
@@ -283,7 +283,7 @@
         errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/CloudVoicePluginsScreen.kt"
-            line="793"
+            line="789"
             column="33"/>
     </issue>
 
@@ -294,7 +294,7 @@
         errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/CloudVoicePluginsScreen.kt"
-            line="795"
+            line="791"
             column="33"/>
     </issue>
 
@@ -305,7 +305,7 @@
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/InputStatsScreen.kt"
-            line="152"
+            line="151"
             column="25"/>
     </issue>
 
@@ -316,7 +316,7 @@
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/InputStatsScreen.kt"
-            line="153"
+            line="152"
             column="22"/>
     </issue>
 
@@ -327,7 +327,7 @@
         errorLine2="                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/InputStatsScreen.kt"
-            line="185"
+            line="184"
             column="49"/>
     </issue>
 
@@ -338,7 +338,7 @@
         errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/InputStatsScreen.kt"
-            line="195"
+            line="194"
             column="23"/>
     </issue>
 
@@ -349,7 +349,7 @@
         errorLine2="                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/InputStatsScreen.kt"
-            line="197"
+            line="196"
             column="46"/>
     </issue>
 
@@ -360,7 +360,7 @@
         errorLine2="                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/InputStatsScreen.kt"
-            line="208"
+            line="207"
             column="60"/>
     </issue>
 
@@ -371,7 +371,7 @@
         errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/InputStatsScreen.kt"
-            line="214"
+            line="213"
             column="19"/>
     </issue>
 
@@ -382,7 +382,7 @@
         errorLine2="                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/InputStatsScreen.kt"
-            line="216"
+            line="215"
             column="58"/>
     </issue>
 
@@ -393,7 +393,7 @@
         errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/InputStatsScreen.kt"
-            line="217"
+            line="216"
             column="19"/>
     </issue>
 
@@ -404,7 +404,7 @@
         errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/InputStatsScreen.kt"
-            line="582"
+            line="597"
             column="23"/>
     </issue>
 
@@ -415,7 +415,7 @@
         errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/InputStatsScreen.kt"
-            line="598"
+            line="613"
             column="23"/>
     </issue>
 
@@ -426,7 +426,7 @@
         errorLine2="                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/InputStatsScreen.kt"
-            line="736"
+            line="751"
             column="39"/>
     </issue>
 
@@ -437,7 +437,7 @@
         errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/InputStatsScreen.kt"
-            line="773"
+            line="788"
             column="33"/>
     </issue>
 
@@ -448,7 +448,7 @@
         errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/InputStatsScreen.kt"
-            line="776"
+            line="791"
             column="33"/>
     </issue>
 
@@ -459,19 +459,19 @@
         errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/InputStatsScreen.kt"
-            line="779"
+            line="794"
             column="33"/>
     </issue>
 
     <issue
         id="LocalContextGetResourceValueCall"
         message="Querying resource values using LocalContext.current is not configuration-aware and may return stale values if the Configuration changes"
-        errorLine1="                                            context.getString(R.string.rime_sync_cleanup_empty)"
-        errorLine2="                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="                                                context.getString(R.string.rime_sync_cleanup_empty)"
+        errorLine2="                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/RimeScreen.kt"
-            line="277"
-            column="45"/>
+            line="275"
+            column="49"/>
     </issue>
 
     <issue
@@ -481,7 +481,7 @@
         errorLine2="                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/RimeScreen.kt"
-            line="342"
+            line="341"
             column="35"/>
     </issue>
 
@@ -492,7 +492,7 @@
         errorLine2="                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/RimeScreen.kt"
-            line="379"
+            line="378"
             column="39"/>
     </issue>
 
@@ -503,30 +503,30 @@
         errorLine2="                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/RimeScreen.kt"
-            line="382"
+            line="381"
             column="39"/>
     </issue>
 
     <issue
         id="LocalContextGetResourceValueCall"
         message="Querying resource values using LocalContext.current is not configuration-aware and may return stale values if the Configuration changes"
-        errorLine1="                        var msg = context.getString("
-        errorLine2="                                  ^">
+        errorLine1="                            var msg = context.getString("
+        errorLine2="                                      ^">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/RimeScreen.kt"
             line="422"
-            column="35"/>
+            column="39"/>
     </issue>
 
     <issue
         id="LocalContextGetResourceValueCall"
         message="Querying resource values using LocalContext.current is not configuration-aware and may return stale values if the Configuration changes"
-        errorLine1="                            msg += context.getString("
-        errorLine2="                                   ^">
+        errorLine1="                                msg += context.getString("
+        errorLine2="                                       ^">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/RimeScreen.kt"
             line="428"
-            column="36"/>
+            column="40"/>
     </issue>
 
     <issue
@@ -536,7 +536,7 @@
         errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/SchemaSettingsScreen.kt"
-            line="389"
+            line="378"
             column="33"/>
     </issue>
 
@@ -547,7 +547,7 @@
         errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/SchemaSettingsScreen.kt"
-            line="393"
+            line="382"
             column="33"/>
     </issue>
 
@@ -558,7 +558,7 @@
         errorLine2="                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/SchemaSettingsScreen.kt"
-            line="412"
+            line="401"
             column="41"/>
     </issue>
 
@@ -569,7 +569,7 @@
         errorLine2="                    ^">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/SchemaSettingsScreen.kt"
-            line="466"
+            line="455"
             column="21"/>
     </issue>
 
@@ -580,7 +580,7 @@
         errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/SchemaSettingsScreen.kt"
-            line="514"
+            line="503"
             column="33"/>
     </issue>
 
@@ -591,7 +591,7 @@
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/SchemaSettingsScreen.kt"
-            line="522"
+            line="511"
             column="37"/>
     </issue>
 
@@ -602,7 +602,7 @@
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/SchemaSettingsScreen.kt"
-            line="527"
+            line="516"
             column="37"/>
     </issue>
 
@@ -613,7 +613,7 @@
         errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/SchemaSettingsScreen.kt"
-            line="578"
+            line="567"
             column="33"/>
     </issue>
 
@@ -624,7 +624,7 @@
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/ToolbarScreen.kt"
-            line="2498"
+            line="2493"
             column="37"/>
     </issue>
 
@@ -701,7 +701,7 @@
         errorLine2="                ^">
         <location
             file="src/main/java/com/jobeen/ime/engine/AppStartup.kt"
-            line="88"
+            line="87"
             column="17"/>
     </issue>
 
@@ -712,7 +712,7 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/engine/AppStartup.kt"
-            line="106"
+            line="105"
             column="17"/>
     </issue>
 
@@ -723,7 +723,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/engine/AppStartup.kt"
-            line="142"
+            line="141"
             column="13"/>
     </issue>
 
@@ -741,11 +741,11 @@
     <issue
         id="LogNotTimber"
         message="Using &apos;Log&apos; instead of &apos;Timber&apos;"
-        errorLine1="            android.util.Log.d(&quot;jimeFade&quot;, &quot;recreate onResume&quot;)"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="            Log.d(&quot;jimeFade&quot;, &quot;recreate onResume&quot;)"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/ImeActivity.kt"
-            line="263"
+            line="285"
             column="13"/>
     </issue>
 
@@ -778,7 +778,7 @@
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/SettingsRoutes.kt"
-            line="64"
+            line="67"
             column="21"/>
     </issue>
 
@@ -789,7 +789,7 @@
         errorLine2="                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/base/speech/SpeechRecognitionService.kt"
-            line="177"
+            line="175"
             column="42"/>
     </issue>
 
@@ -800,7 +800,7 @@
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/base/speech/SpeechRecognitionService.kt"
-            line="308"
+            line="306"
             column="25"/>
     </issue>
 
@@ -811,7 +811,7 @@
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/base/speech/SpeechRecognitionService.kt"
-            line="346"
+            line="344"
             column="25"/>
     </issue>
 
@@ -822,7 +822,7 @@
         errorLine2="                        ^">
         <location
             file="src/main/java/com/jobeen/ime/base/speech/SpeechRecognitionService.kt"
-            line="373"
+            line="371"
             column="25"/>
     </issue>
 
@@ -833,7 +833,7 @@
         errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/base/speech/SpeechRecognitionService.kt"
-            line="491"
+            line="489"
             column="27"/>
     </issue>
 
@@ -844,7 +844,7 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/base/speech/SpeechRecognitionService.kt"
-            line="506"
+            line="504"
             column="17"/>
     </issue>
 
@@ -855,7 +855,7 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/base/speech/SpeechRecognitionService.kt"
-            line="540"
+            line="538"
             column="17"/>
     </issue>
 
@@ -866,7 +866,7 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/base/speech/SpeechRecognitionService.kt"
-            line="543"
+            line="541"
             column="17"/>
     </issue>
 
@@ -877,7 +877,7 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/base/speech/SpeechRecognitionService.kt"
-            line="544"
+            line="542"
             column="17"/>
     </issue>
 
@@ -888,7 +888,7 @@
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/base/speech/SpeechRecognitionService.kt"
-            line="594"
+            line="592"
             column="21"/>
     </issue>
 
@@ -899,7 +899,7 @@
         errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/base/speech/SpeechRecognitionService.kt"
-            line="621"
+            line="619"
             column="33"/>
     </issue>
 
@@ -910,7 +910,7 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/base/speech/SpeechRecognitionService.kt"
-            line="632"
+            line="630"
             column="17"/>
     </issue>
 
@@ -965,7 +965,7 @@
         errorLine2="                                      ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/AboutScreen.kt"
-            line="91"
+            line="86"
             column="39"/>
     </issue>
 
@@ -976,7 +976,7 @@
         errorLine2="                                ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/AboutScreen.kt"
-            line="104"
+            line="99"
             column="33"/>
     </issue>
 
@@ -987,7 +987,7 @@
         errorLine2="                                  ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/AiSettingsScreen.kt"
-            line="89"
+            line="86"
             column="35"/>
     </issue>
 
@@ -998,7 +998,7 @@
         errorLine2="                                  ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/CloudVoicePluginsScreen.kt"
-            line="142"
+            line="138"
             column="35"/>
     </issue>
 
@@ -1009,7 +1009,7 @@
         errorLine2="                                  ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/InputStatsScreen.kt"
-            line="109"
+            line="105"
             column="35"/>
     </issue>
 
@@ -1020,19 +1020,8 @@
         errorLine2="                                  ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/PhraseSettingsScreen.kt"
-            line="66"
+            line="64"
             column="35"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
-        errorLine1="            androidx.compose.runtime.mutableStateOf(selectedIndex)"
-        errorLine2="                                     ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/jobeen/ime/ui/theme/prism/PrismComponents.kt"
-            line="548"
-            column="38"/>
     </issue>
 
     <issue
@@ -1064,7 +1053,7 @@
         errorLine2="                                ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/RimeScreen.kt"
-            line="71"
+            line="70"
             column="33"/>
     </issue>
 
@@ -1075,7 +1064,7 @@
         errorLine2="                                      ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/ScreenComponent.kt"
-            line="369"
+            line="336"
             column="39"/>
     </issue>
 
@@ -1086,7 +1075,7 @@
         errorLine2="                                         ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/ScreenComponent.kt"
-            line="370"
+            line="337"
             column="42"/>
     </issue>
 
@@ -1097,7 +1086,7 @@
         errorLine2="                   ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/SettingsPage.kt"
-            line="78"
+            line="75"
             column="20"/>
     </issue>
 
@@ -1108,7 +1097,7 @@
         errorLine2="        ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/ToolbarScreen.kt"
-            line="2003"
+            line="1998"
             column="9"/>
     </issue>
 
@@ -1119,7 +1108,7 @@
         errorLine2="        ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/ToolbarScreen.kt"
-            line="2006"
+            line="2001"
             column="9"/>
     </issue>
 
@@ -1130,7 +1119,7 @@
         errorLine2="                                    ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/ToolbarScreen.kt"
-            line="2011"
+            line="2006"
             column="37"/>
     </issue>
 
@@ -1141,7 +1130,7 @@
         errorLine2="                      ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/UserDictScreen.kt"
-            line="56"
+            line="52"
             column="23"/>
     </issue>
 
@@ -1152,7 +1141,7 @@
         errorLine2="                        ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/UserDictScreen.kt"
-            line="57"
+            line="53"
             column="25"/>
     </issue>
 
@@ -1163,7 +1152,7 @@
         errorLine2="                                 ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/UserDictScreen.kt"
-            line="60"
+            line="56"
             column="34"/>
     </issue>
 
@@ -1174,7 +1163,7 @@
         errorLine2="                            ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/UserDictScreen.kt"
-            line="61"
+            line="57"
             column="29"/>
     </issue>
 
@@ -1264,1260 +1253,6 @@
             file="src/main/res/values/colors.xml"
             line="9"
             column="12"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.drawable.ic_keyboard_user` appears to be unused"
-        errorLine1="&lt;vector xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;"
-        errorLine2="^">
-        <location
-            file="src/main/res/drawable/ic_keyboard_user.xml"
-            line="1"
-            column="1"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_label` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_label&quot;>标签&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="77"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_width` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_width&quot;>宽度&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="78"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_tap` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_tap&quot;>点按动作&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="79"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_long_press` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_long_press&quot;>长按动作&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="80"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_swipe_up` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_swipe_up&quot;>上滑动作&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="81"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_swipe_down` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_swipe_down&quot;>下滑动作&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="82"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_action_text` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_action_text&quot;>文字&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="83"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_action_symbol` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_action_symbol&quot;>符号&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="84"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_action_command` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_action_command&quot;>命令&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="85"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_action_value` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_action_value&quot;>内容&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="86"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_action_none` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_action_none&quot;>无动作&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="87"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_add_key` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_add_key&quot;>在行尾加键&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="88"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_delete_key` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_delete_key&quot;>删除该键&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="89"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_add_row` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_add_row&quot;>加一行&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="90"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_delete_row` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_delete_row&quot;>删除该行&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="91"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_move_left` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_move_left&quot;>左移&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="92"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_move_right` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_move_right&quot;>右移&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="93"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_move_up` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_move_up&quot;>上移&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="94"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_move_down` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_move_down&quot;>下移&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="95"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.layout_editor_add_long_press` appears to be unused"
-        errorLine1="    &lt;string name=&quot;layout_editor_add_long_press&quot;>添加长按动作&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="96"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_group_input_candidate` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_group_input_candidate&quot;>输入与候选&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="155"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_group_input_candidate_desc` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_group_input_candidate_desc&quot;>方案、词库与候选显示&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="156"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_group_input` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_group_input&quot;>输入与方案&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="157"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_group_input_desc` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_group_input_desc&quot;>方案、部署与候选&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="158"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_group_keyboard` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_group_keyboard&quot;>键盘&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="159"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_group_keyboard_desc` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_group_keyboard_desc&quot;>布局与皮肤&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="160"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_group_appearance` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_group_appearance&quot;>外观&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="161"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_group_appearance_desc` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_group_appearance_desc&quot;>字体与应用外观&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="162"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_group_tools` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_group_tools&quot;>工具&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="163"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_group_tools_desc` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_group_tools_desc&quot;>常用语、剪贴板、语音与统计&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="164"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_group_convenience` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_group_convenience&quot;>便捷功能&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="165"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_group_convenience_desc` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_group_convenience_desc&quot;>剪切板、语音与输入统计&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="166"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_group_files` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_group_files&quot;>文件与传输&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="167"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_group_files_desc` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_group_files_desc&quot;>方案文件与备份恢复&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="168"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_group_data` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_group_data&quot;>数据管理&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="169"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_group_data_desc` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_group_data_desc&quot;>词库、常用语与剪贴板&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="170"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_group_data_backup` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_group_data_backup&quot;>数据与备份&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="171"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_group_data_backup_desc` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_group_data_backup_desc&quot;>词库、备份与文件&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="172"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_group_advanced_about` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_group_advanced_about&quot;>关于我们&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="173"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_search_hint` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_search_hint&quot;>搜索设置&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="174"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_search_empty` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_search_empty&quot;>没有匹配的设置&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="175"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_settings_header` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_settings_header&quot;>设置&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="176"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.main_search_empty_hint` appears to be unused"
-        errorLine1="    &lt;string name=&quot;main_search_empty_hint&quot;>换个更短的关键词试试，如“候选”或“声音”&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="177"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.test_input_title` appears to be unused"
-        errorLine1="    &lt;string name=&quot;test_input_title&quot;>测试输入&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="178"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.test_input_hint` appears to be unused"
-        errorLine1="    &lt;string name=&quot;test_input_hint&quot;>点此输入，试打键盘&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="179"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.test_input_mode_text` appears to be unused"
-        errorLine1="    &lt;string name=&quot;test_input_mode_text&quot;>文本&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="180"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.test_input_mode_number` appears to be unused"
-        errorLine1="    &lt;string name=&quot;test_input_mode_number&quot;>数字&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="181"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.test_input_mode_password` appears to be unused"
-        errorLine1="    &lt;string name=&quot;test_input_mode_password&quot;>密码&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="182"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.test_input_close` appears to be unused"
-        errorLine1="    &lt;string name=&quot;test_input_close&quot;>关闭测试输入&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="183"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.test_input_not_current` appears to be unused"
-        errorLine1="    &lt;string name=&quot;test_input_not_current&quot;>当前输入法不是 Jime，此处调起的是当前输入法；切换到 Jime 后可试打 Jime 键盘。&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="184"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.test_input_switch_ime` appears to be unused"
-        errorLine1="    &lt;string name=&quot;test_input_switch_ime&quot;>切换输入法&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="185"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.row_sub_about` appears to be unused"
-        errorLine1="    &lt;string name=&quot;row_sub_about&quot;>版本、诊断与开发者信息&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="199"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.back` appears to be unused"
-        errorLine1="    &lt;string name=&quot;back&quot;>返回&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="203"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ime_not_current_switch` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ime_not_current_switch&quot;>不是当前输入法，点按切换输入法&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="294"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.theme_in_use` appears to be unused"
-        errorLine1="    &lt;string name=&quot;theme_in_use&quot;>使用中&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="773"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.theme_default_desc` appears to be unused"
-        errorLine1="    &lt;string name=&quot;theme_default_desc&quot;>跟随系统，深浅自动切换&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="774"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.keyboard_theme_custom` appears to be unused"
-        errorLine1="    &lt;string name=&quot;keyboard_theme_custom&quot;>自定义主题&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="775"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.theme_qr_invalid_title` appears to be unused"
-        errorLine1="    &lt;string name=&quot;theme_qr_invalid_title&quot;>主题二维码无效&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="776"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.theme_qr_invalid_body` appears to be unused"
-        errorLine1="    &lt;string name=&quot;theme_qr_invalid_body&quot;>该二维码不是有效的主题配色码。&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="777"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.theme_imported_title` appears to be unused"
-        errorLine1="    &lt;string name=&quot;theme_imported_title&quot;>已导入主题&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="778"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.theme_imported` appears to be unused"
-        errorLine1="    &lt;string name=&quot;theme_imported&quot;>已导入“%1$s”，并设为当前主题。&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="779"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.theme_overwritten` appears to be unused"
-        errorLine1="    &lt;string name=&quot;theme_overwritten&quot;>已覆盖“%1$s”，并设“%2$s”为当前主题。&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="780"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.theme_custom_full` appears to be unused"
-        errorLine1="    &lt;string name=&quot;theme_custom_full&quot;>自定义主题已满&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="781"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.theme_no_theme_to_overwrite` appears to be unused"
-        errorLine1="    &lt;string name=&quot;theme_no_theme_to_overwrite&quot;>没有可覆盖的自定义主题。&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="782"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.theme_choose_theme_to_overwrite` appears to be unused"
-        errorLine1="    &lt;string name=&quot;theme_choose_theme_to_overwrite&quot;>请选择一个要覆盖的自定义主题：&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="783"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.theme_camera_permission_needed` appears to be unused"
-        errorLine1="    &lt;string name=&quot;theme_camera_permission_needed&quot;>需要相机权限才能扫码导入&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="784"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.theme_dialog_ok` appears to be unused"
-        errorLine1="    &lt;string name=&quot;theme_dialog_ok&quot;>知道了&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="785"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.app_appearance_follow_system` appears to be unused"
-        errorLine1="    &lt;string name=&quot;app_appearance_follow_system&quot;>跟随系统&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="787"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.app_appearance_light` appears to be unused"
-        errorLine1="    &lt;string name=&quot;app_appearance_light&quot;>亮色&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="788"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.app_appearance_dark` appears to be unused"
-        errorLine1="    &lt;string name=&quot;app_appearance_dark&quot;>暗色&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="789"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.app_appearance_monet` appears to be unused"
-        errorLine1="    &lt;string name=&quot;app_appearance_monet&quot;>莫奈色&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="790"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.app_appearance_monet_note` appears to be unused"
-        errorLine1="    &lt;string name=&quot;app_appearance_monet_note&quot;>莫奈色随壁纸变色（需 Android 12 及以上，低版本显示普通亮／暗色）；与皮肤颜色模式相互独立，只影响设置页。&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="791"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.toolbar_toolbar_count` appears to be unused"
-        errorLine1="    &lt;string name=&quot;toolbar_toolbar_count&quot;>%1$d 个&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="802"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.toolbar_new` appears to be unused"
-        errorLine1="    &lt;string name=&quot;toolbar_new&quot;>新建&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="804"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.toolbar_edit_current_hint` appears to be unused"
-        errorLine1="    &lt;string name=&quot;toolbar_edit_current_hint&quot;>编辑当前工具栏按钮&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="807"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.toolbar_main_note` appears to be unused"
-        errorLine1="    &lt;string name=&quot;toolbar_main_note&quot;>换皮肤后各存各的；改动在工具栏下次刷新时生效。&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="812"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.toolbar_no_named_functions` appears to be unused"
-        errorLine1="    &lt;string name=&quot;toolbar_no_named_functions&quot;>暂无命名功能&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="875"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.symbol_bar_add_hint` appears to be unused"
-        errorLine1="    &lt;string name=&quot;symbol_bar_add_hint&quot;>新增符号&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="886"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.symbol_bar_list_desc` appears to be unused"
-        errorLine1="    &lt;string name=&quot;symbol_bar_list_desc&quot;>列表就是符号面板上那排符号，拖动手柄排序，点垃圾桶删除。&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="888"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.symbol_bar_add_title` appears to be unused"
-        errorLine1="    &lt;string name=&quot;symbol_bar_add_title&quot;>添加符号&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="894"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.symbol_bar_add_placeholder` appears to be unused"
-        errorLine1="    &lt;string name=&quot;symbol_bar_add_placeholder&quot;>输入符号，如 ★&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="895"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.symbol_bar_misc_title` appears to be unused"
-        errorLine1="    &lt;string name=&quot;symbol_bar_misc_title&quot;>其他&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="897"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.symbol_bar_restore_desc` appears to be unused"
-        errorLine1="    &lt;string name=&quot;symbol_bar_restore_desc&quot;>回到出厂的 16 个符号&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="899"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.keyboard_menu_desc` appears to be unused"
-        errorLine1="    &lt;string name=&quot;keyboard_menu_desc&quot;>列表就是键盘菜单里的顺序，点上移／下移调整顺序，点垃圾桶移出菜单。&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="907"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.keyboard_menu_addable` appears to be unused"
-        errorLine1="    &lt;string name=&quot;keyboard_menu_addable&quot;>可添加：&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="908"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.stats_speed_format` appears to be unused"
-        errorLine1="    &lt;string name=&quot;stats_speed_format&quot;>%.0f 字／分钟&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="1115"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.stats_img_totals` appears to be unused"
-        errorLine1="    &lt;string name=&quot;stats_img_totals&quot;>提交 %1$d 次 · %2$d 字 · 按键 %3$d 次&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="1121"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.stats_img_avg_speed` appears to be unused"
-        errorLine1="    &lt;string name=&quot;stats_img_avg_speed&quot;>平均速度：%1$s&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="1122"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_scheme_update_current_version` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_scheme_update_current_version&quot;>当前版本 %1$s&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_ai.xml"
-            line="4"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_scheme_update_check_desc` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_scheme_update_check_desc&quot;>检查万象官方是否有新版&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_ai.xml"
-            line="5"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_scheme_update_start_desc` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_scheme_update_start_desc&quot;>方案、词库与模型一起更新&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_ai.xml"
-            line="6"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_scheme_update_download_grammar` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_scheme_update_download_grammar&quot;>下载语法模型&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_ai.xml"
-            line="7"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_scheme_update_view_details` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_scheme_update_view_details&quot;>查看版本详情&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_ai.xml"
-            line="8"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_kbd_group_layout_sub` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_kbd_group_layout_sub&quot;>间隔、高度与边距&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_kbd.xml"
-            line="6"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_kbd_section_symbol_bar_title` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_kbd_section_symbol_bar_title&quot;>符号栏&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_kbd.xml"
-            line="7"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_cand_group_content_sub` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_cand_group_content_sub&quot;>预测、重排、邮箱后缀与生僻字&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_kbd.xml"
-            line="9"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_cand_group_display_sub` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_cand_group_display_sub&quot;>序号、注释、内嵌模式与边框&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_kbd.xml"
-            line="10"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_cand_group_lines_sub` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_cand_group_lines_sub&quot;>行数限制、最大行数、间距与缩放&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_kbd.xml"
-            line="11"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_cand_group_paging_sub` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_cand_group_paging_sub&quot;>滑动翻页与手动翻页按钮&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_kbd.xml"
-            line="12"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_cand_group_fill_sub` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_cand_group_fill_sub&quot;>候选栏填充、自动收缩、完整显示与行内联想&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_kbd.xml"
-            line="13"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_tab_home` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_tab_home&quot;>主页&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_nav.xml"
-            line="11"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_tab_files` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_tab_files&quot;>文件&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_nav.xml"
-            line="12"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_tab_tools` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_tab_tools&quot;>工具&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_nav.xml"
-            line="13"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_tab_about` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_tab_about&quot;>关于&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_nav.xml"
-            line="14"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_home_schema_sub` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_home_schema_sub&quot;>万象&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_nav.xml"
-            line="17"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_files_transfer` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_files_transfer&quot;>文件与传输&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_nav.xml"
-            line="20"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_files_data` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_files_data&quot;>数据管理&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_nav.xml"
-            line="21"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_about_theme` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_about_theme&quot;>主题&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_nav.xml"
-            line="24"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_about_app_info` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_about_app_info&quot;>应用信息&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_nav.xml"
-            line="25"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_voice_provider_group_online` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_voice_provider_group_online&quot;>在线云端&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_voice.xml"
-            line="4"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_voice_provider_cloud` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_voice_provider_cloud&quot;>云端&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_voice.xml"
-            line="5"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_voice_hosts_version` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_voice_hosts_version&quot;>%1$s · v%2$s&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_voice.xml"
-            line="6"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.ui_voice_hosts_more_version` appears to be unused"
-        errorLine1="    &lt;string name=&quot;ui_voice_hosts_more_version&quot;>%1$s 等 %2$d 个域名 · v%3$s&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings_v3_voice.xml"
-            line="7"
-            column="13"/>
     </issue>
 
     <issue
@@ -2642,7 +1377,7 @@
         errorLine2="      ~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/input/keyboard/window/SymbolBarView.kt"
-            line="47"
+            line="45"
             column="7"/>
     </issue>
 
@@ -2653,7 +1388,7 @@
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/screen/AboutScreen.kt"
-            line="272"
+            line="274"
             column="37"/>
     </issue>
 
@@ -2664,7 +1399,7 @@
         errorLine2="                 ~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/data/ai/AiRepository.kt"
-            line="87"
+            line="88"
             column="18"/>
     </issue>
 
@@ -2732,28 +1467,6 @@
             file="src/main/java/com/jobeen/ime/input/panel/component/ClipboardView.kt"
             line="1487"
             column="9"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="            data = Uri.parse(uriString)"
-        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/jobeen/ime/base/deeplink/DeepLinkRouter.kt"
-            line="153"
-            column="20"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="            data = Uri.parse(uriString)"
-        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/jobeen/ime/base/deeplink/DeepLinkRouter.kt"
-            line="153"
-            column="20"/>
     </issue>
 
     <issue
@@ -2840,7 +1553,7 @@
         errorLine2="            ~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/input/keyboard/key/KeyDrawable.kt"
-            line="256"
+            line="255"
             column="13"/>
     </issue>
 
@@ -2851,7 +1564,7 @@
         errorLine2="            ~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/input/keyboard/key/KeyDrawable.kt"
-            line="267"
+            line="266"
             column="13"/>
     </issue>
 
@@ -2906,7 +1619,7 @@
         errorLine2="        ~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/ui/MainActivity.kt"
-            line="121"
+            line="106"
             column="9"/>
     </issue>
 
@@ -3016,7 +1729,7 @@
         errorLine2="                 ~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/data/manager/PhraseManager.kt"
-            line="322"
+            line="340"
             column="18"/>
     </issue>
 
@@ -3192,7 +1905,7 @@
         errorLine2="            ^">
         <location
             file="src/main/java/com/jobeen/ime/base/speech/SherpaSpeechClient.kt"
-            line="1090"
+            line="1087"
             column="13"/>
     </issue>
 
@@ -3236,7 +1949,7 @@
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/input/keyboard/impl/SymbolKeyboard.kt"
-            line="504"
+            line="495"
             column="24"/>
     </issue>
 
@@ -3247,7 +1960,7 @@
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/input/keyboard/impl/SymbolKeyboard.kt"
-            line="505"
+            line="496"
             column="22"/>
     </issue>
 
@@ -3258,7 +1971,7 @@
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/input/keyboard/impl/SymbolKeyboard.kt"
-            line="526"
+            line="517"
             column="24"/>
     </issue>
 
@@ -3269,7 +1982,7 @@
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/input/keyboard/impl/SymbolKeyboard.kt"
-            line="527"
+            line="518"
             column="22"/>
     </issue>
 
@@ -3412,7 +2125,7 @@
         errorLine2="            ~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/base/update/WanxiangUpdateManager.kt"
-            line="1306"
+            line="1359"
             column="13"/>
     </issue>
 
@@ -3478,7 +2191,7 @@
         errorLine2="                     ~~~~~~~~~~~~">
         <location
             file="src/main/java/com/jobeen/ime/input/keyboard/window/SymbolBarView.kt"
-            line="249"
+            line="247"
             column="22"/>
     </issue>
 

@@ -79,7 +79,6 @@ import com.jobeen.ime.skin.library.SkinLibraryPrefs
 import com.jobeen.ime.skin.library.SkinMiniPreview
 import com.jobeen.ime.skin.library.genericPreviewRows
 import com.jobeen.ime.skin.library.miniPreviewPalette
-import com.jobeen.ime.ui.theme.LocalMonetCardColor
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.delay
@@ -700,9 +699,21 @@ private fun BuiltinThemeCard(
 }
 
 // 从图库图片解码二维码文本（简意 decodeQrFromImage 原样）。
+// 两-pass 采样解码：先 inJustDecodeBounds 读尺寸，再按最长边 ≤2048
+// 算 2 的幂 inSampleSize 解码，避免原图整张进内存 OOM；流两次打开。
 private fun decodeQrFromImage(context: Context, uri: Uri): String? {
+    val bounds = BitmapFactory.Options().also { it.inJustDecodeBounds = true }
+    runCatching {
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    }.getOrNull()
+    val rawWidth = bounds.outWidth
+    val rawHeight = bounds.outHeight
+    if (rawWidth <= 0 || rawHeight <= 0) return null
+    var sampleSize = 1
+    while (maxOf(rawWidth, rawHeight) / sampleSize > 2048) sampleSize *= 2
+    val opts = BitmapFactory.Options().also { it.inSampleSize = sampleSize }
     val bitmap = runCatching {
-        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
     }.getOrNull() ?: return null
     val width = bitmap.width
     val height = bitmap.height

@@ -30,6 +30,13 @@ enum class MainSettingGroup(val key: String) {
 }
 
 // ---- 设置目录整树（通用渲染器＋搜索页用） ----
+//
+// 两套目录的分工（P2-12，不删 MainSettingsCatalog）：
+// 导航来源是 ReferencePages.kt 的 HubRow（主页显示哪些入口）；
+// 本文件是深链与焦点定位的来源——catalogPageKeys() 供 DeepLinkRouter
+// 校验深链键，catalogRows() 供 CandidateSettingsScreen 取焦点标题。
+// 两集合已核对一致：18 个目录键全有路由，无深链键指向不存在的页；
+// 加页时两处都要对上（HubRow 管主页显不显示，本文件管深链到不到）。
 
 /**
  * 目录页：主页入口页。标题／副标题以字符串资源记，

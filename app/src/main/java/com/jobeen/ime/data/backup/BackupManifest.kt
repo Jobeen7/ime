@@ -3,6 +3,7 @@
 package com.jobeen.ime.data.backup
 
 import org.json.JSONObject
+import timber.log.Timber
 
 /**
  * 备份包内清单（D-M1，fcitx `rime-profiles.json` 清单 v2 形状）：
@@ -108,6 +109,9 @@ internal data class BackupManifest(
             }
             BackupManifest(payloadVersion = obj.getInt("payloadVersion"), counts = counts)
         } catch (e: Exception) {
+            // 清单解析失败不静默吞：调用方（parsePayload）据 null 判整包
+            // 损坏并向用户报错，此处只补落盘日志供排查。
+            Timber.w(e, "Backup manifest parse failed")
             null
         }
     }

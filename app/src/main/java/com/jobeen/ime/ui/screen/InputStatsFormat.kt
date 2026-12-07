@@ -136,10 +136,3 @@ fun longStatsReport(
     }
 }
 
-/** 类别分布：标签＋数量＋占比（总量为 0 时为空表；零项不列出）。 */
-data class CategoryShare(
-    val label: String,
-    val count: Long,
-    val percent: Double,
-)
-

@@ -62,6 +62,19 @@ Jime 基于开源组件构建。本文件是随应用分发的第三方组件索
 | Splitties | 安卓 DSL 工具集 | Copyright (C) 2015 Louis CAD | Apache-2.0 |
 | Rhino（Mozilla，`org.mozilla:rhino:1.8.0`） | JS 引擎（语音插件的脚本运行时） | Mozilla | MPL-2.0 |
 
+## 界面与主题
+
+| 组件 | 用途 | 版权 | 许可证 |
+|---|---|---|---|
+| prism_ui（chen08209） | 玻璃底栏与主题切换的界面实现：上游 Flutter（Dart）源码移植为 Kotlin | Copyright (c) chen08209 | GPL-3.0 |
+| backdrop（kyant0，`io.github.kyant0:backdrop:2.0.2`） | 玻璃 backdrop 渲染 | kyant0 | 未独立核实（见下注） |
+| shapes（kyant0，`io.github.kyant0:shapes:1.2.1`） | 形状库 | kyant0 | Apache-2.0 |
+| Fcitx5 for Android | 侧栏面板渲染（`SidePanelRender.kt`） | Copyright 2021-2026 Fcitx5 for Android Contributors | LGPL-2.1-or-later |
+
+prism_ui 移植文件：`DockLens.kt`、`LiquidPrismDock.kt`、`PrismComponents.kt`、`PrismThemeSettings.kt`、`PrismMotion.kt`、`ImeActivity.kt`（页签切换与转场段），对应上游 `prism_ui/lib/navigation_dock.dart`、`lib/pages/home.dart`、`lib/views/theme.dart` 等。
+
+注：backdrop 的上游仓库地址未能定位（`Kyant0/Backdrop` 与 `Kyant0/AndroidBackdrop` 均无法访问），其许可证未能独立核实；shapes 已确认为 Apache-2.0。
+
 ## 数据与方案
 
 | 组件 | 用途 | 说明 |
@@ -86,6 +99,7 @@ Xiaolai Mono：Copyright 2020-2024 LXGW (https://github.com/lxgw/kose-font)，Co
 |---|---|
 | `licenses/Apache-2.0.txt` | Apache License 2.0 |
 | `licenses/GPL-3.0.txt` | GNU General Public License 3.0 |
+| `licenses/LGPL-2.1.txt` | GNU Lesser General Public License 2.1 |
 | `licenses/BSD-3-Clause.txt` | BSD 3-Clause |
 | `licenses/BSD-2-Clause.txt` | BSD 2-Clause |
 | `licenses/MIT.txt` | MIT License |
@@ -97,4 +111,4 @@ CC BY 4.0 全文不在上述文件内，随万象方案一并分发，见 https:
 
 ## 本项目
 
-Jime 自身代码以根目录 LICENSE（BSD 3-Clause）发布。
+Jime 自身代码以根目录 LICENSE（GNU GPL-3.0）发布。Copyright (c) 2026, Jime contributors。仓库内各文件保留其原有 SPDX 许可头；整体以 GPL-3.0 发布，各文件以其 SPDX 头为准。

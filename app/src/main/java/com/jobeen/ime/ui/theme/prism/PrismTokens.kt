@@ -187,11 +187,6 @@ val prismType: PrismType
     @ReadOnlyComposable
     get() = PrismTheme.LocalType.current
 
-/** 强调色仍取 jime 现有 M3 方案，避免整应用换色。 */
-@Composable
-@ReadOnlyComposable
-fun prismAccent(): Color = MaterialTheme.colorScheme.primary
-
 /**
  * 从当前 M3 配色推导四级表面，保持 上游 的层级关系
  * （浅色：页面 < 卡片；深色：页面 < 卡片，逐级抬升），

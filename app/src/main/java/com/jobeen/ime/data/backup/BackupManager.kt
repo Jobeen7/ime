@@ -1098,6 +1098,9 @@ object BackupManager {
         if (aad != null) cipher.updateAAD(aad)
         cipher.doFinal(cipherText)
     } catch (e: Exception) {
+        // GCM 解密失败不静默吞：调用方据 null 判口令错误或文件损坏并
+        // 向用户报错，此处只补落盘日志供排查（异常不含用户数据）。
+        Timber.w(e, "GCM decrypt failed")
         null
     }
 
@@ -1862,6 +1865,9 @@ object BackupManager {
     private fun String.fromBase64(): ByteArray? = try {
         android.util.Base64.decode(this, android.util.Base64.NO_WRAP)
     } catch (e: Exception) {
+        // Base64 解码失败不静默吞：调用方据 null 判备份文件格式损坏并
+        // 向用户报错，此处只补落盘日志供排查。
+        Timber.w(e, "Base64 decode failed")
         null
     }
 }
