@@ -5,6 +5,7 @@ package com.jobeen.ime.data.ai
 import com.jobeen.ime.data.database.AIProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -28,6 +29,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /** Chat Completions 的一条消息（role：system／user／assistant）。 */
 data class AiChatMessage(val role: String, val content: String)
@@ -169,6 +171,17 @@ class OkHttpAiChatClient(
     companion object {
         /** 全应用共用的 OkHttpClient：连接池唯一，各处 stream 共用。 */
         internal val sharedClient: OkHttpClient by lazy { OkHttpClient() }
+
+        /**
+         * 首包前重试：流式调用只在首个 Delta 发出前可重试（首包后
+         * 响应流已消费、无法重放）。只重试两类：网络异常
+         * （IOException，如连接失败）与服务端 5xx；4xx 不重试
+         * （客户端问题，重试无用）。最多 3 次尝试（1 次初试＋
+         * 2 次重试），退避 500ms、1000ms（指数）；退避用 delay，
+         * 取消时直接抛 CancellationException，不吞取消。
+         */
+        internal const val MAX_STREAM_ATTEMPTS = 3
+        internal const val RETRY_BASE_DELAY_MS = 500L
     }
 
     override fun stream(provider: AIProvider, modelId: String, messages: List<AiChatMessage>): Flow<AiStreamEvent> = flow {
@@ -200,12 +213,36 @@ class OkHttpAiChatClient(
             .header("Authorization", built.authorization)
             .post(built.bodyJson.toRequestBody("application/json".toMediaType()))
             .build()
-        val call = client.newCall(request)
-        currentCoroutineContext().job.invokeOnCompletion { call.cancel() }
-        try {
-            val response = call.execute()
+        // 取消时关掉当前这次尝试的 call（重试会换 call，故用
+        // AtomicReference 始终指向最新一次；取消只关当前这次）。
+        val currentCall = AtomicReference<okhttp3.Call?>()
+        currentCoroutineContext().job.invokeOnCompletion { currentCall.get()?.cancel() }
+        attemptLoop@ for (attempt in 1..MAX_STREAM_ATTEMPTS) {
+            val call = client.newCall(request)
+            currentCall.set(call)
+            val response = try {
+                call.execute()
+            } catch (e: IOException) {
+                // 首包前连接失败才重试；已取消不重试、不报错。
+                if (attempt < MAX_STREAM_ATTEMPTS && currentCoroutineContext().isActive) {
+                    delay(RETRY_BASE_DELAY_MS shl (attempt - 1))
+                    continue@attemptLoop
+                }
+                if (currentCoroutineContext().isActive) {
+                    emit(AiStreamEvent.Error(e.message ?: "network error", "network"))
+                }
+                return@flow
+            }
             response.use { resp ->
                 if (!resp.isSuccessful) {
+                    // 5xx 才重试（服务端瞬时故障）；4xx 直接报 http 错。
+                    // use 的 finally 会先关响应体，再执行 continue。
+                    if (resp.code >= 500 && attempt < MAX_STREAM_ATTEMPTS &&
+                        currentCoroutineContext().isActive
+                    ) {
+                        delay(RETRY_BASE_DELAY_MS shl (attempt - 1))
+                        continue@attemptLoop
+                    }
                     // 错误体最多读 4KB：网关出错时可能返回整页 HTML，全量读入是无谓的内存分配。
                     // request(4096) 到流末尾返回 false 不抛错，再按实际缓冲长度读；
                     // 直接 readUtf8(4096) 会在体长不足时抛 EOF。
@@ -221,6 +258,7 @@ class OkHttpAiChatClient(
                 }
                 val parser = SseParser()
                 val source = resp.body?.source() ?: return@flow
+                // 首包已出：流内再失败不重试（已发出的 Delta 无法重放）。
                 while (currentCoroutineContext().isActive) {
                     val line = try {
                         source.readUtf8Line() ?: break
@@ -231,10 +269,7 @@ class OkHttpAiChatClient(
                     parser.feed(line)?.let { emit(it) }
                 }
                 emit(AiStreamEvent.Done)
-            }
-        } catch (e: IOException) {
-            if (currentCoroutineContext().isActive) {
-                emit(AiStreamEvent.Error(e.message ?: "network error", "network"))
+                return@flow
             }
         }
     }.flowOn(Dispatchers.IO)

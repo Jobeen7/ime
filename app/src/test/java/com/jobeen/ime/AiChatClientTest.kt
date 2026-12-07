@@ -20,7 +20,18 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Interceptor
+import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody
+import okio.Buffer
+import okio.BufferedSource
+import okio.ForwardingSource
+import okio.buffer
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -254,5 +265,185 @@ class AiChatClientTest {
         } finally {
             server.stop(0)
         }
+    }
+
+    /** 首包前重试：500 两次后 200，应重试成功、共 3 次请求。 */
+    @Test
+    fun client_retriesOn500ThenSucceeds() = runBlocking {
+        var hits = 0
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v1/chat/completions") { exchange ->
+            hits++
+            if (hits < 3) {
+                val body = "{\"error\":{\"message\":\"boom\"}}".toByteArray()
+                exchange.sendResponseHeaders(500, body.size.toLong())
+                exchange.responseBody.write(body)
+                exchange.responseBody.close()
+            } else {
+                exchange.responseHeaders.set("Content-Type", "text/event-stream")
+                exchange.sendResponseHeaders(200, 0)
+                val out = exchange.responseBody.bufferedWriter()
+                out.write("data: {\"choices\":[{\"delta\":{\"content\":\"你\"}}]}\n\n")
+                out.write("data: [DONE]\n\n")
+                out.flush()
+                out.close()
+            }
+        }
+        server.start()
+        try {
+            val port = server.address.port
+            val events = OkHttpAiChatClient().stream(
+                provider(baseURL = "http://127.0.0.1:$port"),
+                "deepseek-v4-flash",
+                listOf(AiChatMessage("user", "hi")),
+            ).toList()
+            assertEquals(3, hits)
+            assertTrue(events.contains(AiStreamEvent.Delta("你")))
+            assertTrue(events.contains(AiStreamEvent.Done))
+            assertTrue(events.none { it is AiStreamEvent.Error })
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    /** 首包前重试有上限：一直 500，3 次后报 http 错，不再重试。 */
+    @Test
+    fun client_givesUpAfterMaxAttemptsOn500() = runBlocking {
+        var hits = 0
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v1/chat/completions") { exchange ->
+            hits++
+            val body = "{\"error\":{\"message\":\"boom\"}}".toByteArray()
+            exchange.sendResponseHeaders(500, body.size.toLong())
+            exchange.responseBody.write(body)
+            exchange.responseBody.close()
+        }
+        server.start()
+        try {
+            val port = server.address.port
+            val events = OkHttpAiChatClient().stream(
+                provider(baseURL = "http://127.0.0.1:$port"),
+                "deepseek-v4-flash",
+                listOf(AiChatMessage("user", "hi")),
+            ).toList()
+            assertEquals(3, hits)
+            val error = events.filterIsInstance<AiStreamEvent.Error>().single()
+            assertEquals("http", error.code)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    /** 4xx 不重试：401 只发 1 次请求，直接报 http 错。 */
+    @Test
+    fun client_doesNotRetryOn401() = runBlocking {
+        var hits = 0
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v1/chat/completions") { exchange ->
+            hits++
+            val body = "{\"error\":{\"message\":\"invalid token\"}}".toByteArray()
+            exchange.sendResponseHeaders(401, body.size.toLong())
+            exchange.responseBody.write(body)
+            exchange.responseBody.close()
+        }
+        server.start()
+        try {
+            val port = server.address.port
+            val events = OkHttpAiChatClient().stream(
+                provider(baseURL = "http://127.0.0.1:$port"),
+                "deepseek-v4-flash",
+                listOf(AiChatMessage("user", "hi")),
+            ).toList()
+            assertEquals(1, hits)
+            val error = events.filterIsInstance<AiStreamEvent.Error>().single()
+            assertEquals("http", error.code)
+            assertEquals("invalid token", error.message)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    /** 首包前重试：前两次 execute 抛 IOException，第三次通，应成功、拦截器共见 3 次调用。 */
+    @Test
+    fun client_retriesOnIOExceptionThenSucceeds() = runBlocking {
+        var calls = 0
+        var hits = 0
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v1/chat/completions") { exchange ->
+            hits++
+            exchange.responseHeaders.set("Content-Type", "text/event-stream")
+            exchange.sendResponseHeaders(200, 0)
+            val out = exchange.responseBody.bufferedWriter()
+            out.write("data: {\"choices\":[{\"delta\":{\"content\":\"你\"}}]}\n\n")
+            out.write("data: [DONE]\n\n")
+            out.flush()
+            out.close()
+        }
+        server.start()
+        try {
+            val port = server.address.port
+            val okHttp = OkHttpClient.Builder().addInterceptor(
+                Interceptor { chain ->
+                    calls++
+                    if (calls < 3) throw IOException("boom")
+                    chain.proceed(chain.request())
+                },
+            ).build()
+            val events = OkHttpAiChatClient(okHttp).stream(
+                provider(baseURL = "http://127.0.0.1:$port"),
+                "deepseek-v4-flash",
+                listOf(AiChatMessage("user", "hi")),
+            ).toList()
+            assertEquals(3, calls)
+            assertEquals(1, hits)
+            assertTrue(events.contains(AiStreamEvent.Delta("你")))
+            assertTrue(events.contains(AiStreamEvent.Done))
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    /** 首包后不重试：已发出一个 Delta 后流断掉，只报一次 network 错，不再发第二次请求。 */
+    @Test
+    fun client_doesNotRetryAfterFirstDelta() = runBlocking {
+        var calls = 0
+        val okHttp = OkHttpClient.Builder().addInterceptor(
+            Interceptor { chain ->
+                calls++
+                val body = object : ResponseBody() {
+                    override fun contentType(): MediaType? = "text/event-stream".toMediaType()
+                    override fun contentLength(): Long = -1
+                    override fun source(): BufferedSource {
+                        var reads = 0
+                        val inner = Buffer().writeUtf8(
+                            "data: {\"choices\":[{\"delta\":{\"content\":\"你\"}}]}\n\n",
+                        )
+                        val throwing = object : ForwardingSource(inner) {
+                            override fun read(sink: Buffer, byteCount: Long): Long {
+                                if (reads++ > 0) throw IOException("stream cut")
+                                return super.read(sink, byteCount)
+                            }
+                        }
+                        return throwing.buffer()
+                    }
+                }
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200).message("OK")
+                    .body(body)
+                    .build()
+            },
+        ).build()
+        val events = OkHttpAiChatClient(okHttp).stream(
+            provider(baseURL = "https://api.deepseek.com"),
+            "deepseek-v4-flash",
+            listOf(AiChatMessage("user", "hi")),
+        ).toList()
+        assertEquals(1, calls)
+        assertEquals(AiStreamEvent.Delta("你"), events[0])
+        val error = events.filterIsInstance<AiStreamEvent.Error>().single()
+        assertEquals("network", error.code)
+        assertTrue(events.none { it is AiStreamEvent.Done })
     }
 }

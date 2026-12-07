@@ -1645,6 +1645,13 @@ class KawaiiPanel(
                         message = context.getString(R.string.ai_run_failed),
                     )
                 } else {
+                    // 输入超窗被截时先提示截了多少字，再收流（提示不进
+                    // 结果文本，不会被点选回填）。
+                    if (run.truncatedInputChars > 0) {
+                        showGroupToast(
+                            context.getString(R.string.ai_input_truncated, run.truncatedInputChars),
+                        )
+                    }
                     run.events.collect { event ->
                         when (event) {
                             is AiStreamEvent.Delta -> {
@@ -1731,6 +1738,13 @@ class KawaiiPanel(
                         message = context.getString(R.string.ai_run_failed),
                     )
                 } else {
+                    // 输入超窗被截时先提示截了多少字，再收流（提示不进
+                    // 结果文本，不会被点选回填）。
+                    if (run.truncatedInputChars > 0) {
+                        showGroupToast(
+                            context.getString(R.string.ai_input_truncated, run.truncatedInputChars),
+                        )
+                    }
                     run.events.collect { event ->
                         when (event) {
                             is AiStreamEvent.Delta -> {

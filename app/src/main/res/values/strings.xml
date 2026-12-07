@@ -461,6 +461,7 @@
     <string name="ai_no_input">没有可发送的文字</string>
     <string name="ai_no_instructions">暂无指令</string>
     <string name="ai_empty_result">没有生成结果</string>
+    <string name="ai_input_truncated">输入过长，已截断 %1$d 字后发送</string>
     <string name="ai_reset_instructions">重置指令模板</string>
     <string name="ai_reset_instructions_confirm">5 条指令将改回初始定义，你改过的指令会被覆盖。确定要重置吗？</string>
     <string name="ai_scenario_hint">点一条候选填进输入框</string>

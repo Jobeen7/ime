@@ -14,8 +14,6 @@ import com.jobeen.ime.data.manager.SchemeDirs
 import com.jobeen.ime.data.manager.SchemePackageImport
 import com.jobeen.ime.engine.rime.data.DataManager
 import com.jobeen.ime.input.keyboard.window.KeyboardStateManager
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import com.jobeen.ime.BuildConfig
 import timber.log.Timber
 import java.io.File
@@ -198,22 +196,23 @@ object AppStartup {
             )
             error("assets/$RESOURCE_ASSET missing in APK")
         }
-        runBlocking(Dispatchers.IO) {
-            // 差量解压（清单缺失/非法时内部全量重解，合同与旧 extract 一致）：
-            // 返回 false（任一单文件二次 rename 仍失败，或修剪失败）即整体
-            // 失败：抛错让外层 runStep 记失败、resourcesReady=false、
-            // 本轮跳过引擎；版本标记写在成功之后，失败时不写，
-            // 下次启动重走差量（已写条目下次比对跳过，天然可续）。
-            // 前两级（versionCode+哨兵零 I/O、MD5 二次确认）均未变，
-            // 差量只替代本级全量解压；每日冷启动仍走零 I/O 短路。
-            if (!extractWithManifest(
-                    context, RESOURCE_ASSET, RESOURCE_MANIFEST_ASSET, destDir,
-                )
-            ) {
-                error("Resource extraction failed; version marker not written")
-            }
-            versionFile.writeText("$currentVc:${md5.orEmpty()}")
+        // 差量解压（清单缺失/非法时内部全量重解，合同与旧 extract 一致）：
+        // 返回 false（任一单文件二次 rename 仍失败，或修剪失败）即整体
+        // 失败：抛错让外层 runStep 记失败、resourcesReady=false、
+        // 本轮跳过引擎；版本标记写在成功之后，失败时不写，
+        // 下次启动重走差量（已写条目下次比对跳过，天然可续）。
+        // 前两级（versionCode+哨兵零 I/O、MD5 二次确认）均未变，
+        // 差量只替代本级全量解压；每日冷启动仍走零 I/O 短路。
+        // extractWithManifest 是同步阻塞函数（非 suspend），直接调：
+        // 同步步骤机本就阻塞等结果，包一层 runBlocking 只是多一次
+        // 线程跳（且 runBlocking 本就阻塞调用线程，并不省等待）。
+        if (!extractWithManifest(
+                context, RESOURCE_ASSET, RESOURCE_MANIFEST_ASSET, destDir,
+            )
+        ) {
+            error("Resource extraction failed; version marker not written")
         }
+        versionFile.writeText("$currentVc:${md5.orEmpty()}")
     }
 
     private fun currentVersionCode(context: Context): Long {

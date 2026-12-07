@@ -9,8 +9,12 @@ import com.jobeen.ime.data.ai.AiInstructionContext
 import com.jobeen.ime.data.ai.AiInstructionRunner
 import com.jobeen.ime.data.ai.AiStreamEvent
 import com.jobeen.ime.data.ai.dedupInstructionContext
+import com.jobeen.ime.data.ai.estimateTokenCount
+import com.jobeen.ime.data.ai.estimateTokenQuarters
 import com.jobeen.ime.data.ai.renderUserPromptTemplate
 import com.jobeen.ime.data.ai.trimBlankEdgeLines
+import com.jobeen.ime.data.ai.truncateInputToContextBudget
+import com.jobeen.ime.data.ai.truncateTextToTokenBudget
 import com.jobeen.ime.data.database.AIInstruction
 import com.jobeen.ime.data.database.AIProvider
 import com.jobeen.ime.data.database.AIProviderModel
@@ -353,5 +357,86 @@ class AiInstructionRunnerTest {
         val error = events.single() as AiStreamEvent.Error
         assertEquals("no_provider", error.code)
         assertTrue(events.none { it is AiStreamEvent.Delta })
+    }
+
+    @Test
+    fun estimateTokenCount_countsChineseAsOneAndAsciiAsQuarter() {
+        assertEquals(0, estimateTokenCount(""))
+        assertEquals(1, estimateTokenCount("测"))
+        assertEquals(2, estimateTokenCount("测测"))
+        assertEquals(1, estimateTokenCount("abcd"))
+        // 2 个 ASCII＝0.5 token，向上取整为 1
+        assertEquals(1, estimateTokenCount("ab"))
+        // 1 个中文＋1 个 ASCII＝1.25 token，向上取整为 2
+        assertEquals(2, estimateTokenCount("测a"))
+    }
+
+    @Test
+    fun truncateTextToTokenBudget_truncatesFromTail() {
+        assertEquals("测测测" to 2, truncateTextToTokenBudget("测测测测测", 3))
+        assertEquals("abc" to 0, truncateTextToTokenBudget("abc", 10))
+        assertEquals("" to 2, truncateTextToTokenBudget("测测", 0))
+        assertEquals("" to 0, truncateTextToTokenBudget("", 5))
+    }
+
+    @Test
+    fun truncateInputToContextBudget_unsetWindowDoesNotTruncate() {
+        // 种子有 2 个服务商（DeepSeek／GLM），不用 single()（会抛）。
+        val provider = AiSeeds.providers.first { it.isDefault }.copy(contextWindow = 0)
+        val input = "测".repeat(5000)
+        assertEquals(input to 0, truncateInputToContextBudget(input, input, "sys", provider))
+    }
+
+    /** 种子服务商改窗口的小窗数据源（其余读法与 FakeSource 相同）。 */
+    private fun smallWindowSource(window: Int): AiDataSource {
+        // 种子有 2 个服务商（DeepSeek／GLM），不用 single()（会抛）。
+        val small = AiSeeds.providers.first { it.isDefault }.copy(contextWindow = window)
+        return object : AiDataSource by FakeSource() {
+            override suspend fun getDefaultProvider(): AIProvider? = small
+            override suspend fun getProviderById(id: String): AIProvider? = small
+        }
+    }
+
+    @Test
+    fun run_truncatesOverlongInputAndReportsChars() = runBlocking {
+        val client = CapturingClient()
+        val runner = AiInstructionRunner(smallWindowSource(window = 2000), client)
+        val instruction = AiSeeds.instructions.first { it.name == "翻译" }
+        val input = "测".repeat(5000)
+        val run = runner.run(
+            instructionId = instruction.id,
+            input = input,
+            context = AiInstructionContext(),
+        )
+        checkNotNull(run)
+        run.events.toList()
+        assertTrue("超窗应截断", run.truncatedInputChars > 0)
+        val sent = client.lastMessages!!.single { it.role == "user" }.content
+        // 截掉的字数＝原文长－发出长；截后是原文前缀（从尾部截）。
+        assertEquals(input.length - run.truncatedInputChars, sent.length)
+        assertTrue(input.startsWith(sent))
+        // 截后必落窗内（按同一四分之一 token 口径精确算）。
+        val systemBody = AiSeeds.systemPrompts.first { it.name == "翻译" }.body
+        assertTrue(
+            "截后应落窗内",
+            estimateTokenQuarters(sent) + estimateTokenQuarters(systemBody) + 256 * 4 <= 2000 * 4,
+        )
+    }
+
+    @Test
+    fun run_doesNotTruncateWhenWindowUnset() = runBlocking {
+        val client = CapturingClient()
+        val runner = AiInstructionRunner(smallWindowSource(window = 0), client)
+        val instruction = AiSeeds.instructions.first { it.name == "翻译" }
+        val input = "测".repeat(5000)
+        val run = runner.run(
+            instructionId = instruction.id,
+            input = input,
+            context = AiInstructionContext(),
+        )
+        checkNotNull(run)
+        run.events.toList()
+        assertEquals(0, run.truncatedInputChars)
+        assertEquals(input, client.lastMessages!!.single { it.role == "user" }.content)
     }
 }
