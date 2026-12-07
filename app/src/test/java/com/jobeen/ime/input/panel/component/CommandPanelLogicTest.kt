@@ -86,4 +86,20 @@ class CommandPanelLogicTest {
         // 光标前读不到 → 直接插入
         assertFalse(CommandPanelView.shouldReplaceSourceBeforeCursor("", null, "原文\n"))
     }
+
+    /** 等待态计时（松烟式）：m:ss 格式，3 秒后才显示已过时间。 */
+    @Test
+    fun elapsedFormatAndThreshold() {
+        assertEquals("0:00", CommandPanelView.formatElapsed(0))
+        assertEquals("0:03", CommandPanelView.formatElapsed(3))
+        assertEquals("0:59", CommandPanelView.formatElapsed(59))
+        assertEquals("1:00", CommandPanelView.formatElapsed(60))
+        assertEquals("1:05", CommandPanelView.formatElapsed(65))
+        assertEquals("10:08", CommandPanelView.formatElapsed(608))
+        assertFalse(CommandPanelView.shouldShowElapsed(0))
+        assertFalse(CommandPanelView.shouldShowElapsed(2))
+        assertTrue(CommandPanelView.shouldShowElapsed(3))
+        assertTrue(CommandPanelView.shouldShowElapsed(60))
+        assertEquals(3L, CommandPanelView.ELAPSED_SHOWN_AFTER_SECONDS)
+    }
 }

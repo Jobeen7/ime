@@ -105,6 +105,12 @@ class KawaiiPanel(
         data object ClosePredictions : TouchResult()
 
         /**
+         * 双胶囊点按（上游 式）：点实体 pill 填实体、点全文 pill
+         * 填全文；单 pill 沿用既有的 null 路（面板层提交 copyText）。
+         */
+        data class CopyText(val text: String) : TouchResult()
+
+        /**
          * 自定义工具栏按钮的手势执行结果（工具栏编辑轮）：View 的
          * 自定义手势机按槽位抉择后发出，承载已转译的键盘动作；
          * 面板层只做触感反馈并经 [PanelListener.onSidePanelAction]
@@ -209,6 +215,13 @@ class KawaiiPanel(
 
     private var copyText: String? = null
 
+    /**
+     * 双胶囊的实体胶囊值（上游 式：仅实体＋全文）：非空时工具栏
+     * 画两个 pill——实体 pill 点按填实体，全文 pill／空白处点按填
+     * 全文（copyText）；空时单 pill（既有行为不变）。
+     */
+    private var copyEntityText: String? = null
+
     /** 密码框内为 true：粘贴提示横幅禁用（复制过的密码不能明文弹在横幅上）。 */
     var suppressCopyBanner: Boolean = false
     private var lastShownCopyTimestamp: Long = 0L
@@ -244,7 +257,7 @@ class KawaiiPanel(
             State.Menu -> MenuStateRender(renderContext)
             State.Clipboard -> ClipboardStateRender(renderContext, clipboardTab)
         State.TextEditing -> TextEditingStateRender(renderContext)
-        is State.Copy -> CopyStateRender(renderContext, copyText)
+        is State.Copy -> CopyStateRender(renderContext, copyText, copyEntityText)
         State.Performance -> PerformanceStateRender(renderContext)
         State.CommandPanel -> CommandPanelStateRender(renderContext)
     }
@@ -461,6 +474,7 @@ class KawaiiPanel(
         performanceView.onClose = { returnToKeyboard() }
         commandPanelView.onInstructionClick = { onCommandInstructionClick(it) }
         commandPanelView.onClose = { returnToKeyboard() }
+        commandPanelView.onCancel = { cancelCommandRun() }
         clipboardView.onSelectionChanged = { if (clipMultiActive) syncMultiRenderer() }
         clipboardView.onEditCursorMoved = { idx ->
             if (clipEditActive) {
@@ -1232,7 +1246,15 @@ class KawaiiPanel(
         if (!ClipboardManager.isPromptEnabled(context)) return
         // 接线轮 R4：提示条显示验证码优先的提示态（跟踪本条时），
         // 去重键仍用原文（提示态与原文是同一条的不同显示）。
-        copyText = ClipboardManager.promptState.displayTextFor(text)
+        // 双胶囊：有实体时 copyText 即全文（兜底提交），实体另存。
+        val entity = ClipboardManager.promptState.entityFor(text)
+        if (entity != null) {
+            copyText = text
+            copyEntityText = entity.extractedValue
+        } else {
+            copyText = ClipboardManager.promptState.displayTextFor(text)
+            copyEntityText = null
+        }
         val recentTime = ClipboardManager.lastCopyTimestamp
         if (recentTime <= lastShownCopyTimestamp || System.currentTimeMillis() - recentTime >= 5 * 60 * 1000L) return
         if (text == lastShownCopyText) return
@@ -1388,6 +1410,15 @@ class KawaiiPanel(
                     listener?.onSidePanelAction(result.action)
                 }
 
+                is TouchResult.CopyText -> {
+                    InputFeedbacks.hapticFeedback(view)
+                    listener?.onCopyTextCommit(result.text)
+                    // 与单 pill 的 null 路同口径：已提交的提示清掉，
+                    // 同一提示不再复现；原文去重键仍挡回放。
+                    ClipboardManager.promptState.clear()
+                    state = State.Idle
+                }
+
                 null -> {
                     if (state == State.Copy && copyText != null) {
                         listener?.onCopyTextCommit(copyText ?: "")
@@ -1469,6 +1500,15 @@ class KawaiiPanel(
             ?.getSelectedText(0)?.toString().orEmpty()
     }.getOrDefault("")
 
+    /**
+     * 当前前台应用包名（命令面板按宿主调指令用，见
+     * HostAppInstructionTuning；读不到为空串＝不微调）。
+     * 取法与 RimeEngine 的 EditorInfo 包名同款，无额外权限。
+     */
+    private fun hostPackageSnapshot(): String = runCatching {
+        (context as? ImeInputMethodService)?.currentInputEditorInfo?.packageName.orEmpty()
+    }.getOrDefault("")
+
     /** 系统剪贴板文本快照（与设置页 clipboardText() 同款）。 */
     private fun clipboardTextSnapshot(): String {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? SystemClipboardManager
@@ -1541,6 +1581,7 @@ class KawaiiPanel(
                             pasteboardContent = clipboardText,
                             selectedText = selectedText,
                         ),
+                        hostPackage = hostPackageSnapshot(),
                     )
                 }
                 if (run == null) {
@@ -1673,7 +1714,15 @@ class KawaiiPanel(
         val time = ClipboardManager.lastCopyTimestamp
         if (time > lastShownCopyTimestamp && System.currentTimeMillis() - time < 5 * 60 * 1000L) {
             // 接线轮 R4：同 showCopyIfRecent，显示取提示态，记录仍用原文。
-            copyText = ClipboardManager.promptState.displayTextFor(text)
+            // 双胶囊：有实体时 copyText 即全文（兜底提交），实体另存。
+            val entity = ClipboardManager.promptState.entityFor(text)
+            if (entity != null) {
+                copyText = text
+                copyEntityText = entity.extractedValue
+            } else {
+                copyText = ClipboardManager.promptState.displayTextFor(text)
+                copyEntityText = null
+            }
             lastShownCopyTimestamp = time
             lastShownCopyText = text
             state = State.Copy

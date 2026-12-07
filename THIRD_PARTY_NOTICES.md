@@ -70,6 +70,12 @@ Jime 基于开源组件构建。本文件是随应用分发的第三方组件索
 | backdrop（kyant0，`io.github.kyant0:backdrop:2.0.2`） | 玻璃 backdrop 渲染 | kyant0 | Apache-2.0 |
 | shapes（kyant0，`io.github.kyant0:shapes:1.2.1`） | 形状库 | kyant0 | Apache-2.0 |
 | Fcitx5 for Android | 侧栏面板渲染（`SidePanelRender.kt`） | Copyright 2021-2026 Fcitx5 for Android Contributors | LGPL-2.1-or-later |
+| 短信验证码提取（Cyletix） | 短信广播收码＋验证码抽取＋双层过期：上游 Kotlin 源码移植 | Cyletix | GPL-3.0 |
+| 剪贴板多实体提取（TypeFree，dengxuezhao） | 取件码／快递单号／电话／网址／邮箱／地址提取＋双胶囊展示＋宿主应用包名表：上游 Kotlin 源码移植 | dengxuezhao | GPL-3.0 |
+
+短信验证码提取移植文件：`VerificationCodeSmsReceiver.kt`、`VerificationCodeExtractor.kt`、`ClipboardManager.kt`（双层过期段），对应上游 `clipboard/VerificationCodeSmsReceiver.kt:13-33`、`clipboard/VerificationCodeExtractor.kt:5-38`、`ClipboardManager.kt:72-88`，tag 1.16.8，commit 1da5128d。跨设备中继（VerificationCodeRelay）未移植。
+
+剪贴板多实体提取移植文件：`ClipboardSmartExtractor.kt`、`ClipboardPromptState.kt`（实体胶囊段）、`HostAppInstructionTuning.kt`（包名表段），对应上游 `ime/clipboard/ClipboardSmartExtractor.kt`、`ime/chrome/TypeFreeTopBar.kt:723-800`（双胶囊）、`ime/panels/HelpMeWritePanel.kt:45-92`（包名表），tag v4.0.2。
 
 prism_ui 移植文件：`DockLens.kt`、`LiquidPrismDock.kt`、`PrismComponents.kt`、`PrismThemeSettings.kt`、`PrismMotion.kt`、`ImeActivity.kt`（页签切换与转场段），对应上游 `prism_ui/lib/navigation_dock.dart`、`lib/pages/home.dart`、`lib/views/theme.dart` 等。
 

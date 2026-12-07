@@ -70,6 +70,11 @@
     <string name="clipboard_banner_requires_listener">需先开启剪贴板监听。</string>
     <string name="clipboard_auto_extract_code">自动提取验证码</string>
     <string name="clipboard_auto_extract_code_requires_banner">需先开启剪贴板提示条。</string>
+    <string name="clipboard_sms_code_group">验证码</string>
+    <string name="clipboard_sms_code">新短信验证码自动复制</string>
+    <string name="clipboard_sms_code_desc">只复制新短信里的验证码，不读历史短信、不进剪贴板历史，10 分钟后删除</string>
+    <string name="clipboard_sms_code_denied">未获得短信权限。请在系统设置 → 应用 → Jime → 权限里允许接收短信，再回到这里。</string>
+    <string name="clipboard_full_text">全文</string>
     <string name="clipboard_tap_to_copy">点按条目复制，长按多选。</string>
     <!-- 批量第 5 项：主题诊断 -->
     <!-- 可视化皮肤编辑器（2026-11-16）：预设／配色／几何三标签＋逐键编辑 -->
@@ -442,6 +447,12 @@
     <string name="ai_run_confirm">用“%1$s”%2$s以下内容：\n%3$s</string>
     <string name="ai_running">正在生成…</string>
     <string name="ai_running_named">正在%1$s…</string>
+    <string name="ai_running_elapsed">正在生成… %1$s</string>
+    <string name="ai_running_named_elapsed">正在%1$s… %2$s</string>
+    <string name="ai_cancel">取消</string>
+    <string name="ai_speed_test">测速</string>
+    <string name="ai_speed_test_note">固定句测速：你好，很高兴认识你。</string>
+    <string name="ai_speed_testing">正在测速…</string>
     <string name="ai_copy_result">复制结果</string>
     <string name="ai_run_failed">指令不存在，无法运行</string>
     <string name="ai_missing_token">请先在服务商设置里填写 API Token</string>

@@ -20,6 +20,7 @@ private fun StateRenderContext.buildToolbarRenderer(
     showArrow: Boolean = false,
     textEditingMode: Boolean = false,
     copyText: String? = null,
+    copyEntityText: String? = null,
     clipMode: Boolean = false,
     clipTab: ClipboardTab = ClipboardTab.CLIPBOARD,
     clipLabelClipboard: String = "",
@@ -48,6 +49,8 @@ private fun StateRenderContext.buildToolbarRenderer(
         this.showArrow = showArrow
         this.textEditingMode = textEditingMode
         this.copyText = copyText
+        this.copyEntityText = copyEntityText
+        this.copyFullTextLabel = context.getString(R.string.clipboard_full_text)
         this.clipMode = clipMode
         this.clipTab = clipTab
         this.clipLabelClipboard = clipLabelClipboard
@@ -267,13 +270,14 @@ class CommandPanelStateRender(
     }
 }
 
-/** 复制提示态：菜单栏显示复制内容药丸，无展开功能栏。 */
+/** 复制提示态：菜单栏显示复制内容药丸（双胶囊时实体＋全文），无展开功能栏。 */
 class CopyStateRender(
     private val ctx: StateRenderContext,
     private val copyText: String?,
+    private val copyEntityText: String? = null,
 ) : IStateRender {
     override fun createToolbarRenderer(): ToolbarRenderer =
-        ctx.buildToolbarRenderer(copyText = copyText)
+        ctx.buildToolbarRenderer(copyText = copyText, copyEntityText = copyEntityText)
 
     override fun showExpand(isExpanded: Boolean) = Unit
 

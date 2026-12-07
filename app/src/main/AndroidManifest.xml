@@ -29,6 +29,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- 短信验证码自动提取（上游 1.16.8 口径）：只收新短信广播，不读历史短信 -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <!-- RECEIVE_SMS 隐含电话硬件：声明为非必需，否则无电话硬件的设备
+         （如 ChromeOS）在商店里看不到本应用；短信提取本就是可选功能 -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <application
         android:name="com.jobeen.ime.ImeApplication"
@@ -42,6 +47,17 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Ime">
+
+        <!-- 短信验证码自动提取（上游 1.16.8 口径）：只收新短信广播，
+             BROADCAST_SMS 权限保证只有系统能发这条广播 -->
+        <receiver
+            android:name=".data.manager.VerificationCodeSmsReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
 
         <activity
             android:name=".ui.MainActivity"

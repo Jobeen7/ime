@@ -125,6 +125,48 @@ class AiInstructionRunnerTest {
     }
 
     @Test
+    fun runWithHostPackageTunesSystemPrompt() = runBlocking {
+        val source = FakeSource()
+        val client = CapturingClient()
+        val runner = AiInstructionRunner(source, client)
+        val reply = AiSeeds.instructions.first { it.name == "回复" }
+        val systemBody = AiSeeds.systemPrompts.first { it.name == "回复" }.body
+        // 微信里跑回复：系统提示词后追加一句聊天口吻微调。
+        val run = runner.run(
+            instructionId = reply.id,
+            input = "你好",
+            context = AiInstructionContext(),
+            hostPackage = "com.tencent.mm",
+        )
+        checkNotNull(run)
+        run.events.toList()
+        val messages = client.lastMessages!!
+        assertEquals("system", messages[0].role)
+        assertTrue(messages[0].content.startsWith(systemBody))
+        assertTrue(messages[0].content.contains("当前在聊天应用里回复"))
+        // 邮件里跑回复：追加的是正式口吻，不是聊天口吻。
+        val runMail = runner.run(
+            instructionId = reply.id,
+            input = "你好",
+            context = AiInstructionContext(),
+            hostPackage = "com.google.android.gm",
+        )
+        checkNotNull(runMail)
+        runMail.events.toList()
+        assertTrue(client.lastMessages!![0].content.contains("当前在邮件里回复"))
+        // 未知宿主：系统提示词原样，不追加。
+        val runOther = runner.run(
+            instructionId = reply.id,
+            input = "你好",
+            context = AiInstructionContext(),
+            hostPackage = "com.example.unknown",
+        )
+        checkNotNull(runOther)
+        runOther.events.toList()
+        assertEquals(systemBody, client.lastMessages!![0].content)
+    }
+
+    @Test
     fun dedupInstructionContext_dropsDuplicatesOfInput() {
         // 没选中：input 已是剪贴板，pasteboard 不重复传
         assertEquals(

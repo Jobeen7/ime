@@ -5,6 +5,7 @@ package com.jobeen.ime.ui.screen
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -71,6 +72,21 @@ import java.util.UUID
  *
  * 已知范围：对话历史只存不聊（无完整对话 UI，数据层＋指令直达已接好）。
  */
+
+/** 测速固定句（Trime-Mie AiTextSettingsActivity.test 同款固定句）。 */
+const val SPEED_TEST_SENTENCE = "你好，很高兴认识你。"
+
+/**
+ * 测速结果行（纯函数，可单测）：服务商名 · 首字 X.X 秒，总耗时 Y.Y 秒。
+ * 首字未到（出错／未收到 Delta）时只显示总耗时。
+ */
+fun formatAiSpeedTest(providerName: String, ttftMs: Long?, totalMs: Long): String {
+    val seconds = { ms: Long -> "%.1f".format(java.util.Locale.ROOT, ms / 1000.0) }
+    val total = "总耗时 ${seconds(totalMs)} 秒"
+    val timing = ttftMs?.let { "首字 ${seconds(it)} 秒，$total" } ?: total
+    return if (providerName.isNotBlank()) "$providerName · $timing" else timing
+}
+
 @Composable
 fun AiSettingsScreen(
     onBack: () -> Unit,
@@ -109,8 +125,19 @@ fun AiSettingsScreen(
     var runError by remember { mutableStateOf("") }
     var runErrorEvent by remember { mutableStateOf<AiStreamEvent.Error?>(null) }
     var running by remember { mutableStateOf(false) }
+    // 测速（Trime-Mie 设置页“测试 AI 润色／测试翻译”按钮口径＋TTFT 计时）：
+    // 固定句走首条指令当前选中的服务商，测首字时间（TTFT）和总耗时，
+    // 只显示结果，不改默认服务商、不改任何指令。
+    var speedTestRunning by remember { mutableStateOf(false) }
+    var speedTestLine by remember { mutableStateOf("") }
+    var speedTestResult by remember { mutableStateOf("") }
+    var speedTestError by remember { mutableStateOf("") }
     val aiRunFailedText = stringResource(R.string.ai_run_failed)
     val aiMissingTokenText = stringResource(R.string.ai_missing_token)
+    // 测速错误文案在组合期预读（不在协程里调 context.getString：
+    // LocalContext 读资源值在配置变化后可能过期，lint 不许）。
+    val aiNoProviderText = stringResource(R.string.ai_no_provider)
+    val aiNoModelText = stringResource(R.string.ai_no_model)
 
     // UI-1／L-37：Room 事务（ensureSeeded 内的 withTransaction）与 DAO
     // 读移出主线程——reload 改 suspend，直挂 LaunchedEffect，不再包 scope.launch。
@@ -475,6 +502,120 @@ fun AiSettingsScreen(
                         text = stringResource(R.string.ai_running),
                         style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                text = stringResource(R.string.ai_speed_test),
+                contentColor = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(
+                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
+                ),
+                enabled = !speedTestRunning && !running,
+                onClick = speedTest@{
+                    if (speedTestRunning || running) return@speedTest
+                    val instruction = instructions.firstOrNull() ?: return@speedTest
+                    val providerName = providers.firstOrNull { it.id == instruction.providerID }?.name
+                        ?: AiSeeds.providers.firstOrNull { it.id == instruction.providerID }?.name
+                        ?: ""
+                    speedTestRunning = true
+                    speedTestLine = ""
+                    speedTestResult = ""
+                    speedTestError = ""
+                    scope.launch {
+                        // TTFT 从点下按钮起算（含本地数毫秒的指令解析，网络等待占主导）。
+                        val startMs = SystemClock.elapsedRealtime()
+                        var ttftMs: Long? = null
+                        val acc = StringBuilder()
+                        var errorText: String? = null
+                        try {
+                            val run = runner.run(
+                                instructionId = instruction.id,
+                                input = SPEED_TEST_SENTENCE,
+                                context = dedupInstructionContext(input = SPEED_TEST_SENTENCE),
+                            )
+                            if (run == null) {
+                                errorText = aiRunFailedText
+                            } else {
+                                run.events.collect { event ->
+                                    when (event) {
+                                        is AiStreamEvent.Delta -> {
+                                            if (ttftMs == null) {
+                                                ttftMs = SystemClock.elapsedRealtime() - startMs
+                                            }
+                                            acc.append(event.text)
+                                        }
+                                        is AiStreamEvent.Error -> {
+                                            // messageRes 只有执行器发的两
+                                            // 个（无服务商／无模型），其余
+                                            // 用 code／message（见 AiStreamEvent
+                                            // 文案口径）。
+                                            errorText = when (event.messageRes) {
+                                                R.string.ai_no_provider -> aiNoProviderText
+                                                R.string.ai_no_model -> aiNoModelText
+                                                else -> if (event.code == "missing_token") aiMissingTokenText
+                                                else event.message
+                                            }
+                                        }
+                                        else -> Unit
+                                    }
+                                }
+                            }
+                        } catch (e: Exception) {
+                            errorText = e.message.orEmpty()
+                        }
+                        val totalMs = SystemClock.elapsedRealtime() - startMs
+                        speedTestLine = formatAiSpeedTest(providerName, ttftMs, totalMs)
+                        // errorText 是 var、又被 collect 闭包改过，判空后不能智能转型，先取一份 val。
+                        val speedErr = errorText
+                        if (speedErr != null) speedTestError = speedErr
+                        else speedTestResult = acc.toString()
+                        speedTestRunning = false
+                    }
+                },
+            )
+            Text(
+                text = stringResource(R.string.ai_speed_test_note),
+                style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(
+                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
+                ),
+            )
+            if (speedTestRunning) {
+                Text(
+                    text = stringResource(R.string.ai_speed_testing),
+                    style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(
+                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
+                    ),
+                )
+            } else if (speedTestLine.isNotEmpty()) {
+                Text(
+                    text = speedTestLine,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(
+                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
+                        top = 8.dp,
+                    ),
+                )
+                if (speedTestError.isNotEmpty()) {
+                    Text(
+                        text = speedTestError,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(
+                            start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
+                        ),
+                    )
+                } else if (speedTestResult.isNotEmpty()) {
+                    Text(
+                        text = speedTestResult,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                        modifier = Modifier.padding(
+                            start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
+                        ),
                     )
                 }
             }

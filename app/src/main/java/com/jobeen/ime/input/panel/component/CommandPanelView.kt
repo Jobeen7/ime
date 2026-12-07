@@ -42,7 +42,42 @@ class CommandPanelView(
     /** 关闭回调：KawaiiPanel 接线为 returnToKeyboard()。 */
     var onClose: (() -> Unit)? = null
 
+    /** 取消回调：KawaiiPanel 接线为 cancelCommandRun()（取消在途请求）。 */
+    var onCancel: (() -> Unit)? = null
+
     private var running: Boolean = false
+
+    /** 当前跑的指令名（状态行计时显示用；空表示未具名）。 */
+    private var runningInstructionName: String = ""
+
+    /** 运行开始时刻（elapsedRealtime，单调时钟，计时用）。 */
+    private var runStartMs: Long = 0L
+
+    /** 每秒刷新一次状态行已过时间（松烟式：3 秒后显示 m:ss＋取消）。 */
+    private val elapsedTicker: Runnable = Runnable {
+        if (!running) return@Runnable
+        updateStatusText()
+        postDelayed(elapsedTicker, 1000)
+    }
+
+    /** 状态行文本（纯 UI）：3 秒内只显示“正在…”，3 秒后追加已过时间 m:ss。 */
+    private fun updateStatusText() {
+        val elapsedSeconds = (android.os.SystemClock.elapsedRealtime() - runStartMs) / 1000
+        val elapsed = formatElapsed(elapsedSeconds)
+        statusView.text = if (shouldShowElapsed(elapsedSeconds)) {
+            if (runningInstructionName.isNotBlank()) {
+                context.getString(R.string.ai_running_named_elapsed, runningInstructionName, elapsed)
+            } else {
+                context.getString(R.string.ai_running_elapsed, elapsed)
+            }
+        } else {
+            if (runningInstructionName.isNotBlank()) {
+                context.getString(R.string.ai_running_named, runningInstructionName)
+            } else {
+                context.getString(R.string.ai_running)
+            }
+        }
+    }
 
     /** 关闭 × 用主题 error 语义色（跟随主题，不硬编码红色值）。 */
     private fun errorColor(): Int =
@@ -77,10 +112,44 @@ class CommandPanelView(
         text = context.getString(R.string.ai_running)
         setTextSize(14f)
         setTextColor(colors.panel.candidateComment ?: colors.panel.candidateIndex)
-        visibility = View.GONE
         val hPad = (16 * context.resources.displayMetrics.density).toInt()
         val vPad = (4 * context.resources.displayMetrics.density).toInt()
         setPadding(hPad, vPad, hPad, vPad)
+    }
+
+    /** 运行中取消按钮：只在跑指令时显示，点按中止本次请求（松烟式等待态）。 */
+    private val cancelView = TextView(context).apply {
+        text = context.getString(R.string.ai_cancel)
+        setTextSize(14f)
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(errorColor())
+        gravity = Gravity.CENTER
+        visibility = View.GONE
+        contentDescription = context.getString(R.string.ai_cancel)
+        val minTouch = (48 * context.resources.displayMetrics.density).toInt()
+        minimumWidth = minTouch
+        minimumHeight = minTouch
+        val hPad = (12 * context.resources.displayMetrics.density).toInt()
+        setPadding(hPad, 0, hPad, 0)
+        setOnClickListener { onCancel?.invoke() }
+    }
+
+    /** 状态行：状态文本（占满）＋取消按钮（右）。平时整行隐藏。 */
+    private val statusRow = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        visibility = View.GONE
+        addView(
+            statusView,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        addView(
+            cancelView,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
     }
 
     /**
@@ -143,7 +212,7 @@ class CommandPanelView(
             ),
         )
         root.addView(
-            statusView,
+            statusRow,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -184,6 +253,7 @@ class CommandPanelView(
         statusView.setTextColor(
             newColors.panel.candidateComment ?: newColors.panel.candidateIndex,
         )
+        cancelView.setTextColor(errorColor())
         progressView.setTextColor(newColors.panel.candidateText)
         for (background in runButtonBackgrounds) {
             background.setColor(newColors.accentKeyBackground)
@@ -210,21 +280,25 @@ class CommandPanelView(
     /**
      * 运行中：状态行显示带指令名的进度（「正在润色…」）、各行与
      * 「运行」按钮禁点；跑完／取消恢复，进度行隐藏并清空。
+     * 松烟式等待态：开始计时，3 秒后状态行追加已过时间（m:ss，
+     * 每秒刷新）＋取消按钮；点取消由调用方中止本次请求。
      */
     fun setRunning(isRunning: Boolean, instructionName: String = "") {
         running = isRunning
+        removeCallbacks(elapsedTicker)
         if (isRunning) {
-            statusView.text =
-                if (instructionName.isNotBlank()) {
-                    context.getString(R.string.ai_running_named, instructionName)
-                } else {
-                    context.getString(R.string.ai_running)
-                }
-            statusView.visibility = View.VISIBLE
+            runningInstructionName = instructionName
+            runStartMs = android.os.SystemClock.elapsedRealtime()
+            updateStatusText()
+            statusRow.visibility = View.VISIBLE
+            cancelView.visibility = View.VISIBLE
             progressView.text = ""
             progressView.visibility = View.GONE
+            postDelayed(elapsedTicker, 1000)
         } else {
-            statusView.visibility = View.GONE
+            runningInstructionName = ""
+            statusRow.visibility = View.GONE
+            cancelView.visibility = View.GONE
             progressView.text = ""
             progressView.visibility = View.GONE
         }
@@ -331,6 +405,17 @@ class CommandPanelView(
     }
 
     companion object {
+        /** 3 秒后状态行开始显示已过时间（松烟 ToolPanelView 同值）。 */
+        const val ELAPSED_SHOWN_AFTER_SECONDS = 3L
+
+        /** 已过时间格式 m:ss（纯函数，可单测；松烟 "%d:%02d" 同款）。 */
+        fun formatElapsed(seconds: Long): String =
+            String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)
+
+        /** 是否已到显示已过时间的时刻（纯函数，可单测）。 */
+        fun shouldShowElapsed(elapsedSeconds: Long): Boolean =
+            elapsedSeconds >= ELAPSED_SHOWN_AFTER_SECONDS
+
         /**
          * 输入取数口径（纯函数，可单测）：优先输入框选中文字，
          * 没选中才取剪贴板；两边都空返回空串（调用方弹“没有可发送的文字”，不跑）。

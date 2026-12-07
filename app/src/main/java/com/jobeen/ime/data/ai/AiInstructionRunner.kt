@@ -79,6 +79,12 @@ class AiInstructionRunner(
         instructionId: String,
         input: String,
         context: AiInstructionContext = AiInstructionContext(),
+        /**
+         * 当前前台应用包名（命令面板传入，见 KawaiiPanel.hostPackageSnapshot）：
+         * 按宿主应用微调指令语气／风格（[HostAppInstructionTuning]）；
+         * 空串＝未知宿主，不微调。设置页／测速不传，行为与原来一致。
+         */
+        hostPackage: String = "",
     ): AiInstructionRun? {
         val instruction = repository.getInstructionById(instructionId) ?: return null
         val systemPrompt = instruction.systemPromptID?.let { repository.getSystemPromptById(it) }
@@ -98,7 +104,11 @@ class AiInstructionRunner(
                 emit(AiStreamEvent.Error(code = "no_model", messageRes = R.string.ai_no_model))
             })
         val messages = buildList {
-            systemPrompt?.body?.takeIf { it.isNotBlank() }?.let { add(AiChatMessage("system", it)) }
+            systemPrompt?.body?.takeIf { it.isNotBlank() }?.let { body ->
+                // 按宿主微调只追加一句；无系统提示词的指令不凭空多 system 消息。
+                val tuned = HostAppInstructionTuning.tunedSystemPrompt(body, hostPackage, instruction.id)
+                add(AiChatMessage("system", tuned))
+            }
             val userText = trimBlankEdgeLines(
                 renderUserPromptTemplate(
                     template = userPrompt?.templateBody ?: "{{input}}",

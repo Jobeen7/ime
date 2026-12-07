@@ -94,15 +94,15 @@ class VerificationCodeExtractorTest {
             "123456",
             VerificationCodeExtractor.extract("验证码 123456 https://example.com/x"),
         )
-        // 有关键词锚点时，2026 年的 4 位数字本身仍可命中（数字正则允许）
-        assertEquals("2026", VerificationCodeExtractor.extract("验证码 2026年"))
+        // 上游 诱饵规则：关键词后的 "2026年" 是年份诱饵（年字），不是验证码
+        assertNull(VerificationCodeExtractor.extract("验证码 2026年"))
     }
 
-    /** WO52 5.2：数字 4–8 位 → 4–6 位是收窄，7–8 位数字串不再命中。 */
+    /** 上游 口径：数字 4–8 位，7–8 位同样命中（旧 Jime 只认 4–6 位）。 */
     @Test
-    fun fourToSixDigitsOnly() {
-        assertNull(VerificationCodeExtractor.extract("验证码 1234567"))
-        assertNull(VerificationCodeExtractor.extract("验证码 12345678"))
+    fun fourToEightDigits() {
+        assertEquals("1234567", VerificationCodeExtractor.extract("验证码 1234567"))
+        assertEquals("12345678", VerificationCodeExtractor.extract("验证码 12345678"))
         assertNull(VerificationCodeExtractor.extract("验证码 123"))
         assertEquals("123456", VerificationCodeExtractor.extract("验证码 123456"))
     }
@@ -127,6 +127,57 @@ class VerificationCodeExtractorTest {
         assertEquals("普通文本无数字", state.displayText)
         state.clear()
         assertNull(state.displayText)
+    }
+
+    // ── 以下为 上游 1.16.8 规则移植（VerificationCodeExtractorTest 移植） ──
+
+    /** 4–8 位全长＋中/繁/日/英关键词，关键词前后都认。 */
+    @Test
+    fun cyimeKeywordsAllLengths() {
+        for (code in listOf("0123", "012345", "0123456", "01234567")) {
+            for (word in listOf("验证码", "确认码", "認証コード", "確認コード", "認証番号", "OTP", "verification code", "ワンタイムパスワード")) {
+                assertEquals("$word $code", code, VerificationCodeExtractor.extract("$word: $code"))
+                assertEquals("$code $word", code, VerificationCodeExtractor.extract("$code はあなたの $word"))
+            }
+        }
+    }
+
+    /** 全角数字归一化＋前导零保留。 */
+    @Test
+    fun cyimeFullWidthDigits() {
+        assertEquals("012345", VerificationCodeExtractor.extract("確認コードは０１２３４５です。"))
+        assertEquals("012345", VerificationCodeExtractor.extract("確認コード（6桁）は012345です。"))
+    }
+
+    /** 无关数字不误抽＋必须有关键词锚点＋诱饵排除。 */
+    @Test
+    fun cyimeIgnoresUnrelatedNumbers() {
+        assertNull(VerificationCodeExtractor.extract("订单123456，金额8888，电话13812345678"))
+        assertEquals("123456", VerificationCodeExtractor.extract("客服4001234567，验证码123456，5分钟内有效。"))
+        assertNull(VerificationCodeExtractor.extract("验证码123456789"))
+        assertNull(VerificationCodeExtractor.extract("验证码A123456B"))
+        assertNull(VerificationCodeExtractor.extract("验证码。订单123456"))
+        assertNull(VerificationCodeExtractor.extract("123456"))
+        assertEquals("123456", VerificationCodeExtractor.extract("認証コード\n123456"))
+        assertNull(VerificationCodeExtractor.extract("验证码有效期2026年10月1日"))
+        assertNull(VerificationCodeExtractor.extract("确认码请咨询电话03-1234-5678"))
+    }
+
+    /** 两个候选码同样可信 → 不猜，返回 null（上游 口径）。 */
+    @Test
+    fun cyimeDoesNotGuessBetweenEquallyPlausibleCodes() {
+        assertNull(VerificationCodeExtractor.extract("验证码:1234，确认码:5678"))
+    }
+
+    /** isCode 只认 4–8 位纯数字。 */
+    @Test
+    fun isCodeOnlyFourToEightDigits() {
+        assertEquals(true, VerificationCodeExtractor.isCode("1234"))
+        assertEquals(true, VerificationCodeExtractor.isCode("12345678"))
+        assertEquals(false, VerificationCodeExtractor.isCode("123"))
+        assertEquals(false, VerificationCodeExtractor.isCode("123456789"))
+        assertEquals(false, VerificationCodeExtractor.isCode("12345a"))
+        assertEquals(false, VerificationCodeExtractor.isCode(""))
     }
 
 }

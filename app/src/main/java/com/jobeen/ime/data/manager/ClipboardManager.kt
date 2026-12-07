@@ -5,6 +5,8 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.edit
 import androidx.room.withTransaction
 import com.jobeen.ime.base.util.DigestUtil
@@ -149,18 +151,50 @@ object ClipboardManager {
     }
 
     /**
-     * 自动提取验证码（WO52 5.2，默认关，需手动开启）：
+     * 自动提取验证码（WO52 5.2，默认开）：
      * 开 = 复制含验证码的文字时只保留验证码（提示条显示验证码并写回
      * 系统剪贴板，原文不记入剪贴板）。依赖链：监听 → 提示条 → 自动提取。
      */
     fun isAutoExtractCodeEnabled(context: Context): Boolean {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean("clipboard.auto_extract_code", false)
+            .getBoolean("clipboard.auto_extract_code", true)
     }
 
     fun setAutoExtractCodeEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
             putBoolean("clipboard.auto_extract_code", enabled)
+        }
+    }
+
+    // ── 短信验证码自动提取（上游 1.16.8 口径）──
+
+    /** 提示条只在短信到达后的 3 分钟内提示验证码（上游 SMS_CODE_SUGGESTION_MS）。 */
+    const val SMS_CODE_SUGGESTION_MS = 3 * 60_000L
+
+    /** 剪贴板里的码保留 10 分钟（上游 SMS_CODE_LIFETIME_MS），到期只清自己那一条。 */
+    const val SMS_CODE_LIFETIME_MS = 10 * 60_000L
+
+    /** 候选栏/提示条只在短信到达后的 3 分钟内提示验证码（纯函数，可单测）。 */
+    fun smsCodeSuggested(timestamp: Long, now: Long): Boolean =
+        now - timestamp < SMS_CODE_SUGGESTION_MS
+
+    /** 验证码几点从剪贴板清掉：本机短信 10 分钟（纯函数，可单测）。 */
+    fun smsCodeExpiresAt(timestamp: Long): Long = timestamp + SMS_CODE_LIFETIME_MS
+
+    /**
+     * 新短信验证码自动复制（默认关，需手动开＋授 RECEIVE_SMS 权限）：
+     * 开 = 新短信到达时接收器自动提取验证码、只把码写进系统剪贴板、
+     * 提示条显示码（点一下填入）。只处理新到短信，不读历史短信。
+     * 依赖链：监听 → 提示条 → 短信验证码（与自动提取同一链）。
+     */
+    fun isSmsCodeEnabled(context: Context): Boolean {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean("clipboard.sms_code_enabled", false)
+    }
+
+    fun setSmsCodeEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putBoolean("clipboard.sms_code_enabled", enabled)
         }
     }
 
@@ -727,6 +761,12 @@ object ClipboardManager {
         // 读剪贴板可能抛 SecurityException（如后台限制/OEM 行为），不能让监听协程崩掉
         val clip = runCatching { cm.primaryClip }.getOrNull() ?: return false
         if (clip.itemCount == 0) return false
+        // 短信验证码（自家接收器写回，上游 口径）：只认自家标签
+        // "jime_verification_code" 的码，不读任意敏感内容——敏感守卫
+        // 在这个分支之后，别的 App 标敏感的内容仍连文本都不读。
+        if (clip.description?.label?.toString() == VerificationCodeSmsReceiver.CLIP_LABEL) {
+            return handleSmsCodeClip(context, clip)
+        }
         // 隐私：先判敏感标记——敏感内容连文本都不读，不进历史、不弹提示
         if (isSensitiveClip(clip)) return false
         // 采集侧先按与入库侧同一上限截断，再参与后续全部比对与哈希：
@@ -915,6 +955,95 @@ object ClipboardManager {
             Timber.e(e, "clipboard auto-extract write-back failed")
             selfWrittenCode = null
             null
+        }
+    }
+
+    @Volatile private var lastSmsClipTimestamp: Long = -1L
+
+    // 懒初始化：Handler 须主线程 Looper，单元测试（无 Android 运行时）
+    // 里对象初始化时不能建——只在真机上第一次调度定时器时才建。
+    private val smsCodeHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
+
+    /**
+     * 短信验证码 intake（上游 口径）：自家接收器写回的码只进提示态，
+     * 不进历史、不进同步、不走自动提取的写回流程。
+     *
+     * - 码在系统剪贴板保留 10 分钟（[SMS_CODE_LIFETIME_MS]），到期只清
+     *   自己那一条 clip（标签＋码＋时间戳三重核对，不误删用户后复制
+     *   的内容）；进程中途被回收导致定时器没跑，下次读到过期码时补删。
+     * - 提示条只在短信到达后的 3 分钟内显示码（[SMS_CODE_SUGGESTION_MS]）；
+     *   3 分钟后只留剪贴板里的码供手动粘贴，不再上提示条。
+     * - 同一条码只处理一次：已提示／已 dismiss 后再读到不再重复上屏。
+     * 返回 true 表示提示态变了（调用方刷新 UI）。
+     */
+    private fun handleSmsCodeClip(context: Context, clip: ClipData): Boolean {
+        val text = clipText(clip, context) ?: return false
+        if (!VerificationCodeExtractor.isCode(text)) return false
+        val ts = clipTimestamp(clip)
+        val timestamp = if (ts > 0) ts else System.currentTimeMillis()
+        val expiresAt = smsCodeExpiresAt(timestamp)
+        val now = System.currentTimeMillis()
+        if (expiresAt - now <= 0) {
+            expireSmsCode(context.applicationContext, timestamp, text)
+            return false
+        }
+        if (lastSmsClipTimestamp == timestamp) return false
+        lastSmsClipTimestamp = timestamp
+        lastCopyText = text
+        lastCopyTimestamp = now
+        val app = context.applicationContext
+        if (smsCodeSuggested(timestamp, now)) {
+            promptState.onSmsCode(text)
+            smsCodeHandler.postDelayed(
+                { dismissVerificationCode(timestamp) },
+                minOf(timestamp + SMS_CODE_SUGGESTION_MS, expiresAt) - now,
+            )
+        } else {
+            // 3 分钟提示期已过（如进程不存活期间到达）：不上提示条，
+            // 只留剪贴板里的码供手动粘贴。
+            promptState.clearSmsCode()
+        }
+        smsCodeHandler.postDelayed(
+            { expireSmsCode(app, timestamp, text) },
+            expiresAt - now,
+        )
+        return true
+    }
+
+    /**
+     * 停止提示短信码（已提交、已关闭、或 3 分钟提示期到；上游 口径）：
+     * 只清提示态，系统剪贴板里的码留到 10 分钟，手动粘贴仍可用。
+     * 带时间戳时只清对应的那一条码——新码到达后旧定时器不再清新码。
+     */
+    fun dismissVerificationCode(timestamp: Long? = null) {
+        if (timestamp != null && lastSmsClipTimestamp != timestamp) return
+        if (promptState.smsCode == null) return
+        promptState.clearSmsCode()
+        onContentChanged?.invoke()
+    }
+
+    /** 码过期（10 分钟）：清提示态；仅当系统剪贴板仍是同一条码时才清剪贴板。 */
+    private fun expireSmsCode(context: Context, timestamp: Long, code: String) {
+        if (lastSmsClipTimestamp == timestamp) {
+            promptState.clearSmsCode()
+            onContentChanged?.invoke()
+        }
+        runCatching {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                as android.content.ClipboardManager
+            val description = cm.primaryClipDescription
+            if (description?.label?.toString() == VerificationCodeSmsReceiver.CLIP_LABEL) {
+                val current = cm.primaryClip?.getItemAt(0)?.text?.toString()
+                // 时间戳自 API 26 起可用；低版本只用标签＋码文本核对。
+                val clipTs = if (Build.VERSION.SDK_INT >= 26) description.timestamp else -1L
+                if (current == code && (clipTs == -1L || clipTs == timestamp)) {
+                    // clearPrimaryClip 须 API 28+；低版本清不掉，只清提示态，
+                    // 码留在剪贴板里供手动粘贴（与提示到期同口径）。
+                    if (Build.VERSION.SDK_INT >= 28) {
+                        cm.clearPrimaryClip()
+                    }
+                }
+            }
         }
     }
 

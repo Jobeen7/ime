@@ -3,26 +3,26 @@
 package com.jobeen.ime.data.manager
 
 /**
- * 验证码抽取（WO52 5.2）：
+ * 验证码抽取：规则移植自 上游 1.16.8
+ * `clipboard/VerificationCodeExtractor.kt:5-38`（Cyletix，tag 1.16.8，
+ * commit 1da5128d），Jime 按其规则重写（原 WO52 5.2 实现已替换，不再并存）。
  *
- * 三正则：
- * - a 网址：`(?i)\b(?:https?://|www\.)[^\s<>"'，。；、]+`
- * - b 关键词：简繁中文验证码类＋ `verification|passcode|\b(?:code|otp|pin)\b`
- * - c 数字：`(?<![A-Za-z0-9*])[0-9]{4,6}(?![A-Za-z0-9*])`（4–6 位）
+ * 规则（上游）：
+ * - 关键词锚定：中/繁/日/英（验证码类＋認証コード／ワンタイム等＋
+ *   verification/confirmation/security/authentication/login/one-time
+ *   code|password、OTP）。无关键词不提取。
+ * - 数字：4–8 位，前后不能紧邻数字字母；全角数字先归一化。
+ * - 诱饵排除：数字前是 `数字 + -/.:`（日期/时间/金额的一部分），
+ *   或数字后紧跟 年|月|日|円|元|秒|分钟|分間|minutes → 排除。
+ * - 打分：取离关键词最近的数字（前后 12 字窗口看诱饵、间隔 ≤48 字、
+ *   间隔内无句号/分号、无其他数字）；**两个不同数字同样可信 → 返回
+ *   null，绝不猜**。
  *
- * 取数：先找锚点（只认关键词），再取离任一关键词最近的
- * 4–6 位数字（按与关键词的距离取最近者；并列取最早出现者）。
- * 网址是排除项：落在网址内、或紧贴网址（与网址无间隔）的数字
- * 不算候选。关键词后允许数字间夹空格／
- * 横杠（如 "123 456" 计 6 位），与旧口径一致。
- *
- * 改动点（与旧版对照）：
- * - 数字 4–8 位 → 4–6 位是收窄（与对端口径一致）：7–8 位数字串不再命中。
- * - 无锚点时不再抽取：旧版对无关键词的独立数字串（如 "复制这个
- *   123456 粘贴"）也抽取；新版要求必须有关键词锚点，裸数字
- *   不再命中（日期 "2026-10-29"、版本号 "1.2345" 由此也不再误抽）。
- * - B-V-1：网址不再是锚点（"网址即锚点"会误提取网址附近的数字），
- *   改为排除项：紧贴网址的数字不取。
+ * Jime 保留的两处守卫（上游 没有，与其规则不冲突）：
+ * - 网址排除：落在网址内、或紧贴网址（与网址无间隔）的数字不算候选。
+ * - 空格数字组：关键词后夹空格／横杠的数字组（如 "123 456" 计 6 位）
+ *   同样参评；它是数字串的片段时，数字串本身不再单独参评（避免
+ *   "1234 5678" 被拆成两个候选打平误判）。
  *
  * 只读入、不写回：输入字符串只作扫描，误抽取的源文本绝不进入
  * 剪贴板历史（历史写入仍走 ClipboardManager.addEntry，与本函数
@@ -30,55 +30,76 @@ package com.jobeen.ime.data.manager
  */
 object VerificationCodeExtractor {
 
-    private const val MAX_SCAN_CHARS = 4096
+    private const val MAX_SCAN_CHARS = 16_384
 
     private val URL_REGEX =
         Regex("""(?i)\b(?:https?://|www\.)[^\s<>"'，。；、]+""")
 
     private val KEYWORD_REGEX = Regex(
-        "(?i)验证码|驗證碼|校验码|确认码|激活码|安全码|识别码|动态码|动态密码" +
-            "|验证密码|一次性密码|短信码|取件码|提货码|verification|passcode" +
-            """|\b(?:code|otp|pin)\b"""
+        "验证码|驗證碼|校验码|校驗碼|确认码|確認碼|动态码|動態碼" +
+            "|激活码|安全码|识别码|取件码|提货码|短信码|动态密码|验证密码|一次性密码" +
+            "|認証(?:コード|番号)|確認(?:コード|番号)|認証碼|確認码|ワンタイム(?:パスワード|コード)|セキュリティコード" +
+            "|\\b(?:verification|confirmation|security|authentication|login|one[ -]?time)\\s+(?:code|password)\\b" +
+            "|\\b(?:verification|passcode|code|otp|pin)\\b",
+        RegexOption.IGNORE_CASE,
     )
 
-    private val DIGIT_REGEX = Regex("""(?<![A-Za-z0-9*])[0-9]{4,6}(?![A-Za-z0-9*])""")
+    private val DIGIT_REGEX = Regex("""(?<![0-9A-Za-z])([0-9]{4,8})(?![0-9A-Za-z])""")
+
+    private val SENTENCE_BOUNDARY = Regex("[。.!?！？;；]")
+
+    private val DECOY_BEFORE = Regex("[0-9][-/.:]$")
+
+    private val DECOY_AFTER = Regex(
+        """^[-/.:][0-9]|^\s*(?:年|月|日|円|元|秒|分钟|分間|minutes?\b)""",
+        RegexOption.IGNORE_CASE,
+    )
 
     private data class Span(val start: Int, val end: Int, val value: String)
+
+    /** 短信验证码只认 4–8 位纯数字（上游 口径）。 */
+    fun isCode(text: String): Boolean = text.length in 4..8 && text.all { it in '0'..'9' }
 
     fun extract(text: String): String? {
         if (text.isEmpty()) return null
         val scan = text.take(MAX_SCAN_CHARS)
-        val urls = URL_REGEX.findAll(scan).map { Span(it.range.first, it.range.last + 1, it.value) }.toList()
-        val keywords = KEYWORD_REGEX.findAll(scan).map { Span(it.range.first, it.range.last + 1, it.value) }.toList()
-        // B-V-1：锚点只留关键词；网址是排除项，不再当锚点。
-        val anchors = keywords
-        if (anchors.isEmpty()) return null
-        val candidates = ArrayList<Span>()
-        for (m in DIGIT_REGEX.findAll(scan)) {
-            val start = m.range.first
-            val end = m.range.last + 1
-            // URL 排除：落在网址内、或紧贴网址（与网址无间隔）的数字不是验证码。
-            if (urls.any { gap(Span(start, end, m.value), it) == 0 }) continue
-            candidates += Span(start, end, m.value)
+        // 全角数字归一化（1:1 映射，索引不变，后续全部按归一化后文本算）。
+        val normalized = scan.map { if (it in '０'..'９') '0' + (it - '０') else it }.joinToString("")
+        val urls = URL_REGEX.findAll(normalized)
+            .map { Span(it.range.first, it.range.last + 1, it.value) }.toList()
+        val keywords = KEYWORD_REGEX.findAll(normalized)
+            .map { Span(it.range.first, it.range.last + 1, it.value) }.toList()
+        if (keywords.isEmpty()) return null
+        // 候选：4–8 位数字串（边界检查）＋ 关键词后夹空格/横杠的数字组。
+        val digitSpans = DIGIT_REGEX.findAll(normalized)
+            .map { Span(it.range.first, it.range.last + 1, it.value) }.toList()
+        val spacedSpans = keywords.mapNotNull { spacedAfter(normalized, it.end) }
+        // 空格数字组是数字串的片段时，数字串本身不再单独参评。
+        val candidates = digitSpans.filter { digit ->
+            spacedSpans.none { spaced -> digit.start >= spaced.start && digit.end <= spaced.end }
+        } + spacedSpans
+        if (candidates.isEmpty()) return null
+        val scored = candidates.mapNotNull { candidate ->
+            val before = normalized.take(candidate.start).takeLast(12)
+            val after = normalized.drop(candidate.end).take(12)
+            if (DECOY_BEFORE.containsMatchIn(before) || DECOY_AFTER.containsMatchIn(after)) return@mapNotNull null
+            // Jime 守卫：落在网址内、或紧贴网址的数字不算候选。
+            if (urls.any { gap(candidate, it) == 0 }) return@mapNotNull null
+            val distance = keywords.mapNotNull { anchor ->
+                val gapText = when {
+                    candidate.end <= anchor.start -> normalized.substring(candidate.end, anchor.start)
+                    anchor.end <= candidate.start -> normalized.substring(anchor.end, candidate.start)
+                    else -> ""
+                }
+                if (gapText.length > 48 || SENTENCE_BOUNDARY.containsMatchIn(gapText) ||
+                    DIGIT_REGEX.containsMatchIn(gapText)
+                ) null else gapText.length
+            }.minOrNull() ?: return@mapNotNull null
+            candidate.value to distance
         }
-        // 关键词后夹空格／横杠的数字组（如 "123 456"）：关键词后跳过至多
-        // 10 个非数字字符，随后数字／空格／横杠段去分隔后 4–6 位即命中。
-        for (keyword in keywords) {
-            spacedAfter(scan, keyword.end)?.let { candidates += it }
-        }
-        // B-V-1：URL 排除对两条取数路径都生效——spacedAfter 绕过了
-        // 上面的 URL 排除，紧贴网址的数字同样不取。
-        val filtered = candidates.filter { candidate ->
-            urls.none { url -> gap(candidate, url) == 0 }
-        }
-        if (filtered.isEmpty()) return null
-        return filtered
-            .distinctBy { it.start to it.end }
-            .minWithOrNull(
-                compareBy<Span> { candidate ->
-                    anchors.minOf { anchor -> gap(candidate, anchor) }
-                }.thenBy { it.start }
-            )?.value
+        val best = scored.minOfOrNull { it.second } ?: return null
+        // 同样可信的不同数字 → 不猜，返回 null（上游 口径）。
+        return scored.filter { it.second == best }.map { it.first }.distinct().singleOrNull()
     }
 
     /** 两段之间的字符距离：相邻／重叠为 0，否则为间隔字符数。 */
@@ -88,7 +109,7 @@ object VerificationCodeExtractor {
         else -> 0
     }
 
-    /** 关键词后：跳过至多 10 个非数字字符，随后数字／空格／横杠段去分隔后 4–6 位即命中。 */
+    /** 关键词后：跳过至多 10 个非数字字符，随后数字／空格／横杠段去分隔后 4–8 位即命中。 */
     private fun spacedAfter(scan: String, from: Int): Span? {
         var i = from
         var skipped = 0
@@ -97,6 +118,9 @@ object VerificationCodeExtractor {
             skipped++
         }
         if (i >= scan.length || scan[i] !in '0'..'9') return null
+        // 边界与 DIGIT_REGEX 同口径：数字组前后不能紧邻数字字母
+        //（否则 "验证码A123456B" 里的 123456 会被当成空格数字组捡回来）。
+        if (i > 0 && scan[i - 1].isDigitOrLetter()) return null
         val digits = StringBuilder()
         var j = i
         var lastDigit = i
@@ -107,10 +131,14 @@ object VerificationCodeExtractor {
             }
             j++
         }
+        if (lastDigit < scan.length && scan[lastDigit].isDigitOrLetter()) return null
         val code = digits.toString()
-        if (code.length !in 4..6) return null
+        if (code.length !in 4..8) return null
         return Span(i, lastDigit, code)
     }
+
+    private fun Char.isDigitOrLetter(): Boolean =
+        this in '0'..'9' || this in 'A'..'Z' || this in 'a'..'z'
 }
 
 /**

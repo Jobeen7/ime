@@ -141,6 +141,16 @@ class ToolbarRenderer(
 
     var textEditingMode: Boolean = false
     var copyText: String? = null
+    /**
+     * 双胶囊的实体值（上游 式：仅实体＋全文）：非空且与 copyText
+     * 不同时，复制区画两个 pill（实体 pill＋“全文” pill）；空时单
+     * pill（既有行为不变）。全文标签由构造点经字符串资源注入。
+     */
+    var copyEntityText: String? = null
+    var copyFullTextLabel: String = "全文"
+    /** 双胶囊两 pill 的命中矩形（绘制时重算；单 pill 时为 null）。 */
+    private var copyEntityPillRect: RectF? = null
+    private var copyFullPillRect: RectF? = null
     var clipMode: Boolean = false
     // 剪贴板搜索态（仅 CLIPBOARD 分页）：true 时胶囊区改画搜索框
     var clipSearchMode: Boolean = false
@@ -612,6 +622,31 @@ class ToolbarRenderer(
     private var ellipsizeCacheKey: Triple<String, Float, Float>? = null
     private var ellipsizeCacheValue: String? = null
 
+    /**
+     * 按宽截断（单／双胶囊共用；同一缓存槽，key 含文本＋宽＋字号）：
+     * 按压动画约 18 帧重绘时文本不变，此前每帧都重跑一遍二分
+     * （每轮迭代还新建子串＋拼接串），故缓存。
+     */
+    private fun ellipsizeCached(src: String, maxW: Float, paint: Paint): String {
+        val cacheKey = Triple(src, maxW, paint.textSize)
+        if (cacheKey == ellipsizeCacheKey) return ellipsizeCacheValue!!
+        val computed = if (paint.measureText(src) <= maxW) {
+            src
+        } else {
+            var lo = 0
+            var hi = src.length
+            while (lo < hi) {
+                val mid = (lo + hi) / 2
+                if (paint.measureText(src.take(mid) + "…") <= maxW) lo = mid + 1
+                else hi = mid
+            }
+            src.take((lo - 1).coerceAtLeast(0)) + "…"
+        }
+        ellipsizeCacheKey = cacheKey
+        ellipsizeCacheValue = computed
+        return computed
+    }
+
     override fun draw(
         canvas: Canvas, width: Int, height: Int, paints: Paints,
         scrollX: Float, isExpanded: Boolean, density: Float,
@@ -709,50 +744,65 @@ class ToolbarRenderer(
                 (resources.clipboard?.intrinsicHeight?.toFloat()?.times(iconScale)?.toInt() ?: 0)
             val iconAvail = if (resources.clipboard != null) iconW + gap else 0f
             val availW = clipRight - clipLeft
-            val maxTextW = availW - iconAvail - pillPad * 2
-            val src = if (t.length > 256) t.take(256) else t
-            // 截断结果缓存：按压动画约 18 帧重绘时 copyText 不变，此前每帧
-            // 都重跑一遍二分（每轮迭代还新建子串+拼接串）
-            val cacheKey = Triple(src, maxTextW, textPaint.textSize)
-            val ellipsized = if (cacheKey == ellipsizeCacheKey) {
-                ellipsizeCacheValue!!
-            } else {
-                val computed = if (textPaint.measureText(src) <= maxTextW) {
-                    src
-                } else {
-                    var lo = 0
-                    var hi = src.length
-                    while (lo < hi) {
-                        val mid = (lo + hi) / 2
-                        if (textPaint.measureText(src.take(mid) + "…") <= maxTextW) lo = mid + 1
-                        else hi = mid
-                    }
-                    src.take((lo - 1).coerceAtLeast(0)) + "…"
-                }
-                ellipsizeCacheKey = cacheKey
-                ellipsizeCacheValue = computed
-                computed
-            }
-            val textW = textPaint.measureText(ellipsized)
-            val totalW = iconAvail + textW
-            val contentLeft = clipLeft + (availW - totalW) / 2f
-            val bgLeft = contentLeft - pillPad
-            val bgRight = contentLeft + totalW + pillPad
+            val entity = copyEntityText?.takeIf { it.isNotEmpty() && it != t }
+            val textY = textCenterY - (textPaint.descent() + textPaint.ascent()) / 2f
             val bgTop = textCenterY - pillH / 2f
             val bgBottom = textCenterY + pillH / 2f
-            canvas.drawRoundRect(bgLeft, bgTop, bgRight, bgBottom, pillR, pillR, bgPaint)
-            var drawX = contentLeft
-            if (resources.clipboard != null) {
-                resources.clipboard.setTint(dimColor(paints.toolbarIconColor))
-                val iconTop = (textCenterY - iconH / 2f).toInt()
-                resources.clipboard.setBounds(
-                    drawX.toInt(), iconTop, drawX.toInt() + iconW, iconTop + iconH
-                )
-                resources.clipboard.draw(canvas)
-                drawX += iconW + gap
+            if (entity != null) {
+                // 双胶囊（上游 式）：实体 pill（图标＋实体）＋全文 pill
+                // （“全文”二字）；整组在可用宽内居中，实体过长时只截实体。
+                val fullLabel = copyFullTextLabel
+                val fullPillW = textPaint.measureText(fullLabel) + pillPad * 2
+                val entityMaxW =
+                    (availW - fullPillW - gap - iconAvail - pillPad * 2).coerceAtLeast(0f)
+                val entitySrc = if (entity.length > 256) entity.take(256) else entity
+                val entityEllipsized = ellipsizeCached(entitySrc, entityMaxW, textPaint)
+                val entityPillW = iconAvail + textPaint.measureText(entityEllipsized) + pillPad * 2
+                val groupLeft = clipLeft + (availW - (entityPillW + gap + fullPillW)) / 2f
+                val eLeft = groupLeft
+                val eRight = eLeft + entityPillW
+                canvas.drawRoundRect(eLeft, bgTop, eRight, bgBottom, pillR, pillR, bgPaint)
+                var drawX = eLeft + pillPad
+                if (resources.clipboard != null) {
+                    resources.clipboard.setTint(dimColor(paints.toolbarIconColor))
+                    val iconTop = (textCenterY - iconH / 2f).toInt()
+                    resources.clipboard.setBounds(
+                        drawX.toInt(), iconTop, drawX.toInt() + iconW, iconTop + iconH
+                    )
+                    resources.clipboard.draw(canvas)
+                    drawX += iconW + gap
+                }
+                canvas.drawText(entityEllipsized, drawX, textY, textPaint)
+                val fLeft = eRight + gap
+                val fRight = fLeft + fullPillW
+                canvas.drawRoundRect(fLeft, bgTop, fRight, bgBottom, pillR, pillR, bgPaint)
+                canvas.drawText(fullLabel, fLeft + pillPad, textY, textPaint)
+                copyEntityPillRect = RectF(eLeft, bgTop, eRight, bgBottom)
+                copyFullPillRect = RectF(fLeft, bgTop, fRight, bgBottom)
+            } else {
+                copyEntityPillRect = null
+                copyFullPillRect = null
+                val maxTextW = availW - iconAvail - pillPad * 2
+                val src = if (t.length > 256) t.take(256) else t
+                val ellipsized = ellipsizeCached(src, maxTextW, textPaint)
+                val textW = textPaint.measureText(ellipsized)
+                val totalW = iconAvail + textW
+                val contentLeft = clipLeft + (availW - totalW) / 2f
+                val bgLeft = contentLeft - pillPad
+                val bgRight = contentLeft + totalW + pillPad
+                canvas.drawRoundRect(bgLeft, bgTop, bgRight, bgBottom, pillR, pillR, bgPaint)
+                var drawX = contentLeft
+                if (resources.clipboard != null) {
+                    resources.clipboard.setTint(dimColor(paints.toolbarIconColor))
+                    val iconTop = (textCenterY - iconH / 2f).toInt()
+                    resources.clipboard.setBounds(
+                        drawX.toInt(), iconTop, drawX.toInt() + iconW, iconTop + iconH
+                    )
+                    resources.clipboard.draw(canvas)
+                    drawX += iconW + gap
+                }
+                canvas.drawText(ellipsized, drawX, textY, textPaint)
             }
-            val textY = textCenterY - (textPaint.descent() + textPaint.ascent()) / 2f
-            canvas.drawText(ellipsized, drawX, textY, textPaint)
         } else if (userCenter != null) {
             drawUserCenter(canvas, height, width, paints, density)
         } else if (ToolbarSlot.CENTER in slots) {
@@ -1300,6 +1350,26 @@ class ToolbarRenderer(
                 tapX = x,
                 tapY = y,
             )
+        }
+        // 双胶囊：点实体 pill 填实体、点全文 pill 填全文；
+        // 点在两 pill 之外落到既有 null 路（面板层提交 copyText＝全文）。
+        if (copyText != null && copyEntityText != null) {
+            val entityRect = copyEntityPillRect
+            val fullRect = copyFullPillRect
+            if (entityRect != null && entityRect.contains(x, y)) {
+                pressCx = entityRect.centerX()
+                pressCy = entityRect.centerY()
+                pressRadiusMax = height * 0.55f
+                pressRadius = 0f
+                return KawaiiPanel.TouchResult.CopyText(copyEntityText!!)
+            }
+            if (fullRect != null && fullRect.contains(x, y)) {
+                pressCx = fullRect.centerX()
+                pressCy = fullRect.centerY()
+                pressRadiusMax = height * 0.55f
+                pressRadius = 0f
+                return KawaiiPanel.TouchResult.CopyText(copyText!!)
+            }
         }
         if (copyText != null) return null
         // 用户覆盖中央区：池钮走既有动作路；自定义钮返回 null
