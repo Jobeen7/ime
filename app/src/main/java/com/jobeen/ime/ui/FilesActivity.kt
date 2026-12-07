@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import com.jobeen.ime.ui.screen.FileHubScreen
 
 class FilesActivity : ImeActivity() {
-    override val dockIndex: Int get() = 2
+    override val dockIndex: Int get() = 1
 
     override val backToHomeOnBack: Boolean get() = true
     @Composable

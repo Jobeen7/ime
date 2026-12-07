@@ -43,10 +43,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
  * Activity 基类（WO42 §3-1）：21 个 Activity 复制的同一段模板只留一份——
@@ -90,7 +90,7 @@ abstract class ImeActivity : ComponentActivity() {
     @Composable
     protected abstract fun Content()
 
-    /** 页签页（设置/文件/工具/关于）按返回键回「主页」，不退出到引导页或桌面。 */
+    /** 页签页（文件/工具/关于）按返回键回「主页」，不退出到引导页或桌面。 */
     protected open val backToHomeOnBack: Boolean get() = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,17 +102,17 @@ abstract class ImeActivity : ComponentActivity() {
             if (backToHomeOnBack) {
                 BackHandler {
                     startActivity(
-                        Intent(this@ImeActivity, HomeActivity::class.java)
+                        Intent(this@ImeActivity, MainActivity::class.java)
                             .addFlags(
                                 Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
                                     Intent.FLAG_ACTIVITY_SINGLE_TOP,
                             ),
                     )
                     // P1-2：回主页后必须 finish 本页，否则栈里攒下
-                    // [Main, Home]，Home 上按返回只 finish 自己、又
-                    // 回到 Main，Main 再按返回又起 Home——死循环、
-                    // 永远退不出应用。finish 后栈里只剩 Home，再按
-                    // 返回即 finish Home、退出应用。
+                    // [Files, Main]，Main 上按返回只 finish 自己、又
+                    // 回到 Files，Files 再按返回又起 Main——死循环、
+                    // 永远退不出应用。finish 后栈里只剩 Main，再按
+                    // 返回即 finish Main、退出应用。
                     finish()
                 }
             }
@@ -305,21 +305,10 @@ abstract class ImeActivity : ComponentActivity() {
         const val DIAG_SLOW = 1
     }
 
-    private fun dockItems() = listOf(
-        PrismDockItem(
-            Icons.Filled.Home, "主页"),
-        PrismDockItem(
-            Icons.Filled.Settings, "设置"),
-        PrismDockItem(
-            Icons.Filled.Folder, "文件"),
-        PrismDockItem(
-            Icons.Filled.Build, "工具"),
-        PrismDockItem(
-            Icons.Filled.Info, "关于"),
-    )
+    private fun dockItems() = dockTabs().map { PrismDockItem(it.icon, it.label) }
 
     /**
-     * 底栏页签下标：只有 5 个页签页覆写，二级页一律 -1（不画选中胶囊）。
+     * 底栏页签下标：只有 4 个页签页覆写，二级页一律 -1（不画选中胶囊）。
      *
      * 2026-12-06 修「乱跳转」：原来是拿 `javaClass.simpleName` 做子串匹配，
      * `ToolbarActivity`（工具栏设置，属于设置二级页）命中了 `startsWith("Tool")`
@@ -349,13 +338,8 @@ abstract class ImeActivity : ComponentActivity() {
         // 目标页转场：此刻就把进度打到 0，目标页第一帧渲染出来就是 0，不会闪一帧全亮。
         mem.enterFor = index
         mem.enterProgress = 0f
-        val target: Class<out Activity> = when (index) {
-            0 -> HomeActivity::class.java
-            1 -> MainActivity::class.java
-            2 -> FilesActivity::class.java
-            3 -> ToolsActivity::class.java
-            else -> AboutActivity::class.java
-        }
+        val target: Class<out Activity> = dockTabs().getOrNull(index)?.target
+            ?: AboutActivity::class.java
         // 每个页签都是独立页面：显式组件跳转 + 清理栈顶，避免「点了没反应」。
         val intent = Intent(this, target)
         // REORDER_TO_FRONT：目标已在栈内时把它提到栈顶并复用，不用 CLEAR_TOP。
@@ -375,3 +359,22 @@ abstract class ImeActivity : ComponentActivity() {
 
 
 }
+
+/**
+ * 底栏页签模型（纯数据，可单测）：顺序即底栏呈现顺序，下标与各
+ * Activity 的 dockIndex 一致；图标、标签、目标三者同行，不另手写键表。
+ * 2026-12-08：旧主页删后只剩四个页签（主页／文件／工具／关于）。
+ */
+internal data class DockTab(
+    val icon: ImageVector,
+    val label: String,
+    val target: Class<out Activity>,
+)
+
+internal fun dockTabs(): List<DockTab> = listOf(
+    DockTab(Icons.Filled.Home, "主页", MainActivity::class.java),
+    DockTab(Icons.Filled.Folder, "文件", FilesActivity::class.java),
+    DockTab(Icons.Filled.Build, "工具", ToolsActivity::class.java),
+    DockTab(Icons.Filled.Info, "关于", AboutActivity::class.java),
+)
+

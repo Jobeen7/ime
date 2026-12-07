@@ -67,8 +67,9 @@ object DeepLinkRouter {
         "files" to "files",
         "ai" to "ai",
         // 页签／工具键：目录外但页内路由存在（m1），此前返回 null。
-        // about 是 dock tab 4；home／settings 是 dock tab 0／1，
-        // settings 即 MainActivity 本身（SettingsRoutes 侧 no-op）；
+        // about 是 dock tab 3；home／settings 都是 dock tab 0
+        // （MainActivity 即主页；settings 即 MainActivity 本身，
+        // SettingsRoutes 侧 no-op）；
         // word_creation 是造词页。
         "about" to "about",
         "home" to "home",

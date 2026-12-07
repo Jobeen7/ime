@@ -306,8 +306,8 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
     SettingsPageScaffold(
         title = stringResource(R.string.about_us),
         onBack = onBack,
-        // 关于页是底栏第五个页签，本身就是根页，返回无处可回；
-        // 画箭头会让它和另外四个页签页的顶栏不一致，这里不画。
+        // 关于页是底栏第四个页签，本身就是根页，返回无处可回；
+        // 画箭头会让它和另外三个页签页的顶栏不一致，这里不画。
         showBack = false,
     ) {
 

@@ -99,9 +99,9 @@ fun Modifier.rowAnchor(title: String): Modifier = composed {
  * 顶栏＝返回＋标题＋可选操作；内容＝纵向滚动列，左右 16dp 页边距；
  * focusTitle 命中时滚动定位到该标题行。
  *
- * @param showBack 是否画左上角返回。底栏五个页签页（主页/设置/文件/工具/关于）
+ * @param showBack 是否画左上角返回。底栏四个页签页（主页/文件/工具/关于）
  *   本身就是根页，返回无处可回，只有二级页才需要箭头——关于页因此传 false，
- *   与另外四个页签页的顶栏一致。
+ *   与另外三个页签页的顶栏一致。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

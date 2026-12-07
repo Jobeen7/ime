@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package com.jobeen.ime.ui
+
+import com.jobeen.ime.ui.screen.MAIN_PAGE_TITLE
+import com.jobeen.ime.ui.screen.catalogPageKeys
+import com.jobeen.ime.ui.screen.mainPageSections
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 主页／设置页合并（2026-12-08）：旧主页的「输入方案」「键盘皮肤」
+ * 并入设置页，设置页改名「主页」；旧主页删后底栏只剩四个页签，
+ * FAB 栈留在新「主页」顶层。钉死导航模型：入口存在、标题一致、
+ * 键可达、底栏四页签；点按进子页与 FAB 展开／收起需真机验。
+ */
+class HomeMergeTest {
+
+    /** 改名：设置页标题即「主页」。 */
+    @Test
+    fun mainPage_titleIsHome() {
+        assertEquals("主页", MAIN_PAGE_TITLE)
+    }
+
+    /** 搬入口：旧主页的两行在新主页里，标题／副标题原样。 */
+    @Test
+    fun mainPage_containsSchemaAndSkinRows() {
+        val byKey = mainPageSections().flatMap { it.rows }.associateBy { it.key }
+        assertEquals("输入方案", byKey["schema"]?.title)
+        assertEquals("切换与导入导出方案", byKey["schema"]?.subtitle)
+        assertEquals("键盘皮肤", byKey["skin"]?.title)
+        assertEquals("皮肤库与自定义", byKey["skin"]?.subtitle)
+    }
+
+    /** 原设置页的三行还在，顺序不变。 */
+    @Test
+    fun mainPage_keepsSettingsRows() {
+        val keys = mainPageSections().flatMap { it.rows }.map { it.key }
+        assertEquals(listOf("schema", "keyboard", "fonts", "toolbar", "skin"), keys)
+    }
+
+    /** 入口键无重复，且都能走到子页：目录键走 SettingsRoutes；
+     *  fonts 不在目录里（走 AppearanceActivity 的字体分类）。 */
+    @Test
+    fun mainPage_rowKeysAreUniqueAndResolvable() {
+        val keys = mainPageSections().flatMap { it.rows }.map { it.key }
+        assertEquals(keys.size, keys.toSet().size)
+        val resolvable = catalogPageKeys() + "fonts"
+        assertTrue(keys.all { it in resolvable })
+    }
+
+    /** 底栏四页签：标签与目标一一对应，主页在首位。 */
+    @Test
+    fun dockTabs_fourTabsHomeFirst() {
+        val tabs = dockTabs()
+        assertEquals(listOf("主页", "文件", "工具", "关于"), tabs.map { it.label })
+        assertEquals(MainActivity::class.java, tabs[0].target)
+        assertEquals(FilesActivity::class.java, tabs[1].target)
+        assertEquals(ToolsActivity::class.java, tabs[2].target)
+        assertEquals(AboutActivity::class.java, tabs[3].target)
+    }
+
+    /** 底栏下标与各 Activity 的 dockIndex 一致（0=主页）。 */
+    @Test
+    fun dockTabs_indicesMatchActivities() {
+        val tabs = dockTabs()
+        assertEquals(4, tabs.size)
+        // 目标 Activity 的 dockIndex 由代码核对（0/1/2/3 与本表顺序一致）；
+        // 单测不实例化 Activity，这里只钉死本表顺序即下标。
+        assertEquals("主页", tabs[0].label)
+        assertEquals("关于", tabs[3].label)
+    }
+}

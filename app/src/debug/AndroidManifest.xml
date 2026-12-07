@@ -12,7 +12,6 @@
         <activity android:name=".ui.ExternalActionActivity" android:exported="true" tools:replace="android:exported" />
         <activity android:name=".ui.FileBrowserActivity" android:exported="true" tools:replace="android:exported" />
         <activity android:name=".ui.FilesActivity" android:exported="true" tools:replace="android:exported" />
-        <activity android:name=".ui.HomeActivity" android:exported="true" tools:replace="android:exported" />
         <activity android:name=".ui.InitActivity" android:exported="true" tools:replace="android:exported" />
         <activity android:name=".ui.InputStatsActivity" android:exported="true" tools:replace="android:exported" />
         <activity android:name=".ui.KeyboardMenuSettingsActivity" android:exported="true" tools:replace="android:exported" />

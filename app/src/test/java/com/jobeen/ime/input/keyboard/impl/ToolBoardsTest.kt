@@ -65,7 +65,7 @@ class ToolBoardsTest {
     fun floatPanelBoard_rowsSumToOneAndToolActions() {
         val layout = FloatPanelKeyboard.buildLayout()
         assertEquals(listOf(1f), rowWidths(layout))
-        assertEquals(listOf("设置", "方案", "符号", "表情"), texts(layout))
+        assertEquals(listOf("主页", "方案", "符号", "表情"), texts(layout))
         assertEquals(
             listOf(
                 KeyboardAction.SettingsAction,
@@ -82,7 +82,7 @@ class ToolBoardsTest {
         val layout = PanelKeyboard.buildLayout()
         assertEquals(listOf(1f, 1f), rowWidths(layout))
         assertEquals(
-            listOf("设置", "震动", "更新", "同步", "内嵌"),
+            listOf("主页", "震动", "更新", "同步", "内嵌"),
             texts(layout),
         )
         // 每钮先做事、再回主键盘（CombineAction + ResumeAction）。

@@ -37,7 +37,7 @@ class FloatPanelKeyboard(
         /** 出厂行（纯函数）：单行四钮，行宽和恰为 1.0。 */
         fun buildLayout(): List<List<KeyDef>> = listOf(
             listOf(
-                actionButton("设置", KeyboardAction.SettingsAction, 0.25f),
+                actionButton("主页", KeyboardAction.SettingsAction, 0.25f),
                 actionButton("方案", KeyboardAction.RotateSchema, 0.25f),
                 actionButton(
                     "符号", KeyboardAction.LayoutSwitchAction(SymbolKeyboard.NAME), 0.25f,

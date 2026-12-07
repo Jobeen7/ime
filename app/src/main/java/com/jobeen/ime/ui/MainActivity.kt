@@ -12,16 +12,34 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jobeen.ime.base.deeplink.DeepLinkRouter
+import com.jobeen.ime.base.util.appScope
 import com.jobeen.ime.BuildConfig
 import com.jobeen.ime.ImeApplication
+import com.jobeen.ime.data.manager.EngineDeployState
 import com.jobeen.ime.data.manager.KeyboardManager
+import com.jobeen.ime.engine.rime.daemon.RimeDaemon
+import com.jobeen.ime.engine.rime.daemon.RimeSession
 import com.jobeen.ime.input.ImeInputMethodService
+import com.jobeen.ime.ui.screen.ReferenceSettingsScreen
 
+/**
+ * 主页宿主（原设置页，2026-12-08 改名「主页」）：旧主页的「输入方案」
+ * 「键盘皮肤」已并入本页，FAB 栈（部署／同步）也随之搬到本页顶层——
+ * 原来主页顶层的位置，功能与展开／收起行为不变。
+ *
+ * FAB 会话：按名共享，复用引擎，不随本页销毁而停引擎。
+ * 运行状态不本地持有：部署订阅 EngineDeployState.running，
+ * 同步订阅 FabSyncState.running（进程级，多处 Activity 共用）。
+ */
 class MainActivity : ImeActivity() {
-    override val dockIndex: Int get() = 1
+    override val dockIndex: Int get() = 0
 
-    override val backToHomeOnBack: Boolean get() = true
+    private var fabSession: RimeSession? = null
+
+    private fun fabSession(): RimeSession =
+        fabSession ?: RimeDaemon.createSession(FAB_SESSION_NAME).also { fabSession = it }
     private val initLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -148,9 +166,35 @@ class MainActivity : ImeActivity() {
                 openSettingsPage(pendingKey)
             }
         }
-        // 设置页按上游 2.2.0：一张卡 3 行。FAB 栈（部署/同步）在主页，
-        // 与上游一致——部署/同步是主页的悬浮动作，不属于设置。
-        com.jobeen.ime.ui.screen.ReferenceSettingsScreen(onOpen = ::openSettingsPage)
+        // 主页（原设置页改名）：FAB 栈（部署／同步）挂在本页顶层，
+        // 即旧主页顶层的位置；空白处点按收起扇出（见 ReferenceSettingsScreen）。
+        val deployRunning by EngineDeployState.running.collectAsStateWithLifecycle()
+        val syncRunning by FabSyncState.running.collectAsStateWithLifecycle()
+        ReferenceSettingsScreen(
+            onOpen = ::openSettingsPage,
+            showFab = true,
+            deployRunning = deployRunning,
+            syncRunning = syncRunning,
+            // 与 RIME 页同口径：走引擎统一部署路径，不直连会话 deploy()
+            // （会打断进行中的切换部署编译）。
+            onDeploy = { FabActions.deploy(this@MainActivity, appScope) },
+            onSync = {
+                FabActions.sync(
+                    this@MainActivity,
+                    appScope,
+                    sessionProvider = { fabSession() },
+                    onNotConfigured = {
+                        startActivity(
+                            Intent(this@MainActivity, UserDictActivity::class.java),
+                        )
+                    },
+                )
+            },
+        )
+    }
+
+    private companion object {
+        const val FAB_SESSION_NAME = "home-fab"
     }
 
     private fun isImeConfigured(): Boolean {

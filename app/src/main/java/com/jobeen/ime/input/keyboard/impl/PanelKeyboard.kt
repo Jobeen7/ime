@@ -38,7 +38,7 @@ class PanelKeyboard(
         /** 出厂行（纯函数）：2 行（3＋2 钮），行宽和恰为 1.0。 */
         fun buildLayout(): List<List<KeyDef>> = listOf(
             listOf(
-                actionButton("设置", KeyboardAction.SettingsAction, 1f / 3f),
+                actionButton("主页", KeyboardAction.SettingsAction, 1f / 3f),
                 actionButton(
                     "震动",
                     KeyboardAction.PanelShortcutAction(

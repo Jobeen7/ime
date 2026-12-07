@@ -265,12 +265,6 @@
             android:theme="@style/Theme.Ime" />
 
         <activity
-            android:name=".ui.HomeActivity"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:theme="@style/Theme.Ime" />
-
-        <activity
             android:name=".ui.FilesActivity"
             android:exported="false"
             android:launchMode="singleTop"

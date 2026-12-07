@@ -9,7 +9,7 @@ import android.provider.DocumentsContract
 /**
  * 设置页键 → 目标页的唯一分发点。
  *
- * 五个页签（主页/设置/文件/工具/关于）以及旧深链都走这里，
+ * 四个页签（主页/文件/工具/关于）以及旧深链都走这里，
  * 之前各页各自发 `jime://` 深链、再由 MainActivity 解析，结果
  * 除个别键外全部落回 MainActivity 本身（点了没反应/跳错页）。
  */
@@ -52,7 +52,8 @@ object SettingsRoutes {
             "backup" -> context.startActivity(Intent(context, BackupActivity::class.java))
             "files" -> openAppFiles(context)
             "about" -> context.startActivity(Intent(context, AboutActivity::class.java))
-            "home" -> context.startActivity(Intent(context, HomeActivity::class.java))
+            // home 即 MainActivity 本身（2026-12-08 起 MainActivity 就是主页）。
+            "home" -> context.startActivity(Intent(context, MainActivity::class.java))
             // settings 即 MainActivity 本身：深链已落到设置页，无需再起一页。
             "settings" -> Unit
             "word_creation" -> context.startActivity(Intent(context, WordCreationActivity::class.java))
