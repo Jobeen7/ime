@@ -139,6 +139,10 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                         text = stringResource(R.string.clipboard_banner_requires_listener),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(
+                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                            .listRowHorizontalPadding,
+                    ),
                     )
                 }
             }
@@ -210,12 +214,20 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                         text = stringResource(R.string.clipboard_banner_requires_listener),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(
+                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                            .listRowHorizontalPadding,
+                    ),
                     )
                 } else if (!promptEnabled) {
                     Text(
                         text = stringResource(R.string.clipboard_auto_extract_code_requires_banner),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(
+                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                            .listRowHorizontalPadding,
+                    ),
                     )
                 }
             }
@@ -246,18 +258,30 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                         text = stringResource(R.string.clipboard_sms_code_denied),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(
+                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                            .listRowHorizontalPadding,
+                    ),
                     )
                 } else if (!listeningEnabled) {
                     Text(
                         text = stringResource(R.string.clipboard_banner_requires_listener),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(
+                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                            .listRowHorizontalPadding,
+                    ),
                     )
                 } else if (!promptEnabled) {
                     Text(
                         text = stringResource(R.string.clipboard_auto_extract_code_requires_banner),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(
+                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                            .listRowHorizontalPadding,
+                    ),
                     )
                 }
             }
@@ -276,6 +300,10 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                                 text = stringResource(R.string.clipboard_entry_not_found),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(
+                                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                        .listRowHorizontalPadding,
+                                ),
                             )
                         } else {
                             entries.forEachIndexed { index, entry ->

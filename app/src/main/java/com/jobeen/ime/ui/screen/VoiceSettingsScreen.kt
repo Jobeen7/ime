@@ -366,6 +366,10 @@ fun VoiceSettingsScreen(
                 stringResource(R.string.voice_model_download_failed),
                 fontSize = rowSubFontSize,
                 color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(
+                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                        .listRowHorizontalPadding,
+                ),
             )
         }
         if (updateCheckState is UpdateCheckState.CheckFailed) {
@@ -374,6 +378,10 @@ fun VoiceSettingsScreen(
                 stringResource(R.string.update_check_failed),
                 fontSize = rowSubFontSize,
                 color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(
+                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                        .listRowHorizontalPadding,
+                ),
             )
         }
         if (updateCheckState is UpdateCheckState.Unverified) {
@@ -382,6 +390,10 @@ fun VoiceSettingsScreen(
                 stringResource(R.string.voice_model_update_unverified),
                 fontSize = rowSubFontSize,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(
+                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                        .listRowHorizontalPadding,
+                ),
             )
         }
         NavRow(
