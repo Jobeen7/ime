@@ -217,6 +217,26 @@ object InputStats {
         statsEnabled = enabled
     }
 
+    /**
+     * 生产用总开关写入（M3：设置页开关唯一写入方；此前只有读方，
+     * 生产上统计永远关不掉）。写偏好并刷新缓存；默认开，调用方
+     * 传 true 即现行行为。偏好变化时 [bindStatsGate] 的监听也会
+     * 刷新缓存，两者写同一键。
+     */
+    fun setStatsEnabled(context: Context, enabled: Boolean) {
+        setStatsEnabled(prefs(context), enabled)
+    }
+
+    /** JVM 可测的写入口径：写偏好并刷新缓存（与 [bindStatsGate] 监听同一键）。 */
+    fun setStatsEnabled(prefs: SharedPreferences, enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_STATS_ENABLED, enabled) }
+        statsEnabled = enabled
+    }
+
+    /** 读总开关现值（默认开＝现行行为；设置页开关初始态用）。 */
+    fun isStatsEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_STATS_ENABLED, true)
+
     /** 绑定总开关到偏好：启动时读一次现值，之后键变化经监听刷新缓存。 */
     fun bindStatsGate(context: Context) {
         val prefs = prefs(context)

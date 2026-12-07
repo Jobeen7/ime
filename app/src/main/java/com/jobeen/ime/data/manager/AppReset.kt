@@ -3,7 +3,6 @@ package com.jobeen.ime.data.manager
 import android.content.Context
 import com.jobeen.ime.base.speech.cloud.PluginStore
 import com.jobeen.ime.base.update.WanxiangUpdateManager
-import com.jobeen.ime.data.App
 import com.jobeen.ime.engine.rime.daemon.RimeDaemon
 import com.jobeen.ime.engine.rime.data.DataManager
 import java.io.File
@@ -23,14 +22,11 @@ import kotlinx.coroutines.withContext
  * - WebDAV 绑定清掉（属偏好，随白名单清空而清；同步 UUID 随之作废，
  *   旧远端文件夹不自动删除，下次同步生成新 UUID）
  * - 学习词清零（各目录用户词库 LevelDB 随目录删除而清）
- * - 皮肤库清掉（skin_library 目录整树删除，与方案目录同序：删方案
- *   目录之后、清偏好之前，失败即中止、不动偏好）
- *
  * 刻意不动：shared/（内置 Lite 数据住在这里，删了就没兜底）、
  * filesDir 其余部分（语音纠错词对与语音模型不是方案设置，不在
  * 此列）、
  * cacheDir（临时文件）。顺序：先删方案目录根的孩子（失败即中止，
- * 不动偏好），再删皮肤库整树（失败即中止，不动偏好），再清偏好、写回启用表，最后重启引擎（新引擎在空初始目录上启动，shared 层
+ * 不动偏好），再清偏好、写回启用表，最后重启引擎（新引擎在空初始目录上启动，shared 层
  * Lite 即为全部可用方案）。
  */
 object AppReset {
@@ -85,10 +81,6 @@ object AppReset {
                 }
                 if (failures.isNotEmpty()) {
                     throw IOException("无法清除：${failures.joinToString("、")}")
-                }
-                // 皮肤库整树删除（删方案目录之后、清偏好之前，失败即中止）。
-                if (App.skinLibraryDir.exists() && !App.skinLibraryDir.deleteRecursively()) {
-                    throw IOException("无法清除皮肤库")
                 }
                 val prefsDir = File(context.applicationInfo.dataDir, "shared_prefs")
                 // 偏好目录存在却列不出文件时不得静默照常清偏好：此时无法

@@ -3,10 +3,9 @@
 package com.jobeen.ime.ui.screen
 
 import com.jobeen.ime.R
-import com.jobeen.ime.base.util.TextUtil
 
 /**
- * 主设置页分组：固定顺序即主页呈现顺序；搜索后空组自动隐藏。
+ * 主设置页分组：固定顺序即主页呈现顺序。
  * 只做导航／呈现层模型：不含点击动作、不含偏好键、不碰键盘服务。
  */
 enum class MainSettingGroup(val key: String) {
@@ -28,41 +27,6 @@ enum class MainSettingGroup(val key: String) {
     /** 工具与服务：AI、语音、输入统计。 */
     TOOLS("tools"),
 
-}
-
-/** 主设置页一行：标题＋副标题＋所属组；点击动作由调用方按键映射，不进模型。副标题可空：无副标题的行传 null，渲染时跳过副标题。 */
-data class MainSettingEntry(
-    val key: String,
-    val title: String,
-    val subtitle: String?,
-    val group: MainSettingGroup,
-)
-
-/**
- * 按组归拢：组顺序固定为空组剔除。
- * 主页只渲染非空组卡片；子页只渲染本组过滤后的行。
- */
-fun groupMainSettings(
-    entries: List<MainSettingEntry>,
-): List<Pair<MainSettingGroup, List<MainSettingEntry>>> {
-    return MainSettingGroup.entries.mapNotNull { group ->
-        val rows = entries.filter { it.group == group }
-        if (rows.isEmpty()) null else group to rows
-    }
-}
-
-/**
- * 单页组直达判定：组内仅 1 页时返回该页，否则返回 null（走组页）。
- * 组行点按用此判定：单页组直接进页，不经过只剩自己一行的组页；
- * 多页组仍进组页。当前单页组：外观组（appearance）、关于组（about）。
- * 搜索结果开页本就不经组页（直接调行点击映射），不受此判定影响。
- */
-fun directPageForGroup(
-    entries: List<MainSettingEntry>,
-    group: MainSettingGroup,
-): MainSettingEntry? {
-    val rows = entries.filter { it.group == group }
-    return if (rows.size == 1) rows[0] else null
 }
 
 // ---- 设置目录整树（通用渲染器＋搜索页用） ----
@@ -235,145 +199,6 @@ fun catalogRows(): List<CatalogRow> = listOf(
     CatalogRow(R.string.backup_create, "backup"),
     CatalogRow(R.string.backup_restore_from_file, "backup"),
 )
-
-/**
- * 消费行定位请求的页键（U-M4）：这些页的屏用 [SettingsPageScaffold]，
- * 首次组合即消费 [PendingFocus]。其余页（方案管理、
- * 系统文件页、输入统计）不用脚手架，标题写给它们会
- * 残留到下一个脚手架页——搜索跳转只给消费页写标题。
- */
-val FOCUS_CONSUMING_PAGE_KEYS: Set<String> = setOf(
-    "ai", "appearance", "backup", "candidates", "clipboard",
-    "keyboard", "keyboardMenu", "phrase", "rime", "scheme_update", "symbol_bar",
-    "toolbar", "userdict", "voice", "word_creation",
-)
-
-/** 解析后的页：搜索与渲染直接用字符串，不再碰资源。副标题可空（无副标题的页为 null）。 */
-data class ResolvedPage(
-    val key: String,
-    val title: String,
-    val subtitle: String?,
-    val groupTitle: String,
-)
-
-/** 解析后的行：focusTitle 缺省为行标题本身。 */
-data class ResolvedRow(
-    val title: String,
-    val pageKey: String,
-    val pageTitle: String,
-    val groupTitle: String,
-    val sectionTitle: String?,
-    val focusTitle: String?,
-)
-
-/** 搜索结果：标题＋面包屑路径＋目标页键＋定位标题（页结果无定位）。 */
-data class SearchResult(
-    val title: String,
-    val path: String,
-    val pageKey: String,
-    val focusTitle: String?,
-)
-
-/**
- * 面包屑路径：组 › 页 › 分段；页名与组名相同时省页段，
- * 段名与页名／组名相同时省段（单页组不写重复名）。
- */
-fun buildSearchPath(
-    groupTitle: String,
-    pageTitle: String,
-    sectionTitle: String?,
-): String {
-    val segments = mutableListOf(groupTitle)
-    if (pageTitle != groupTitle) segments += pageTitle
-    if (sectionTitle != null && sectionTitle != groupTitle && sectionTitle != pageTitle) {
-        segments += sectionTitle
-    }
-    return segments.joinToString(" › ")
-}
-
-/**
- * 错别字容错：字段内任一与查询等长 ±1 的窗口与查询的编辑距离 ≤1 即命中，
- * 覆盖替错一字／多打一字／少打一字。查询短于 2 字不做容错（单字错一字
- * 等于任意字，噪声太大）；单字字段只走精确匹配。
- */
-internal fun fuzzyContains(field: String, query: String): Boolean {
-    val f = field.lowercase()
-    val q = query.lowercase()
-    if (q.length < 2 || f.length < 2) return false
-    if (f.contains(q)) return true
-    for (len in listOf(q.length - 1, q.length, q.length + 1)) {
-        if (len < 1) continue
-        if (len >= f.length) {
-            if (TextUtil.levenshtein(f, q) <= 1) return true
-        } else {
-            for (i in 0..f.length - len) {
-                if (TextUtil.levenshtein(f.substring(i, i + len), q) <= 1) return true
-            }
-        }
-    }
-    return false
-}
-
-/**
- * 跨目录搜索：空查询返回空（搜索页等输入）；否则页标题／副标题、
- * 行标题／页标题／分段标题含查询（去首尾空白、不区分大小写）。
- * 页结果在前、行结果在后，各按目录顺序；行结果带定位标题。
- * 错别字容错：精确未命中的页／行再走 fuzzyContains，容错结果排在
- * 全部精确结果之后、各自按目录顺序；容错只看标题字段（页标题／行
- * 标题），副标题／分段标题保持精确匹配——副标题窗口太容易误撞
- * （如“声音”撞上副标题里的“键音”）。同义词映射对端原文未给
- * 映射表，不做。simplify 缺省恒等，生产调用方传繁→简转换，
- * 使繁体查询能命中简体标题（主机单测不碰 Android 资产）。
- */
-fun searchCatalog(
-    query: String,
-    pages: List<ResolvedPage>,
-    rows: List<ResolvedRow>,
-    simplify: (String) -> String = { it },
-): List<SearchResult> {
-    val q = query.trim()
-    if (q.isEmpty()) return emptyList()
-    val folded = simplify(q).lowercase()
-    fun exact(text: String): Boolean = simplify(text).lowercase().contains(folded)
-    fun fuzzy(text: String): Boolean = fuzzyContains(simplify(text), folded)
-    val (exactPages, restPages) = pages.partition { exact(it.title) || (it.subtitle?.let { s -> exact(s) } == true) }
-    val pageResults = exactPages.map {
-        SearchResult(
-            title = it.title,
-            path = buildSearchPath(it.groupTitle, it.title, null),
-            pageKey = it.key,
-            focusTitle = null,
-        )
-    }
-    val fuzzyPageResults = restPages.filter { fuzzy(it.title) }.map {
-        SearchResult(
-            title = it.title,
-            path = buildSearchPath(it.groupTitle, it.title, null),
-            pageKey = it.key,
-            focusTitle = null,
-        )
-    }
-    val (exactRows, restRows) = rows.partition {
-        exact(it.title) || exact(it.pageTitle) || (it.sectionTitle?.let { s -> exact(s) } == true)
-    }
-    val rowResults = exactRows.map {
-        SearchResult(
-            title = it.title,
-            path = buildSearchPath(it.groupTitle, it.pageTitle, it.sectionTitle),
-            pageKey = it.pageKey,
-            focusTitle = it.focusTitle ?: it.title,
-        )
-    }
-    val fuzzyRowResults = restRows.filter { fuzzy(it.title) }.map {
-        SearchResult(
-            title = it.title,
-            path = buildSearchPath(it.groupTitle, it.pageTitle, it.sectionTitle),
-            pageKey = it.pageKey,
-            focusTitle = it.focusTitle ?: it.title,
-        )
-    }
-    return pageResults + rowResults + fuzzyPageResults + fuzzyRowResults
-}
 
 // ---- 折叠分组默认展开态（S11） ----
 

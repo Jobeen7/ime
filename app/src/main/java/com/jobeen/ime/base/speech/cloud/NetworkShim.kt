@@ -2,7 +2,6 @@ package com.jobeen.ime.base.speech.cloud
 
 import okhttp3.Call
 import okhttp3.Dns
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody

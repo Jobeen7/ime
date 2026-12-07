@@ -1,7 +1,6 @@
 package com.jobeen.ime.input.panel.state
 
 import android.graphics.drawable.Drawable
-import com.jobeen.ime.data.manager.CandidateManager
 import com.jobeen.ime.data.manager.KeyboardManager
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.R
@@ -10,7 +9,6 @@ import com.jobeen.ime.input.panel.ComposingRenderer
 import com.jobeen.ime.input.panel.component.ClipboardTab
 import com.jobeen.ime.input.panel.toolbar.ToolbarConfig
 import com.jobeen.ime.input.panel.toolbar.ToolbarRenderer
-import com.jobeen.ime.input.panel.toolbar.ToolbarRendererResources
 import com.jobeen.ime.input.panel.toolbar.ToolbarToggleState
 import com.jobeen.ime.input.panel.toolbar.voiceInputEnabled
 import com.jobeen.ime.skin.icon.MaterialSymbols

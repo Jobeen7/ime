@@ -12,7 +12,6 @@ import com.jobeen.ime.data.database.PhraseVariables
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.jobeen.ime.base.util.WeakProperty
-import com.jobeen.ime.base.util.appScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
@@ -264,10 +263,29 @@ object PhraseManager {
                 val byId = all.associateBy { it.id }
                 val shownQueue = orderedIds.mapNotNull { byId[it] }
                 val sequence = slotPreservingReorder(all, shownQueue) { it.id }
-                sequence.forEachIndexed { index, record ->
-                    if (record.sortOrder != index.toLong()) {
-                        dao.setSortOrderById(record.id, index.toLong())
+                // m33：重排落库只发一条 CASE UPDATE，不再每行发一次 UPDATE。
+                // 同一事务内、同一连接上执行（openHelper 即 Room 用的连接，
+                // AppDatabase.kt:122 同款用法），只改 sortOrder 与原值不同
+                // 的行，语义与逐行版一致。
+                val changed = sequence.mapIndexedNotNull { index, record ->
+                    val order = index.toLong()
+                    if (record.sortOrder != order) record.id to order else null
+                }
+                if (changed.isNotEmpty()) {
+                    val args = ArrayList<Any?>(changed.size * 3)
+                    val sql = buildString {
+                        append("UPDATE phrase_records SET sortOrder = CASE id")
+                        for ((id, order) in changed) {
+                            append(" WHEN ? THEN ?")
+                            args += id
+                            args += order
+                        }
+                        append(" END WHERE id IN (")
+                        append(changed.joinToString(",") { "?" })
+                        append(")")
                     }
+                    args.addAll(changed.map { it.first })
+                    db.openHelper.writableDatabase.execSQL(sql, args.toTypedArray())
                 }
             }
         }

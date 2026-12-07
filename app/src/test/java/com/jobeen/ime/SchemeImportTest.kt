@@ -2,7 +2,6 @@
 
 package com.jobeen.ime
 
-import com.jobeen.ime.data.manager.SchemeEnabled
 import com.jobeen.ime.data.manager.determineDirName
 import com.jobeen.ime.data.manager.extractZip
 import com.jobeen.ime.data.manager.injectOptionsSegments
@@ -10,7 +9,6 @@ import com.jobeen.ime.data.manager.injectT9Fields
 import com.jobeen.ime.data.manager.isProtectedEntry
 import com.jobeen.ime.data.manager.stripTopDir
 import java.io.File
-import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream

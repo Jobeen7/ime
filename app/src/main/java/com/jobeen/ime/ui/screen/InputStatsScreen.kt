@@ -25,17 +25,12 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.jobeen.ime.R
-import com.jobeen.ime.ui.theme.LocalMonetCardColor
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.jobeen.ime.input.stats.InputStats
 import java.io.File
+import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -113,6 +109,9 @@ fun InputStatsScreen(onBack: () -> Unit) {
     var showMenu by remember { mutableStateOf(false) }
     var showSchemeDialog by remember { mutableStateOf(false) }
     var showBackupDialog by remember { mutableStateOf(false) }
+    // M3：输入统计总开关（默认开＝现行行为）。此前 KEY_STATS_ENABLED
+    // 只有读方、生产上统计永远关不掉；开关写同一键（见 InputStats）。
+    var statsEnabledUi by remember { mutableStateOf(InputStats.isStatsEnabled(context)) }
     var shareOption by remember { mutableStateOf(ShareOption.SHORT) }
     // S10 一图分享：图片模块多选，记住上次勾选（旋转保留；存枚举名，
     // 与 S2 的旋转保留口径一致）。shareOption 仍是 remember，不动。
@@ -142,8 +141,8 @@ fun InputStatsScreen(onBack: () -> Unit) {
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
-                    val text = context.contentResolver.openInputStream(uri)
-                        ?.bufferedReader()?.readText() ?: return@runCatching false
+                    val text = context.contentResolver.openInputStream(uri)?.let(::readStatsImportText)
+                        ?: return@runCatching false
                     InputStats.importJson(text)
                 }.getOrDefault(false)
             }
@@ -243,6 +242,20 @@ fun InputStatsScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
 
+            item {
+                // M3：总开关行（标题＋一行说明＋右侧 Switch，与设置页
+                // 开关行同一口径）。
+                ScreenComponent.SwitchRow(
+                    title = stringResource(R.string.stats_enabled_title),
+                    subtitle = stringResource(R.string.stats_enabled_desc),
+                    subtitleMaxLines = 2,
+                    checked = statsEnabledUi,
+                    onCheckedChange = { checked ->
+                        InputStats.setStatsEnabled(context, checked)
+                        statsEnabledUi = checked
+                    },
+                )
+            }
             item {
                 // Hero 卡：五阶段位 pill＋Lv＋EXP 条＋累计／迅速／精准；
                 // 渐变用 Jime 主题色，不用图示暗红。
@@ -542,7 +555,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                                         Text(key, fontSize = 13.sp)
                                         Text(
                                             pct,
-                                            fontSize = 11.sp,
+                                            fontSize = 12.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
@@ -783,6 +796,13 @@ fun InputStatsScreen(onBack: () -> Unit) {
 }
 
 private enum class ShareOption { SHORT, LONG, IMAGE }
+
+/**
+ * 导入 JSON 的流读取：读完即关流（m39：此前直接 readText() 不关流，
+ * 每次导入漏一个 fd）。关的是底层 InputStream，包着的 reader 随之关。
+ */
+internal fun readStatsImportText(stream: InputStream): String =
+    stream.use { it.bufferedReader().readText() }
 
 /** S10：图片模块在清单里的名字，与屏幕 LazyColumn 的卡标题一致。 */
 private fun moduleLabel(module: InputStatsImage.StatModule): Int = when (module) {

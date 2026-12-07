@@ -7,7 +7,6 @@ import com.jobeen.ime.data.keyboard.theme.FontRole
 import com.jobeen.ime.data.keyboard.theme.GlobalFonts
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.data.manager.CandidateSpacingPolicy
-import com.jobeen.ime.skin.runtime.SkinColorMode
 
 /**
  * 面板配色按类型取（G1）：快照存在时按当前键盘类型取样式集色板，

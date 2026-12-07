@@ -135,9 +135,13 @@ class DeepLinkRouterTest {
             "inputSchema" to "schema",
             "finder" to "files",
             "keyboardSettings" to "keyboard",
-            "inputBehavior" to "keyboard",
-            "feedback" to "keyboard",
-            "fonts" to "appearance",
+            // M1：子页别名不再抹到父页——inputBehavior 指键盘设置
+            // BEHAVIOR 分类、feedback 指 SOUND 分类（按键反馈在
+            // 该分类）、fonts 指外观 FONTS 分区，各走 SettingsRoutes
+            // 的带分类目标。
+            "inputBehavior" to "keyboard_behavior",
+            "feedback" to "keyboard_sound",
+            "fonts" to "fonts",
             "keyboardSkins" to "skin",
             "toolbar" to "toolbar",
             "symbolBar" to "symbol_bar",
@@ -208,5 +212,19 @@ class DeepLinkRouterTest {
         val target = resolve("jime://com.jobeen.ime/phrase?id=123")!!
         assertEquals("phrase", target.pageKey)
         assertEquals("123", target.params["id"])
+    }
+
+    // ---- 页签／工具键（m1＋B2 回归） ----
+
+    @Test
+    fun `dock and utility keys resolve to their pages`() {
+        // m1：about／home／settings／word_creation 在页内路由存在、
+        // 深链却返回 null；修后各路由到自身页键。about 还是键盘面板
+        // “关于”入口发的深链（PanelAction.About），B2 的 MainActivity
+        // 消费者接线后才真正打开关于页。
+        assertEquals("about", pageOf("jime://com.jobeen.ime/about"))
+        assertEquals("home", pageOf("jime://com.jobeen.ime/home"))
+        assertEquals("settings", pageOf("jime://com.jobeen.ime/settings"))
+        assertEquals("word_creation", pageOf("jime://com.jobeen.ime/word_creation"))
     }
 }

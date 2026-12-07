@@ -3,12 +3,5 @@
     <!-- v3 键盘/候选页新增文案（施工单 11 G10：只用 mockup/md 里已有的句子）。
          键盘 6 组副标题中 5 组复用 strings.xml 已有的 kb_cat_*_desc，
          只有布局尺寸与 mockup 不同（现有 kb_cat_layout_desc 是“高度、边距与系统边距”），故新增一条。 -->
-    <string name="ui_kbd_group_layout_sub">间隔、高度与边距</string>
-    <string name="ui_kbd_section_symbol_bar_title">符号栏</string>
     <!-- 候选 5 组副标题（mockup 屏 13–14 ghead 文案；strings.xml 里只有组标题，无副标题） -->
-    <string name="ui_cand_group_content_sub">预测、重排、邮箱后缀与生僻字</string>
-    <string name="ui_cand_group_display_sub">序号、注释、内嵌模式与边框</string>
-    <string name="ui_cand_group_lines_sub">行数限制、最大行数、间距与缩放</string>
-    <string name="ui_cand_group_paging_sub">滑动翻页与手动翻页按钮</string>
-    <string name="ui_cand_group_fill_sub">候选栏填充、自动收缩、完整显示与行内联想</string>
 </resources>

@@ -1,6 +1,5 @@
 package com.jobeen.ime.ui
 
-import android.content.Intent
 import androidx.compose.runtime.Composable
 import com.jobeen.ime.ui.screen.ToolHubScreen
 
@@ -10,10 +9,7 @@ class ToolsActivity : ImeActivity() {
     override val backToHomeOnBack: Boolean get() = true
     @Composable
     override fun Content() {
-        ToolHubScreen(onOpen = { key -> openPage(key) })
+        ToolHubScreen(onOpen = { key -> SettingsRoutes.open(this, key) })
     }
 
-    private fun openPage(key: String) {
-        SettingsRoutes.open(this, key)
-    }
 }

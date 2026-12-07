@@ -74,26 +74,6 @@
     <string name="clipboard_auto_extract_code_requires_banner">需先开启剪贴板提示条。</string>
     <string name="clipboard_tap_to_copy">点按条目复制，长按多选。</string>
     <!-- 批量第 5 项：主题诊断 -->
-    <string name="layout_editor_label">标签</string>
-    <string name="layout_editor_width">宽度</string>
-    <string name="layout_editor_tap">点按动作</string>
-    <string name="layout_editor_long_press">长按动作</string>
-    <string name="layout_editor_swipe_up">上滑动作</string>
-    <string name="layout_editor_swipe_down">下滑动作</string>
-    <string name="layout_editor_action_text">文字</string>
-    <string name="layout_editor_action_symbol">符号</string>
-    <string name="layout_editor_action_command">命令</string>
-    <string name="layout_editor_action_value">内容</string>
-    <string name="layout_editor_action_none">无动作</string>
-    <string name="layout_editor_add_key">在行尾加键</string>
-    <string name="layout_editor_delete_key">删除该键</string>
-    <string name="layout_editor_add_row">加一行</string>
-    <string name="layout_editor_delete_row">删除该行</string>
-    <string name="layout_editor_move_left">左移</string>
-    <string name="layout_editor_move_right">右移</string>
-    <string name="layout_editor_move_up">上移</string>
-    <string name="layout_editor_move_down">下移</string>
-    <string name="layout_editor_add_long_press">添加长按动作</string>
     <!-- 可视化皮肤编辑器（2026-11-16）：预设／配色／几何三标签＋逐键编辑 -->
     <!-- 应用级脚本管理 -->
     <!-- 批量第 5 项：后台定期同步 -->
@@ -152,37 +132,6 @@
     <string name="ignore_system_insets">忽略系统边衬区</string>
 
     <!-- Main settings regrouping: search + group cards + subtitles -->
-    <string name="main_group_input_candidate">输入与候选</string>
-    <string name="main_group_input_candidate_desc">方案、词库与候选显示</string>
-    <string name="main_group_input">输入与方案</string>
-    <string name="main_group_input_desc">方案、部署与候选</string>
-    <string name="main_group_keyboard">键盘</string>
-    <string name="main_group_keyboard_desc">布局与皮肤</string>
-    <string name="main_group_appearance">外观</string>
-    <string name="main_group_appearance_desc">字体与应用外观</string>
-    <string name="main_group_tools">工具</string>
-    <string name="main_group_tools_desc">常用语、剪贴板、语音与统计</string>
-    <string name="main_group_convenience">便捷功能</string>
-    <string name="main_group_convenience_desc">剪切板、语音与输入统计</string>
-    <string name="main_group_files">文件与传输</string>
-    <string name="main_group_files_desc">方案文件与备份恢复</string>
-    <string name="main_group_data">数据管理</string>
-    <string name="main_group_data_desc">词库、常用语与剪贴板</string>
-    <string name="main_group_data_backup">数据与备份</string>
-    <string name="main_group_data_backup_desc">词库、备份与文件</string>
-    <string name="main_group_advanced_about">关于我们</string>
-    <string name="main_search_hint">搜索设置</string>
-    <string name="main_search_empty">没有匹配的设置</string>
-    <string name="main_settings_header">设置</string>
-    <string name="main_search_empty_hint">换个更短的关键词试试，如“候选”或“声音”</string>
-    <string name="test_input_title">测试输入</string>
-    <string name="test_input_hint">点此输入，试打键盘</string>
-    <string name="test_input_mode_text">文本</string>
-    <string name="test_input_mode_number">数字</string>
-    <string name="test_input_mode_password">密码</string>
-    <string name="test_input_close">关闭测试输入</string>
-    <string name="test_input_not_current">当前输入法不是 Jime，此处调起的是当前输入法；切换到 Jime 后可试打 Jime 键盘。</string>
-    <string name="test_input_switch_ime">切换输入法</string>
     <string name="row_sub_schema_settings">选择与管理输入方案</string>
     <string name="row_sub_scheme_update">更新方案、词库与模型</string>
     <string name="row_sub_rime">部署、同步与方案目录</string>
@@ -196,7 +145,6 @@
     <string name="row_sub_userdict">个人词条管理</string>
     <string name="row_sub_backup">设置与数据备份</string>
     <string name="row_sub_files">应用文件目录</string>
-    <string name="row_sub_about">版本、诊断与开发者信息</string>
 
     <!-- General -->
     <string name="cancel">取消</string>
@@ -291,7 +239,6 @@
     <string name="about_reset">重置应用设置</string>
     <string name="about_reset_footnote">重置后回到默认安装状态：仅内置 Lite 方案可用，全部方案目录、WebDAV 绑定与学习词全部清除。</string>
     <string name="rime_title">RIME</string>
-    <string name="ime_not_current_switch">不是当前输入法，点按切换输入法</string>
     <string name="rime_deploy">部署</string>
     <string name="rime_deploy_running">部署中…</string>
     <string name="rime_sync">同步</string>
@@ -770,25 +717,7 @@
     <string name="skin_lib_custom_theme_full">自定义主题已满</string>
     <string name="skin_lib_no_theme_to_overwrite">没有可覆盖的自定义主题。</string>
     <string name="skin_lib_choose_theme_to_overwrite">请选择一个要覆盖的自定义主题：</string>
-    <string name="theme_in_use">使用中</string>
-    <string name="theme_default_desc">跟随系统，深浅自动切换</string>
-    <string name="keyboard_theme_custom">自定义主题</string>
-    <string name="theme_qr_invalid_title">主题二维码无效</string>
-    <string name="theme_qr_invalid_body">该二维码不是有效的主题配色码。</string>
-    <string name="theme_imported_title">已导入主题</string>
-    <string name="theme_imported">已导入“%1$s”，并设为当前主题。</string>
-    <string name="theme_overwritten">已覆盖“%1$s”，并设“%2$s”为当前主题。</string>
-    <string name="theme_custom_full">自定义主题已满</string>
-    <string name="theme_no_theme_to_overwrite">没有可覆盖的自定义主题。</string>
-    <string name="theme_choose_theme_to_overwrite">请选择一个要覆盖的自定义主题：</string>
-    <string name="theme_camera_permission_needed">需要相机权限才能扫码导入</string>
-    <string name="theme_dialog_ok">知道了</string>
     <string name="app_appearance">应用外观</string>
-    <string name="app_appearance_follow_system">跟随系统</string>
-    <string name="app_appearance_light">亮色</string>
-    <string name="app_appearance_dark">暗色</string>
-    <string name="app_appearance_monet">莫奈色</string>
-    <string name="app_appearance_monet_note">莫奈色随壁纸变色（需 Android 12 及以上，低版本显示普通亮／暗色）；与皮肤颜色模式相互独立，只影响设置页。</string>
 
     <!-- 主题键盘·外观对话框（2026-11-07 按视频定稿重设计）：标题／三标签／实时预览提示。 -->
     <!-- 跟随说明（2026-11-07 按视频定稿重设计；2026-11-13 方案 A：按状态分支，开短句、关长句）。 -->
@@ -799,17 +728,13 @@
     <string name="toolbar_current">当前工具栏</string>
     <string name="toolbar_default">默认工具栏</string>
     <string name="toolbar_button_count">%1$d 个按钮</string>
-    <string name="toolbar_toolbar_count">%1$d 个</string>
     <!-- 组标题右侧 ＋ 按钮的短文案（长版「新建命名功能」放不下）。 -->
-    <string name="toolbar_new">新建</string>
     <string name="toolbar_edit_buttons">编辑按钮</string>
     <string name="toolbar_edit_named">编辑：%1$s</string>
-    <string name="toolbar_edit_current_hint">编辑当前工具栏按钮</string>
     <string name="toolbar_custom_toolbars">自定义工具栏</string>
     <string name="toolbar_new_toolbar">新建自定义工具栏</string>
     <string name="toolbar_select_toolbar">选择自定义工具栏</string>
     <string name="toolbar_hide_toolbar">隐藏工具栏</string>
-    <string name="toolbar_main_note">换皮肤后各存各的；改动在工具栏下次刷新时生效。</string>
     <string name="toolbar_empty_note">列表为空时用皮肤或默认工具栏。</string>
     <string name="toolbar_add_button">添加按钮</string>
     <string name="toolbar_full_note">已满 %1$d 个，无法再添加。</string>
@@ -872,7 +797,6 @@
     <string name="toolbar_delete_toolbar_note">删除后，正在使用该栏的皮肤将回到默认工具栏。</string>
     <string name="toolbar_named_functions">命名功能</string>
     <string name="toolbar_new_named_function">新建命名功能</string>
-    <string name="toolbar_no_named_functions">暂无命名功能</string>
     <string name="toolbar_named_function_action_count">%1$d 个动作</string>
     <string name="toolbar_named_function_name">名称</string>
     <string name="toolbar_named_function_action_number">动作 %1$d</string>
@@ -883,20 +807,14 @@
     <!-- 自定义符号栏（施工单 10 H2-5；2026-11-12 符号栏重做：删置顶） -->
     <string name="symbol_bar_title">自定义符号栏</string>
     <string name="row_sub_symbol_bar">常用符号</string>
-    <string name="symbol_bar_add_hint">新增符号</string>
     <string name="symbol_bar_save">保存</string>
-    <string name="symbol_bar_list_desc">列表就是符号面板上那排符号，拖动手柄排序，点垃圾桶删除。</string>
     <string name="symbol_bar_empty">未添加自定义符号</string>
     <string name="symbol_bar_note">修改在下次打开符号面板时生效。</string>
     <string name="symbol_bar_delete">删除</string>
     <!-- 2026-12-06 符号栏设置页重做：分组标题与计数提示 -->
     <string name="symbol_bar_count_hint">已添加 %1$d / %2$d 个，重复符号会自动忽略</string>
-    <string name="symbol_bar_add_title">添加符号</string>
-    <string name="symbol_bar_add_placeholder">输入符号，如 ★</string>
     <string name="symbol_bar_order_title">符号顺序</string>
-    <string name="symbol_bar_misc_title">其他</string>
     <string name="symbol_bar_restore">恢复默认符号</string>
-    <string name="symbol_bar_restore_desc">回到出厂的 16 个符号</string>
     <string name="symbol_bar_restore_action">恢复</string>
     <!-- 2026-12-06 按录屏基准重做：两个开关 + 新增/保存 + 可编辑行 -->
     <string name="symbol_bar_new">新增</string>
@@ -904,8 +822,6 @@
     <!-- 键盘菜单管理（WO52 12-⑨） -->
     <string name="keyboard_menu_title">键盘菜单设置</string>
     <string name="row_sub_keyboard_menu">键盘菜单选项自定义</string>
-    <string name="keyboard_menu_desc">列表就是键盘菜单里的顺序，点上移／下移调整顺序，点垃圾桶移出菜单。</string>
-    <string name="keyboard_menu_addable">可添加：</string>
     <string name="keyboard_menu_note">修改在下次打开键盘菜单时生效；全部移出后菜单为空。</string>
     <!-- 2026-12-06 键盘菜单设置页重做：分组标题与操作 -->
     <string name="keyboard_menu_order_title">菜单顺序</string>
@@ -1073,6 +989,8 @@
     <string name="stats_backup_restore">备份与恢复</string>
     <string name="stats_xp_words">%1$d 字</string>
     <string name="stats_total_input">累计输入</string>
+    <string name="stats_enabled_title">记录输入统计</string>
+    <string name="stats_enabled_desc">关闭后不再记录新的输入数据，已有数据仍可查看、导出与清除。</string>
     <string name="stats_speed_rating">%1$s · 迅速</string>
     <string name="stats_accuracy_rating">%1$s · 精准</string>
     <string name="stats_accuracy_note">注：准确率＝提交字数 ÷（提交字数＋删除数），删除不一定都是纠错，仅供参考。</string>
@@ -1112,14 +1030,11 @@
     <string name="stats_module_hero">段位总览</string>
     <string name="stats_module_totals">分段四项</string>
     <string name="stats_image_share_only">统计图片请用分享发送</string>
-    <string name="stats_speed_format">%.0f 字／分钟</string>
     <string name="stats_img_period_day">当日</string>
     <string name="stats_img_period_week">近 7 天</string>
     <string name="stats_img_period_month">本月</string>
     <string name="stats_img_period_year">今年</string>
     <string name="stats_img_rank">段位：%1$s · 累计 %2$d 字</string>
-    <string name="stats_img_totals">提交 %1$d 次 · %2$d 字 · 按键 %3$d 次</string>
-    <string name="stats_img_avg_speed">平均速度：%1$s</string>
     <string name="stats_img_accuracy">准确率（推断值）：%1$s</string>
     <string name="stats_img_category_heat">按键类别热力</string>
     <string name="stats_img_by_scheme">按方案分</string>

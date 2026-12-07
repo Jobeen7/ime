@@ -4,13 +4,10 @@ package com.jobeen.ime.input.keyboard.impl
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.res.Configuration
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
-import com.jobeen.ime.data.manager.KeyboardManager
 import com.jobeen.ime.input.keyboard.key.KeyDef
 import com.jobeen.ime.input.keyboard.key.KeyDef.Appearance.Variant
 import com.jobeen.ime.input.keyboard.key.KeyboardAction
-import com.jobeen.ime.skin.runtime.SkinColorMode
 
 /**
  * 快捷面板（W19-6，源包 panel 板的 Jime 等价物）：

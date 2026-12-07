@@ -1,8 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- v3 语音页新增文案（勿改 strings.xml）：首选列表页组名＋域名·版本格式，文案取自方向稿。 -->
 <resources>
-    <string name="ui_voice_provider_group_online">在线云端</string>
-    <string name="ui_voice_provider_cloud">云端</string>
-    <string name="ui_voice_hosts_version">%1$s · v%2$s</string>
-    <string name="ui_voice_hosts_more_version">%1$s 等 %2$d 个域名 · v%3$s</string>
 </resources>

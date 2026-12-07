@@ -2,13 +2,11 @@
 
 package com.jobeen.ime.ui.theme.prism
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -22,9 +20,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.compositeOver
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -32,6 +27,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -412,6 +408,9 @@ fun PrismIconButton(
     )
     GlassSurface(
         modifier = modifier
+            // m9：命中区 48dp 下限——sizeIn(48dp) 必须在
+            // size(38.dp) 之外（先包后量），视觉圆仍 38dp、居中在 48dp 可点区内。
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .size(38.dp)
             .scale(scale)
             .alpha(if (enabled) 1f else 0.4f)
@@ -494,173 +493,6 @@ data class PrismDockItem(
     val label: String,
 )
 
-/**
- * 底部悬浮玻璃坞（截图里的五标签栏）。
- *
- * 容器＝整条 30dp 圆角液态玻璃胶囊；选中项＝主题色 16% 胶囊高亮 + 图标与
- * 标签转主题色，未选中＝次级色。**纯表现组件**：只负责画与回调，
- * 不决定路由，接入导航时由调用方传入 selectedIndex 与 onSelect。
- */
-@Composable
-fun PrismDock(
-    items: List<PrismDockItem>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    style: GlassStyle = GlassStyle.chrome(prismColors.isDark),
-    contentLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null,
-    contentOrigin: androidx.compose.ui.geometry.Offset = androidx.compose.ui.geometry.Offset.Zero,
-    // Kyant0 Backdrop 库的背板：底栏用它 drawBackdrop 采样页面内容。
-    glassBackdrop: com.kyant.backdrop.Backdrop? = null,
-) {
-    val colors = prismColors
-    val accent = MaterialTheme.colorScheme.primary
-    // 底栏永远画在页面内容之上，所以可以安全地采样「内容图层」：
-    // 列表滚动时，行会从底栏边缘的折射里真实经过。
-    val contentState = androidx.compose.runtime.remember(contentLayer, contentOrigin) {
-        contentRefractionState(contentLayer, contentOrigin)
-    }
-    androidx.compose.runtime.CompositionLocalProvider(
-        LocalPrismRefraction provides (contentState ?: LocalPrismRefraction.current),
-        LocalGlassBackdrop provides glassBackdrop,
-    ) {
-    GlassSurface(
-        modifier = modifier,
-        cornerRadius = 30.dp,
-        // 采样真实内容时把底色压薄，让折射与边缘高光不被 tint 盖住。
-        style = if (contentState != null) {
-            // 采样真实内容：加强模糊压掉字形细节，只留色带与边缘高光，
-            // 底栏文字才不会和折射进来的行标题糊在一起。
-            style.copy(
-                tint = style.tint.copy(alpha = minOf(style.tint.alpha, 0.62f)),
-                blur = 32f,
-            )
-        } else {
-            style
-        },
-    ) {
-        // 选中胶囊改成一个「会滑动的独立图层」（2026-12-06）。
-        // 原来是把背景色画在每个页签自己的 Column 上，点一下＝瞬间跳色，
-        // 动图对比 上游：它的胶囊是整体平移过去的，且平移过程中玻璃
-        // 采样内容在变，所以看得出玻璃在动。这里补上平移与按压缩放。
-        val scope = androidx.compose.runtime.rememberCoroutineScope()
-        var localIndex by androidx.compose.runtime.remember {
-            androidx.compose.runtime.mutableStateOf(selectedIndex)
-        }
-        val pill = androidx.compose.runtime.remember {
-            androidx.compose.animation.core.Animatable(selectedIndex.toFloat())
-        }
-        androidx.compose.runtime.LaunchedEffect(selectedIndex) {
-            localIndex = selectedIndex
-            pill.animateTo(
-                selectedIndex.toFloat(),
-                androidx.compose.animation.core.tween(
-                    durationMillis = PrismMotion.DockMs,
-                    easing = PrismMotion.EaseOutCubic,
-                ),
-            )
-        }
-        androidx.compose.foundation.layout.Box(
-            androidx.compose.ui.Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-        ) {
-        val pillColor = if (prismColors.isDark) accent.copy(alpha = 0.22f).compositeOver(androidx.compose.ui.graphics.Color(0xFF101216)) else accent.copy(alpha = 0.18f)
-        androidx.compose.foundation.layout.Box(
-            androidx.compose.ui.Modifier
-                .matchParentSize()
-                .drawBehind {
-                    val cell = size.width / items.size
-                    val cw = cell - 16.dp.toPx()
-                    val cx = (pill.value + 0.5f) * cell
-                    val ch = size.height - 12.dp.toPx()
-                    drawRoundRect(
-                        color = pillColor,
-                        topLeft = androidx.compose.ui.geometry.Offset(cx - cw / 2f, 6.dp.toPx()),
-                        size = androidx.compose.ui.geometry.Size(cw, ch),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(ch / 2f),
-                    )
-                },
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            items.forEachIndexed { index, item ->
-                val selected = index == localIndex
-                // 上游 popup.dart:1681-1687 一律 easeOutCubic；胶囊切换
-                // 用 tween 才能和参考里「一档一档滑过去」的观感一致。
-                // 2026-12-05 实测：浅色下选中页签直接用 accent 只有 3.10:1，
-                // 达不到正文 4.5:1；把 accent 向黑色压 32% 作选中文字色。
-                val selectedTint = if (colors.isDark) accent else
-                    androidx.compose.ui.graphics.lerp(accent, androidx.compose.ui.graphics.Color.Black, 0.32f)
-                // 未选中文字原用 secondaryLabel，浅色精测 4.40:1（差 0.10）；
-                // 浅色再向黑压 22%，深色不动，把最弱项推过 4.5:1。
-                val unselectedTint = if (colors.isDark) colors.secondaryLabel else
-                    androidx.compose.ui.graphics.lerp(colors.secondaryLabel, androidx.compose.ui.graphics.Color.Black, 0.22f)
-                val tint by animateColorAsState(
-                    targetValue = if (selected) selectedTint else unselectedTint,
-                    animationSpec = tween(
-                        durationMillis = PrismMotion.EntryMs,
-                        easing = PrismMotion.EaseOutCubic,
-                    ),
-                    label = "prism-dock-tint",
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        // 选中胶囊与单个页签等宽、内缩在坞的内边距内，图标与标签垂直居中。
-                        .padding(horizontal = 4.dp)
-                        .clickable(
-                            interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                            indication = null,
-                            role = androidx.compose.ui.semantics.Role.Tab,
-                            // 先让胶囊滑到位（DockMs），再切页：切换瞬间胶囊已经在新位置，
-                            // 观感与 上游「胶囊先走、内容随到」一致。
-                            onClick = {
-                                if (index == localIndex) return@clickable
-                                localIndex = index
-                                scope.launch {
-                                    pill.animateTo(
-                                        index.toFloat(),
-                                        androidx.compose.animation.core.tween(
-                                            durationMillis = PrismMotion.DockMs,
-                                            easing = PrismMotion.EaseOutCubic,
-                                        ),
-                                    )
-                                    onSelect(index)
-                                }
-                            },
-                        )
-                        .padding(vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = item.label,
-                        tint = tint,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    // 图标与文字的垂直间距按真机实测收紧（2026-12-06）：
-                    // 上游 iOS 录屏指针帧 gap/图标高 = 7/32 = 0.22，
-                    // 上游 真机 16/66 = 0.24；jime 原来 27/56 = 0.48，明显偏大。
-                    // 去掉 3dp Spacer、再把文字上提 2dp，把可见间距压到约 13px(4.6dp)。
-                    Text(
-                        text = item.label,
-                        style = prismType.caption2,
-                        color = tint,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.offset(y = (-2).dp),
-                    )
-                }
-            }
-        }
-        }
-    }
-    }
-}
 
 /**
  * 列表型玻璃卡：替代设置子页里内层的 Material3 [androidx.compose.material3.Card]。
@@ -1086,22 +918,28 @@ fun PrismSmallButton(
             )
         }
     }
-    if (selected) {
-        Box(
-            modifier = modifier
-                .clip(shape)
-                .alpha(if (enabled) 1f else 0.45f)
-                .background(MaterialTheme.colorScheme.primary)
-                .clickable(enabled = enabled, onClick = onClick),
-        ) { body() }
-    } else {
-        Box(
-            modifier = modifier
-                .clip(shape)
-                .alpha(if (enabled) 1f else 0.45f)
-                .background(colors.label.copy(alpha = 0.08f))
-                .border(0.5.dp, colors.separator, shape)
-                .clickable(enabled = enabled, onClick = onClick),
-        ) { body() }
+    // m9：命中区 48dp 下限——外层 48dp 可点盒、内层 32dp 视觉胶囊
+    // （视觉胶囊仍 32dp 高、居中；行高 54dp 起，48dp 命中盒不撑行）。
+    Box(
+        modifier = modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .alpha(if (enabled) 1f else 0.45f)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .clip(shape)
+                    .background(MaterialTheme.colorScheme.primary),
+            ) { body() }
+        } else {
+            Box(
+                modifier = Modifier
+                    .clip(shape)
+                    .background(colors.label.copy(alpha = 0.08f))
+                    .border(0.5.dp, colors.separator, shape),
+            ) { body() }
+        }
     }
 }

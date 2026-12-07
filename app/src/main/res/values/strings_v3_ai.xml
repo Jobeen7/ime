@@ -1,9 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- v3 方案更新菜单（redesign-v3.md 屏 15–16 原文；%1$s 为本地版本号数据） -->
-    <string name="ui_scheme_update_current_version">当前版本 %1$s</string>
-    <string name="ui_scheme_update_check_desc">检查万象官方是否有新版</string>
-    <string name="ui_scheme_update_start_desc">方案、词库与模型一起更新</string>
-    <string name="ui_scheme_update_download_grammar">下载语法模型</string>
-    <string name="ui_scheme_update_view_details">查看版本详情</string>
 </resources>

@@ -5,7 +5,6 @@ import androidx.core.content.edit
 import com.jobeen.ime.R
 import com.jobeen.ime.base.net.HttpUtil
 import com.jobeen.ime.base.util.appContext
-import com.jobeen.ime.base.util.appScope
 import com.jobeen.ime.data.App
 import com.jobeen.ime.base.util.DigestUtil
 import com.jobeen.ime.base.util.TarBz2ExtractorUtil
@@ -16,7 +15,6 @@ import com.jobeen.ime.error.DeepErrorMapper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient

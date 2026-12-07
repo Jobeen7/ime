@@ -81,7 +81,6 @@ import com.jobeen.ime.input.ImeInputMethodService
 import com.jobeen.ime.input.TypedUndoLedger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher

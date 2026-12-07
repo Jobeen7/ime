@@ -3,9 +3,6 @@ package com.jobeen.ime.skin.model
 import com.jobeen.ime.input.keyboard.window.KeyboardTypeState
 import com.jobeen.ime.input.keyboard.window.shouldPersistType
 import com.jobeen.ime.skin.layout.LayoutKeyModel
-import com.jobeen.ime.skin.layout.LayoutModel
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

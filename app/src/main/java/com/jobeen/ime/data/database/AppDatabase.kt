@@ -477,11 +477,46 @@ abstract class AppDatabase : RoomDatabase() {
         ) { _ -> }
 
         // v21：AI 指令换 GLM（2026-11-30 他令）。无结构变更（列名／
+        // 类型不变，Room 身份哈希与 v20 相同）。先跑 AiSeeds.insertAll
+        // （INSERT OR IGNORE：GLM 服务商＋模型是新行，落库；已有的
+        // DeepSeek／提示词／指令行跳过，用户改过的数据不动），再把
+        // 4 条种子指令改绑 GLM——只改 id 在种子表内、且 providerID
+        // 仍等于 DeepSeek 种子 id 的行；用户手动改过服务商的指令
+        // （今天还没有选择器所以实际上不存在，但守卫必须留着）不动。
+        // DeepSeek 服务商本身保留（仍为默认服务商）。改绑只按 id 找行
+        // （m28：不按显示名查，改名不影响升级）。
+        private val MIGRATION_20_21: Migration = Migration(
+            startVersion = 20,
+            endVersion = 21,
+        ) { db ->
+            AiSeeds.insertAll(db)
+            val seedIds = AiSeeds.SEED_INSTRUCTION_IDS.joinToString(",") { "'$it'" }
+            db.execSQL(
+                "UPDATE `AIInstruction` SET `providerID` = '${AiSeeds.GLM_PROVIDER_ID}' " +
+                    "WHERE `id` IN ($seedIds) AND `providerID` = '${AiSeeds.DEEPSEEK_PROVIDER_ID}'",
+            )
+        }
+
         // v22：4 条系统提示词种子换成原文（2026-12-01 他令）。先跑
         // AiSeeds.insertAll（INSERT OR IGNORE：缺行的库补种新版种子，
         // 已有行跳过），再把 4 条种子行按 id 直接覆盖 purpose 与 body——
         // 设置页里提示词只读展示，用户改不了种子行，无须守卫。无 System
-        // Prompt 空行（body 为空）跳过。无结构变更。
+        // Prompt 空行（body 为空）跳过。无结构变更。覆盖只按 id 找行
+        // （m28：不按显示名查，改名不影响升级）。
+        private val MIGRATION_21_22: Migration = Migration(
+            startVersion = 21,
+            endVersion = 22,
+        ) { db ->
+            AiSeeds.insertAll(db)
+            for (sp in AiSeeds.systemPrompts) {
+                if (sp.body.isEmpty()) continue
+                db.execSQL(
+                    "UPDATE `AISystemPrompt` SET `purpose` = ?, `body` = ? WHERE `id` = ?",
+                    arrayOf<Any?>(sp.purpose, sp.body, sp.id),
+                )
+            }
+        }
+
         // v23：润色系统提示词正文第 2 条补“并补全缺失的标点”（2026-12-01
         // 他令：无标点的原文润色后要补上标点；原文只说“修正标点错误”，
         // 没写补标点，故此句已偏离原文）。只改润色这一行（按 id），
@@ -490,17 +525,24 @@ abstract class AppDatabase : RoomDatabase() {
             startVersion = 22,
             endVersion = 23,
         ) { db ->
-            val polish = AiSeeds.systemPrompts.first { it.name == "润色" }
-            db.execSQL(
-                "UPDATE `AISystemPrompt` SET `body` = ? WHERE `id` = ?",
-                arrayOf<Any?>(polish.body, polish.id),
-            )
+            // m28：润色行只按稳定 id 找，不按显示名找。旧实现按显示名
+            // first() 查找，在种子改名时抛 NoSuchElementException、升级崩溃。
+            // id 是冻结的历史值，永不跟随 AiSeeds 改动；种子行缺失时跳过、不抛错。
+            val polish = AiSeeds.systemPrompts.firstOrNull {
+                it.id == "00000000-0000-4000-8000-000000000004"
+            }
+            if (polish != null) {
+                db.execSQL(
+                    "UPDATE `AISystemPrompt` SET `body` = ? WHERE `id` = ?",
+                    arrayOf<Any?>(polish.body, polish.id),
+                )
+            }
         }
 
         // v24：两条指令副标题收短（2026-12-07 用户：「你还不如将长的副标题
         // 修改的短一点」）。指令行是「标题/副标题左列 + 服务商名 + 运行」
         // 单行布局，选了 DeepSeek 这类长服务商名后左列只剩约 14 个汉字宽，
-        // 17 字的旧文案会被省略号截断。只改「id 是种子行且 detail 仍是旧
+        // 15 字的旧文案会被省略号截断。只改「id 是种子行且 detail 仍是旧
         // 文案」的行——用户自己编辑过的副标题不动；无结构变更。
         private val MIGRATION_23_24: Migration = Migration(
             startVersion = 23,
@@ -524,39 +566,6 @@ abstract class AppDatabase : RoomDatabase() {
                     arrayOf<Any?>(new, id, old),
                 )
             }
-        }
-
-        private val MIGRATION_21_22: Migration = Migration(
-            startVersion = 21,
-            endVersion = 22,
-        ) { db ->
-            AiSeeds.insertAll(db)
-            for (sp in AiSeeds.systemPrompts) {
-                if (sp.body.isEmpty()) continue
-                db.execSQL(
-                    "UPDATE `AISystemPrompt` SET `purpose` = ?, `body` = ? WHERE `id` = ?",
-                    arrayOf<Any?>(sp.purpose, sp.body, sp.id),
-                )
-            }
-        }
-
-        // 类型不变，Room 身份哈希与 v20 相同）。先跑 AiSeeds.insertAll
-        // （INSERT OR IGNORE：GLM 服务商＋模型是新行，落库；已有的
-        // DeepSeek／提示词／指令行跳过，用户改过的数据不动），再把
-        // 4 条种子指令改绑 GLM——只改 id 在种子表内、且 providerID
-        // 仍等于 DeepSeek 种子 id 的行；用户手动改过服务商的指令
-        // （今天还没有选择器所以实际上不存在，但守卫必须留着）不动。
-        // DeepSeek 服务商本身保留（仍为默认服务商）。
-        private val MIGRATION_20_21: Migration = Migration(
-            startVersion = 20,
-            endVersion = 21,
-        ) { db ->
-            AiSeeds.insertAll(db)
-            val seedIds = AiSeeds.SEED_INSTRUCTION_IDS.joinToString(",") { "'$it'" }
-            db.execSQL(
-                "UPDATE `AIInstruction` SET `providerID` = '${AiSeeds.GLM_PROVIDER_ID}' " +
-                    "WHERE `id` IN ($seedIds) AND `providerID` = '${AiSeeds.DEEPSEEK_PROVIDER_ID}'",
-            )
         }
     }
 }

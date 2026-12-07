@@ -9,6 +9,7 @@ import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import com.jobeen.ime.base.deeplink.DeepLinkRouter
@@ -47,21 +48,16 @@ class MainActivity : ImeActivity() {
         if (result.resultCode != RESULT_OK && !BuildConfig.DEBUG) finish()
     }
 
-    /**
-     * 红条状态：从系统输入法设置读当前 IME（复用 isImeConfigured，不另写
-     * 第二套判断）。onResume 刷新——用户在系统选择器切走/切回后回到
-     * 设置页，红条立即跟上，不用重启应用。
-     */
-    private var imeConfiguredState = mutableStateOf(true)
-
-    /** deep link 待导航页键（WO52 4.2）：MainScreen 消费后清掉。 */
+    /** deep link 待导航页键（WO52 4.2）：Content() 的 LaunchedEffect 消费后清掉。 */
     private var pendingDeepLinkPageKey = mutableStateOf<String?>(null)
 
     /**
      * jime:// 路由（WO52 4.2）：onCreate 与 onNewIntent 均走此处。
      * phrase 带 id 时直接起 PhraseActivity（EXTRA_PHRASE_ID）；
      * clipboard 带 id 时直接起 ClipboardActivity（EXTRA_CLIPBOARD_ID，
-     * 落点到指定条目）；其余页键交 MainScreen 的 onOpenPage（与点按同一分发）。
+     * 落点到指定条目）；其余页键记入 pendingDeepLinkPageKey，由
+     * Content() 的 LaunchedEffect 消费、经 openSettingsPage 打开
+     * （与点按同一分发）。
      */
     private fun handleDeepLink(intent: Intent?) {
         val target = DeepLinkRouter.resolve(intent?.action, intent?.dataString) ?: return
@@ -87,23 +83,11 @@ class MainActivity : ImeActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        // 点底栏「主页/设置」时重建一次，让底栏高亮跟着换（同一页只换选中态）。
-        if (intent.hasExtra(ImeActivity.EXTRA_DOCK_INDEX)) {
-            handleDeepLink(intent)
-            recreate()
-            return
-        }
+        // m20：只路由深链，不重建本页——旧分支在 handleDeepLink 后又
+        // recreate()，phrase／clipboard 深链会同时启动新 Activity 并
+        // 重建 MainActivity；底栏高亮重对齐由 ImeActivity.onResume
+        // 的 resumeTick++ 覆盖，重建是多余的。
         handleDeepLink(intent)
-    }
-
-    override fun onResumeExtra() {
-        imeConfiguredState.value = isImeConfigured()
-    }
-
-    /** 系统输入法选择器（红条点按动作；系统级弹窗，非应用内页面）。 */
-    private fun showImePicker() {
-        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
-        imm.showInputMethodPicker()
     }
 
     // POST_NOTIFICATIONS 申请（WO52 13.1）：Android 13+ 运行时申请，
@@ -118,8 +102,8 @@ class MainActivity : ImeActivity() {
         if (com.jobeen.ime.base.notify.NotificationChannels.isPostNotificationsGranted(this)) return
         val prefs = getSharedPreferences("notif_permission", Context.MODE_PRIVATE)
         if (prefs.getBoolean("post_notifications_requested", false)) return
-        prefs.edit().putBoolean("post_notifications_requested", true).apply()
         postNotificationsLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        prefs.edit().putBoolean("post_notifications_requested", true).apply()
     }
 
     override fun onCreateBeforeContent(savedInstanceState: Bundle?) {
@@ -133,7 +117,6 @@ class MainActivity : ImeActivity() {
         // setContent 之前再显式迁一次，组合副作用不再留在
         // setContent 内；直启其它页不依赖本页也已迁完。
         KeyboardManager.Theme.migrateToSystem(this)
-        imeConfiguredState.value = isImeConfigured()
 
         val initState = ImeApplication.getInstance().state.value
         if (initState != ImeApplication.AppState.Finished) {
@@ -146,8 +129,8 @@ class MainActivity : ImeActivity() {
     /**
      * 设置页单页导航（S1 单源化）：入参为设置目录页键（见 catalogPages），
      * 分发到各 Activity；files 页走系统文件浏览（ACTION_VIEW
-     * DocumentsContract）。未知键是开发期错误（主页只传目录键，
-     * 深链已由路由层过滤），直接抛错、不静默跳过。
+     * DocumentsContract）。未知键由 SettingsRoutes 记一条日志后忽略、
+     * 不抛错（主页只传目录键，深链已由路由层过滤）。
      */
     private fun openSettingsPage(pageKey: String) {
         SettingsRoutes.open(this, pageKey)
@@ -155,13 +138,23 @@ class MainActivity : ImeActivity() {
 
     @Composable
     override fun Content() {
+        // 深链待导航页键：旧 MainScreen 消费后清掉；合入玻璃后 MainScreen 已
+        // 不再是导航宿主，改由本页在组合期消费——有键即打开目标页并清掉，
+        // 否则 jime:// 深链只会落到设置主页、目标页永远打不开。
+        val pendingKey = pendingDeepLinkPageKey.value
+        LaunchedEffect(pendingKey) {
+            if (pendingKey != null) {
+                pendingDeepLinkPageKey.value = null
+                openSettingsPage(pendingKey)
+            }
+        }
         // 设置页按上游 2.2.0：一张卡 3 行。FAB 栈（部署/同步）在主页，
         // 与上游一致——部署/同步是主页的悬浮动作，不属于设置。
         com.jobeen.ime.ui.screen.ReferenceSettingsScreen(onOpen = ::openSettingsPage)
     }
 
     private fun isImeConfigured(): Boolean {
-        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager ?: return false
         val ourComponent = ComponentName(this, ImeInputMethodService::class.java)
         val isEnabled = imm.enabledInputMethodList.any {
             it.packageName == ourComponent.packageName && it.serviceName == ourComponent.className

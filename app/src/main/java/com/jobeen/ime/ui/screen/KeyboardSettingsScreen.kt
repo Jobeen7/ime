@@ -3,17 +3,14 @@ package com.jobeen.ime.ui.screen
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Gesture
-import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,7 +25,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
 import com.jobeen.ime.base.feedback.InputFeedbacks
 import com.jobeen.ime.data.manager.KeyboardManager
@@ -643,31 +639,41 @@ fun KeyboardSettingsScreen(onBack: () -> Unit, initialCategory: String? = null) 
     }
 }
 
-@Composable
-private fun categoryTitle(category: KeyboardCategory): String = when (category) {
-    KeyboardCategory.SOUND -> stringResource(R.string.kb_cat_sound)
-    KeyboardCategory.HAPTICS -> stringResource(R.string.kb_cat_haptics)
-    KeyboardCategory.GESTURE -> stringResource(R.string.kb_cat_gesture)
-    KeyboardCategory.DISPLAY -> stringResource(R.string.kb_cat_display)
-    KeyboardCategory.LAYOUT -> stringResource(R.string.keyboard_layout)
-    KeyboardCategory.BEHAVIOR -> stringResource(R.string.kb_cat_behavior)
+/** 键盘分类的标题／副标题／图标：m12——原来是三个平行的 when(category)，加一类要改三处；现为一次分发。 */
+private data class CategoryMeta(
+    val titleRes: Int,
+    val subtitleRes: Int,
+    val icon: ImageVector,
+)
+
+private fun categoryMeta(category: KeyboardCategory): CategoryMeta = when (category) {
+    KeyboardCategory.SOUND -> CategoryMeta(
+        R.string.kb_cat_sound, R.string.kb_cat_sound_desc, Icons.Outlined.VolumeUp,
+    )
+    KeyboardCategory.HAPTICS -> CategoryMeta(
+        R.string.kb_cat_haptics, R.string.kb_cat_haptics_desc, Icons.Outlined.Vibration,
+    )
+    KeyboardCategory.GESTURE -> CategoryMeta(
+        R.string.kb_cat_gesture, R.string.kb_cat_gesture_desc, Icons.Outlined.Gesture,
+    )
+    KeyboardCategory.DISPLAY -> CategoryMeta(
+        R.string.kb_cat_display, R.string.kb_cat_display_desc, Icons.Outlined.Palette,
+    )
+    KeyboardCategory.LAYOUT -> CategoryMeta(
+        R.string.keyboard_layout, R.string.kb_cat_layout_desc, Icons.Outlined.AspectRatio,
+    )
+    KeyboardCategory.BEHAVIOR -> CategoryMeta(
+        R.string.kb_cat_behavior, R.string.kb_cat_behavior_desc, Icons.Outlined.Tune,
+    )
 }
 
 @Composable
-private fun categorySubtitle(category: KeyboardCategory): String = when (category) {
-    KeyboardCategory.SOUND -> stringResource(R.string.kb_cat_sound_desc)
-    KeyboardCategory.HAPTICS -> stringResource(R.string.kb_cat_haptics_desc)
-    KeyboardCategory.GESTURE -> stringResource(R.string.kb_cat_gesture_desc)
-    KeyboardCategory.DISPLAY -> stringResource(R.string.kb_cat_display_desc)
-    KeyboardCategory.LAYOUT -> stringResource(R.string.kb_cat_layout_desc)
-    KeyboardCategory.BEHAVIOR -> stringResource(R.string.kb_cat_behavior_desc)
-}
+private fun categoryTitle(category: KeyboardCategory): String =
+    stringResource(categoryMeta(category).titleRes)
 
-private fun categoryIcon(category: KeyboardCategory): ImageVector = when (category) {
-    KeyboardCategory.SOUND -> Icons.Outlined.VolumeUp
-    KeyboardCategory.HAPTICS -> Icons.Outlined.Vibration
-    KeyboardCategory.GESTURE -> Icons.Outlined.Gesture
-    KeyboardCategory.DISPLAY -> Icons.Outlined.Palette
-    KeyboardCategory.LAYOUT -> Icons.Outlined.AspectRatio
-    KeyboardCategory.BEHAVIOR -> Icons.Outlined.Tune
-}
+@Composable
+private fun categorySubtitle(category: KeyboardCategory): String =
+    stringResource(categoryMeta(category).subtitleRes)
+
+private fun categoryIcon(category: KeyboardCategory): ImageVector =
+    categoryMeta(category).icon

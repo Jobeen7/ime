@@ -82,7 +82,7 @@ internal object RestoreJournal {
         /** 已完成的写盘段（SECTION_*）。 */
         val completedSections: Set<String>,
         /**
-         * 已开始但未完成的写盘段（SECTION_*，D-P1）：皮肤库是多文件逐文件
+         * 已开始但未完成的写盘段（SECTION_*，D-P1）：多文件段是逐文件
          * 写，杀在循环中途即半写、completedSections 里没有它——只记完成
          * 段会把半写段漏判为“没写过”，磁盘回滚谎报成功。段开始写前记入、
          * 整段写完后移出（见 BackupManager.applyPayload 的 onSectionStart／

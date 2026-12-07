@@ -2,7 +2,6 @@ package com.jobeen.ime.input.keyboard.impl
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.res.Configuration
 import com.jobeen.ime.R
 import com.jobeen.ime.base.util.PunctuationUtil
 import com.jobeen.ime.data.PunctuationMode
@@ -18,7 +17,6 @@ import com.jobeen.ime.input.keyboard.key.TextKeyView
 import com.jobeen.ime.input.keyboard.key.KeyIds
 import com.jobeen.ime.skin.diag.DiagLog
 import com.jobeen.ime.skin.model.StyleStatePriority
-import com.jobeen.ime.skin.runtime.SkinColorMode
 import com.jobeen.ime.input.keyboard.key.alphabetKey
 import com.jobeen.ime.input.keyboard.key.backspaceKey
 import com.jobeen.ime.input.keyboard.key.capsLockKey

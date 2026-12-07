@@ -9,10 +9,8 @@ import android.os.Build
 import android.os.PersistableBundle
 import androidx.core.content.FileProvider
 import java.io.File
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -29,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -44,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,7 +51,6 @@ import com.jobeen.ime.base.util.ToastUtil
 import com.jobeen.ime.skin.diag.DiagExporter
 import com.jobeen.ime.skin.diag.DiagLog
 import com.jobeen.ime.data.manager.takeCodePoints
-import com.jobeen.ime.ui.screen.ScreenComponent.barFontSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -143,17 +137,24 @@ fun LogScreen(onBack: () -> Unit) {
                             if (zip == null) {
                                 ToastUtil.showToast(context, exportFailedLabel)
                             } else {
-                                val uri = FileProvider.getUriForFile(
-                                    context,
-                                    "${context.packageName}.fileprovider",
-                                    zip,
-                                )
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "application/zip"
-                                    putExtra(Intent.EXTRA_STREAM, uri)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                // m23：取 URI 与起分享也在 runCatching 内——
+                                // 此前只包了 buildExportZip，FileProvider 或
+                                // 分享起不来会直接崩（对照 AboutScreen.exportDiag 全链包法）。
+                                runCatching {
+                                    val uri = FileProvider.getUriForFile(
+                                        context,
+                                        "${context.packageName}.fileprovider",
+                                        zip,
+                                    )
+                                    val intent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "application/zip"
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(Intent.createChooser(intent, null))
+                                }.onFailure {
+                                    ToastUtil.showToast(context, exportFailedLabel)
                                 }
-                                context.startActivity(Intent.createChooser(intent, null))
                             }
                         }
                     }) {
@@ -211,6 +212,21 @@ fun LogScreen(onBack: () -> Unit) {
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
+            // m24：空日志给空态文案——此前只剩空白玻璃面板，
+            // 复制／清除按钮 disabled，无任何提示。
+            // （无现成“暂无日志”串，此处用内联文案；如需进 strings.xml
+            // 请数据 worker 补串后替换。）
+            if (entries.isEmpty() && pendingCrash == null) {
+                Text(
+                    text = "暂无日志",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 24.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -263,7 +279,9 @@ private fun LogLine(entry: AppLogEntry) {
 }
 
 private fun copyLogs(context: Context, text: String, label: String) {
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    // m25：安全取服务——服务缺失时静默放弃，不抛 ClassCastException。
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        ?: return
     clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
 }
 
@@ -273,7 +291,9 @@ private fun copyLogs(context: Context, text: String, label: String) {
  * 见标记即跳过入库，系统层面也按敏感内容处理。
  */
 private fun copySensitiveClip(context: Context, text: String, label: String) {
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    // m25：安全取服务——服务缺失时静默放弃，不抛 ClassCastException。
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        ?: return
     val description = ClipDescription(label, arrayOf(ClipDescription.MIMETYPE_TEXT_PLAIN))
     description.extras = PersistableBundle().apply {
         putBoolean(

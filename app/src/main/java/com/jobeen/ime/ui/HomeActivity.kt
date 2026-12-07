@@ -33,7 +33,7 @@ class HomeActivity : ImeActivity() {
         val deployRunning by EngineDeployState.running.collectAsStateWithLifecycle()
         val syncRunning by FabSyncState.running.collectAsStateWithLifecycle()
         HomeHubScreen(
-            onOpen = { key -> openPage(key) },
+            onOpen = { key -> SettingsRoutes.open(this, key) },
             showFab = true,
             deployRunning = deployRunning,
             syncRunning = syncRunning,
@@ -53,10 +53,6 @@ class HomeActivity : ImeActivity() {
                 )
             },
         )
-    }
-
-    private fun openPage(key: String) {
-        SettingsRoutes.open(this, key)
     }
 
     private companion object {

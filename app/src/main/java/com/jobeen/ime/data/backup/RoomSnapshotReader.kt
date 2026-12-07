@@ -2,7 +2,6 @@
 
 package com.jobeen.ime.data.backup
 
-import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import com.jobeen.ime.R
 import com.jobeen.ime.data.database.CandidatePrefer

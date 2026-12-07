@@ -4,8 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -14,7 +12,6 @@ import android.text.TextUtils
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.jobeen.ime.base.feedback.InputFeedbacks
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.data.manager.KeyboardManager
 import com.jobeen.ime.data.PunctuationMode
@@ -32,7 +29,6 @@ import com.jobeen.ime.input.keyboard.key.TextKeyView
 import com.jobeen.ime.input.keyboard.key.resolveSwipeReleaseForward
 import com.jobeen.ime.input.keyboard.key.shouldInterceptHorizontalSwipe
 import com.jobeen.ime.skin.model.KeyboardTypes
-import com.jobeen.ime.skin.symbol.BarSide
 import com.jobeen.ime.skin.symbol.BoardAutoReturn
 import com.jobeen.ime.skin.symbol.SymbolItem
 import com.jobeen.ime.skin.symbol.SymbolItemActionResolver
@@ -42,11 +38,6 @@ import com.jobeen.ime.skin.symbol.UserSymbolBarOps
 import com.jobeen.ime.skin.symbol.SubClassifiedBoardState
 import com.jobeen.ime.skin.symbol.SubClassifiedSymbols
 import com.jobeen.ime.skin.symbol.SymbolBarState
-import com.jobeen.ime.skin.symbol.SymbolBarTypeCycler
-import com.jobeen.ime.skin.symbol.SymbolGridResolver
-import com.jobeen.ime.skin.symbol.SymbolGridSpec
-import com.jobeen.ime.skin.symbol.SymbolParentCategory
-import com.jobeen.ime.skin.symbol.SymbolSubCategory
 import com.jobeen.ime.skin.symbol.UserSymbolBarStore
 import com.jobeen.ime.ui.SymbolBarSettingsActivity
 import splitties.dimensions.dp

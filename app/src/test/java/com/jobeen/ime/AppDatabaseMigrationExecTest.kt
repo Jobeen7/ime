@@ -23,15 +23,15 @@ import org.junit.Test
  * SQLite 引擎，见 [CliSupportSQLiteDatabase]），断言新表结构＋
  * 旧数据不丢＋种子落盘。
  *
- * 范围：schema JSON 只导出到 v10（app/schemas 下 10–18.json），
- * 故执行链从 v10 起跑（10→19 共 9 段）；1→10 无 JSON 建库，仍由
- * [AppDatabaseMigrationTest.migrationChain_covers14to19] 的反射
+ * 范围：schema JSON 只导出到 v10（app/schemas 下 10–24.json），
+ * 故执行链从 v10 起跑（10→24 共 14 段）；1→10 无 JSON 建库，仍由
+ * [AppDatabaseMigrationTest.migrationChain_covers14to24] 的反射
  * 链连续性覆盖。仓库外脚本
  * ~/workspace/system/wo52-g6-migration-check.py 只作补充，不再是
  * 唯一端到端证据。
  *
  * 脚本功能删除后：16→17 与 18→19 均为空迁移（只保链连续／只升
- * 版）；10→19 全链不再新建脚本四表，18→19 后旧库里的四表成孤表。
+ * 版）；10→24 全链不再新建脚本四表，18→19 后旧库里的四表成孤表。
  * AI apiToken 加密：19→20 同为空迁移（列名／类型不变），见
  * [migrate_19to20_aiTokenPlaintextPreserved]——旧明文行原样保留，
  * 形态转换由 AiRepository 在首次访问时做（主机无 Keystore，迁移
@@ -188,7 +188,7 @@ class AppDatabaseMigrationExecTest {
             .replace("\"", "`")
 
     @Test
-    fun migrate_10to19_fullChain_executesEachSegmentAndPreservesData() {
+    fun migrate_10to24_fullChain_executesEachSegmentAndPreservesData() {
         val db = buildDbAtVersion(10)
         // 种子旧数据：常用语一行（v10 的 phrase_records 只有
         // id／text／label／createdAt 四列）＋偏好一行。
@@ -200,13 +200,13 @@ class AppDatabaseMigrationExecTest {
             "INSERT INTO `candidate_prefers` (`text`,`click_count`,`context`,`created_at`,`updated_at`) " +
                 "VALUES ('测试',3,'ctx',1700000000000,1700000000000)",
         )
-        migrate(db, 10, 19)
+        migrate(db, 10, 24)
         // 新表（AI 七表）由本次迁移链新建，建表 SQL 逐字比对；
         // 旧表（ALTER 过的 phrase_records 等）只比逐列结构。
         // 脚本四表已退役：18.json 仍含它们，此处排除比对，且
         // 迁移后库里不应出现（16→17 已改为空迁移）。
         assertSchemaMatches(
-            db, 18,
+            db, 24,
             freshTables = setOf(
                 "AIProvider", "AIProviderModel", "AISystemPrompt", "AIUserPrompt",
                 "AIInstruction", "AIConversation", "AIMessage",
@@ -231,6 +231,22 @@ class AppDatabaseMigrationExecTest {
             db.scalar(
                 "SELECT `name` FROM `AIProvider` " +
                     "WHERE `id`='00000000-0000-4000-8000-000000000101';",
+            ),
+        )
+        // 23→24：两条指令副标题已是收短后的新文案（种子即新版，
+        // 23→24 对它们是 no-op；旧文案的收短见 migrate_23to24）。
+        assertEquals(
+            "按点名语气改写文字",
+            db.scalar(
+                "SELECT `detail` FROM `AIInstruction` " +
+                    "WHERE `id`='00000000-0000-4000-8000-000000000203';",
+            ),
+        )
+        assertEquals(
+            "替剪贴板消息拟回复",
+            db.scalar(
+                "SELECT `detail` FROM `AIInstruction` " +
+                    "WHERE `id`='00000000-0000-4000-8000-000000000204';",
             ),
         )
         assertTrue(db.isDatabaseIntegrityOk)
@@ -523,6 +539,63 @@ class AppDatabaseMigrationExecTest {
         )
         // 无结构变更：结构与 23.json 一致。
         assertSchemaMatches(db, 23)
+        assertTrue(db.isDatabaseIntegrityOk)
+    }
+
+    @Test
+    fun migrate_23to24_shortensInstructionDetails_preservesUserEdits() {
+        // v24：两条指令副标题收短（2026-12-07 用户：长的副标题改短一点）。
+        // 只改「id 是种子行且 detail 仍是旧文案」的行——用户自己编辑过
+        // 的副标题不动；无结构变更。旧文案逐字取自 MIGRATION_23_24
+        // （与 AiSeeds 新文案逐字对照，串写错即红）。
+        val db = buildDbAtVersion(23)
+        db.execSQL(
+            "INSERT INTO `AIInstruction` (`id`,`name`,`detail`,`systemPromptID`," +
+                "`userPromptID`,`providerID`,`sort`) VALUES " +
+                "('00000000-0000-4000-8000-000000000203','改写语气'," +
+                "'按点名的语气改写剪贴板里的文字'," +
+                "'00000000-0000-4000-8000-000000000005'," +
+                "'00000000-0000-4000-8000-000000000007'," +
+                "'00000000-0000-4000-8000-000000000103',-2147483646)",
+        )
+        db.execSQL(
+            "INSERT INTO `AIInstruction` (`id`,`name`,`detail`,`systemPromptID`," +
+                "`userPromptID`,`providerID`,`sort`) VALUES " +
+                "('00000000-0000-4000-8000-000000000204','回复'," +
+                "'替剪贴板里的消息拟一条回复'," +
+                "'00000000-0000-4000-8000-000000000006'," +
+                "'00000000-0000-4000-8000-000000000007'," +
+                "'00000000-0000-4000-8000-000000000103',-2147483645)",
+        )
+        // 用户行：文案与旧种子文案一字相同，但 id 不是种子行——
+        // WHERE 的 id 条件须拦住它，detail 不得被收短。
+        db.execSQL(
+            "INSERT INTO `AIInstruction` (`id`,`name`,`detail`,`systemPromptID`," +
+                "`userPromptID`,`providerID`,`sort`) VALUES " +
+                "('user-1','自定','按点名的语气改写剪贴板里的文字'," +
+                "NULL,NULL,'custom-provider',0)",
+        )
+        migrate(db, 23, 24)
+        assertEquals(
+            "按点名语气改写文字",
+            db.scalar(
+                "SELECT `detail` FROM `AIInstruction` " +
+                    "WHERE `id`='00000000-0000-4000-8000-000000000203';",
+            ),
+        )
+        assertEquals(
+            "替剪贴板消息拟回复",
+            db.scalar(
+                "SELECT `detail` FROM `AIInstruction` " +
+                    "WHERE `id`='00000000-0000-4000-8000-000000000204';",
+            ),
+        )
+        assertEquals(
+            "按点名的语气改写剪贴板里的文字",
+            db.scalar("SELECT `detail` FROM `AIInstruction` WHERE `id`='user-1';"),
+        )
+        // 无结构变更：结构与 24.json 一致。
+        assertSchemaMatches(db, 24)
         assertTrue(db.isDatabaseIntegrityOk)
     }
 

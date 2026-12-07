@@ -3,7 +3,6 @@
 package com.jobeen.ime.data.manager
 
 import com.jobeen.ime.ui.SingleFlightClaim
-import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger

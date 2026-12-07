@@ -15,20 +15,15 @@ import com.jobeen.ime.data.schemaLayoutTag
 import com.jobeen.ime.engine.data.EngineMessage
 import com.jobeen.ime.ui.theme.OnPrimaryContainerDark
 import com.jobeen.ime.ui.theme.OnPrimaryContainerLight
-import com.jobeen.ime.ui.theme.OnSecondaryContainerDark
-import com.jobeen.ime.ui.theme.OnSecondaryContainerLight
 import com.jobeen.ime.ui.theme.OnTertiaryContainerDark
 import com.jobeen.ime.ui.theme.OnTertiaryContainerLight
 import com.jobeen.ime.ui.theme.PrimaryContainerDark
 import com.jobeen.ime.ui.theme.PrimaryContainerLight
-import com.jobeen.ime.ui.theme.SecondaryContainerDark
-import com.jobeen.ime.ui.theme.SecondaryContainerLight
 import com.jobeen.ime.ui.theme.TertiaryContainerDark
 import com.jobeen.ime.ui.theme.TertiaryContainerLight
 import androidx.compose.ui.graphics.toArgb
 import splitties.dimensions.dp
 import androidx.core.graphics.drawable.toDrawable
-import timber.log.Timber
 
 object SchemaPickerDialog {
 

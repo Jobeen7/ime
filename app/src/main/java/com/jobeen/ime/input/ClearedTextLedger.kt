@@ -2,7 +2,6 @@
 
 package com.jobeen.ime.input
 
-import android.view.inputmethod.ExtractedText
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import com.jobeen.ime.base.speech.SherpaSpeechClient

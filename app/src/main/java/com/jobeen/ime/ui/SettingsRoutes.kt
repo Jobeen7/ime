@@ -52,6 +52,10 @@ object SettingsRoutes {
             "backup" -> context.startActivity(Intent(context, BackupActivity::class.java))
             "files" -> openAppFiles(context)
             "about" -> context.startActivity(Intent(context, AboutActivity::class.java))
+            "home" -> context.startActivity(Intent(context, HomeActivity::class.java))
+            // settings 即 MainActivity 本身：深链已落到设置页，无需再起一页。
+            "settings" -> Unit
+            "word_creation" -> context.startActivity(Intent(context, WordCreationActivity::class.java))
             "backup_export" -> context.startActivity(
                 Intent(context, BackupActivity::class.java)
                     .putExtra(BackupActivity.EXTRA_MODE, BackupActivity.MODE_BACKUP),
@@ -60,7 +64,6 @@ object SettingsRoutes {
                 Intent(context, BackupActivity::class.java)
                     .putExtra(BackupActivity.EXTRA_MODE, BackupActivity.MODE_RESTORE),
             )
-            "home", "settings" -> Unit
             else -> android.util.Log.w("SettingsRoutes", "未知设置页键：$pageKey，已忽略")
         }
     }

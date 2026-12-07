@@ -558,7 +558,14 @@ private fun VoiceStaticRow(
             // U-M3：静态行同样登记定位锚点——模型未就绪时模型行是静态行，
             // 不登记则搜索“本地语音模型”在该状态下定位失败。
             .rowAnchor(title)
-            .padding(vertical = 12.dp),
+            // m40：与 NavRow／PrismRow 同一套卡内横向内边距（24dp）——
+            // GroupCard 只给纵向 6dp，行不自带横向内边距就会贴卡片左缘、
+            // 比下方三行左出 24dp（2026-12-07 用户截图实测）。
+            .padding(
+                horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                    .listRowHorizontalPadding,
+                vertical = 12.dp,
+            ),
     ) {
         Text(
             text = title,

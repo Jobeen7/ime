@@ -19,11 +19,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,7 +54,6 @@ import com.jobeen.ime.data.ai.dedupInstructionContext
 import com.jobeen.ime.data.ai.isAllowedBaseUrl
 import com.jobeen.ime.data.database.AIProvider
 import com.jobeen.ime.data.database.AIProviderModel
-import com.jobeen.ime.data.database.AIInstruction
 import com.jobeen.ime.data.database.AiSeeds
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import kotlinx.coroutines.Dispatchers

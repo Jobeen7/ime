@@ -4,7 +4,6 @@ package com.jobeen.ime.base.speech.cloud
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files

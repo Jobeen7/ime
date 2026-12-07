@@ -12,7 +12,6 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.PopupMenu
@@ -22,7 +21,6 @@ import com.jobeen.ime.base.feedback.InputFeedbacks
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.input.keyboard.key.KeyboardAction
 import com.jobeen.ime.skin.icon.MaterialSymbols
-import com.jobeen.ime.skin.model.SkinAction
 import com.jobeen.ime.skin.runtime.KeyActionMapping
 import com.jobeen.ime.skin.runtime.SkinColorMode
 import com.jobeen.ime.skin.symbolbar.SymbolBarCell

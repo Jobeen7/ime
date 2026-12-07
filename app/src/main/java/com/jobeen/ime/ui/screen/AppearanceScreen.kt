@@ -5,21 +5,14 @@ package com.jobeen.ime.ui.screen
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,7 +33,6 @@ import com.jobeen.ime.R
 import com.jobeen.ime.data.keyboard.theme.FontChoice
 import com.jobeen.ime.data.keyboard.theme.FontRole
 import com.jobeen.ime.data.keyboard.theme.GlobalFonts
-import android.content.Context
 import android.text.format.Formatter
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
@@ -52,17 +43,7 @@ import com.jobeen.ime.ui.theme.AppAppearanceMode
 import java.io.ByteArrayOutputStream
 import androidx.compose.material.icons.outlined.TextFormat
 import androidx.compose.material.icons.outlined.BrightnessMedium
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import com.jobeen.ime.ui.theme.prism.PrismMotion
-import com.jobeen.ime.ui.theme.prism.prismColors
-import com.jobeen.ime.ui.theme.prism.prismType
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.scale
 
 /**
  * 外观页：分类列表页（与键盘设置同构）。主页行＝字体／应用外观，

@@ -11,7 +11,6 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.Messenger
 import android.os.SystemClock
-import android.util.Log
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.jobeen.ime.base.util.TraditionalConverter
@@ -24,11 +23,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.io.File
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong

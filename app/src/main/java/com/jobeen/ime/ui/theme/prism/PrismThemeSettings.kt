@@ -2,6 +2,7 @@
 
 package com.jobeen.ime.ui.theme.prism
 
+import android.app.ActivityManager
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -87,9 +88,23 @@ object PrismThemeSettings {
         pureBlack = p.getBoolean(K_PURE_BLACK, false)
         floatingBar = p.getBoolean(K_FLOATING, true)
         tabAnimation = TabAnimation.parse(p.getString(K_TAB_ANIM, null))
-        liquidGlass = LiquidGlassMode.parse(p.getString(K_GLASS, null))
+        // P2-6a：液态玻璃默认值——从未显式设置过时，低内存设备默认关
+        // （isLowRamDevice 或总内存 < 4GB），避免弱设备默认开玻璃卡顿；
+        // 用户一旦显式选过档位，存的值原样采用，不再改动。
+        liquidGlass = p.getString(K_GLASS, null)?.let { LiquidGlassMode.parse(it) }
+            ?: if (isLowGlassDevice(context)) LiquidGlassMode.NONE else LiquidGlassMode.STANDARD
         textScale = p.getFloat(K_TEXT_SCALE, 1f).coerceIn(0.85f, 1.3f)
         loaded = true
+    }
+
+    /** 低内存设备判定：系统低内存标记，或总内存不足 4GB。 */
+    private fun isLowGlassDevice(context: Context): Boolean {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            ?: return false
+        if (am.isLowRamDevice) return true
+        val info = ActivityManager.MemoryInfo()
+        am.getMemoryInfo(info)
+        return info.totalMem < 4L * 1024 * 1024 * 1024
     }
 
     fun setPureBlack(context: Context, value: Boolean) {

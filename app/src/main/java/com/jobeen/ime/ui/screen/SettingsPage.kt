@@ -22,13 +22,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -54,10 +49,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.jobeen.ime.R
 import com.jobeen.ime.ui.theme.prism.GlassStyle
 import com.jobeen.ime.ui.theme.prism.GlassSurface
 import com.jobeen.ime.ui.theme.prism.PrismCorner
@@ -99,17 +96,9 @@ fun Modifier.rowAnchor(title: String): Modifier = composed {
 }
 
 /**
- * 跨页定位请求：搜索页设置后打开目标页，目标页脚手架首次组合时消费一次。
- * 尽力而为：进程重建、标题不在本页时静默放弃，不报错、不阻塞。
- */
-object PendingFocus {
-    var title: String? = null
-}
-
-/**
  * 通用设置页脚手架：所有设置页共用同一结构，不再各写 Scaffold。
  * 顶栏＝返回＋标题＋可选操作；内容＝纵向滚动列，左右 16dp 页边距；
- * focusTitle（或 PendingFocus）命中时滚动定位到该标题行。
+ * focusTitle 命中时滚动定位到该标题行。
  *
  * @param showBack 是否画左上角返回。底栏五个页签页（主页/设置/文件/工具/关于）
  *   本身就是根页，返回无处可回，只有二级页才需要箭头——关于页因此传 false，
@@ -129,10 +118,9 @@ fun SettingsPageScaffold(
     val dockClearance = 112.dp
     val scrollState = rememberScrollState()
     val registry = remember { RowAnchorRegistry() }
-    val pendingTitle = remember {
-        PendingFocus.title.also { PendingFocus.title = null }
-    }
-    val targetTitle = focusTitle ?: pendingTitle
+    // m7：PendingFocus 已随目录搜索系统删除（生产代码从不写入）——
+    // 定位只剩 focusTitle 参数（剪贴板深链在用，仍保留）。
+    val targetTitle = focusTitle
     Scaffold(
         // 页面底色由 Activity 根的极光场提供，脚手架透明才能透出玻璃背景。
         containerColor = Color.Transparent,
@@ -154,9 +142,10 @@ fun SettingsPageScaffold(
                         // （原来 8dp → 实际 12dp，与右侧 16dp 不对称）。
                         Box(Modifier.padding(start = 12.dp)) {
                             // 基准里返回是细箭头「‹」，不是 Material 的完整回退箭头。
+                            // m8：读屏标签——此前返回钮是无名控件。
                             PrismIconButton(
                                 icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.back),
                                 onClick = onBack,
                             )
                         }
@@ -256,7 +245,7 @@ fun SettingsPageLazyScaffold(
                         Box(Modifier.padding(start = 12.dp)) {
                             PrismIconButton(
                                 icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.back),
                                 onClick = onBack,
                                 enabled = backEnabled,
                             )

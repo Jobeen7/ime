@@ -2,26 +2,42 @@ package com.jobeen.ime.ui
 
 import androidx.compose.ui.graphics.graphicsLayer
 
+import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.jobeen.ime.ui.theme.prism.PrismBackdrop
-import com.jobeen.ime.ui.theme.prism.PrismRefractionHost
 import com.jobeen.ime.ui.theme.AppAppearance
 import com.jobeen.ime.ui.theme.AppAppearanceMode
+import com.jobeen.ime.ui.theme.AppAppearanceState
 import com.jobeen.ime.ui.theme.ImeTheme
+import com.jobeen.ime.ui.theme.prism.LiquidPrismDock
+import com.jobeen.ime.ui.theme.prism.LocalGlassBackdrop
+import com.jobeen.ime.ui.theme.prism.PrismDockItem
+import com.jobeen.ime.ui.theme.prism.PrismDockMemory
+import com.jobeen.ime.ui.theme.prism.PrismMotion
+import com.jobeen.ime.ui.theme.prism.PrismThemeSettings
+import com.jobeen.ime.ui.theme.prism.TabAnimation
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.unit.dp
@@ -56,9 +72,9 @@ abstract class ImeActivity : ComponentActivity() {
     protected open val useEdgeToEdge: Boolean = true
 
     /**
-     * onResume 额外工作（缺省无）：MainActivity（刷新 imeConfiguredState）、
-     * SetupActivity（checkImeStatus）、UserDictActivity（字典重载＋同步显示刷新）
-     * 在此做；执行顺序与旧代码一致（额外工作先、刷新判定后）。
+     * onResume 额外工作（缺省无）：SetupActivity（checkImeStatus）、
+     * UserDictActivity（字典重载＋同步显示刷新）在此做；执行顺序与
+     * 旧代码一致（额外工作先、刷新判定后）。
      */
     protected open fun onResumeExtra() {}
 
@@ -84,41 +100,47 @@ abstract class ImeActivity : ComponentActivity() {
         onCreateBeforeContent(savedInstanceState)
         setContent {
             if (backToHomeOnBack) {
-                androidx.activity.compose.BackHandler {
+                BackHandler {
                     startActivity(
-                        android.content.Intent(this@ImeActivity, HomeActivity::class.java)
+                        Intent(this@ImeActivity, HomeActivity::class.java)
                             .addFlags(
-                                android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
-                                    android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
                             ),
                     )
+                    // P1-2：回主页后必须 finish 本页，否则栈里攒下
+                    // [Main, Home]，Home 上按返回只 finish 自己、又
+                    // 回到 Main，Main 再按返回又起 Home——死循环、
+                    // 永远退不出应用。finish 后栈里只剩 Home，再按
+                    // 返回即 finish Home、退出应用。
+                    finish()
                 }
             }
             // Kyant0 Backdrop 的两份背板（录制子树里都不能包含采样它的面板）：
             // bgBackdrop   录「极光背景」，卡片、按钮、弹层采样它；
             // contentBackdrop 录「整页内容」，底栏（兄弟节点）采样它，
             //               于是滚动时行文字会真的从底栏玻璃内部穿过。
-            val bgBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
-            val contentBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
+            val bgBackdrop = rememberLayerBackdrop()
+            val contentBackdrop = rememberLayerBackdrop()
             // 订阅主题状态：切换主题只重组、不重建 Activity，交叉淡入才有画面。
-            com.jobeen.ime.ui.theme.AppAppearanceState.observe()
-            ImeTheme(themeMode = AppAppearance.themeMode(this), dynamicColor = com.jobeen.ime.ui.theme.AppAppearanceState.useDynamicColor(this)) {
-                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+            AppAppearanceState.observe()
+            ImeTheme(themeMode = AppAppearance.themeMode(this), dynamicColor = AppAppearanceState.useDynamicColor(this)) {
+                Box(Modifier.fillMaxSize()) {
                     // 内容层：录进 contentBackdrop 供底栏采样。
                     // **极光背景必须录进同一层**：之前 bgBackdrop 是 contentBackdrop 的
                     // 兄弟节点，底栏采到的只是「内容层」——而内容层在底栏那块区域是全透明
                     // 的（alpha≈0），shader 拿不到任何背景色可折射，底栏于是退化成一块
                     // 48% 的纯色 tint。这就是「液态玻璃没实现」的真正原因：
                     // 不是参数不对，是根本没有可折射的内容。
-                    androidx.compose.foundation.layout.Box(
-                        androidx.compose.ui.Modifier
+                    Box(
+                        Modifier
                             .fillMaxSize()
                             .layerBackdrop(contentBackdrop),
                     ) {
                         // 极光场再单独录一层 bgBackdrop，给内容里的玻璃卡采样
                         // （bgBackdrop 的子树里只有极光、没有卡片，不会递归）。
-                        androidx.compose.foundation.layout.Box(
-                            androidx.compose.ui.Modifier
+                        Box(
+                            Modifier
                                 .fillMaxSize()
                                 .layerBackdrop(bgBackdrop),
                         ) { PrismBackdrop() }
@@ -134,43 +156,43 @@ abstract class ImeActivity : ComponentActivity() {
                         // 改成点击那一刻就置 0，目标页第一帧就已经是 0，没有闪烁。
                         // 只有 selectedIndex == enterFor 的那个页面才读它，旧页读到的是 1。
                         val slideIn =
-                            com.jobeen.ime.ui.theme.prism.PrismThemeSettings.tabAnimation ==
-                                com.jobeen.ime.ui.theme.prism.TabAnimation.SLIDE
+                            PrismThemeSettings.tabAnimation ==
+                                TabAnimation.SLIDE
                         val pageWidthDp =
-                            androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+                            LocalConfiguration.current.screenWidthDp
                         val myDockIndex = dockIndex
                         val isEnterTarget = myDockIndex >= 0 &&
-                            myDockIndex == com.jobeen.ime.ui.theme.prism.PrismDockMemory.enterFor
+                            myDockIndex == PrismDockMemory.enterFor
                         val progress = if (isEnterTarget) {
-                            com.jobeen.ime.ui.theme.prism.PrismDockMemory.enterProgress
+                            PrismDockMemory.enterProgress
                         } else {
                             1f
                         }
-                        androidx.compose.runtime.LaunchedEffect(
-                            com.jobeen.ime.ui.theme.prism.PrismDockMemory.resumeTick,
+                        LaunchedEffect(
+                            PrismDockMemory.resumeTick,
                             isEnterTarget,
                         ) {
-                            val mem = com.jobeen.ime.ui.theme.prism.PrismDockMemory
+                            val mem = PrismDockMemory
                             if (!isEnterTarget || mem.enterProgress >= 1f) return@LaunchedEffect
-                            androidx.compose.animation.core.animate(
+                            animate(
                                 initialValue = mem.enterProgress,
                                 targetValue = 1f,
-                                animationSpec = androidx.compose.animation.core.tween(
+                                animationSpec = tween(
                                     durationMillis = (if (slideIn) {
-                                        com.jobeen.ime.ui.theme.prism.PrismMotion.TabSlideMs
+                                        PrismMotion.TabSlideMs
                                     } else {
-                                        com.jobeen.ime.ui.theme.prism.PrismMotion.TabFadeMs
+                                        PrismMotion.TabFadeMs
                                     }) * DIAG_SLOW,
                                     easing = if (slideIn) {
-                                        com.jobeen.ime.ui.theme.prism.PrismMotion.EaseOut
+                                        PrismMotion.EaseOut
                                     } else {
-                                        com.jobeen.ime.ui.theme.prism.PrismMotion.EaseInOut
+                                        PrismMotion.EaseInOut
                                     },
                                 ),
                             ) { v, _ -> mem.enterProgress = v }
                         }
-                        androidx.compose.foundation.layout.Box(
-                            androidx.compose.ui.Modifier
+                        Box(
+                            Modifier
                                 .fillMaxSize()
                                 // 用 alpha()/offset() 而不是 graphicsLayer{}：graphicsLayer 会把内容节点
                                 // 缓存成一个 render node，底栏背板采样到的是上一次的贴图，
@@ -191,7 +213,7 @@ abstract class ImeActivity : ComponentActivity() {
                                     x = if (slideIn) {
                                         (
                                             (1f - progress) * pageWidthDp * 0.34f *
-                                                com.jobeen.ime.ui.theme.prism.PrismDockMemory.lastDirection
+                                                PrismDockMemory.lastDirection
                                             ).dp
                                     } else {
                                         0.dp
@@ -199,37 +221,37 @@ abstract class ImeActivity : ComponentActivity() {
                                     y = 0.dp,
                                 ),
                         ) {
-                            androidx.compose.runtime.CompositionLocalProvider(
-                                com.jobeen.ime.ui.theme.prism.LocalGlassBackdrop provides bgBackdrop,
+                            CompositionLocalProvider(
+                                LocalGlassBackdrop provides bgBackdrop,
                             ) { Content() }
                         }
                     }
 
                     // 全页底栏：悬浮玻璃胶囊，5 个页签，任何页面都在。
-                    com.jobeen.ime.ui.theme.prism.LiquidPrismDock(
+                    LiquidPrismDock(
                         items = dockItems(),
                         selectedIndex = dockSelectedIndex(),
                         onSelect = { idx -> onDockSelect(idx) },
                         glassBackdrop = contentBackdrop,
-                        floating = com.jobeen.ime.ui.theme.prism.PrismThemeSettings.floatingBar,
-                        modifier = androidx.compose.ui.Modifier
-                            .align(androidx.compose.ui.Alignment.BottomCenter)
+                        floating = PrismThemeSettings.floatingBar,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
                             .fillMaxWidth()
                             .then(
                                 // 悬浮：留 21dp 边距浮起来；停靠：通栏贴底。
-                                if (com.jobeen.ime.ui.theme.prism.PrismThemeSettings.floatingBar) {
+                                if (PrismThemeSettings.floatingBar) {
                                     // 上游 navigation_dock：_edgeMargin = 21（左右**和底部**）、
                                     // _shadowRoom = 8（只有顶部留给投影）。
                                     // 之前底部也用了 8，整条栏比 上游 低 36px（实测
                                     // 上游 底栏离屏底 21.3dp，我们只有 8.5dp）。
-                                    androidx.compose.ui.Modifier.padding(
+                                    Modifier.padding(
                                         start = 21.dp,
                                         end = 21.dp,
                                         top = 8.dp,
                                         bottom = 21.dp,
                                     )
                                 } else {
-                                    androidx.compose.ui.Modifier
+                                    Modifier
                                 },
                             ),
                     )
@@ -248,40 +270,37 @@ abstract class ImeActivity : ComponentActivity() {
         // 所以从二级页点底栏时，胶囊能从父页签那一格起步滑过来，
         // 而不是凭空出现在目标格（那就是「有时有动画、有时瞬移」的另一半原因）。
         if (dockIndex >= 0) {
-            com.jobeen.ime.ui.theme.prism.PrismDockMemory.currentTab = dockIndex
+            PrismDockMemory.currentTab = dockIndex
         }
         // 页面重新可见 → 底栏强制对齐到本页页签。
         // 页签之间用 REORDER_TO_FRONT 复用 Activity 实例，Compose 树不重建，
         // 胶囊会停在上一次点击时被动画推过去的格子上（实测「设置」页上 value=3），
         // 于是点胶囊跳到别的页、点本页页签反而没反应。自增这个计数器让底栏重跑对齐。
-        com.jobeen.ime.ui.theme.prism.PrismDockMemory.resumeTick++
+        PrismDockMemory.resumeTick++
         onResumeExtra()
         val recordedAppearanceMode = createdAppearanceMode
         if (recordedAppearanceMode != null &&
             AppAppearance.appearanceModeChanged(recordedAppearanceMode, AppAppearance.getMode(this))
         ) {
-            android.util.Log.d("jimeFade", "recreate onResume")
+            Log.d("jimeFade", "recreate onResume")
             recreate()
         }
     }
     companion object {
-        /** 主页/设置共用一张清单页，用该 extra 决定底栏高亮哪一项。 */
-        const val EXTRA_DOCK_INDEX = "dock_index"
-
         /** 诊断用：把页签转场放慢以便录屏取样，正式值必须是 1。 */
         const val DIAG_SLOW = 1
     }
 
     private fun dockItems() = listOf(
-        com.jobeen.ime.ui.theme.prism.PrismDockItem(
+        PrismDockItem(
             Icons.Filled.Home, "主页"),
-        com.jobeen.ime.ui.theme.prism.PrismDockItem(
+        PrismDockItem(
             Icons.Filled.Settings, "设置"),
-        com.jobeen.ime.ui.theme.prism.PrismDockItem(
+        PrismDockItem(
             Icons.Filled.Folder, "文件"),
-        com.jobeen.ime.ui.theme.prism.PrismDockItem(
+        PrismDockItem(
             Icons.Filled.Build, "工具"),
-        com.jobeen.ime.ui.theme.prism.PrismDockItem(
+        PrismDockItem(
             Icons.Filled.Info, "关于"),
     )
 
@@ -302,7 +321,7 @@ abstract class ImeActivity : ComponentActivity() {
         // 关键：来源下标只在「离开那一刻」由本页写一次。
         // 之前是由各个存活页面在 LaunchedEffect 里回写，多个页面互相覆盖，
         // 后跑的旧页面会把来源改成自己的下标，胶囊于是从错误的格子起步。
-        val mem = com.jobeen.ime.ui.theme.prism.PrismDockMemory
+        val mem = PrismDockMemory
         // 起点＝你真正停着的那个页签。二级页上 dockIndex = -1，但它的父页签
         // 还记在 currentTab 里——从二级页点底栏时胶囊要从父页签滑过来，
         // 而不是凭空出现在目标格（以前直接置 -1，于是「有时滑、有时不滑」）。
@@ -316,7 +335,7 @@ abstract class ImeActivity : ComponentActivity() {
         // 目标页转场：此刻就把进度打到 0，目标页第一帧渲染出来就是 0，不会闪一帧全亮。
         mem.enterFor = index
         mem.enterProgress = 0f
-        val target: Class<out android.app.Activity> = when (index) {
+        val target: Class<out Activity> = when (index) {
             0 -> HomeActivity::class.java
             1 -> MainActivity::class.java
             2 -> FilesActivity::class.java
@@ -324,12 +343,12 @@ abstract class ImeActivity : ComponentActivity() {
             else -> AboutActivity::class.java
         }
         // 每个页签都是独立页面：显式组件跳转 + 清理栈顶，避免「点了没反应」。
-        val intent = android.content.Intent(this, target)
+        val intent = Intent(this, target)
         // REORDER_TO_FRONT：目标已在栈内时把它提到栈顶并复用，不用 CLEAR_TOP。
         // CLEAR_TOP 会把中间的 MainActivity 连根清掉，导致 Setup→设置 时应用被顶出。
         intent.addFlags(
-            android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
-                android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP,
         )
         startActivity(intent)
         // 2026-12-06 重做页签转场：系统 slide_in_left/slide_out_right 会把**整个窗口**

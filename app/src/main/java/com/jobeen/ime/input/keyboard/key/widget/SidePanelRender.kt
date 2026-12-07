@@ -23,7 +23,6 @@ import com.jobeen.ime.input.keyboard.key.KeyDef
 import com.jobeen.ime.input.keyboard.key.KeyDef.Appearance.Variant
 import kotlin.math.max
 import androidx.core.graphics.withSave
-import timber.log.Timber
 
 abstract class SidePanelRender(
     protected val context: Context,

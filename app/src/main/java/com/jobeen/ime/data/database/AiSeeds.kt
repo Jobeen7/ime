@@ -30,8 +30,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  *   4 条指令的 providerID 均指向 GLM（2026-11-30 他令换 GLM；
  *   已装机由 MIGRATION_20_21 按“仍绑 DeepSeek 的 4 条种子指令”
  *   口径改绑，用户手动改过的行不动）；
- * - 模型行没有单独的来源数组：服务商的 `modelID` 字段指向模型行
- *   id `...0102`，`requestModelID` 才是调 API 用的模型字符串；
+ * - 模型行没有单独的来源数组：服务商的 `defaultModelId` 字段指向模型行
+ *   id `...0102`，模型行的 `modelID` 才是调 API 用的模型字符串；
  *   模型行按此补种（displayName 与 modelID 均为 "deepseek-v4-flash"）。
  * - sort 从 Int.MIN_VALUE 起排；canBeDelete 映射到
  *   builtInCanBeDelete，isBuiltIn 恒 true；"无 System Prompt"／
@@ -239,7 +239,7 @@ object AiSeeds {
             id = "00000000-0000-4000-8000-000000000203",
             name = "改写语气",
             // 副标题受「标题 + 服务商名 + 运行」三列挤压，选了 DeepSeek 这类
-            // 长名字后左列只剩 ~14 个汉字宽，17 字的旧文案会被省略号截断。
+            // 长名字后左列只剩 ~14 个汉字宽，15 字的旧文案会被省略号截断。
             // 收紧到 9 字，任何服务商名下都能完整显示（见 MIGRATION_23_24）。
             detail = "按点名语气改写文字",
             systemPromptID = "00000000-0000-4000-8000-000000000005",

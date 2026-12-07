@@ -2,8 +2,6 @@ package com.jobeen.ime.skin.model
 
 import com.jobeen.ime.input.keyboard.window.KeyboardWindowView
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**

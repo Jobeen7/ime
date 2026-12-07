@@ -9,17 +9,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import com.jobeen.ime.ui.theme.LocalMonetCardColor
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -204,6 +199,8 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
     // 尝试安装：缺「安装未知应用」授权时先去设置，文件留着，用户回来再点即可
     // （不再本地验签：下载时已校验大小与登记摘要，签名不一致由系统
     // 安装器拒绝，见 Q12）
+    // m18：安装失败与下载失败分开报——此前安装器拒绝也 toast“下载失败”。
+    val msgInstallFailed = stringResource(R.string.schema_import_error_install)
     fun tryInstall() {
         val file = downloadedFile ?: return
         if (AppUpdateManager.needsInstallPermission(context)) {
@@ -213,13 +210,16 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
         }
         runCatching { AppUpdateManager.installApk(context, file) }
             .onSuccess { updateInfo = null }
-            .onFailure { toast(msgDownloadFailed) }
+            .onFailure { toast(msgInstallFailed) }
     }
 
     fun startDownload() {
         val info = updateInfo ?: return
         if (downloading) return
         downloading = true
+        // m19：新下载开始即清掉旧下载残留（旧 APK 文件＋旧进度），
+        // 不等下载完成才覆盖。
+        downloadedFile = null
         downloadPercent = 0
         downloadJob = scope.launch {
             val file = AppUpdateManager.downloadApk(
@@ -247,6 +247,8 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
         AppUpdateManager.cancelDownload()
         downloadJob = null
         downloading = false
+        // m19：取消即把进度清零——否则下次下载开始前进度行仍显示旧值。
+        downloadPercent = 0
     }
 
     /** 检查更新（版本号文字点按触发；行内逻辑与旧版一致）。 */
@@ -280,11 +282,21 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                 UpdateCheckResult.Latest -> {
                     // 下载进行中不清除：卡片内含下载进度行与安装按钮，
                     // 清掉会藏起进行中的下载（检查按钮在下载时仍可用）。
-                    if (!downloading) updateInfo = null
+                    // m19：不在下载中时连同旧下载文件与旧进度一起清，
+                    // 否则旧 APK 残留、旧进度残留。
+                    if (!downloading) {
+                        updateInfo = null
+                        downloadedFile = null
+                        downloadPercent = 0
+                    }
                     toast(msgLatest)
                 }
                 UpdateCheckResult.Failed -> {
-                    if (!downloading) updateInfo = null
+                    if (!downloading) {
+                        updateInfo = null
+                        downloadedFile = null
+                        downloadPercent = 0
+                    }
                     toast(msgCheckFailed)
                 }
             }
@@ -308,7 +320,12 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                        // m11：与标准 GroupCard 同一套卡内边距——卡片本身已是
+                        // PrismCard（与各页同款），纵向 28dp 改为 18dp，对齐
+                        // GroupCard 的有效行内边距（卡 6dp＋行 12dp）；横向
+                        // 24dp 本就与行内边距一致，不动。logo／标题／版本／
+                        // 简介一行未动，只收卡内留白。
+                        .padding(horizontal = 24.dp, vertical = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(

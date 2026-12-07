@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.jobeen.ime.ui.screen.AppearanceScreen
-import com.jobeen.ime.ui.theme.AppAppearance
 
 /**
  * 外观页：继承 ImeActivity，才能拿到统一的极光底与底栏（原先继承 ComponentActivity，

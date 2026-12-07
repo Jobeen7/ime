@@ -45,9 +45,6 @@ interface PhraseDao {
     @Query("SELECT MIN(sortOrder) FROM phrase_records")
     suspend fun minSortOrder(): Long?
 
-    @Query("UPDATE phrase_records SET sortOrder = :order WHERE id = :id")
-    suspend fun setSortOrderById(id: Long, order: Long)
-
     @Query("SELECT * FROM phrase_records WHERE id = :id")
     suspend fun getById(id: Long): PhraseRecord?
 

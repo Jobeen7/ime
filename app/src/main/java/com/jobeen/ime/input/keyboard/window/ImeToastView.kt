@@ -5,7 +5,6 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
-import android.widget.TextView
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import androidx.core.view.isVisible
 

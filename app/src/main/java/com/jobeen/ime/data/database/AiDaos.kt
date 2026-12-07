@@ -95,12 +95,6 @@ interface AiSystemPromptDao {
     @Insert
     suspend fun insertAll(prompts: List<AISystemPrompt>)
 
-    @Update
-    suspend fun update(prompt: AISystemPrompt): Int
-
-    @Query("DELETE FROM AISystemPrompt WHERE id = :id")
-    suspend fun deleteById(id: String): Int
-
     @Query("DELETE FROM AISystemPrompt")
     suspend fun deleteAll(): Int
 }
@@ -122,12 +116,6 @@ interface AiUserPromptDao {
 
     @Insert
     suspend fun insertAll(prompts: List<AIUserPrompt>)
-
-    @Update
-    suspend fun update(prompt: AIUserPrompt): Int
-
-    @Query("DELETE FROM AIUserPrompt WHERE id = :id")
-    suspend fun deleteById(id: String): Int
 
     @Query("DELETE FROM AIUserPrompt")
     suspend fun deleteAll(): Int

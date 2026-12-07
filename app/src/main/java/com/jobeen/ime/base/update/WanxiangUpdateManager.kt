@@ -1081,6 +1081,34 @@ object WanxiangUpdateManager {
         cacheDir: File,
         onProgress: (UpdateProgress) -> Unit = {},
     ): DownloadResult {
+        // B1 边界兜底：本函数是 workScope.launch（applicationScope，
+        // MainScope）的直接调用方，任何未捕获异常都会穿透到子协程、
+        // 崩进程。downloadAndApplyLocked 内的落盘失败已在内部处理为
+        // false，但入口守门与锁前置代码（deployBlocksUpdate／交叉闸／
+        // 跨进程锁取锁，含 DataManager.userDataDir 求值）不在其 try
+        // 内；此处统一兜底：失败一律报 FAILED、永不向调用方抛（取消
+        // 除外，照旧穿透）。与 GramModelDownloader 的「不再抛未捕获
+        // 异常穿透到调用方」同口径。
+        // 兜底抓 Throwable 而非 Exception：DataManager 静态初始化
+        // 失败时抛 ExceptionInInitializerError（属 Error），只抓
+        // Exception 会漏网、仍崩进程。
+        try {
+            return downloadAndApplyInternal(prefs, info, cacheDir, onProgress)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Timber.e(e, "方案更新失败")
+            lastResultState.value = DownloadRecord(DownloadResult.FAILED, System.currentTimeMillis())
+            return DownloadResult.FAILED
+        }
+    }
+
+    private suspend fun downloadAndApplyInternal(
+        prefs: android.content.SharedPreferences,
+        info: UpdateInfo,
+        cacheDir: File,
+        onProgress: (UpdateProgress) -> Unit = {},
+    ): DownloadResult {
         if (deployBlocksUpdate()) {
             Timber.w("部署进行中，忽略本次方案更新调用")
             return DownloadResult.BUSY
@@ -1090,48 +1118,53 @@ object WanxiangUpdateManager {
             Timber.w("方案导入进行中，忽略本次方案更新调用")
             return DownloadResult.BUSY
         }
-        // 跨进程文件锁（B-X-1）：与交叉闸同进同出——闸只拦本进程，
-        // 文件锁拦另一进程（:ime 服务）的部署／同步；锁被占报 BUSY、
-        // 取锁异常报 FAILED，与 DownloadResult 三态同口径。
-        when (CrossProcessUserDataLock.tryAcquire(DataManager.userDataDir)) {
-            CrossProcessUserDataLock.AcquireResult.BUSY -> {
-                Timber.w("远端部署持有用户目录锁，忽略本次方案更新调用")
-                UpdateImportGate.release(gateToken)
-                return DownloadResult.BUSY
-            }
-            CrossProcessUserDataLock.AcquireResult.FAILED -> {
-                Timber.w("用户目录锁取锁失败，忽略本次方案更新调用")
-                UpdateImportGate.release(gateToken)
-                return DownloadResult.FAILED
-            }
-            CrossProcessUserDataLock.AcquireResult.ACQUIRED -> Unit
-        }
         try {
-            if (!DownloadGate.tryAcquire()) {
-                Timber.w("已有大文件下载在进行中，忽略本次方案更新调用")
-                return DownloadResult.BUSY
-            }
-            runningState.value = true
-            progressState.value = null
-            try {
-                val ok = updateMutex.withLock {
-                    downloadAndApplyLocked(prefs, info, cacheDir) { progress ->
-                        progressState.value = progress
-                        onProgress(progress)
-                    }
+            // 跨进程文件锁（B-X-1）：与交叉闸同进同出——闸只拦本进程，
+            // 文件锁拦另一进程（:ime 服务）的部署／同步；锁被占报 BUSY、
+            // 取锁异常报 FAILED，与 DownloadResult 三态同口径。
+            when (CrossProcessUserDataLock.tryAcquire(DataManager.userDataDir)) {
+                CrossProcessUserDataLock.AcquireResult.BUSY -> {
+                    Timber.w("远端部署持有用户目录锁，忽略本次方案更新调用")
+                    return DownloadResult.BUSY
                 }
-                val result = if (ok) DownloadResult.SUCCESS else DownloadResult.FAILED
-                lastResultState.value = DownloadRecord(result, System.currentTimeMillis())
-                return result
-            } finally {
-                // 先复位状态再放闸：闸未放时无人能抢入并置位，
-                // 不会出现新调用的 true 被本处 false 覆盖
+                CrossProcessUserDataLock.AcquireResult.FAILED -> {
+                    Timber.w("用户目录锁取锁失败，忽略本次方案更新调用")
+                    return DownloadResult.FAILED
+                }
+                CrossProcessUserDataLock.AcquireResult.ACQUIRED -> Unit
+            }
+            try {
+                if (!DownloadGate.tryAcquire()) {
+                    Timber.w("已有大文件下载在进行中，忽略本次方案更新调用")
+                    return DownloadResult.BUSY
+                }
+                runningState.value = true
                 progressState.value = null
-                runningState.value = false
-                DownloadGate.release()
+                try {
+                    val ok = updateMutex.withLock {
+                        downloadAndApplyLocked(prefs, info, cacheDir) { progress ->
+                            progressState.value = progress
+                            onProgress(progress)
+                        }
+                    }
+                    val result = if (ok) DownloadResult.SUCCESS else DownloadResult.FAILED
+                    lastResultState.value = DownloadRecord(result, System.currentTimeMillis())
+                    return result
+                } finally {
+                    // 先复位状态再放闸：闸未放时无人能抢入并置位，
+                    // 不会出现新调用的 true 被本处 false 覆盖
+                    progressState.value = null
+                    runningState.value = false
+                    DownloadGate.release()
+                }
+            } finally {
+                CrossProcessUserDataLock.release()
+                UpdateImportGate.release(gateToken)
             }
         } finally {
-            CrossProcessUserDataLock.release()
+            // 兜底放闸：异常若在跨进程锁取锁前抛出（DataManager.userDataDir
+            // 参数求值），内层 finally 尚未建立，此处放闸；其余路径内层
+            // finally 已放过，凭证 CAS 使重复释放无害。
             UpdateImportGate.release(gateToken)
         }
     }
@@ -1163,7 +1196,14 @@ object WanxiangUpdateManager {
                 if (!ok) return@withContext false
                 val finalZip = File(workDir, info.assetName)
                 finalZip.delete()
-                check(zipFile.renameTo(finalZip)) { "方案包落盘失败" }
+                // rename 失败按下载失败处理（记日志、返回 false），
+                // 不再抛未捕获异常穿透到调用方——与 GramModelDownloader
+                // 的落盘口径一致（旧实现 check() 在任何 try 之外，
+                // 失败即崩进程且调用方的下载中标志永不复位）。
+                if (!zipFile.renameTo(finalZip)) {
+                    Timber.w("方案包落盘失败，放弃更新")
+                    return@withContext false
+                }
                 // 校验口径（S2）：GitHub 登记摘要非空才比对、不一致
                 // 放弃更新；摘要为空（内嵌缺项）降级放行——自算哈
                 // 希仅记日志，后续词库内容指纹已覆盖内容层比对
@@ -1285,14 +1325,27 @@ object WanxiangUpdateManager {
                 // 上一轮残留 trash 不得挡住本次切换：切换已完成时它
                 // 只是旧副本，就此作废
                 if (trashDir.exists()) trashDir.deleteRecursivelyNoFollow()
-                if (dictsDir.exists()) check(dictsDir.renameTo(trashDir)) { "词库旧目录移开失败" }
-                check(staging.renameTo(dictsDir)) { "词库目录切换失败" }
+                // rename 失败按下载失败处理（记日志、返回 false），
+                // 不抛未捕获异常——与 GramModelDownloader 的落盘口径
+                // 一致；外层 finally 的启动清理按盘上状态把 trash
+                // 回位，现用词库保持旧的自洽状态。
+                if (dictsDir.exists() && !dictsDir.renameTo(trashDir)) {
+                    Timber.w("词库旧目录移开失败，放弃更新")
+                    return@withContext false
+                }
+                if (!staging.renameTo(dictsDir)) {
+                    Timber.w("词库目录切换失败，放弃更新")
+                    return@withContext false
+                }
             }
             if (gramPartial != null && gramTarget != null) {
                 // partial 与 target 同目录，rename 本身即原子替换目标文件；
                 // 不要先 delete——那会打开"旧模型已删、新模型未就位"的窗口，
                 // 中途被杀将留下无语法模型而 prefs 仍记旧版本的状态
-                check(gramPartial.renameTo(gramTarget)) { "语法模型落盘失败" }
+                if (!gramPartial.renameTo(gramTarget)) {
+                    Timber.w("语法模型落盘失败，放弃更新")
+                    return@withContext false
+                }
             }
             // 切换完成：旧词库目录在锁内直接删——原事务日志流程要
             // 留着它等提交后清理，日志拆除后没有保留理由；语法模

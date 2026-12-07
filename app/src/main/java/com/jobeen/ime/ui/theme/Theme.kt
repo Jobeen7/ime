@@ -223,7 +223,7 @@ fun ImeTheme(
     }
     val baseDensity = androidx.compose.ui.platform.LocalDensity.current
     CompositionLocalProvider(
-        // 卡面色改为半透明：配合 ImeActivity 的 PrismRefractionHost/PrismBackdrop，
+        // 卡面色改为半透明：配合 ImeActivity 的 PrismBackdrop，
         // 所有使用 LocalMonetCardColor 的卡片都会透出背后的极光与内容。
         LocalMonetCardColor provides colorScheme.surface.copy(
             alpha = if (prismColors.isDark) 0.62f else 0.76f,

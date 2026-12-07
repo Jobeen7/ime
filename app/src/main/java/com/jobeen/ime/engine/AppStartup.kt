@@ -6,7 +6,6 @@ import com.jobeen.ime.base.isEngineSetupGated
 import com.jobeen.ime.base.CrashTrap
 import com.jobeen.ime.base.log.AppLogBuffer
 import com.jobeen.ime.base.feedback.InputFeedbacks
-import com.jobeen.ime.base.util.ResourceExtractorUtil
 import com.jobeen.ime.base.util.extractWithManifest
 import com.jobeen.ime.base.update.WanxiangUpdateManager
 import com.jobeen.ime.data.ThemeStore

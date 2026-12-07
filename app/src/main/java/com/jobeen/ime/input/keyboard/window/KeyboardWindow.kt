@@ -5,7 +5,6 @@ import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.engine.data.CandidatePinYin
 import com.jobeen.ime.engine.data.EngineMessage
 import com.jobeen.ime.input.ImeInputMethodService
-import com.jobeen.ime.input.KeyActionListener
 import com.jobeen.ime.input.keyboard.impl.IKeyboard
 import com.jobeen.ime.input.keyboard.key.KeyActionListener as KeyboardKeyActionListener
 import com.jobeen.ime.input.panel.IPanel

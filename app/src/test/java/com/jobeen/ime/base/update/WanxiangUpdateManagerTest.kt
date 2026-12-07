@@ -1,7 +1,11 @@
 package com.jobeen.ime.base.update
 
+import android.content.SharedPreferences
+import com.jobeen.ime.base.ngram.DownloadResult
 import java.io.File
+import java.lang.reflect.Proxy
 import java.nio.file.Files
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -108,6 +112,57 @@ class WanxiangUpdateManagerTest {
             // 再跑一次：干净状态无操作、不抛错
             WanxiangUpdateManager.recoverDictsRoot(root)
             assertTrue(File(root, "dicts").isDirectory)
+        }
+    }
+
+    // ---- B1（apply 阶段异常不得穿透到调用方）----
+
+    /**
+     * B1：downloadAndApply 永不向调用方抛异常（取消除外），失败一律
+     * 报 FAILED。JVM 单测里 ImeApplication 未创建，入口守门求值
+     * DataManager.userDataDir 即抛 IllegalStateException——修复前
+     * 该异常穿透到 workScope.launch（MainScope 子协程）即崩进程，
+     * 修复后转为 FAILED。本用例不触网：无更新可下（本地已是远端版、
+     * 模型无更新），抛错点在入口守门、下载之前。
+     *
+     * 局限（diagnosing-bugs：无正确接缝）：落盘 rename 本身的失败
+     * 路径在本套件里无法驱动——包地址写死 GitHub、目标目录走
+     * DataManager 全局状态；那条路由由 downloadAndApply 的边界
+     * 兜底＋与 GramModelDownloader 一致的 rename 布尔处理覆盖。
+     * 另：本用例是套件里唯一触发 DataManager 类初始化的测试，
+     * 其余测试均不碰 DataManager（UserFilesTest 只在注释里提及），
+     * 故类初始化失败不会污染其他测试。
+     */
+    @Test
+    fun downloadAndApply_neverThrows_reportsFailed() = runBlocking {
+        val prefs = Proxy.newProxyInstance(
+            javaClass.classLoader,
+            arrayOf<Class<*>>(SharedPreferences::class.java),
+        ) { _, method, _ ->
+            // 本路径在抛错前不读 prefs；按返回类型给缺省值，防拆箱 NPE。
+            when (method.returnType.name) {
+                "boolean" -> false
+                "int" -> 0
+                "long" -> 0L
+                "float" -> 0f
+                else -> null
+            }
+        } as SharedPreferences
+        val info = WanxiangUpdateManager.UpdateInfo(
+            schemaRemoteVersion = "v18.2.3",
+            schemaLocalVersion = "v18.2.3",
+            gramRemotePublishedAt = "2026-01-01T00:00:00Z",
+            gramLocalPublishedAt = "2026-01-01T00:00:00Z",
+            dictRemoteFingerprint = null,
+            gramRemoteFingerprint = null,
+            gramUpdateAvailable = false,
+        )
+        val cacheDir = Files.createTempDirectory("wum-b1-").toFile()
+        try {
+            val result = WanxiangUpdateManager.downloadAndApply(prefs, info, cacheDir)
+            assertEquals(DownloadResult.FAILED, result)
+        } finally {
+            cacheDir.deleteRecursively()
         }
     }
 }

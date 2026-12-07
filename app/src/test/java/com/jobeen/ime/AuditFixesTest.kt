@@ -3,7 +3,6 @@ package com.jobeen.ime
 import com.jobeen.ime.base.ngram.normalizeSha256
 import com.jobeen.ime.base.ngram.pickExpectedSha256
 import com.jobeen.ime.base.speech.parseContentRangeStart
-import com.jobeen.ime.base.update.WanxiangUpdateManager
 import com.jobeen.ime.data.backup.BackupManager
 import com.jobeen.ime.data.backup.readBackupBytes
 import com.jobeen.ime.ui.collectSearchMatches
@@ -16,7 +15,6 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.InputStream
 import java.nio.file.Files
-import java.util.Properties
 
 class AuditFixesTest {
 

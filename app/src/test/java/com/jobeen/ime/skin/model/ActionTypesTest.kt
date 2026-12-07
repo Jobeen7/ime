@@ -1,13 +1,8 @@
 package com.jobeen.ime.skin.model
 
-import com.jobeen.ime.input.keyboard.key.KeyboardAction
 import java.util.Calendar
 import java.util.GregorianCalendar
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 动作子集：rimeOption / snippet / delay（combine 专用）/ 前删与光标移动核查。 */

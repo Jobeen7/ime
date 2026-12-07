@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -268,24 +267,24 @@ fun RimeScreen(
                         .fillMaxWidth()
                         .clickable(enabled = webdavConfigured && !cleanupBusy) {
                             scope.launch {
-                                cleanupBusy = true
-                                val result = WebDavSync.listUuidRootEntries(syncFolderUuid)
-                                cleanupBusy = false
-                                result.onSuccess { entries ->
-                                    if (entries.isEmpty()) {
+                                runCleanupWithBusyReset({ cleanupBusy = it }) {
+                                    val result = WebDavSync.listUuidRootEntries(syncFolderUuid)
+                                    result.onSuccess { entries ->
+                                        if (entries.isEmpty()) {
+                                            toast(
+                                                context.getString(R.string.rime_sync_cleanup_empty)
+                                            )
+                                        } else {
+                                            cleanupEntries = entries
+                                        }
+                                    }.onFailure {
+                                        // 取消不是失败（S-M1）：不报失败提示。
+                                        if (DeepErrorMapper.isCancellation(it)) return@onFailure
+                                        Timber.w(it, "Rime sync cleanup list failed")
                                         toast(
-                                            context.getString(R.string.rime_sync_cleanup_empty)
+                                            DeepErrorMapper.userMessage(context, it),
                                         )
-                                    } else {
-                                        cleanupEntries = entries
                                     }
-                                }.onFailure {
-                                    // 取消不是失败（S-M1）：不报失败提示。
-                                    if (DeepErrorMapper.isCancellation(it)) return@onFailure
-                                    Timber.w(it, "Rime sync cleanup list failed")
-                                    toast(
-                                        DeepErrorMapper.userMessage(context, it),
-                                    )
                                 }
                             }
                         }
@@ -400,41 +399,60 @@ fun RimeScreen(
                 fileCount,
                 dirCount,
             ),
-            confirmText = stringResource(R.string.schema_manage_save),
+            // m17：删除确认的确认字原是“保存”（schema_manage_save）——
+            // 那两处是真保存按钮，这里是删除确认，改用“删除”。
+            confirmText = stringResource(R.string.delete),
             onConfirm = {
                     val doomed = entries.filter { !it.isDirectory }
                     cleanupEntries = null
                     scope.launch {
-                        cleanupBusy = true
-                        var deleted = 0
-                        var failed = 0
-                        for (entry in doomed) {
-                            if (WebDavSync.deleteRemoteFile(
-                                    WebDavSync.uuidFileUrl(syncFolderUuid, entry.name)
-                                )
-                            ) {
-                                deleted++
-                            } else {
-                                failed++
+                        runCleanupWithBusyReset({ cleanupBusy = it }) {
+                            var deleted = 0
+                            var failed = 0
+                            for (entry in doomed) {
+                                if (WebDavSync.deleteRemoteFile(
+                                        WebDavSync.uuidFileUrl(syncFolderUuid, entry.name)
+                                    )
+                                ) {
+                                    deleted++
+                                } else {
+                                    failed++
+                                }
                             }
-                        }
-                        cleanupBusy = false
-                        var msg = context.getString(
-                            R.string.rime_sync_cleanup_done,
-                            deleted,
-                            dirCount,
-                        )
-                        if (failed > 0) {
-                            msg += context.getString(
-                                R.string.rime_sync_cleanup_failed_count,
-                                failed,
+                            var msg = context.getString(
+                                R.string.rime_sync_cleanup_done,
+                                deleted,
+                                dirCount,
                             )
+                            if (failed > 0) {
+                                msg += context.getString(
+                                    R.string.rime_sync_cleanup_failed_count,
+                                    failed,
+                                )
+                            }
+                            toast(msg)
                         }
-                        toast(msg)
                     }
             },
             dismissText = stringResource(R.string.cancel),
         )
+    }
+}
+
+/**
+ * M6 回归：清理忙碌状态复位。置 busy=true 后跑 block，异常/取消/
+ * 成功都必须把 busy 置回 false，否则清理按钮永久置灰。
+ * 两处清理（列表与删除）都走这里，禁止手写 cleanupBusy = true/false。
+ */
+internal suspend fun <T> runCleanupWithBusyReset(
+    setBusy: (Boolean) -> Unit,
+    block: suspend () -> T,
+): T {
+    setBusy(true)
+    try {
+        return block()
+    } finally {
+        setBusy(false)
     }
 }
 

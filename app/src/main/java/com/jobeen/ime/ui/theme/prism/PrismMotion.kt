@@ -76,12 +76,6 @@ object PrismMotion {
     /** `Curves.easeInOut` = Cubic(0.42, 0.0, 0.58, 1.0)，页签淡入档用的就是它。 */
     val EaseInOut: Easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 
-    /** easeInOutCubic。 */
-    val EaseInOutCubic: Easing = CubicBezierEasing(0.645f, 0.045f, 0.355f, 1f)
-
-    /** standardDecelerate（Flutter Material 曲线）。 */
-    val StandardDecelerate: Easing = CubicBezierEasing(0f, 0f, 0.2f, 1f)
-
     /** 入场错峰：Interval(0.3, 1, curve: easeOut) 折算的起始比例。 */
     const val EnterStaggerStart = 0.3f
 }

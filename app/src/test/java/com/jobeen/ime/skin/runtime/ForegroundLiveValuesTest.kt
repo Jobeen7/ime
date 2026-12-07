@@ -3,9 +3,6 @@
 package com.jobeen.ime.skin.runtime
 
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
-import com.jobeen.ime.input.keyboard.impl.QwertyKeyboard
-import com.jobeen.ime.input.keyboard.key.KeyDef
-import com.jobeen.ime.input.keyboard.key.KeyDef.Appearance.Variant
 import com.jobeen.ime.skin.model.DynamicTextSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

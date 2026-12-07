@@ -5,7 +5,6 @@ import android.os.Build
 import com.jobeen.ime.R
 import com.jobeen.ime.base.util.DigestUtil
 import com.jobeen.ime.base.util.appContext
-import com.jobeen.ime.data.App
 import com.jobeen.ime.data.ai.AiBackupCodec
 import com.jobeen.ime.data.ai.AiBackupData
 import com.jobeen.ime.data.database.AIConversation
@@ -47,7 +46,7 @@ import javax.crypto.spec.SecretKeySpec
 
 /**
  * 整体备份与还原：设置（全部 SharedPreferences）+ 剪贴板历史 + 常用语 +
- * 选词偏好 + 候选排序 + 皮肤库文件，导出为单个口令加密文件（.jbk）。
+ * 选词偏好 + 候选排序，导出为单个口令加密文件（.jbk）。
  *
  * 加密格式：文件 = 头部 JSONObject 的 UTF-8 字节 + '\n' + 密文。头部含
  * format/version/kdf/iterations/salt/iv，明文可见但不含任何数据；头部
@@ -61,11 +60,6 @@ import javax.crypto.spec.SecretKeySpec
  * 采集（包本身有口令加密），还原时整表跳过回写——服务器地址、账号
  * 口令与同步时刻都是本机配置/状态，不随备份跨设备走（清点 S8 定论，
  * 替代原脱敏＋回填五层规则与密码专用迁移通道）。
- *
- * 皮肤库文件（index.json + skins/ + assets/）随包走、合并写回：
- * 只覆盖同路径文件，不删除备份中没有的现文件；空库不写该段、
- * 原始字节超 8MB 整段跳过只记日志（不阻塞整包）；旧备份无此段
- * 时还原不碰现皮肤。写回后重启进程，下次启动对账收敛索引。
  *
  * 还原严格分两段：先把解密后的内容完整解析为内存对象（此阶段零写
  * 入，任何结构/类型错误直接拒绝，不留半还原状态），再执行写入。
@@ -468,7 +462,7 @@ object BackupManager {
 
         // —— 结算重验（WO33 第 1 项，D-M1 残余窗口的缓解）——
         // 采集全部结束、清单附上之前，把本次读过的全部文件（prefs
-        // 各表、Room 两库 db＋-wal、统计文件、皮肤库文件）
+        // 各表、Room 两库 db＋-wal、统计文件）
         // 在同一个点上再验一遍：任一文件自其读前标记之后变了，
         // 即整个备份失败、不产残包。这是三类源第一次有统一复核点，
         // 残余窗口由“整个采集时长”缩到“结算点之后”。
@@ -486,8 +480,7 @@ object BackupManager {
         // writeText／writeBytes 44），无单一收口（190 处
         // getSharedPreferences 直取实例）；造闸须全数改走持锁
         // 写，跨组件架构活，非一批可做。且锁本身有风险：主线程
-        // 的设置开关 apply() 会被采集全程阻塞（皮肤段 8MB 时可
-        // 达秒级，ANR 线 5 秒）；采集持 Room 快照事务等写锁、写
+        // 的设置开关 apply() 会被采集全程阻塞（采集量大时可达秒级，ANR 线 5 秒）；采集持 Room 快照事务等写锁、写
         // 方持 Room 写事务等闸锁即构成死锁环。彻底消除仍是已知差距。
         // —— 结算点重枚举 prefs 目录（D-L2）：采集中途新建的 prefs
         // 文件不在跟踪表里，reverifyAll 无从比对；新文件出现即整包
@@ -916,10 +909,8 @@ object BackupManager {
      * 与 [startRestore] 同一套应用级执行（restoreRunning 互斥、
      * restoreState 回报、成功后 600ms 杀进程重启）。
      * 回滚覆盖判定：快照里缺段、且 journal 显示该段已被失败还原
-     * 写过（含皮肤库已开始未完成的半写段，D-P1）的，列入 uncovered——
-     * 回滚成功但 uncovered 非空时按失败报（journal 保留，用户重导
-     * 才是正解），不谎报“已恢复”。快照无皮肤段且还原前本就无皮肤时
-     * 回滚清掉失败还原新增的孤儿皮肤文件，全覆盖、不列入。
+     * 写过的，列入 uncovered——回滚成功但 uncovered 非空时按失败报
+     * （journal 保留，用户重导才是正解），不谎报“已恢复”。
      */
     fun startRollbackInterruptedRestore() {
         if (!restoreRunning.compareAndSet(false, true)) return
@@ -989,9 +980,6 @@ object BackupManager {
         // 失败还原新建的偏好文件：以当前 shared_prefs 目录为准（磁盘
         // 回滚没有内存里的 merged 目标可比）。
         val rollbackExtraPrefsFiles = currentPrefsFilesNotInSnapshot(snapshotParsed)
-        // D-P1：clearSkins 与内存回滚取同一判定（快照无皮肤段且还原前
-        // 本就无皮肤 → 快照即空库，清掉失败还原新增的孤儿皮肤文件）；
-        // 还原前确有皮肤时绝不清——快照里没有它们可恢复，清了即丢数据。
         return try {
             withContext(NonCancellable) {
                 applyPayload(

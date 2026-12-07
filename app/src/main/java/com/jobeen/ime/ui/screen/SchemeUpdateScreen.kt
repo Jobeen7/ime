@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -163,6 +162,9 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
             result.onSuccess { info ->
                 updateInfo = info
             }.onFailure {
+                // m16：检查失败即清掉旧 updateInfo——否则过期信息卡＋
+                // “开始更新”按钮原样留着，可拿旧版本点更新。
+                updateInfo = null
                 updateCheckFailed = true
             }
         }
@@ -196,6 +198,9 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                                 updateInfo = refreshed
                             }
                             .onFailure {
+                                // m16 同理：更新成功后的复检失败，旧 updateInfo
+                                // 已过期（版本已换），不清会留着旧版本信息。
+                                updateInfo = null
                                 updateCheckFailed = true
                             }
                     }
@@ -210,44 +215,59 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(Unit) {
-        WanxiangUpdateManager.ensureVersionHousekeeping(context)
-        val target = WanxiangUpdateManager.resolveUpdateTarget(context)
-        updateTarget = target
-        val detected = withContext(Dispatchers.IO) {
-            runCatching {
-                Rime.runOnRimeMain {
-                    val currentSchema = currentSchema()
-                    val language = RimeConfig.openSchema(currentSchema.schemaId).use { config ->
-                        config.getString("grammar/language")?.trim()?.takeIf { it.isNotEmpty() }
+    // m26：Rime 未就绪（取数失败）时本地行全显“—”且无重试入口，
+    // 只能离页重进才重检。取数逻辑抽成 loadRimeInfo，首进与重试共用。
+    var rimeInfoFailed by remember { mutableStateOf(false) }
+    var rimeInfoLoading by remember { mutableStateOf(false) }
+
+    suspend fun loadRimeInfo() {
+        rimeInfoLoading = true
+        try {
+            WanxiangUpdateManager.ensureVersionHousekeeping(context)
+            val target = WanxiangUpdateManager.resolveUpdateTarget(context)
+            updateTarget = target
+            val detected = withContext(Dispatchers.IO) {
+                runCatching {
+                    Rime.runOnRimeMain {
+                        val currentSchema = currentSchema()
+                        val language = RimeConfig.openSchema(currentSchema.schemaId).use { config ->
+                            config.getString("grammar/language")?.trim()?.takeIf { it.isNotEmpty() }
+                        }
+                        language to currentSchema.schemaId
                     }
-                    language to currentSchema.schemaId
-                }
-            }.getOrNull()
-        }
-        grammarLanguage = detected?.first
-        val schemaId = detected?.second
-        val source = WanxiangUpdateManager.resolveUpdateSource(target, schemaId, schemaId)
-        updateSource = source
-        localInfo = WanxiangUpdateManager.getLocalInfo(
-            updatePrefs, target,
-            source is WanxiangUpdateManager.UpdateSource.Wanxiang,
-        )
-        if (schemaId != null) {
-            // 变体是目录（方案包）的属性：先按当前目录内容判定；
-            // Base 与 Lite 共用 wanxiang_t9 / wanxiang_english，按
-            // 方案 id 派生会把 Base 目录误判为 Lite。目录判定不明
-            // （内置目录无文件、合并目录多主方案并存）时回退旧口径。
-            val dirVariant = WanxiangUpdateManager.variantNameOfDir(
-                File(DataManager.schemeDirsRoot, SchemeDirs.currentDirName(context)),
+                }.getOrNull()
+            }
+            rimeInfoFailed = detected == null
+            grammarLanguage = detected?.first
+            val schemaId = detected?.second
+            val source = WanxiangUpdateManager.resolveUpdateSource(target, schemaId, schemaId)
+            updateSource = source
+            localInfo = WanxiangUpdateManager.getLocalInfo(
+                updatePrefs, target,
+                source is WanxiangUpdateManager.UpdateSource.Wanxiang,
             )
-            currentSchemaName = dirVariant
-                ?: WanxiangUpdateManager.variantNameOf(schemaId, schemaId)
-                ?: schemaId
+            if (schemaId != null) {
+                // 变体是目录（方案包）的属性：先按当前目录内容判定；
+                // Base 与 Lite 共用 wanxiang_t9 / wanxiang_english，按
+                // 方案 id 派生会把 Base 目录误判为 Lite。目录判定不明
+                // （内置目录无文件、合并目录多主方案并存）时回退旧口径。
+                val dirVariant = WanxiangUpdateManager.variantNameOfDir(
+                    File(DataManager.schemeDirsRoot, SchemeDirs.currentDirName(context)),
+                )
+                currentSchemaName = dirVariant
+                    ?: WanxiangUpdateManager.variantNameOf(schemaId, schemaId)
+                    ?: schemaId
+            }
+            if (grammarLanguage != null) {
+                grammarReady = File(DataManager.sharedDataDir, "$grammarLanguage.gram").isFile
+            }
+        } finally {
+            rimeInfoLoading = false
         }
-        if (grammarLanguage != null) {
-            grammarReady = File(DataManager.sharedDataDir, "$grammarLanguage.gram").isFile
-        }
+    }
+
+    LaunchedEffect(Unit) {
+        loadRimeInfo()
     }
 
     var wasUpdating by remember { mutableStateOf(false) }
@@ -416,9 +436,12 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                     updating -> updateStageText.ifEmpty {
                         stringResource(R.string.schema_update_deploying)
                     }
-                    updateCheckFailed -> stringResource(R.string.schema_update_check_failed)
                     updatePending && updateDone -> stageDeploying
+                    // m15：成功优先于复检失败——更新成功后复检失败时，
+                    // 文案是“更新完成”，与下方成功勾＋“再次检查”一致；
+                    // 原顺序先判 updateCheckFailed，同一屏两种结论。
                     updateDone -> stringResource(R.string.schema_update_success)
+                    updateCheckFailed -> stringResource(R.string.schema_update_check_failed)
                     updateFailed -> stringResource(R.string.schema_update_failed)
                     checkingUpdate -> stringResource(R.string.schema_update_checking)
                     info == null -> ""
@@ -469,6 +492,14 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                         onClick = { startWanxiangUpdate(info) },
                         enabled = !grammarDownloading && !grammarPending && !deployBusy,
                         selected = true,
+                    )
+                    // m26：Rime 未就绪时给重试入口（不离页重进即可重检），
+                    // 放在无官方源分支之前——共用目录下 source 仍是 Wanxiang
+                    // 也会走到这里。
+                    rimeInfoFailed -> com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                        text = stringResource(R.string.schema_switch_retry),
+                        onClick = { scope.launch { loadRimeInfo() } },
+                        enabled = !rimeInfoLoading,
                     )
                     // 无官方源时不提供检查按钮（状态区已说明原因）。
                     updateSource !is WanxiangUpdateManager.UpdateSource.Wanxiang -> {}

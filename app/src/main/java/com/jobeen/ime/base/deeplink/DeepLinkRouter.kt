@@ -1,9 +1,5 @@
 package com.jobeen.ime.base.deeplink
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import com.jobeen.ime.ui.MainActivity
 import com.jobeen.ime.ui.screen.catalogPageKeys as directoryPageKeys
 import java.net.URLDecoder
 
@@ -42,17 +38,21 @@ object DeepLinkRouter {
     data class Target(val pageKey: String, val params: Map<String, String>)
 
     /**
-     * dr.a 别名表（15 项）＋ bx0 路由 id 回落，值＝设置目录页键。
-     * typingPractice／pro／keyboardPreview／appIcon 不在表内（不导航）。
+     * dr.a 别名表（14 项）＋ bx0 路由 id 回落（4 项）＋页签／工具键
+     * （4 项），值＝SettingsRoutes 页键。子页键直接指带分类参数的
+     * 目标，不再抹到父页：fonts→fonts（外观 FONTS 分区，见
+     * SettingsRoutes）、inputBehavior→keyboard_behavior、feedback→
+     * keyboard_sound（按键反馈在 SOUND 分类）；typingPractice／
+     * pro／keyboardPreview／appIcon 不在表内（不导航）。
      */
     private val aliasToPageKey: Map<String, String> = mapOf(
         // dr.a 别名
         "inputSchema" to "schema",
         "finder" to "files",
         "keyboardSettings" to "keyboard",
-        "inputBehavior" to "keyboard",
-        "feedback" to "keyboard",
-        "fonts" to "appearance",
+        "inputBehavior" to "keyboard_behavior",
+        "feedback" to "keyboard_sound",
+        "fonts" to "fonts",
         "keyboardSkins" to "skin",
         "toolbar" to "toolbar",
         "symbolBar" to "symbol_bar",
@@ -66,6 +66,14 @@ object DeepLinkRouter {
         "keyboardMenu" to "keyboardMenu",
         "files" to "files",
         "ai" to "ai",
+        // 页签／工具键：目录外但页内路由存在（m1），此前返回 null。
+        // about 是 dock tab 4；home／settings 是 dock tab 0／1，
+        // settings 即 MainActivity 本身（SettingsRoutes 侧 no-op）；
+        // word_creation 是造词页。
+        "about" to "about",
+        "home" to "home",
+        "settings" to "settings",
+        "word_creation" to "word_creation",
     )
 
     /** 目录页键直配（S1 单源化）：由设置目录派生，不另手写键表；幽灵键随之消失。 */
@@ -136,25 +144,4 @@ object DeepLinkRouter {
     private fun decodeQueryComponent(raw: String): String = runCatching {
         URLDecoder.decode(raw.replace("+", "%2B"), Charsets.UTF_8.name())
     }.getOrDefault(raw)
-}
-
-/**
- * 应用内打开 jime:// 链接的统一入口：只接受本应用 deep link，
- * 其余返回 false（不启动任何页）。
- */
-object JimeDeepLinks {
-    fun open(context: Context, uriString: String): Boolean {
-        val target = DeepLinkRouter.resolve(
-            DeepLinkRouter.ACTION_VIEW,
-            uriString,
-        ) ?: return false
-        val intent = Intent(context, MainActivity::class.java).apply {
-            action = Intent.ACTION_VIEW
-            data = Uri.parse(uriString)
-        }
-        // target 已验过有效；MainActivity 的 onCreate／onNewIntent
-        // 会再次路由，这里只负责把链接送进去。
-        context.startActivity(intent)
-        return true
-    }
 }
