@@ -19,11 +19,14 @@ import org.junit.Test
 /**
  * AppDatabase 迁移链单测（WO52 6.1 v14→15；9.1 v15→16；L-33 v17→18；
  * 脚本功能删除：v16→17 与 v18→19 为空迁移；AI apiToken 加密：
- * v19→20 为空迁移（列名／类型不变，身份哈希与 v19 相同），库版本现为 24
+ * v19→20 为空迁移（列名／类型不变，身份哈希与 v19 相同），库版本现为 25
  * （v21：AI 指令换 GLM；v22：4 条系统提示词种子换成原文，数据迁移；
  *  v23：润色系统提示词正文补“并补全缺失的标点”，数据迁移；
  *  v24：两条指令副标题收短，只改仍是旧文案的种子行，用户改过的不动，
- *  数据迁移，无结构变更，身份哈希与 v23 相同）。
+ *  数据迁移，无结构变更，身份哈希与 v23 相同；
+ *  v25：军师记忆三表（jev_notes／jev_contacts／jev_history＋唯一索引）
+ *  ＋场景回复种子行（1 系统提示词＋1 用户提示词＋1 指令），数据迁移，
+ *  结构变更，身份哈希与 v24 不同）。
  *
  * 本文件只验静态面：Room 编译期生成的 schema JSON（app/schemas
  * 下，用 kotlinx.serialization 解析——org.json 在主机单测里是桩）、
@@ -137,7 +140,18 @@ class AppDatabaseMigrationTest {
     }
 
     @Test
-    fun migrationChain_covers14to24() {
+    fun databaseVersion_is25() {
+        // v25：军师记忆三表＋场景回复种子行，结构变更，schema JSON
+        // 与 v24 除版本号外身份哈希也不同。
+        assertEquals(25, schemaDb(25)["version"]!!.jsonPrimitive.int)
+        assertTrue(
+            schemaDb(24)["identityHash"]!!.jsonPrimitive.content !=
+                schemaDb(25)["identityHash"]!!.jsonPrimitive.content,
+        )
+    }
+
+    @Test
+    fun migrationChain_covers14to25() {
         val pairs = migrationPairs()
         assertTrue("迁移链应含 14→15（WO52 6.1），实际：$pairs", pairs.contains(14 to 15))
         assertTrue("迁移链应含 15→16（WO52 9.1），实际：$pairs", pairs.contains(15 to 16))
@@ -149,10 +163,47 @@ class AppDatabaseMigrationTest {
         assertTrue("迁移链应含 21→22（系统提示词换原文，数据迁移），实际：$pairs", pairs.contains(21 to 22))
         assertTrue("迁移链应含 22→23（润色正文补标点，数据迁移），实际：$pairs", pairs.contains(22 to 23))
         assertTrue("迁移链应含 23→24（指令副标题收短，数据迁移），实际：$pairs", pairs.contains(23 to 24))
-        // 链连续：1→24 每一步都有迁移（无断链、无跳号）
-        for (v in 1 until 24) {
+        assertTrue("迁移链应含 24→25（军师记忆三表＋场景回复种子，数据迁移），实际：$pairs", pairs.contains(24 to 25))
+        // 链连续：1→25 每一步都有迁移（无断链、无跳号）
+        for (v in 1 until 25) {
             assertTrue("迁移链缺 $v→${v + 1}", pairs.contains(v to v + 1))
         }
+    }
+
+    @Test
+    fun schema25_memoryTablesPresentWithExactFields() {
+        val tables = entities(schemaDb(25)).associateBy {
+            it["tableName"]!!.jsonPrimitive.content
+        }
+        val expected = mapOf(
+            "jev_notes" to listOf("id", "title", "tags", "content", "createdAt", "updatedAt"),
+            "jev_contacts" to listOf(
+                "id", "name", "aliases", "relationship", "note", "createdAt", "updatedAt",
+            ),
+            "jev_history" to listOf("id", "speaker", "text", "createdAt"),
+        )
+        for ((table, fields) in expected) {
+            val entity = tables[table]
+            assertTrue("缺军师记忆表 $table", entity != null)
+            val actual = entity!!["fields"]!!.jsonArray
+                .map { it.jsonObject["columnName"]!!.jsonPrimitive.content }
+            assertEquals("$table 字段须与单子一字不差", fields, actual)
+        }
+        // jev_history 唯一索引：同一人同一句话只记一次（INSERT OR IGNORE 的去重底座）。
+        val historyIndices = tables["jev_history"]!!["indices"]!!.jsonArray
+            .map { it.jsonObject }
+        val uniqueIndex = historyIndices.singleOrNull {
+            it["name"]!!.jsonPrimitive.content == "index_jev_history_speaker_text"
+        }
+        assertTrue("缺 jev_history 唯一索引 index_jev_history_speaker_text", uniqueIndex != null)
+        assertTrue(
+            "index_jev_history_speaker_text 须是唯一索引",
+            uniqueIndex!!["unique"]!!.jsonPrimitive.boolean,
+        )
+        assertEquals(
+            listOf("speaker", "text"),
+            uniqueIndex["columnNames"]!!.jsonArray.map { it.jsonPrimitive.content },
+        )
     }
 
     @Test

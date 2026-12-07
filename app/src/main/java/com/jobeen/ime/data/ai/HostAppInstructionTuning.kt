@@ -4,9 +4,9 @@ package com.jobeen.ime.data.ai
 
 /**
  * 按宿主应用调指令（纯函数，可单测）：触发 AI 指令（翻译、润色、
- * 改语气、回复）时，读当前前台应用的包名，按应用类别微调指令的
- * 语气／风格。只做包名 → 指令微调的映射，不读对话内容、不读应用
- * 内数据——不复现 上游 场景助手“提示词引用了从未填充的上
+ * 改语气、回复、场景回复）时，读当前前台应用的包名，按应用类别
+ * 微调指令的语气／风格。只做包名 → 指令微调的映射，不读对话内容、
+ * 不读应用内数据——不复现 上游 场景助手“提示词引用了从未填充的上
  * 下文”的假实现。
  *
  * 包名表来源：上游 v4.0.2
@@ -68,11 +68,12 @@ object HostAppInstructionTuning {
         "com.netease.mail", // 网易邮箱大师
     )
 
-    /** 4 条内置指令的 seed ID（AiSeeds.instructions，按 ID 认指令，改名也不丢）。 */
+    /** 5 条内置指令的 seed ID（AiSeeds.instructions，按 ID 认指令，改名也不丢）。 */
     const val TRANSLATE_ID = "00000000-0000-4000-8000-000000000201"
     const val POLISH_ID = "00000000-0000-4000-8000-000000000202"
     const val RETONE_ID = "00000000-0000-4000-8000-000000000203"
     const val REPLY_ID = "00000000-0000-4000-8000-000000000204"
+    const val SCENARIO_REPLY_ID = "00000000-0000-4000-8000-000000000205"
 
     fun categoryFor(packageName: String): HostAppCategory = when {
         packageName.isBlank() -> HostAppCategory.OTHER
@@ -85,6 +86,8 @@ object HostAppInstructionTuning {
     /**
      * 该（类别，指令）的一句微调语；无微调时返回空串。
      * 每条一句话，只调语气／风格，不改指令本身的要求。
+     * 场景回复的微调只说“对方是在哪里发来的消息”，不替模型判断
+     * 意图与风险（判断由场景回复系统提示词做）。
      */
     fun tuningSuffixFor(category: HostAppCategory, instructionId: String): String = when (category) {
         HostAppCategory.CHAT -> when (instructionId) {
@@ -92,6 +95,7 @@ object HostAppInstructionTuning {
             POLISH_ID -> "当前在聊天应用里：只做轻微润色，保留口语味，别改成书面语。"
             RETONE_ID -> "当前在聊天应用里：改得随意、亲切，像朋友间说话。"
             REPLY_ID -> "当前在聊天应用里回复：口吻口语、自然、简短，不要书面语和客套话。"
+            SCENARIO_REPLY_ID -> "当前在聊天应用里：对方是在聊天里发来的消息，回复候选按聊天的口吻给。"
             else -> ""
         }
         HostAppCategory.SOCIAL -> when (instructionId) {
@@ -99,6 +103,7 @@ object HostAppInstructionTuning {
             POLISH_ID -> "当前在社交平台：润色后轻松活泼，适合发动态。"
             RETONE_ID -> "当前在社交平台：改得轻松活泼，带一点网感。"
             REPLY_ID -> "当前在社交平台回复：轻松活泼，简短，带一点网感但不油腻。"
+            SCENARIO_REPLY_ID -> "当前在社交平台：对方是在社交平台发来的消息，回复候选轻松活泼、带一点网感。"
             else -> ""
         }
         HostAppCategory.MAIL -> when (instructionId) {
@@ -106,6 +111,7 @@ object HostAppInstructionTuning {
             POLISH_ID -> "当前在写邮件：润色后正式、规范、得体。"
             RETONE_ID -> "当前在写邮件：改得正式、礼貌、得体。"
             REPLY_ID -> "当前在邮件里回复：正式、礼貌，用完整句式，称呼与结尾得体。"
+            SCENARIO_REPLY_ID -> "当前在写邮件：对方是在邮件里发来的消息，回复候选正式、礼貌、得体。"
             else -> ""
         }
         HostAppCategory.OTHER -> ""

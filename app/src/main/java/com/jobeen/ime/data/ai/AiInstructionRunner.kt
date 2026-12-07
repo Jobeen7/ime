@@ -9,16 +9,18 @@ import com.jobeen.ime.data.database.AIUserPrompt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
-/** 模板占位替换（纯函数，可单测）：`{{input}}`→输入文本；`{{pasteboardContent}}`→剪贴板；`{{selectedText}}`→选中文本。缺省的上下文一律替换成空串，不留占位原样。 */
+/** 模板占位替换（纯函数，可单测）：`{{input}}`→输入文本；`{{pasteboardContent}}`→剪贴板；`{{selectedText}}`→选中文本；`{{memoryContext}}`→军师记忆背景（无命中时为空串，见 JevMemoryRepository.buildMemoryContext）。缺省的上下文一律替换成空串，不留占位原样。 */
 fun renderUserPromptTemplate(
     template: String,
     input: String,
     pasteboardContent: String = "",
     selectedText: String = "",
+    memoryContext: String = "",
 ): String = template
     .replace("{{input}}", input)
     .replace("{{pasteboardContent}}", pasteboardContent)
     .replace("{{selectedText}}", selectedText)
+    .replace("{{memoryContext}}", memoryContext)
 
 /**
  * 去首尾空行（纯函数，可单测）：模板空变量会在渲染结果首尾留下空行
@@ -85,6 +87,12 @@ class AiInstructionRunner(
          * 空串＝未知宿主，不微调。设置页／测速不传，行为与原来一致。
          */
         hostPackage: String = "",
+        /**
+         * 军师记忆背景（场景回复传入，见 JevMemoryRepository.buildMemoryContext）：
+         * 命中的联系人＋笔记＋历史拼成的“已知背景”块；空串＝无命中，
+         * 不注入。只经用户提示词模板的 {{memoryContext}} 占位进请求。
+         */
+        memoryContext: String = "",
     ): AiInstructionRun? {
         val instruction = repository.getInstructionById(instructionId) ?: return null
         val systemPrompt = instruction.systemPromptID?.let { repository.getSystemPromptById(it) }
@@ -115,6 +123,7 @@ class AiInstructionRunner(
                     input = input,
                     pasteboardContent = context.pasteboardContent,
                     selectedText = context.selectedText,
+                    memoryContext = memoryContext,
                 ),
             )
             add(AiChatMessage("user", userText))

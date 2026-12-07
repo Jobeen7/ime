@@ -21,9 +21,9 @@ class AiSeedsTest {
     fun counts() {
         assertEquals(2, AiSeeds.providers.size)
         assertEquals(2, AiSeeds.models.size)
-        assertEquals(5, AiSeeds.systemPrompts.size)
-        assertEquals(3, AiSeeds.userPrompts.size)
-        assertEquals(4, AiSeeds.instructions.size)
+        assertEquals(6, AiSeeds.systemPrompts.size)
+        assertEquals(4, AiSeeds.userPrompts.size)
+        assertEquals(5, AiSeeds.instructions.size)
     }
 
     @Test
@@ -76,9 +76,9 @@ class AiSeedsTest {
 
     @Test
     fun instructionsBindGlm() {
-        // 4 条内置指令全部显式绑 GLM（2026-11-30 他令换 GLM）。
+        // 5 条内置指令全部显式绑 GLM（2026-11-30 他令换 GLM）。
         assertEquals(
-            listOf(AiSeeds.GLM_PROVIDER_ID, AiSeeds.GLM_PROVIDER_ID, AiSeeds.GLM_PROVIDER_ID, AiSeeds.GLM_PROVIDER_ID),
+            listOf(AiSeeds.GLM_PROVIDER_ID, AiSeeds.GLM_PROVIDER_ID, AiSeeds.GLM_PROVIDER_ID, AiSeeds.GLM_PROVIDER_ID, AiSeeds.GLM_PROVIDER_ID),
             AiSeeds.instructions.map { it.providerID },
         )
     }
@@ -86,7 +86,7 @@ class AiSeedsTest {
     @Test
     fun systemPromptNamesAndDefaults() {
         val names = AiSeeds.systemPrompts.map { it.name }
-        assertEquals(listOf("无 System Prompt", "翻译", "润色", "改语气", "回复"), names)
+        assertEquals(listOf("无 System Prompt", "翻译", "润色", "改语气", "回复", "场景回复"), names)
         val defaults = AiSeeds.systemPrompts.filter { it.isDefault }
         assertEquals(listOf("无 System Prompt"), defaults.map { it.name })
         assertTrue(AiSeeds.systemPrompts.first { it.name == "无 System Prompt" }.body.isEmpty())
@@ -102,7 +102,7 @@ class AiSeedsTest {
     @Test
     fun userPromptTemplates() {
         val names = AiSeeds.userPrompts.map { it.name }
-        assertEquals(listOf("无 User Prompt", "系统剪贴板", "选中文本"), names)
+        assertEquals(listOf("无 User Prompt", "系统剪贴板", "选中文本", "对方消息"), names)
         val defaults = AiSeeds.userPrompts.filter { it.isDefault }
         assertEquals(listOf("无 User Prompt"), defaults.map { it.name })
         assertEquals("{{input}}", AiSeeds.userPrompts.first { it.name == "无 User Prompt" }.templateBody)
@@ -114,6 +114,10 @@ class AiSeedsTest {
             "{{input}}\n\n{{selectedText}}",
             AiSeeds.userPrompts.first { it.name == "选中文本" }.templateBody,
         )
+        assertEquals(
+            "{{memoryContext}}对方发来的消息：\n{{input}}",
+            AiSeeds.userPrompts.first { it.name == "对方消息" }.templateBody,
+        )
     }
 
     @Test
@@ -121,7 +125,7 @@ class AiSeedsTest {
         val sysIds = AiSeeds.systemPrompts.map { it.id }.toSet()
         val userIds = AiSeeds.userPrompts.map { it.id }.toSet()
         val providerIds = AiSeeds.providers.map { it.id }.toSet()
-        assertEquals(listOf("翻译", "润色", "改写语气", "回复"), AiSeeds.instructions.map { it.name })
+        assertEquals(listOf("翻译", "润色", "改写语气", "回复", "场景回复"), AiSeeds.instructions.map { it.name })
         for (ins in AiSeeds.instructions) {
             assertTrue("指令 ${ins.name} 的 systemPromptID 须指向已播种的系统提示词",
                 ins.systemPromptID in sysIds)

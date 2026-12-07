@@ -188,7 +188,7 @@ class AppDatabaseMigrationExecTest {
             .replace("\"", "`")
 
     @Test
-    fun migrate_10to24_fullChain_executesEachSegmentAndPreservesData() {
+    fun migrate_10to25_fullChain_executesEachSegmentAndPreservesData() {
         val db = buildDbAtVersion(10)
         // 种子旧数据：常用语一行（v10 的 phrase_records 只有
         // id／text／label／createdAt 四列）＋偏好一行。
@@ -200,16 +200,17 @@ class AppDatabaseMigrationExecTest {
             "INSERT INTO `candidate_prefers` (`text`,`click_count`,`context`,`created_at`,`updated_at`) " +
                 "VALUES ('测试',3,'ctx',1700000000000,1700000000000)",
         )
-        migrate(db, 10, 24)
+        migrate(db, 10, 25)
         // 新表（AI 七表）由本次迁移链新建，建表 SQL 逐字比对；
         // 旧表（ALTER 过的 phrase_records 等）只比逐列结构。
         // 脚本四表已退役：18.json 仍含它们，此处排除比对，且
         // 迁移后库里不应出现（16→17 已改为空迁移）。
         assertSchemaMatches(
-            db, 24,
+            db, 25,
             freshTables = setOf(
                 "AIProvider", "AIProviderModel", "AISystemPrompt", "AIUserPrompt",
                 "AIInstruction", "AIConversation", "AIMessage",
+                "jev_notes", "jev_contacts", "jev_history",
             ),
             excludeRetiredScriptTables = true,
         )
@@ -249,6 +250,78 @@ class AppDatabaseMigrationExecTest {
                     "WHERE `id`='00000000-0000-4000-8000-000000000204';",
             ),
         )
+        // 24→25：场景回复种子行落盘（1 系统提示词＋1 用户提示词＋1 指令）；
+        // 军师记忆三表新建时为空（用户还没写过笔记）。
+        assertEquals(
+            "场景回复",
+            db.scalar(
+                "SELECT `name` FROM `AIInstruction` " +
+                    "WHERE `id`='00000000-0000-4000-8000-000000000205';",
+            ),
+        )
+        assertEquals(
+            "场景回复",
+            db.scalar(
+                "SELECT `name` FROM `AISystemPrompt` " +
+                    "WHERE `id`='00000000-0000-4000-8000-000000000007';",
+            ),
+        )
+        assertEquals(
+            "对方消息",
+            db.scalar(
+                "SELECT `name` FROM `AIUserPrompt` " +
+                    "WHERE `id`='00000000-0000-4000-8000-000000000009';",
+            ),
+        )
+        assertEquals("0", db.scalar("SELECT COUNT(*) FROM `jev_notes`;"))
+        assertEquals("0", db.scalar("SELECT COUNT(*) FROM `jev_contacts`;"))
+        assertEquals("0", db.scalar("SELECT COUNT(*) FROM `jev_history`;"))
+        assertTrue(db.isDatabaseIntegrityOk)
+    }
+
+    @Test
+    fun migrate_24to25_createsMemoryTablesAndSeeds_preservesRows() {
+        // v25：军师记忆三表＋唯一索引＋场景回复种子行；旧数据不丢；
+        // insertAll 是 INSERT OR IGNORE，已有的种子行不动。
+        val db = buildDbAtVersion(24)
+        db.execSQL(
+            "INSERT INTO `AIInstruction` (`id`,`name`,`detail`,`systemPromptID`," +
+                "`userPromptID`,`providerID`,`sort`) VALUES " +
+                "('user-1','自定','用户自己写的指令'," +
+                "'00000000-0000-4000-8000-000000000006'," +
+                "'00000000-0000-4000-8000-000000000007'," +
+                "'00000000-0000-4000-8000-000000000103',0)",
+        )
+        migrate(db, 24, 25)
+        assertTrue("应新建 jev_notes", "jev_notes" in db.tableNames())
+        assertTrue("应新建 jev_contacts", "jev_contacts" in db.tableNames())
+        assertTrue("应新建 jev_history", "jev_history" in db.tableNames())
+        // 唯一索引真落盘（历史去重的底座）。
+        assertEquals(
+            "1",
+            db.scalar(
+                "SELECT COUNT(*) FROM `sqlite_master` " +
+                    "WHERE `type`='index' AND `name`='index_jev_history_speaker_text';",
+            ),
+        )
+        // 场景回复种子行落盘。
+        assertEquals(
+            "场景回复",
+            db.scalar(
+                "SELECT `name` FROM `AIInstruction` " +
+                    "WHERE `id`='00000000-0000-4000-8000-000000000205';",
+            ),
+        )
+        // 用户行不丢。
+        assertEquals(
+            "用户自己写的指令",
+            db.scalar("SELECT `detail` FROM `AIInstruction` WHERE `id`='user-1';"),
+        )
+        // 新表建表 SQL 与 25.json 一字不差；旧表只比逐列结构。
+        assertSchemaMatches(
+            db, 25,
+            freshTables = setOf("jev_notes", "jev_contacts", "jev_history"),
+        )
         assertTrue(db.isDatabaseIntegrityOk)
     }
 
@@ -286,9 +359,9 @@ class AppDatabaseMigrationExecTest {
         )
         assertTrue(db.tableNames().containsAll(aiTables))
         assertTrue(db.count("AIProvider") >= 1)
-        assertEquals(5L, db.count("AISystemPrompt"))
-        assertEquals(3L, db.count("AIUserPrompt"))
-        assertEquals(4L, db.count("AIInstruction"))
+        assertEquals(6L, db.count("AISystemPrompt"))
+        assertEquals(4L, db.count("AIUserPrompt"))
+        assertEquals(5L, db.count("AIInstruction"))
         // 外键 deferral 与 schema JSON 建表 SQL 一致（L-33 口径：
         // AIProvider／AIProviderModel 为 deferred；AIMessage 在 v18
         // 才改 deferred，此处 16.json 仍为即时）。

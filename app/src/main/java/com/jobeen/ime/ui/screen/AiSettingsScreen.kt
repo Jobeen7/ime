@@ -51,11 +51,17 @@ import com.jobeen.ime.R
 import com.jobeen.ime.data.ai.AiInstructionRunner
 import com.jobeen.ime.data.ai.AiRepository
 import com.jobeen.ime.data.ai.AiStreamEvent
+import com.jobeen.ime.data.ai.JevMemoryRepository
+import com.jobeen.ime.data.ai.MemoryCounts
 import com.jobeen.ime.data.ai.dedupInstructionContext
 import com.jobeen.ime.data.ai.isAllowedBaseUrl
+import com.jobeen.ime.data.ai.newMemoryId
 import com.jobeen.ime.data.database.AIProvider
 import com.jobeen.ime.data.database.AIProviderModel
 import com.jobeen.ime.data.database.AiSeeds
+import com.jobeen.ime.data.database.JevContact
+import com.jobeen.ime.data.database.JevHistory
+import com.jobeen.ime.data.database.JevNote
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -132,6 +138,22 @@ fun AiSettingsScreen(
     var speedTestLine by remember { mutableStateOf("") }
     var speedTestResult by remember { mutableStateOf("") }
     var speedTestError by remember { mutableStateOf("") }
+    // 军师记忆（场景回复的本地记忆）：条数＋三张表＋历史开关＋编辑态。
+    val memoryRepository = remember { JevMemoryRepository.get(context) }
+    var memoryCounts by remember { mutableStateOf(MemoryCounts(0, 0, 0)) }
+    var memoryNotes by remember { mutableStateOf<List<JevNote>>(emptyList()) }
+    var memoryContacts by remember { mutableStateOf<List<JevContact>>(emptyList()) }
+    var memoryHistory by remember { mutableStateOf<List<JevHistory>>(emptyList()) }
+    var historyEnabled by remember { mutableStateOf(false) }
+    var editingNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editingNote = memoryNotes.firstOrNull { it.id == editingNoteId }
+    var confirmDeleteNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingContactId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editingContact = memoryContacts.firstOrNull { it.id == editingContactId }
+    var confirmDeleteContactId by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmDeleteHistoryId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var confirmClearMemory by rememberSaveable { mutableStateOf(false) }
+    val untitledText = stringResource(R.string.ai_memory_untitled)
     val aiRunFailedText = stringResource(R.string.ai_run_failed)
     val aiMissingTokenText = stringResource(R.string.ai_missing_token)
     // 测速错误文案在组合期预读（不在协程里调 context.getString：
@@ -157,7 +179,20 @@ fun AiSettingsScreen(
         }
     }
 
-    LaunchedEffect(refreshTick) { reload() }
+    suspend fun reloadMemory() {
+        withContext(Dispatchers.IO) {
+            memoryCounts = memoryRepository.getCounts()
+            memoryNotes = memoryRepository.getNotesSnapshot()
+            memoryContacts = memoryRepository.getContactsSnapshot()
+            memoryHistory = memoryRepository.getHistorySnapshot()
+            historyEnabled = memoryRepository.isHistoryEnabled()
+        }
+    }
+
+    LaunchedEffect(refreshTick) {
+        reload()
+        reloadMemory()
+    }
 
     fun clipboardText(): String {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -628,6 +663,375 @@ fun AiSettingsScreen(
                 onClick = { confirmReset = true },
             )
         }
+
+        SettingsGroup(
+            title = stringResource(R.string.ai_memory),
+            defaultExpanded = defaultExpanded(GROUP_AI_MEMORY),
+        ) {
+            // 摘要行：三类条数（灰色小字）。
+            Text(
+                text = stringResource(
+                    R.string.ai_memory_summary,
+                    memoryCounts.notes, memoryCounts.contacts, memoryCounts.history,
+                ),
+                style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(
+                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
+                    top = 8.dp,
+                ),
+            )
+            // 历史开关：标题＋一行说明＋右侧 Switch（默认关）。
+            ScreenComponent.SwitchRow(
+                title = stringResource(R.string.ai_memory_history),
+                subtitle = stringResource(R.string.ai_memory_history_note),
+                checked = historyEnabled,
+                onCheckedChange = { checked ->
+                    historyEnabled = checked
+                    scope.launch {
+                        withContext(Dispatchers.IO) { memoryRepository.setHistoryEnabled(checked) }
+                    }
+                },
+            )
+            // 笔记列表：标题＋标签／内容预览，点铅笔改、点垃圾桶删。
+            for (note in memoryNotes) {
+                val noteSubtitle = listOf(note.tags, note.content.replace("\n", " "))
+                    .filter { it.isNotBlank() }
+                    .joinToString(" · ")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listRowHorizontalPadding,
+                            vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listTwoLineRowVerticalPadding,
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = note.title.ifBlank { untitledText },
+                            style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                            color = com.jobeen.ime.ui.theme.prism.prismColors.label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (noteSubtitle.isNotEmpty()) {
+                            Text(
+                                text = noteSubtitle,
+                                style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                                color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    IconButton(onClick = { editingNoteId = note.id }) {
+                        Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.edit))
+                    }
+                    IconButton(onClick = { confirmDeleteNoteId = note.id }) {
+                        Icon(
+                            Icons.Filled.Delete,
+                            contentDescription = stringResource(R.string.delete),
+                        )
+                    }
+                }
+            }
+            com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                text = stringResource(R.string.ai_memory_add_note),
+                leadingIcon = Icons.Filled.Add,
+                contentColor = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(
+                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
+                ),
+                onClick = {
+                    scope.launch {
+                        val now = System.currentTimeMillis()
+                        val fresh = JevNote(
+                            id = newMemoryId(), title = "", tags = "", content = "",
+                            createdAt = now, updatedAt = now,
+                        )
+                        memoryRepository.insertNote(fresh)
+                        refreshTick++
+                        editingNoteId = fresh.id
+                    }
+                },
+            )
+            // 联系人列表：姓名＋关系／别名，点铅笔改、点垃圾桶删。
+            for (contact in memoryContacts) {
+                val contactSubtitle = listOf(
+                    contact.relationship,
+                    contact.aliases.split("\n").filter { it.isNotBlank() }.joinToString("、"),
+                ).filter { it.isNotBlank() }.joinToString(" · ")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listRowHorizontalPadding,
+                            vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listTwoLineRowVerticalPadding,
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = contact.name.ifBlank { untitledText },
+                            style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                            color = com.jobeen.ime.ui.theme.prism.prismColors.label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (contactSubtitle.isNotEmpty()) {
+                            Text(
+                                text = contactSubtitle,
+                                style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                                color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    IconButton(onClick = { editingContactId = contact.id }) {
+                        Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.edit))
+                    }
+                    IconButton(onClick = { confirmDeleteContactId = contact.id }) {
+                        Icon(
+                            Icons.Filled.Delete,
+                            contentDescription = stringResource(R.string.delete),
+                        )
+                    }
+                }
+            }
+            com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                text = stringResource(R.string.ai_memory_add_contact),
+                leadingIcon = Icons.Filled.Add,
+                contentColor = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(
+                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
+                ),
+                onClick = {
+                    scope.launch {
+                        val now = System.currentTimeMillis()
+                        val fresh = JevContact(
+                            id = newMemoryId(), name = "", aliases = "", relationship = "",
+                            note = "", createdAt = now, updatedAt = now,
+                        )
+                        memoryRepository.insertContact(fresh)
+                        refreshTick++
+                        editingContactId = fresh.id
+                    }
+                },
+            )
+            // 历史列表：发言人＋原文，只看只删（历史开关关着时这里为空）。
+            for (record in memoryHistory) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listRowHorizontalPadding,
+                            vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listTwoLineRowVerticalPadding,
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = record.speaker,
+                            style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                            color = com.jobeen.ime.ui.theme.prism.prismColors.label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = record.text.replace("\n", " "),
+                            style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                            color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    IconButton(onClick = { confirmDeleteHistoryId = record.id }) {
+                        Icon(
+                            Icons.Filled.Delete,
+                            contentDescription = stringResource(R.string.delete),
+                        )
+                    }
+                }
+            }
+            if (memoryNotes.isEmpty() && memoryContacts.isEmpty() && memoryHistory.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.ai_memory_empty),
+                    style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(
+                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                            .listRowHorizontalPadding,
+                        top = 8.dp,
+                        bottom = 8.dp,
+                    ),
+                )
+            }
+            com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                text = stringResource(R.string.ai_memory_clear),
+                contentColor = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(
+                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
+                ),
+                onClick = { confirmClearMemory = true },
+            )
+        }
+
+        // 笔记编辑器：新增时三格全空，编辑时带出原值（与服务商编辑器同一做法）。
+        editingNote?.let { note ->
+            ScreenComponent.GroupCard {
+                Text(
+                    text = stringResource(
+                        if (note.title.isBlank() && note.tags.isBlank() && note.content.isBlank()) {
+                            R.string.ai_memory_add_note
+                        } else {
+                            R.string.ai_memory_edit_note
+                        },
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
+                var title by rememberSaveable(note.id) { mutableStateOf(note.title) }
+                var tags by rememberSaveable(note.id) { mutableStateOf(note.tags) }
+                var content by rememberSaveable(note.id) { mutableStateOf(note.content) }
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
+                    shape = MaterialTheme.shapes.medium,
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text(stringResource(R.string.ai_memory_note_title)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
+                    shape = MaterialTheme.shapes.medium,
+                    value = tags,
+                    onValueChange = { tags = it },
+                    label = { Text(stringResource(R.string.ai_memory_note_tags)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
+                    shape = MaterialTheme.shapes.medium,
+                    value = content,
+                    onValueChange = { content = it },
+                    label = { Text(stringResource(R.string.ai_memory_note_content)) },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    Spacer(modifier = Modifier.weight(1f))
+                    com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                        text = stringResource(R.string.cancel),
+                        onClick = { editingNoteId = null },
+                    )
+                    com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                        text = stringResource(R.string.save),
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        onClick = {
+                            scope.launch {
+                                memoryRepository.updateNote(
+                                    note.copy(
+                                        title = title.trim().ifBlank { untitledText },
+                                        tags = tags.trim(),
+                                        content = content.trim(),
+                                        updatedAt = System.currentTimeMillis(),
+                                    ),
+                                )
+                                editingNoteId = null
+                                refreshTick++
+                            }
+                        },
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+        // 联系人编辑器：与笔记编辑器同一做法。
+        editingContact?.let { contact ->
+            ScreenComponent.GroupCard {
+                Text(
+                    text = stringResource(
+                        if (contact.name.isBlank() && contact.aliases.isBlank()
+                            && contact.relationship.isBlank() && contact.note.isBlank()
+                        ) {
+                            R.string.ai_memory_add_contact
+                        } else {
+                            R.string.ai_memory_edit_contact
+                        },
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
+                var name by rememberSaveable(contact.id) { mutableStateOf(contact.name) }
+                var aliases by rememberSaveable(contact.id) { mutableStateOf(contact.aliases) }
+                var relationship by rememberSaveable(contact.id) {
+                    mutableStateOf(contact.relationship)
+                }
+                var note by rememberSaveable(contact.id) { mutableStateOf(contact.note) }
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
+                    shape = MaterialTheme.shapes.medium,
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.ai_memory_contact_name)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
+                    shape = MaterialTheme.shapes.medium,
+                    value = aliases,
+                    onValueChange = { aliases = it },
+                    label = { Text(stringResource(R.string.ai_memory_contact_aliases)) },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
+                    shape = MaterialTheme.shapes.medium,
+                    value = relationship,
+                    onValueChange = { relationship = it },
+                    label = { Text(stringResource(R.string.ai_memory_contact_relationship)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
+                    shape = MaterialTheme.shapes.medium,
+                    value = note,
+                    onValueChange = { note = it },
+                    label = { Text(stringResource(R.string.ai_memory_contact_note)) },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    Spacer(modifier = Modifier.weight(1f))
+                    com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                        text = stringResource(R.string.cancel),
+                        onClick = { editingContactId = null },
+                    )
+                    com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                        text = stringResource(R.string.save),
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        onClick = {
+                            scope.launch {
+                                memoryRepository.updateContact(
+                                    contact.copy(
+                                        name = name.trim().ifBlank { untitledText },
+                                        aliases = aliases.trim(),
+                                        relationship = relationship.trim(),
+                                        note = note.trim(),
+                                        updatedAt = System.currentTimeMillis(),
+                                    ),
+                                )
+                                editingContactId = null
+                                refreshTick++
+                            }
+                        },
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
     }
 
     confirmDelete?.let { provider ->
@@ -660,6 +1064,87 @@ fun AiSettingsScreen(
                 }
             },
             dismissText = stringResource(R.string.cancel),
+        )
+    }
+    // 军师记忆：删笔记／删联系人／删历史／清空，四张确认框（与服务商删除同一做法）。
+    confirmDeleteNoteId?.let { id ->
+        val target = memoryNotes.firstOrNull { it.id == id }
+        if (target != null) {
+            SettingsConfirmDialog(
+                onDismissRequest = { confirmDeleteNoteId = null },
+                title = stringResource(R.string.ai_memory_delete_note),
+                text = stringResource(
+                    R.string.ai_memory_delete_note_confirm,
+                    target.title.ifBlank { untitledText },
+                ),
+                confirmText = stringResource(R.string.delete),
+                onConfirm = {
+                    scope.launch {
+                        memoryRepository.deleteNote(id)
+                        confirmDeleteNoteId = null
+                        refreshTick++
+                    }
+                },
+                dismissText = stringResource(R.string.cancel),
+                confirmColor = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+    confirmDeleteContactId?.let { id ->
+        val target = memoryContacts.firstOrNull { it.id == id }
+        if (target != null) {
+            SettingsConfirmDialog(
+                onDismissRequest = { confirmDeleteContactId = null },
+                title = stringResource(R.string.ai_memory_delete_contact),
+                text = stringResource(
+                    R.string.ai_memory_delete_contact_confirm,
+                    target.name.ifBlank { untitledText },
+                ),
+                confirmText = stringResource(R.string.delete),
+                onConfirm = {
+                    scope.launch {
+                        memoryRepository.deleteContact(id)
+                        confirmDeleteContactId = null
+                        refreshTick++
+                    }
+                },
+                dismissText = stringResource(R.string.cancel),
+                confirmColor = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+    confirmDeleteHistoryId?.let { id ->
+        SettingsConfirmDialog(
+            onDismissRequest = { confirmDeleteHistoryId = null },
+            title = stringResource(R.string.ai_memory_delete_history),
+            text = stringResource(R.string.ai_memory_delete_history_confirm),
+            confirmText = stringResource(R.string.delete),
+            onConfirm = {
+                scope.launch {
+                    memoryRepository.deleteHistory(id)
+                    confirmDeleteHistoryId = null
+                    refreshTick++
+                }
+            },
+            dismissText = stringResource(R.string.cancel),
+            confirmColor = MaterialTheme.colorScheme.error,
+        )
+    }
+    if (confirmClearMemory) {
+        SettingsConfirmDialog(
+            onDismissRequest = { confirmClearMemory = false },
+            title = stringResource(R.string.ai_memory_clear),
+            text = stringResource(R.string.ai_memory_clear_confirm),
+            confirmText = stringResource(R.string.ai_memory_clear),
+            onConfirm = {
+                scope.launch {
+                    memoryRepository.clearAll()
+                    confirmClearMemory = false
+                    refreshTick++
+                }
+            },
+            dismissText = stringResource(R.string.cancel),
+            confirmColor = MaterialTheme.colorScheme.error,
         )
     }
     confirmRun?.let { instruction ->

@@ -199,9 +199,10 @@ fun catalogRows(): List<CatalogRow> = listOf(
     CatalogRow(R.string.phrase_shortcut_title, "phrase"),
     CatalogRow(R.string.phrase_auto_sort_title, "phrase"),
     CatalogRow(R.string.phrase_add, "phrase"),
-    // AI：服务商＋指令两组标题行（锚点见 AiSettingsScreen）。
+    // AI：服务商＋指令＋军师记忆三组标题行（锚点见 AiSettingsScreen）。
     CatalogRow(R.string.ai_providers, "ai"),
     CatalogRow(R.string.ai_instructions, "ai"),
+    CatalogRow(R.string.ai_memory, "ai"),
     // 备份：创建／还原两按钮。
     CatalogRow(R.string.backup_create, "backup"),
     CatalogRow(R.string.backup_restore_from_file, "backup"),
@@ -214,6 +215,7 @@ const val GROUP_CANDIDATE_CONTENT = "candidate_content"
 const val GROUP_CANDIDATE_WINDOW = "candidate_window"
 const val GROUP_AI_PROVIDERS = "ai_providers"
 const val GROUP_AI_INSTRUCTIONS = "ai_instructions"
+const val GROUP_AI_MEMORY = "ai_memory"
 
 /**
  * 分组默认展开态：纯函数，组键 → 是否默认展开。

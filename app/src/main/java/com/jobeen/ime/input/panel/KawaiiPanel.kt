@@ -6,11 +6,17 @@ import android.content.ClipboardManager as SystemClipboardManager
 import android.content.Context
 import com.jobeen.ime.R
 import com.jobeen.ime.base.feedback.InputFeedbacks
+import com.jobeen.ime.data.ai.AiInstructionContext
 import com.jobeen.ime.data.ai.AiInstructionRunner
 import com.jobeen.ime.data.ai.AiRepository
 import com.jobeen.ime.data.ai.AiStreamEvent
+import com.jobeen.ime.data.ai.JevMemoryRepository
+import com.jobeen.ime.data.ai.MemoryMatch
+import com.jobeen.ime.data.ai.buildMemoryContext
 import com.jobeen.ime.data.ai.dedupInstructionContext
+import com.jobeen.ime.data.ai.parseScenarioReply
 import com.jobeen.ime.data.database.AIInstruction
+import com.jobeen.ime.data.database.AiSeeds
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.data.database.ClipboardGroup
 import com.jobeen.ime.data.manager.ClipboardManager
@@ -1522,6 +1528,11 @@ class KawaiiPanel(
      * 名＋将发送的文字前 200 字），确认才跑。
      */
     private fun onCommandInstructionClick(instruction: AIInstruction) {
+        // 场景回复走单独分支：输入只取剪贴板（对方的消息），不用选文字。
+        if (instruction.id == AiSeeds.SCENARIO_REPLY_ID) {
+            onScenarioReplyClick(instruction)
+            return
+        }
         if (commandRunJob?.isActive == true) return
         val selected = selectedTextSnapshot()
         val clipboard = clipboardTextSnapshot()
@@ -1547,6 +1558,137 @@ class KawaiiPanel(
                 ),
                 onConfirm = { runCommandInstruction(instruction, input, selected, clipboard) },
             )
+        }
+    }
+
+    /** 军师记忆仓库（场景回复匹配记忆用；与 AI 仓库同一份库）。 */
+    private val jevMemory: JevMemoryRepository by lazy { JevMemoryRepository.get(context) }
+
+    /**
+     * 点“场景回复”：输入只取剪贴板（对方的消息），空剪贴板只提示
+     * 不跑；否则按设置页 C-L-17 同款确认（服务商名＋指令名＋将发送
+     * 的文字前 200 字），记忆有命中时确认框里附一句背景条数——
+     * 记忆背景随本次请求发往模型，用户确认前看得到。确认后跑场景流。
+     * 不读无障碍树、不读应用内数据，上下文只来自剪贴板与本机记忆。
+     */
+    private fun onScenarioReplyClick(instruction: AIInstruction) {
+        if (commandRunJob?.isActive == true) return
+        val clipboard = clipboardTextSnapshot()
+        if (clipboard.isBlank()) {
+            showGroupToast(context.getString(R.string.ai_scenario_no_input))
+            return
+        }
+        appScope.launch {
+            val providerName = withContext(Dispatchers.IO) {
+                val provider = instruction.providerID?.let { aiRepository.getProviderById(it) }
+                    ?: aiRepository.getDefaultProvider()
+                provider?.name.orEmpty()
+            }
+            // 记忆匹配在确认前算好：确认框里的背景条数与实际发送的一致。
+            val match = withContext(Dispatchers.IO) { jevMemory.matchMemory(clipboard) }
+            // 查服务商／记忆期间用户已离开面板：确认框不再弹出。
+            if (state != State.CommandPanel) return@launch
+            val memoryCount = match.notes.size + match.contacts.size + match.history.size
+            val memoryNote = if (memoryCount > 0) {
+                context.getString(R.string.ai_scenario_memory_note, memoryCount)
+            } else {
+                ""
+            }
+            confirmOverlay.confirm(
+                message = context.getString(
+                    R.string.ai_scenario_run_confirm,
+                    providerName,
+                    instruction.name,
+                    clipboard.take(200),
+                    memoryNote,
+                ),
+                onConfirm = { runScenarioReply(instruction, clipboard, match) },
+            )
+        }
+    }
+
+    /**
+     * 跑场景回复：与 runCommandInstruction 同款流式执行与等待态
+     * （3 秒后计时＋取消）；跑完解析结构化输出（意图／风险／建议／
+     * 各语气候选），解析成功显示结果、点候选填进输入框回键盘，
+     * 绝不自动发送；解析失败把原文留在进度行里并提示重跑。
+     * 历史只在开关开时记：对方这条消息进记忆（发言人＝命中联系人
+     * 的姓名，未命中为“对方”），下次当背景用。
+     */
+    private fun runScenarioReply(
+        instruction: AIInstruction,
+        clipboardText: String,
+        match: MemoryMatch,
+    ) {
+        if (commandRunJob?.isActive == true) return
+        commandPanelView.setRunning(true, instruction.name)
+        commandRunJob = appScope.launch {
+            val acc = StringBuilder()
+            var error: AiStreamEvent.Error? = null
+            val memoryContext = buildMemoryContext(match)
+            try {
+                val run = withContext(Dispatchers.IO) {
+                    if (jevMemory.isHistoryEnabled()) {
+                        val speaker = match.contacts.firstOrNull()?.name ?: "对方"
+                        jevMemory.recordHistory(speaker, clipboardText)
+                    }
+                    aiRunner.run(
+                        instructionId = instruction.id,
+                        input = clipboardText,
+                        context = AiInstructionContext(),
+                        memoryContext = memoryContext,
+                        hostPackage = hostPackageSnapshot(),
+                    )
+                }
+                if (run == null) {
+                    error = AiStreamEvent.Error(
+                        message = context.getString(R.string.ai_run_failed),
+                    )
+                } else {
+                    run.events.collect { event ->
+                        when (event) {
+                            is AiStreamEvent.Delta -> {
+                                acc.append(event.text)
+                                commandPanelView.setProgressText(acc.toString())
+                            }
+                            is AiStreamEvent.Error -> error = event
+                            else -> Unit
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                // 离态取消：不提交、不提示，运行态由离态收口复位。
+                return@launch
+            } catch (e: Exception) {
+                error = AiStreamEvent.Error(message = e.message.orEmpty())
+            }
+            commandPanelView.setRunning(false)
+            val runError = error
+            if (runError != null) {
+                showGroupToast(
+                    CommandPanelView.resolveErrorText(
+                        runError,
+                        context.getString(R.string.ai_missing_token),
+                    ) { res -> context.getString(res) },
+                )
+                return@launch
+            }
+            val result = acc.toString()
+            if (!CommandPanelView.shouldCommit(result)) {
+                showGroupToast(context.getString(R.string.ai_empty_result))
+                return@launch
+            }
+            val parsed = parseScenarioReply(result)
+            if (parsed == null) {
+                // 解析失败不猜：原文重新显示在进度行里，用户可读原文或重跑。
+                commandPanelView.setProgressText(result)
+                showGroupToast(context.getString(R.string.ai_scenario_parse_failed))
+                return@launch
+            }
+            commandPanelView.showScenarioResult(parsed) { candidate ->
+                listener?.onCommandResultCommit(candidate)
+                returnToKeyboard()
+            }
         }
     }
 

@@ -2,6 +2,8 @@
 
 package com.jobeen.ime.data.ai
 
+import com.jobeen.ime.data.database.AiSeeds
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -77,13 +79,14 @@ class HostAppInstructionTuningTest {
     }
 
     @Test
-    fun allTwelveSuffixesPresentAndDistinct() {
-        // 4 条指令 × 3 类应用都有微调语，且同一指令在三类里各不相同。
+    fun allFifteenSuffixesPresentAndDistinct() {
+        // 5 条指令 × 3 类应用都有微调语，且同一指令在三类里各不相同。
         val ids = listOf(
             HostAppInstructionTuning.TRANSLATE_ID,
             HostAppInstructionTuning.POLISH_ID,
             HostAppInstructionTuning.RETONE_ID,
             HostAppInstructionTuning.REPLY_ID,
+            HostAppInstructionTuning.SCENARIO_REPLY_ID,
         )
         val categories = listOf(
             HostAppInstructionTuning.HostAppCategory.CHAT,
@@ -109,6 +112,15 @@ class HostAppInstructionTuningTest {
                 HostAppInstructionTuning.HostAppCategory.CHAT,
                 "00000000-0000-4000-8000-000000000299",
             ),
+        )
+    }
+
+    @Test
+    fun scenarioReplyIdMatchesSeed() {
+        // 调指令用的场景回复 ID 必须与种子指令 ID 是同一个，否则微调落不到场景回复上。
+        assertEquals(
+            AiSeeds.SCENARIO_REPLY_ID,
+            HostAppInstructionTuning.SCENARIO_REPLY_ID,
         )
     }
 

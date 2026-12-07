@@ -26,7 +26,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * AI 指令执行单测（WO52 9.1）：4 条种子指令各调一遍（mock 客户端，
+ * AI 指令执行单测（WO52 9.1）：5 条种子指令各调一遍（mock 客户端，
  * 不碰真网络）——验系统消息＝指令绑定的系统提示词 body、用户消息＝
  * 模板渲染（{{input}}＝剪贴板文本）、模型＝服务商默认模型。
  */
@@ -90,7 +90,7 @@ class AiInstructionRunnerTest {
     }
 
     @Test
-    fun allFourSeedInstructionsRunOnce() = runBlocking {
+    fun allFiveSeedInstructionsRunOnce() = runBlocking {
         val source = FakeSource()
         val client = CapturingClient()
         val runner = AiInstructionRunner(source, client)
@@ -100,6 +100,7 @@ class AiInstructionRunnerTest {
             "润色" to AiSeeds.systemPrompts.first { it.name == "润色" }.body,
             "改写语气" to AiSeeds.systemPrompts.first { it.name == "改语气" }.body,
             "回复" to AiSeeds.systemPrompts.first { it.name == "回复" }.body,
+            "场景回复" to AiSeeds.systemPrompts.first { it.name == "场景回复" }.body,
         )
         for (instruction in AiSeeds.instructions) {
             val run = runner.run(
@@ -120,8 +121,45 @@ class AiInstructionRunnerTest {
             assertEquals("system", messages[0].role)
             assertEquals(expectedSystem[instruction.name], messages[0].content)
             assertEquals("user", messages[1].role)
-            assertEquals("$clipboard\n\n$clipboard", messages[1].content)
+            // 场景回复有自己的用户提示词模板（记忆背景＋“对方发来的消息：”），
+            // 其余 4 条是 “输入\n\n剪贴板”。
+            val expectedUser = if (instruction.name == "场景回复") {
+                "对方发来的消息：\n$clipboard"
+            } else {
+                "$clipboard\n\n$clipboard"
+            }
+            assertEquals("指令 ${instruction.name} 用户消息应按模板渲染", expectedUser, messages[1].content)
         }
+    }
+
+    @Test
+    fun runScenarioReply_passesMemoryContextIntoUserMessage() = runBlocking {
+        val client = CapturingClient()
+        val runner = AiInstructionRunner(FakeSource(), client)
+        val scenario = AiSeeds.instructions.first { it.name == "场景回复" }
+        val run = runner.run(
+            instructionId = scenario.id,
+            input = "晚上有空吗",
+            context = AiInstructionContext(pasteboardContent = "晚上有空吗"),
+            memoryContext = "已知背景（只用下面这些事实，不要编造背景里没有的事实）：\n对方是小红，关系：暧昧对象\n",
+        )
+        checkNotNull(run)
+        run.events.toList()
+        val messages = client.lastMessages!!
+        assertEquals("user", messages[1].role)
+        // 记忆背景在前、对方消息在后，模型先看背景再看原话。
+        assertTrue(messages[1].content.startsWith("已知背景"))
+        assertTrue(messages[1].content.contains("对方是小红"))
+        assertTrue(messages[1].content.contains("对方发来的消息：\n晚上有空吗"))
+        // 空记忆背景时不留占位空行。
+        val runEmpty = runner.run(
+            instructionId = scenario.id,
+            input = "晚上有空吗",
+            context = AiInstructionContext(pasteboardContent = "晚上有空吗"),
+        )
+        checkNotNull(runEmpty)
+        runEmpty.events.toList()
+        assertEquals("对方发来的消息：\n晚上有空吗", client.lastMessages!![1].content)
     }
 
     @Test

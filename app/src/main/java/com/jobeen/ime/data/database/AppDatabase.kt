@@ -14,8 +14,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CandidateSorting::class, CandidatePrefer::class, PhraseRecord::class,
         AIProvider::class, AIProviderModel::class, AISystemPrompt::class, AIUserPrompt::class,
         AIInstruction::class, AIConversation::class, AIMessage::class,
+        JevNote::class, JevContact::class, JevHistory::class,
     ],
-    version = 24,
+    version = 25,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -41,6 +42,12 @@ abstract class AppDatabase : RoomDatabase() {
 
     abstract fun aiMessageDao(): AiMessageDao
 
+    abstract fun jevNoteDao(): JevNoteDao
+
+    abstract fun jevContactDao(): JevContactDao
+
+    abstract fun jevHistoryDao(): JevHistoryDao
+
     companion object {
         @Volatile
         private var INSTANCE: AppDatabase? = null
@@ -65,7 +72,7 @@ abstract class AppDatabase : RoomDatabase() {
 
         private fun build(context: Context, name: String): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25)
                 .addCallback(VACUUM_CALLBACK)
                 .addCallback(AI_SEED_CALLBACK)
                 .build()
@@ -570,6 +577,23 @@ abstract class AppDatabase : RoomDatabase() {
                     arrayOf<Any?>(new, id, old),
                 )
             }
+        }
+
+        // v25：军师记忆三表＋场景回复种子（2026-12-07 他令做场景回复＋
+        // 军师记忆，走命令面板）。建表 SQL 与 Room 生成的 schema
+        // （app/schemas/.../25.json 的 createSql）逐项对过；随后跑
+        // AiSeeds.insertAll（INSERT OR IGNORE：新种子行落库，已有行
+        // 跳过，用户改过的数据不动）——已装机借此拿到第 5 条指令
+        // “场景回复”与配套提示词。旧表数据不动。
+        private val MIGRATION_24_25: Migration = Migration(
+            startVersion = 24,
+            endVersion = 25,
+        ) { db ->
+            db.execSQL("CREATE TABLE IF NOT EXISTS `jev_notes` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `tags` TEXT NOT NULL, `content` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `jev_contacts` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `aliases` TEXT NOT NULL, `relationship` TEXT NOT NULL, `note` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `jev_history` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `speaker` TEXT NOT NULL, `text` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_jev_history_speaker_text` ON `jev_history` (`speaker`, `text`)")
+            AiSeeds.insertAll(db)
         }
     }
 }

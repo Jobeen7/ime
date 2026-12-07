@@ -9,12 +9,15 @@ import android.graphics.drawable.GradientDrawable
 import android.text.method.ScrollingMovementMethod
 import android.view.Gravity
 import android.view.View
+import androidx.core.view.isVisible
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.jobeen.ime.R
 import com.jobeen.ime.data.ai.AiStreamEvent
+import com.jobeen.ime.data.ai.ScenarioReplyResult
+import com.jobeen.ime.data.ai.ScenarioTone
 import com.jobeen.ime.data.database.AIInstruction
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 
@@ -168,6 +171,29 @@ class CommandPanelView(
         setPadding(hPad, vPad, hPad, vPad)
     }
 
+    /** 场景结果容器（滚动列）：解析成功后显示意图／风险／建议＋各语气候选。 */
+    private val scenarioContainer = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        val pad = (16 * context.resources.displayMetrics.density).toInt()
+        setPadding(pad, pad / 2, pad, pad / 2)
+    }
+
+    /** 场景结果滚动区：平时隐藏，有结果才显示（与指令列表互斥）。 */
+    private val scenarioScrollView = ScrollView(context).apply {
+        visibility = View.GONE
+        addView(
+            scenarioContainer,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+    }
+
+    /** 上次场景结果＋点按回调（换肤时重建视图用；无结果时为 null）。 */
+    private var lastScenarioResult: ScenarioReplyResult? = null
+    private var lastScenarioCallback: ((String) -> Unit)? = null
+
     /** 各行右侧的「运行」按钮：运行中一并禁点（setRunning 里切）。 */
     private val runButtons = mutableListOf<View>()
 
@@ -186,6 +212,17 @@ class CommandPanelView(
         orientation = LinearLayout.VERTICAL
         val pad = (16 * context.resources.displayMetrics.density).toInt()
         setPadding(pad, pad / 2, pad, pad / 2)
+    }
+
+    /** 指令列表滚动区（与场景结果区互斥：显示场景结果时隐藏）。 */
+    private val instructionsScrollView = ScrollView(context).apply {
+        addView(
+            rowsContainer,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
     }
 
     init {
@@ -226,15 +263,14 @@ class CommandPanelView(
             ),
         )
         root.addView(
-            ScrollView(context).apply {
-                addView(
-                    rowsContainer,
-                    LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                    ),
-                )
-            },
+            scenarioScrollView,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        root.addView(
+            instructionsScrollView,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -261,10 +297,16 @@ class CommandPanelView(
         for (button in runButtons) {
             (button as? TextView)?.setTextColor(newColors.accentKeyText)
         }
+        val scenario = lastScenarioResult
+        val callback = lastScenarioCallback
+        if (scenario != null && callback != null && scenarioScrollView.isVisible) {
+            showScenarioResult(scenario, callback)
+        }
     }
 
     /** 重建指令行：空表显示一行「暂无指令」（不可点）；行点按走回调。 */
     fun setInstructions(instructions: List<AIInstruction>) {
+        clearScenarioResult()
         runButtons.clear()
         runButtonBackgrounds.clear()
         rowsContainer.removeAllViews()
@@ -301,6 +343,7 @@ class CommandPanelView(
             cancelView.visibility = View.GONE
             progressView.text = ""
             progressView.visibility = View.GONE
+            clearScenarioResult()
         }
         for (i in 0 until rowsContainer.childCount) {
             rowsContainer.getChildAt(i).isClickable = !isRunning
@@ -326,6 +369,102 @@ class CommandPanelView(
                 progressView.height + progressView.paddingTop + progressView.paddingBottom
             if (bottom > 0) progressView.scrollTo(0, bottom)
         }
+    }
+
+    /**
+     * 显示场景回复结果：意图／风险／建议＋各语气候选（6 种语气按
+     * ScenarioTone 顺序，只显示有候选的语气）。点一条候选即调回调
+     * （调用方填进输入框、回键盘）；本面板绝不自动发送。
+     * 调用前须先解析成功（parseScenarioReply 非 null）；同时隐藏
+     * 进度行与指令列表，场景结果独占面板。
+     */
+    fun showScenarioResult(result: ScenarioReplyResult, onCandidateClick: (String) -> Unit) {
+        lastScenarioResult = result
+        lastScenarioCallback = onCandidateClick
+        scenarioContainer.removeAllViews()
+        val density = context.resources.displayMetrics.density
+        val vPad = (8 * density).toInt()
+        scenarioContainer.addView(
+            TextView(context).apply {
+                text = context.getString(R.string.ai_scenario_hint)
+                setTextSize(14f)
+                setTextColor(colors.panel.candidateComment ?: colors.panel.candidateIndex)
+                setPadding(0, vPad, 0, vPad)
+            },
+        )
+        if (result.intent.isNotBlank()) {
+            scenarioContainer.addView(
+                TextView(context).apply {
+                    text = context.getString(R.string.ai_scenario_intent, result.intent)
+                    setTextSize(16f)
+                    setTextColor(colors.panel.candidateText)
+                    setPadding(0, vPad, 0, vPad)
+                },
+            )
+        }
+        scenarioContainer.addView(
+            TextView(context).apply {
+                val riskText = result.risk?.let { "$it/9" }
+                    ?: context.getString(R.string.ai_scenario_risk_unrated)
+                text = context.getString(R.string.ai_scenario_risk, riskText)
+                setTextSize(16f)
+                setTextColor(colors.panel.candidateText)
+                setPadding(0, vPad, 0, vPad)
+            },
+        )
+        if (result.advice.isNotBlank()) {
+            scenarioContainer.addView(
+                TextView(context).apply {
+                    text = context.getString(R.string.ai_scenario_advice, result.advice)
+                    setTextSize(16f)
+                    setTextColor(colors.panel.candidateText)
+                    setPadding(0, vPad, 0, vPad)
+                },
+            )
+        }
+        for (tone in ScenarioTone.entries) {
+            val list = result.candidates.filter { it.tone == tone }
+            if (list.isEmpty()) continue
+            scenarioContainer.addView(
+                TextView(context).apply {
+                    text = tone.label
+                    setTextSize(15f)
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(colors.panel.candidateText)
+                    setPadding(0, (12 * density).toInt(), 0, vPad / 2)
+                },
+            )
+            for (candidate in list) {
+                scenarioContainer.addView(
+                    TextView(context).apply {
+                        text = candidate.text
+                        setTextSize(16f)
+                        setTextColor(colors.panel.candidateText)
+                        // 候选行整行可点：48dp 最小触高（与关闭／取消同口径）。
+                        minimumHeight = (48 * density).toInt()
+                        gravity = Gravity.CENTER_VERTICAL
+                        contentDescription = context.getString(
+                            R.string.ai_scenario_candidate_fill,
+                            candidate.text,
+                        )
+                        setPadding(0, vPad, 0, vPad)
+                        setOnClickListener { onCandidateClick(candidate.text) }
+                    },
+                )
+            }
+        }
+        progressView.visibility = View.GONE
+        instructionsScrollView.visibility = View.GONE
+        scenarioScrollView.visibility = View.VISIBLE
+    }
+
+    /** 清场景结果（新开面板／跑完复位／离态取消时调）。 */
+    fun clearScenarioResult() {
+        lastScenarioResult = null
+        lastScenarioCallback = null
+        scenarioContainer.removeAllViews()
+        scenarioScrollView.visibility = View.GONE
+        instructionsScrollView.visibility = View.VISIBLE
     }
 
     private fun emptyRowView(): TextView =
