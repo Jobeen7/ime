@@ -34,7 +34,7 @@ class ImeApplication : Application() {
 
     /**
      * 应用级作用域（A-L3 残留说明）：仍公开——engine/AppStartup、
-     * base/AppScopeUtil、ui/screen/SchemeUpdateState 都直接用它，私有化需
+     * base/AppScopeUtil、ui/SchemeUpdateScreen 都直接用它，私有化需
      * 跨包改调用方，本批不动。但启动协程不再挂在它下面（见 startupScope），
      * 外部误取消本作用域不再连带杀掉启动。
      */

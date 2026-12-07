@@ -5,7 +5,6 @@ import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -129,21 +128,15 @@ private val ExpressiveShapesScheme = Shapes(
 )
 
 /**
- * 莫奈色卡片面（2026-10-30 莫奈色轮）：v3 起 GroupCard 已改真液态玻璃，
- * 不再用此色；此处保留只因皮肤页（BuiltinThemeScreen）与其余遗留卡面
- * 仍在用——那些地方改玻璃之前不许删此定义与下方的 provides。
- * （G5：用完确认零引用再删；截至 v3 本批，剩余引用见报告。）
+ * 莫奈色卡片面：全部设置页的分组卡片用此色（＝colorScheme.surface）
+ * （2026-10-30 莫奈色轮）。与页面主题的动态取色开关解耦：
+ * 浅色取动态浅色方案的容器色，深色取动态深色方案的容器色；
+ * 动态取色不可用（低版本／取色失败）时回落现有静态容器色。
  * 未被 ImeTheme 包裹时默认浅色静态色（安全值，永不透明）。
  * 弹出卡片（SettingsDialog）不用此色，改用 surfaceContainerHigh，
  * 与框内分区卡（surface）分两层色阶。
  */
 val LocalMonetCardColor = compositionLocalOf { SurfaceContainerLight }
-
-/** 当前设置页深浅档：ImeTheme 按 themeMode（跟随系统／深／浅）算出后下发；供玻璃边框／高光／页底渐变取档。 */
-val LocalImeDarkTheme = compositionLocalOf { false }
-
-/** 当前液态玻璃档：ImeTheme 下发；卡片／圆钮／底栏／对话框／sheet 共用。 */
-val LocalLiquidGlassMode = compositionLocalOf { LiquidGlassMode.STANDARD }
 
 /**
  * 莫奈色卡片面取值（纯函数，可 JVM 单测）：动态容器色优先，
@@ -152,48 +145,11 @@ val LocalLiquidGlassMode = compositionLocalOf { LiquidGlassMode.STANDARD }
 fun monetCardContainerColor(dynamicContainer: Color?, dark: Boolean): Color =
     dynamicContainer ?: if (dark) SurfaceContainerDark else SurfaceContainerLight
 
-/**
- * 主题色与配色风格覆盖（纯函数，可 JVM 单测）：seed 为 null 即默认种子
- * #007AFF；只改强调色一系（primary／onPrimary／primaryContainer／
- * onPrimaryContainer）与 surface 系（风格变换，见 styledSurface），
- * 底色／文字／描边不动。surfaceTint 同步跟强调色走，否则 M3 海拔
- * 染色会漏出旧强调色（仓内现无 tonalElevation 使用，仍不留死角）。
- * 动态取色（莫奈色）时不调用——动态方案优先。
- */
-fun themedColorScheme(
-    base: ColorScheme,
-    dark: Boolean,
-    seed: Int?,
-    style: ThemeColorStyle,
-): ColorScheme {
-    val seedArgb = seed ?: ThemeAccent.DEFAULT_SEED_ARGB
-    val accent = ThemeAccent.accent(seedArgb, dark)
-    val container = ThemeAccent.container(seedArgb, dark)
-    fun surface(color: Color): Color = styledSurface(color, style, seedArgb)
-    return base.copy(
-        primary = accent.primary,
-        onPrimary = accent.onPrimary,
-        primaryContainer = container.first,
-        onPrimaryContainer = container.second,
-        surfaceTint = accent.primary,
-        surface = surface(base.surface),
-        surfaceContainer = surface(base.surfaceContainer),
-        surfaceContainerLowest = surface(base.surfaceContainerLowest),
-        surfaceContainerLow = surface(base.surfaceContainerLow),
-        surfaceContainerHigh = surface(base.surfaceContainerHigh),
-        surfaceContainerHighest = surface(base.surfaceContainerHighest),
-        surfaceVariant = surface(base.surfaceVariant),
-    )
-}
-
 @SuppressLint("ContextCastToActivity")
 @Composable
 fun ImeTheme(
     themeMode: Int = 0,
     dynamicColor: Boolean = false,
-    accentSeed: Int? = null,
-    colorStyle: ThemeColorStyle = ThemeColorStyle.VIVID,
-    liquidGlassMode: LiquidGlassMode = LiquidGlassMode.STANDARD,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {

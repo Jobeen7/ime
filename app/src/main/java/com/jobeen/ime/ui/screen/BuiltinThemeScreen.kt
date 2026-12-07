@@ -17,12 +17,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -31,10 +31,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,7 +53,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,10 +68,13 @@ import com.google.zxing.MultiFormatReader
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.jobeen.ime.R
+import com.jobeen.ime.data.ThemeStore
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.data.keyboard.theme.KeyboardTheme
+import com.jobeen.ime.data.keyboard.theme.KeyboardThemePresets
 import com.jobeen.ime.data.keyboard.theme.MonetPalette
 import com.jobeen.ime.data.keyboard.theme.ThemeCode
+import com.jobeen.ime.data.keyboard.theme.ThemeImport
 import com.jobeen.ime.data.manager.KeyboardManager
 import com.jobeen.ime.skin.diag.DiagLog
 import com.jobeen.ime.skin.library.SkinColorMode
@@ -93,9 +99,8 @@ import kotlinx.coroutines.delay
  * 皮肤库删除，内置页无生效皮肤可清；颜色模式不动，与确认框文案一致）。
  *
  * 原口径（库页注释）：暗夜＋素白合并为一张“默认”卡（浅素白／深暗夜
- * 双槽）；落日恢复为第三张卡（2026-12-04 Jobeen 定，接现成 Sunset
- * 预设，与莫奈色同款单色板固定主题）；卡片只选主题家族，深浅一律由
- * 颜色模式三项决定（跟随系统／浅色／深色），点卡不再翻跟随开关。
+ * 双槽）；落日已删，不再出卡；卡片只选主题家族，深浅一律由颜色模式
+ * 三项决定（跟随系统／浅色／深色），点卡不再翻跟随开关。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -123,6 +128,8 @@ fun BuiltinThemeScreen(
         mutableStateOf(KeyboardManager.Keyboard.getDarkThemeId(context))
     }
     var dialogText by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pendingLegacyImport by remember { mutableStateOf<KeyboardTheme?>(null) }
+    var showLegacyOverwriteDialog by remember { mutableStateOf(false) }
     // 分享／导出用主题码与对话框态（简意 :149-151 同名 state）。
     var qrCodeText by remember { mutableStateOf<String?>(null) }
     var showQrDialog by remember { mutableStateOf(false) }
@@ -159,41 +166,13 @@ fun BuiltinThemeScreen(
 
     // 内置主题卡选中态派生（原库页 615-622）：生效主题 id 与键盘侧
     // KeyboardColors.themeFor 同口径（颜色模式唯一决定深浅）。
-    // systemDark 取键盘颜色模式的已决议值（skin.runtime.SkinColorMode，
-    // 与 themeFor 传的同一值，KeyboardColors.kt:161），不用
-    // isSystemInDarkTheme()：effectiveBuiltinThemeId 的 SYSTEM 分支按
-    // 合同跟随系统（KeyboardColors.kt:131-145），LIGHT／DARK 分支根本
-    // 不用此值；此处若改传应用外观深浅，页上显示的生效主题会与键盘实际
-    // 用的槽位脱节（键盘侧 themeFor 仍按皮肤颜色模式决议）。
-    // 全限定名：本文件已导入同名的 skin.library.SkinColorMode（枚举）。
-    val systemDark = com.jobeen.ime.skin.runtime.SkinColorMode.isDark(context)
+    val systemDark = isSystemInDarkTheme()
     val effectiveThemeId = KeyboardColors.effectiveBuiltinThemeId(
         colorMode, themeId, themeLightId, themeDarkId, systemDark,
     )
     // 当前生效主题（分享／导出对象，与卡片选中态同一口径；byId 有
     // DEFAULT 兜底，恒非空——原库页“无生效皮肤”分支在此页无触发条件）。
     fun currentTheme(): KeyboardTheme = KeyboardTheme.byId(effectiveThemeId)
-
-    // 应用一个固定主题（莫奈色／落日／扫码导入的内置主题）：只置通用 themeId
-    // 在 LIGHT／DARK 下不生效（effectiveBuiltinThemeId 恒取槽位，见
-    // KeyboardColorsEffectiveThemeTest.lightAndDark_forceSlotsEvenForFixedTheme），
-    // 故同时把它写进当前模式的槽位；SYSTEM 下只置通用 id 即可。
-    // 默认卡已是三槽全写，不走这里。
-    fun applyFixedTheme(theme: KeyboardTheme) {
-        KeyboardManager.Keyboard.setThemeId(context, theme.id)
-        themeId = theme.id
-        when (colorMode) {
-            SkinColorMode.LIGHT -> {
-                KeyboardManager.Keyboard.setLightThemeId(context, theme.id)
-                themeLightId = theme.id
-            }
-            SkinColorMode.DARK -> {
-                KeyboardManager.Keyboard.setDarkThemeId(context, theme.id)
-                themeDarkId = theme.id
-            }
-            SkinColorMode.SYSTEM -> Unit
-        }
-    }
     // 主题码二维码位图（简意 :~285 的派生逻辑；remember 无条件调用、
     // 以 qrCodeText 为键，空码时为 null——简意把 remember 写在
     // takeIf?.let 里，条件变化会动 slot 表，改成键控写法）。
@@ -201,9 +180,8 @@ fun BuiltinThemeScreen(
         qrCodeText?.takeIf { it.isNotEmpty() }?.let { ThemeCode.toBitmap(it) }
     }
 
-    // ---- 二维码导入内置主题（原库页 511-582 的旧主题短码 IMEKBTHEME:
-    // 只认内置主题 id；自定义主题链已删（2026-12-04 Jobeen 定），扫到
-    // 非内置 id 或自定义配色码一律报无效码，不建自定义主题） ----
+    // ---- 二维码导入旧主题（原库页 511-582：旧主题短码 IMEKBTHEME:
+    // 走共享旧主题导入 ThemeImport；v3 皮肤码分流不恢复） ----
     val qrScanOptions = remember {
         ScanOptions().apply {
             setDesiredBarcodeFormats(ScanOptions.QR_CODE)
@@ -214,8 +192,7 @@ fun BuiltinThemeScreen(
     }
     // 扫码文本的导入处理（相机扫码与相册解码共用；原 qrScanLauncher
     // 回调本体，原样抽出）：空＝用户取消不提示；前缀不对或解码失败＝
-    // 无效码对话框；解出的主题不是内置主题＝无效码对话框；否则按
-    // 内置预设生效（只置主题 id，深浅由颜色模式三项决定）。
+    // 无效码对话框；否则按 ThemeImport 结果走应用或满槽选槽。
     fun handleScannedQrText(contents: String?) {
         if (contents.isNullOrBlank()) return
         if (!contents.trim().startsWith(ThemeCode.PREFIX)) {
@@ -223,16 +200,22 @@ fun BuiltinThemeScreen(
             return
         }
         val importedTheme = ThemeCode.decode(contents.trim())
-        val builtinTheme = importedTheme?.let { decoded ->
-            KeyboardTheme.BUILTINS.find { it.id == decoded.id }
-        }
-        if (builtinTheme == null) {
+        if (importedTheme == null) {
             dialogText = legacyQrInvalidTitleText to legacyQrInvalidBodyText
             return
         }
-        applyFixedTheme(builtinTheme)
-        dialogText = legacyImportedTitleText to
-            String.format(legacyImportedFormat, builtinTheme.name)
+        when (ThemeImport.import(importedTheme)) {
+            is ThemeImport.Outcome.Applied -> {
+                ThemeImport.apply(context, importedTheme)
+                themeId = importedTheme.id
+                dialogText = legacyImportedTitleText to
+                    String.format(legacyImportedFormat, importedTheme.name)
+            }
+            is ThemeImport.Outcome.NeedsOverwriteSlot -> {
+                pendingLegacyImport = importedTheme
+                showLegacyOverwriteDialog = true
+            }
+        }
     }
     val qrScanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
         handleScannedQrText(result.contents)
@@ -327,15 +310,13 @@ fun BuiltinThemeScreen(
     ) {
         // 内置主题卡（原库页 853-935：主题设置页脱钩后，库页为内置主题
         // 唯一切换入口）：暗夜＋素白合并为一张“默认”卡（浅素白／深暗夜
-        // 双槽）；落日恢复为第三张卡（2026-12-04 Jobeen 定，接现成 Sunset
-        // 预设，与莫奈色同款单色板固定主题）；卡片只选主题家族，深浅一律由颜色
+        // 双槽）；落日已删，不再出卡；卡片只选主题家族，深浅一律由颜色
         // 模式三项决定，点卡不再翻跟随开关。选中态与皮肤卡一致（绿框＋
         // 对勾）。v3 自定义皮肤已删，无生效皮肤、无多选、无忙态，故
         // revert/ busy/ multiSelect/ skinActive 四个守卫一并去掉。
-        // 一行两个：第 1 行 默认＋莫奈色，第 2 行 落日半宽（空位 spacer 占）。
-        Column(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             val defaultTheme = KeyboardTheme.byId(
                 when (colorMode) {
@@ -348,72 +329,47 @@ fun BuiltinThemeScreen(
                     }
                 },
             )
+            BuiltinThemeCard(
+                theme = defaultTheme,
+                label = stringResource(R.string.builtin_theme_default),
+                isActive = effectiveThemeId in setOf(
+                    KeyboardTheme.DARK_DEFAULT_ID,
+                    KeyboardTheme.LIGHT_DEFAULT_ID,
+                ),
+                enabled = true,
+                onClick = {
+                    // 切默认双槽：主题 id 置入槽位对内，跟随系统下
+                    // effectiveBuiltinThemeId 即按系统取槽位。
+                    KeyboardManager.Keyboard.setThemeId(
+                        context, KeyboardTheme.DARK_DEFAULT_ID,
+                    )
+                    KeyboardManager.Keyboard.setLightThemeId(
+                        context, KeyboardTheme.LIGHT_DEFAULT_ID,
+                    )
+                    KeyboardManager.Keyboard.setDarkThemeId(
+                        context, KeyboardTheme.DARK_DEFAULT_ID,
+                    )
+                    themeId = KeyboardTheme.DARK_DEFAULT_ID
+                    themeLightId = KeyboardTheme.LIGHT_DEFAULT_ID
+                    themeDarkId = KeyboardTheme.DARK_DEFAULT_ID
+                    switchCheck = builtinThemeDefaultText
+                },
+                modifier = Modifier.weight(1f),
+            )
             val monetTheme = KeyboardTheme.byId(MonetPalette.ID)
-            val sunsetTheme = KeyboardTheme.byId(KeyboardTheme.SUNSET_ID)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                BuiltinThemeCard(
-                    theme = defaultTheme,
-                    label = stringResource(R.string.builtin_theme_default),
-                    isActive = effectiveThemeId in setOf(
-                        KeyboardTheme.DARK_DEFAULT_ID,
-                        KeyboardTheme.LIGHT_DEFAULT_ID,
-                    ),
-                    enabled = true,
-                    onClick = {
-                        // 切默认双槽：主题 id 置入槽位对内，跟随系统下
-                        // effectiveBuiltinThemeId 即按系统取槽位。
-                        KeyboardManager.Keyboard.setThemeId(
-                            context, KeyboardTheme.DARK_DEFAULT_ID,
-                        )
-                        KeyboardManager.Keyboard.setLightThemeId(
-                            context, KeyboardTheme.LIGHT_DEFAULT_ID,
-                        )
-                        KeyboardManager.Keyboard.setDarkThemeId(
-                            context, KeyboardTheme.DARK_DEFAULT_ID,
-                        )
-                        themeId = KeyboardTheme.DARK_DEFAULT_ID
-                        themeLightId = KeyboardTheme.LIGHT_DEFAULT_ID
-                        themeDarkId = KeyboardTheme.DARK_DEFAULT_ID
-                        switchCheck = builtinThemeDefaultText
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                BuiltinThemeCard(
-                    theme = monetTheme,
-                    isActive = effectiveThemeId == MonetPalette.ID,
-                    enabled = true,
-                    onClick = {
-                        // 切莫奈主题：经 applyFixedTheme 应用（浅色／深色下同时
-                        // 写进当前槽位，否则点卡不生效）；跟随系统下莫奈调色板
-                        // 自身按系统深浅分支。
-                        applyFixedTheme(monetTheme)
-                        switchCheck = monetTheme.name
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                BuiltinThemeCard(
-                    theme = sunsetTheme,
-                    isActive = effectiveThemeId == KeyboardTheme.SUNSET_ID,
-                    enabled = true,
-                    onClick = {
-                        // 切落日主题：经 applyFixedTheme 应用（浅色／深色下同时
-                        // 写进当前槽位，否则点卡不生效）；与莫奈色同款单色板
-                        // 固定主题。
-                        applyFixedTheme(sunsetTheme)
-                        switchCheck = sunsetTheme.name
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(modifier = Modifier.weight(1f))
-            }
+            BuiltinThemeCard(
+                theme = monetTheme,
+                isActive = effectiveThemeId == MonetPalette.ID,
+                enabled = true,
+                onClick = {
+                    // 切莫奈主题：只置主题 id，深浅由颜色模式三项决定；
+                    // 跟随系统下莫奈调色板自身按系统深浅分支。
+                    KeyboardManager.Keyboard.setThemeId(context, monetTheme.id)
+                    themeId = monetTheme.id
+                    switchCheck = monetTheme.name
+                },
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 
@@ -423,23 +379,11 @@ fun BuiltinThemeScreen(
             onDismissRequest = { switchCheck = null },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
-            // 切换成功绿勾不再裸贴：放进圆形容器背景里。
-            Box(
-                modifier = Modifier
-                    .size(104.dp)
-                    .background(
-                        MaterialTheme.colorScheme.primaryContainer,
-                        CircleShape,
-                    )
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.skin_switch_check),
-                    contentDescription = name,
-                    modifier = Modifier.size(72.dp),
-                )
-            }
+            Image(
+                painter = painterResource(R.drawable.skin_switch_check),
+                contentDescription = name,
+                modifier = Modifier.size(72.dp),
+            )
         }
     }
     dialogText?.let { (title, body) ->
@@ -499,7 +443,7 @@ fun BuiltinThemeScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = stringResource(R.string.keyboard_theme_share_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
+                        fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
@@ -568,6 +512,55 @@ fun BuiltinThemeScreen(
             dismissText = stringResource(R.string.cancel),
         )
     }
+    // 库页扫码旧主题满槽时的选槽对话框（原库页 1470-1530）：选一现有
+    // 自定义主题槽位覆盖；自定义主题最多 2 个，满槽时此列表非空。
+    if (showLegacyOverwriteDialog && pendingLegacyImport != null) {
+        val pending = pendingLegacyImport!!
+        val legacyImportedTitle = stringResource(R.string.skin_lib_legacy_imported_title)
+        val legacyOverwrittenFormat = stringResource(R.string.skin_lib_legacy_overwritten)
+        val existing = KeyboardThemePresets.customThemes
+        SettingsDialog(
+            onDismissRequest = {
+                showLegacyOverwriteDialog = false
+                pendingLegacyImport = null
+            },
+            title = stringResource(R.string.skin_lib_custom_theme_full),
+            body = {
+                if (existing.isEmpty()) {
+                    Text(stringResource(R.string.skin_lib_no_theme_to_overwrite))
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.skin_lib_choose_theme_to_overwrite))
+                        for ((index, theme) in existing.withIndex()) {
+                            com.jobeen.ime.ui.theme.prism.PrismTextButton(
+                                text = theme.name,
+                                onClick = {
+                                    showLegacyOverwriteDialog = false
+                                    pendingLegacyImport = null
+                                    ThemeStore.overwrite(index, pending)
+                                    ThemeImport.apply(context, pending)
+                                    themeId = pending.id
+                                    dialogText = legacyImportedTitle to
+                                        String.format(legacyOverwrittenFormat, theme.name, pending.name)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            },
+            actions = listOf(
+                SettingsDialogAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = {
+                        showLegacyOverwriteDialog = false
+                        pendingLegacyImport = null
+                    },
+                ),
+            ),
+        )
+
+    }
     }
             com.jobeen.ime.ui.theme.prism.PrismGlassMenu(
                 expanded = showTopMenu,
@@ -578,13 +571,13 @@ fun BuiltinThemeScreen(
                     // 1. 扫码导入（点按先弹来源选择，不直接进相机）。
                     add(
                         com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
-                            label = stringResource(R.string.skin_lib_scan_import),
+                            label = context.getString(R.string.skin_lib_scan_import),
                         ) { showScanSourceDialog = true },
                     )
                     // 2. 分享：当前主题编成二维码 PNG 调系统分享。
                     add(
                         com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
-                            label = stringResource(R.string.share),
+                            label = context.getString(R.string.share),
                         ) {
                             val code = ThemeCode.encode(currentTheme())
                             qrCodeText = code
@@ -594,7 +587,7 @@ fun BuiltinThemeScreen(
                     // 3. 导出：当前主题直接出二维码对话框。
                     add(
                         com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
-                            label = stringResource(R.string.skin_lib_export_skin),
+                            label = context.getString(R.string.skin_lib_export_skin),
                         ) {
                             qrCodeText = ThemeCode.encode(currentTheme())
                             showQrDialog = true
@@ -608,9 +601,9 @@ fun BuiltinThemeScreen(
                     )) {
                         val label = when (mode) {
                             SkinColorMode.SYSTEM ->
-                                stringResource(R.string.keyboard_theme_follow_system)
-                            SkinColorMode.LIGHT -> stringResource(R.string.color_mode_light)
-                            SkinColorMode.DARK -> stringResource(R.string.color_mode_dark)
+                                context.getString(R.string.keyboard_theme_follow_system)
+                            SkinColorMode.LIGHT -> context.getString(R.string.color_mode_light)
+                            SkinColorMode.DARK -> context.getString(R.string.color_mode_dark)
                         }
                         add(
                             com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
@@ -629,7 +622,7 @@ fun BuiltinThemeScreen(
                     // 7. 重置内置（红字项，点按只弹确认框）。
                     add(
                         com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
-                            label = stringResource(R.string.skin_lib_reset_builtin),
+                            label = context.getString(R.string.skin_lib_reset_builtin),
                             danger = true,
                         ) { showResetConfirm = true },
                     )
@@ -640,7 +633,7 @@ fun BuiltinThemeScreen(
 /**
  * 内置主题卡（原库页 1739-1801，逐字取回）：与皮肤卡同形（主题跟随卡＋
  * 迷你预览＋名称，选中态绿框＋对勾——用户 21:18 纠正，不用蓝框），无 ⋮
- * 菜单、无副标题；点按即切。卡下作者行 BIN（v5 屏 14）。预览用通用示意行只呈现配色（内置主题不
+ * 菜单、无副标题；点按即切。预览用通用示意行只呈现配色（内置主题不
  * 绑定布局）；与同名皮肤卡的区别仅在于有无 ⋮ 菜单。
  */
 @Composable
@@ -652,21 +645,15 @@ private fun BuiltinThemeCard(
     modifier: Modifier = Modifier,
     label: String? = null,
 ) {
-    // 选中态：边框固定 2dp，只换颜色（不用边框 1dp→2dp 加粗做状态，
-    // 粗细变化会让卡内预览轻微移位）。卡内留白与标题字号走 GroupCard 口径。
     val borderColor = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
     // 2026-12-06：Material 的 clip+background(LocalMonetCardColor)+border → 玻璃面。
     // LocalMonetCardColor 虽然是半透明，但它是「一块平色」，背后极光不会折射；
     // 换成 GlassSurface 后与页面其它卡片同材质，描边单独画在玻璃之上。
     val cardShape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
-    // 卡下作者行（v5 屏 14：每张卡下方居中写作者“BIN”，13sp 次要色、
-    // 上距 6dp；2026-09-27 定作者为 BIN）。外层 Column 承接调用方传的
-    // weight，卡体自身 fillMaxWidth，一行两个／落日半宽＋占位的排布不动。
-    Column(modifier = modifier) {
-        com.jobeen.ime.ui.theme.prism.GlassSurface(
-            modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick),
-            cornerRadius = 16.dp,
-        ) {
+    com.jobeen.ime.ui.theme.prism.GlassSurface(
+        modifier = modifier.clickable(enabled = enabled, onClick = onClick),
+        cornerRadius = 16.dp,
+    ) {
         Column(modifier = Modifier.padding(8.dp)) {
             Box {
                 SkinMiniPreview(
@@ -712,14 +699,6 @@ private fun BuiltinThemeCard(
                     shape = cardShape,
                 ),
         )
-    }
-    Text(
-        "BIN",
-        fontSize = 13.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-    )
     }
 }
 

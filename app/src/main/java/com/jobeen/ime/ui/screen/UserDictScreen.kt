@@ -1,5 +1,6 @@
 package com.jobeen.ime.ui.screen
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,11 +10,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,6 +28,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.jobeen.ime.R
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
@@ -31,6 +38,9 @@ import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** 用户词库设置界面的 UI 状态，由 UserDictActivity 持有并更新 */
 class UserDictUiState {
@@ -38,11 +48,6 @@ class UserDictUiState {
     var selectedDict by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
     var busyMessage by mutableStateOf("")
-    /**
-     * 以下 WebDAV／定期同步字段已搬到网络存储页（NetworkStorageUiState，
-     * v5 屏 9）；UserDictActivity 仍在写它们，本类保留字段只为源码兼容，
-     * 待 UserDictActivity 清理后再删。
-     */
     var webdavServer by mutableStateOf("")
     var webdavUsername by mutableStateOf("")
     var webdavPassword by mutableStateOf("")
@@ -68,6 +73,11 @@ class UserDictUiState {
     var dictsLoadFailed by mutableStateOf(false)
 }
 
+private fun formatTime(time: Long, neverText: String): String {
+    if (time <= 0L) return neverText
+    return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(time))
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UserDictScreen(
@@ -75,8 +85,6 @@ fun UserDictScreen(
     onBack: () -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit,
-    // 以下 WebDAV／定期同步回调已搬到网络存储页，由 NetworkStorageActivity
-    // 接线；参数保留只为 UserDictActivity 源码兼容，待其清理后再删。
     onSaveWebDav: (server: String, username: String, password: String, syncPath: String) -> Unit,
     onAllowHttpChange: (Boolean) -> Unit,
     onUpload: () -> Unit,
@@ -99,6 +107,11 @@ fun UserDictScreen(
     var showDictDialog by remember { mutableStateOf(false) }
     var showHttpRiskConfirm by remember { mutableStateOf(false) }
     var showRestoreConfirm by remember { mutableStateOf(false) }
+    var showIntervalDialog by remember { mutableStateOf(false) }
+    var serverText by remember { mutableStateOf(state.webdavServer) }
+    var usernameText by remember { mutableStateOf(state.webdavUsername) }
+    var passwordText by remember { mutableStateOf(state.webdavPassword) }
+    var syncPathText by remember { mutableStateOf(state.webdavSyncPath) }
 
     val dicts = state.dicts
     val enabled = !state.busy && state.selectedDict != null
@@ -139,41 +152,26 @@ fun UserDictScreen(
                     }
                 }
                 dicts == null -> {
-                    Column(
+                    CircularProgressIndicator(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        CircularProgressIndicator()
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            text = stringResource(R.string.ui_userdict_loading),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                            .padding(32.dp)
+                            .align(Alignment.CenterHorizontally),
+                    )
+                }
+                dicts.isEmpty() -> {
+                    Text(
+                        text = stringResource(R.string.user_dict_no_dict),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
                 }
                 else -> {
-                    // 空词典不是死胡同：空态只多一行提示，下面的
-                    // 导入 / 造词组照常渲染，可由此导入词典。
-                    if (dicts.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.user_dict_no_dict),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp),
-                        )
-                    }
-                    // v5 屏 20：一张卡，无组头。WebDAV 同步区（表单／定期同步／
-                    // 上传／下载）已搬到网络存储页；高级组里的上传／下载随之搬走，
-                    // 余下 5 项留本页卡内（高级子页 v5 未画、无处可去，见回报）。
-                    GroupCard {
-                        if (dicts.size > 1) {
+                    if (dicts.size > 1) {
+                        GroupCard {
                             NavRow(
                                 title = state.selectedDict.orEmpty(),
                                 subtitle = stringResource(R.string.user_dict_switch_dict),
-                                icon = FeatherIcons.book,
                                 onClick = { if (!state.busy) showDictDialog = true },
                             )
                         }
@@ -183,22 +181,142 @@ fun UserDictScreen(
                         NavRow(
                             title = stringResource(R.string.word_creation_title),
                             subtitle = stringResource(R.string.word_creation_desc),
-                            icon = FeatherIcons.edit,
                             onClick = { if (!state.busy) onOpenWordCreation() },
                         )
+                    }
+
+                    SettingsGroup(title = stringResource(R.string.user_dict_manual_backup)) {
                         NavRow(
                             title = stringResource(R.string.user_dict_export),
                             subtitle = stringResource(R.string.user_dict_export_desc),
-                            icon = FeatherIcons.upload,
                             onClick = { if (enabled) onExport() },
                         )
                         NavRow(
                             title = stringResource(R.string.user_dict_import),
                             subtitle = stringResource(R.string.user_dict_import_desc),
-                            icon = FeatherIcons.download,
                             onClick = { if (enabled) onImport() },
                         )
                     }
+
+                    SettingsGroup(title = stringResource(R.string.user_dict_webdav_sync)) {
+                        // WebDAV 表单：字段与保存逻辑不动，只收进分组卡片。
+                        // 横向 24dp 必须自己给：GroupCard（PrismCard）只有纵向 6dp，
+                        // 少了这一项输入框会直接压在卡片边框上（实测）。
+                        Column(
+                            Modifier.padding(
+                                horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                    .listRowHorizontalPadding,
+                                vertical = 12.dp,
+                            ),
+                        ) {
+                            com.jobeen.ime.ui.theme.prism.PrismTextField(
+                                shape = MaterialTheme.shapes.medium,
+                                value = serverText,
+                                onValueChange = { serverText = it },
+                                label = { Text(stringResource(R.string.user_dict_server)) },
+                                placeholder = { Text(stringResource(R.string.user_dict_server_hint)) },
+                                singleLine = true,
+                                enabled = !state.busy,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            com.jobeen.ime.ui.theme.prism.PrismTextField(
+                                shape = MaterialTheme.shapes.medium,
+                                value = usernameText,
+                                onValueChange = { usernameText = it },
+                                label = { Text(stringResource(R.string.user_dict_username)) },
+                                singleLine = true,
+                                enabled = !state.busy,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            com.jobeen.ime.ui.theme.prism.PrismTextField(
+                                shape = MaterialTheme.shapes.medium,
+                                value = passwordText,
+                                onValueChange = { passwordText = it },
+                                label = { Text(stringResource(R.string.user_dict_password)) },
+                                singleLine = true,
+                                enabled = !state.busy,
+                                visualTransformation = if (passwordText.isEmpty()) {
+                                    VisualTransformation.None
+                                } else {
+                                    PasswordVisualTransformation()
+                                },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            com.jobeen.ime.ui.theme.prism.PrismTextField(
+                                shape = MaterialTheme.shapes.medium,
+                                value = syncPathText,
+                                onValueChange = { syncPathText = it },
+                                label = { Text(stringResource(R.string.user_dict_sync_path)) },
+                                placeholder = { Text(stringResource(R.string.user_dict_sync_path_hint)) },
+                                singleLine = true,
+                                enabled = !state.busy,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                            ) {
+                                com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                                    text = stringResource(R.string.user_dict_test_connection),
+                                    onClick = onTestConnection,
+                                    enabled = !state.busy,
+                                )
+                                com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                                    text = stringResource(R.string.user_dict_save),
+                                    onClick = { onSaveWebDav(serverText, usernameText, passwordText, syncPathText) },
+                                    enabled = !state.busy,
+                                    selected = true,
+                                )
+                            }
+                        }
+                    }
+
+
+                    SettingsGroup(title = stringResource(R.string.user_dict_periodic_sync)) {
+                        SwitchRow(
+                            title = stringResource(R.string.user_dict_periodic_sync),
+                            checked = state.periodicSyncEnabled,
+                            onCheckedChange = onPeriodicSyncEnabledChange,
+                            showDivider = true,
+                        )
+                        NavRow(
+                            title = stringResource(R.string.user_dict_periodic_interval),
+                            subtitle = stringResource(
+                                R.string.user_dict_periodic_every_hours,
+                                state.periodicIntervalHours,
+                            ),
+                            onClick = { showIntervalDialog = true },
+                        )
+                        val lastSyncText = if (state.lastPeriodicSync <= 0L) {
+                            formatTime(0L, stringResource(R.string.user_dict_never))
+                        } else {
+                            formatTime(state.lastPeriodicSync, stringResource(R.string.user_dict_never)) + "（" +
+                                stringResource(
+                                    if (state.lastPeriodicSyncOk) {
+                                        R.string.user_dict_periodic_last_ok
+                                    } else {
+                                        R.string.user_dict_periodic_last_failed
+                                    }
+                                ) + "）"
+                        }
+                        Text(
+                            text = stringResource(
+                                R.string.user_dict_periodic_last_sync,
+                                lastSyncText,
+                            ),
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical =  10.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
 
                     SettingsGroup(title = stringResource(R.string.user_dict_advanced)) {
                         Column(Modifier.padding(vertical = 8.dp)) {
@@ -261,7 +379,6 @@ fun UserDictScreen(
                                     showRestoreConfirm = true
                                 }
                             },
-                            showDivider = false,
                         )
                     }
                 }
@@ -281,6 +398,17 @@ fun UserDictScreen(
         )
     }
 
+    val remoteFiles = state.remoteFiles
+    if (remoteFiles != null) {
+        SingleChoiceDialog(
+            title = stringResource(R.string.user_dict_pick_remote),
+            options = remoteFiles,
+            selectedIndex = 0,
+            onSelect = { onPickRemoteFile(remoteFiles[it]) },
+            onDismiss = onDismissRemoteFiles,
+        )
+    }
+
     val deletedWords = state.deletedWords
     if (deletedWords != null) {
         SettingsDialog(
@@ -294,9 +422,7 @@ fun UserDictScreen(
                     LazyColumn(Modifier.heightIn(max = 320.dp)) {
                         items(deletedWords) { word ->
                             Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 12.dp),
+                                Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(word, Modifier.weight(1f))
@@ -357,4 +483,19 @@ fun UserDictScreen(
         )
     }
 
+    if (showIntervalDialog) {
+        val options = com.jobeen.ime.engine.rime.data.userdict.PeriodicSyncPrefs.INTERVAL_OPTIONS
+        SingleChoiceDialog(
+            title = stringResource(R.string.user_dict_periodic_interval),
+            options = options.map {
+                stringResource(R.string.user_dict_periodic_every_hours, it)
+            },
+            selectedIndex = options.indexOf(state.periodicIntervalHours),
+            onSelect = { index ->
+                onPeriodicIntervalChange(options[index])
+                showIntervalDialog = false
+            },
+            onDismiss = { showIntervalDialog = false },
+        )
+    }
 }

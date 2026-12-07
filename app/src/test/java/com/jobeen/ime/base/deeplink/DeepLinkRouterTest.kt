@@ -137,15 +137,15 @@ class DeepLinkRouterTest {
             "keyboardSettings" to "keyboard",
             "inputBehavior" to "keyboard",
             "feedback" to "keyboard",
-            "fonts" to "font",
+            "fonts" to "appearance",
             "keyboardSkins" to "skin",
             "toolbar" to "toolbar",
-            "symbolBar" to "symbolBar",
+            "symbolBar" to "symbol_bar",
             "phrase" to "phrase",
             "clipboard" to "clipboard",
             "rime" to "rime",
             "backup" to "backup",
-            "remoteStorage" to "network",
+            "remoteStorage" to "userdict",
         )
         assertEquals(14, expected.size)
         for ((alias, page) in expected) {
@@ -176,14 +176,10 @@ class DeepLinkRouterTest {
 
     @Test
     fun `catalog keys route directly`() {
-        // S1 单源化：深链键表由设置目录派生，与目录 22 键一致；
+        // S1 单源化：深链键表由设置目录派生，与目录 18 键一致；
         // 已删的 scripts／skin_editor 两键不再路由（见下）。
-        // v3 S3/K3：scheme_update 与 symbol_bar 已从目录删，
-        // 19 键→17 键；v5 新增 font／sound／network／
-        // script 4 键，17 键→21 键；symbolBar 2026-12-05
-        // 恢复独立页（目录 22 键）。
         val keys = catalogPages().map { it.key }
-        assertEquals(22, keys.size)
+        assertEquals(18, keys.size)
         for (key in keys) {
             assertEquals(key, pageOf("jime://com.jobeen.ime/$key"))
         }

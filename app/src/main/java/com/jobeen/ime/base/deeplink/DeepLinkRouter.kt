@@ -52,17 +52,15 @@ object DeepLinkRouter {
         "keyboardSettings" to "keyboard",
         "inputBehavior" to "keyboard",
         "feedback" to "keyboard",
-        "fonts" to "font",
+        "fonts" to "appearance",
         "keyboardSkins" to "skin",
         "toolbar" to "toolbar",
-        // v5：符号栏已独立成页（hub 第 7 行），旧别名改落符号栏页；
-        // remoteStorage 改落网络存储页。
-        "symbolBar" to "symbolBar",
+        "symbolBar" to "symbol_bar",
         "phrase" to "phrase",
         "clipboard" to "clipboard",
         "rime" to "rime",
         "backup" to "backup",
-        "remoteStorage" to "network",
+        "remoteStorage" to "userdict",
         // bx0 回落 id（别名表未覆盖的）
         "skins" to "skin",
         "keyboardMenu" to "keyboardMenu",

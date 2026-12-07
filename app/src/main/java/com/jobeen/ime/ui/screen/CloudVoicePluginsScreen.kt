@@ -2,14 +2,9 @@ package com.jobeen.ime.ui.screen
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,21 +12,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -42,16 +33,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
 import com.jobeen.ime.base.speech.cloud.BuiltinPlugins
 import com.jobeen.ime.base.speech.cloud.CloudVoiceGate
@@ -68,6 +55,7 @@ import com.jobeen.ime.base.speech.cloud.PluginStore
 import com.jobeen.ime.base.speech.cloud.SettingType
 import com.jobeen.ime.base.speech.cloud.SharedPrefsStore
 import com.jobeen.ime.base.speech.cloud.TlsHostProber
+import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
@@ -339,19 +327,21 @@ fun CloudVoicePluginsScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                // 设置组首行纯文字“域名 · 版本”（方向稿样式：无“域名：”前缀，
-                // 多域名只写首个＋等 N 个，版本加 v 前缀），再按 plugin.js 声明逐条画行。
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    text = pluginHostsSummary(detail.hosts, detail.version),
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = stringResource(R.string.cloud_voice_hosts) + "：" +
+                        detail.hosts.joinToString("、") +
+                        " · " + detail.version,
+                    fontSize = rowSubFontSize,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(Modifier.height(8.dp))
+                GroupCard {
                     for (decl in detail.settings) {
                         when (decl.type) {
                             SettingType.SECRET -> {
                                 val filled = secrets.has(detail.id, decl.key)
-                                VoiceIconRow(
-                                    icon = FeatherIcons.key,
+                                NavRow(
                                     title = decl.label,
                                     subtitle = stringResource(
                                         if (filled) {
@@ -360,13 +350,6 @@ fun CloudVoicePluginsScreen(
                                             R.string.cloud_voice_key_empty
                                         },
                                     ),
-                                    // 未填副标题红色（NavRow 副标题单色装不下，故走图标行）。
-                                    subtitleColor = if (filled) {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    } else {
-                                        MaterialTheme.colorScheme.error
-                                    },
-                                    trailing = { VoiceChevron() },
                                     onClick = { keysTarget = detail },
                                 )
                             }
@@ -381,13 +364,11 @@ fun CloudVoicePluginsScreen(
                             }
                             SettingType.SELECT -> {
                                 val value = detailSettings[decl.key] ?: decl.defaultValue
-                                VoiceIconRow(
-                                    icon = FeatherIcons.list,
+                                NavRow(
                                     title = decl.label,
                                     subtitle = value.ifBlank {
                                         stringResource(R.string.cloud_voice_not_set)
                                     },
-                                    trailing = { VoiceChevron() },
                                     onClick = { selectDecl = decl },
                                 )
                             }
@@ -399,27 +380,20 @@ fun CloudVoicePluginsScreen(
                                         stringResource(R.string.cloud_voice_not_set)
                                     },
                                     onClick = { textDecl = decl },
-                                    showDivider = false,
                                 )
                             }
                         }
                     }
-            }
-            SettingsGroup(
-                title = stringResource(R.string.ui_cloud_detail_group_test),
-            ) {
-                    VoiceIconRow(
-                        icon = FeatherIcons.terminal,
+                    NavRow(
                         title = stringResource(R.string.cloud_voice_test_interface),
                         subtitle = if (testRunning) {
                             stringResource(R.string.cloud_voice_test_testing)
                         } else {
-                            stringResource(R.string.ui_cloud_test_desc)
+                            null
                         },
-                        trailing = { VoiceChevron() },
                         onClick = {
-                            if (testRunning) return@VoiceIconRow
-                            val detail = detailPlugin ?: return@VoiceIconRow
+                            if (testRunning) return@NavRow
+                            val detail = detailPlugin ?: return@NavRow
                             val testedId = detail.id
                             testRunning = true
                             testResult = null
@@ -454,7 +428,6 @@ fun CloudVoicePluginsScreen(
                                 }
                             }
                         },
-                        showDivider = false,
                     )
                     val testOutcome = testResult
                     if (testOutcome != null) {
@@ -495,16 +468,9 @@ fun CloudVoicePluginsScreen(
                             modifier = Modifier.padding(horizontal = 24.dp, vertical =  4.dp),
                         )
                     }
-            }
-            SettingsGroup(
-                title = stringResource(R.string.ui_cloud_detail_group_actions),
-            ) {
                     if (!isPreferred) {
-                        VoiceIconRow(
-                            icon = FeatherIcons.check,
+                        NavRow(
                             title = stringResource(R.string.cloud_voice_set_preferred),
-                            subtitle = stringResource(R.string.ui_cloud_set_preferred_desc),
-                            trailing = { VoiceChevron() },
                             onClick = {
                                 if (missingKeys) {
                                     keysTarget = detail
@@ -517,20 +483,11 @@ fun CloudVoicePluginsScreen(
                                     refresh()
                                 }
                             },
-                            showDivider = budgetDisabled || !BuiltinPlugins.isBuiltin(detail.id),
                         )
                     } else {
-                        // 清除首选副标题用展示名：内置取展示名，自定义无展示名时 id 即展示名。
-                        val clearDisplayNameRes = builtinDisplayName(detail.id)
-                        VoiceIconRow(
-                            icon = FeatherIcons.check,
+                        NavRow(
                             title = stringResource(R.string.cloud_voice_clear_preferred),
-                            subtitle = if (clearDisplayNameRes != null) {
-                                stringResource(clearDisplayNameRes)
-                            } else {
-                                detail.id
-                            },
-                            trailing = { VoiceChevron() },
+                            subtitle = detail.id,
                             onClick = {
                                 store.setPreferred(null)
                                 showStatus(
@@ -538,7 +495,6 @@ fun CloudVoicePluginsScreen(
                                 )
                                 refresh()
                             },
-                            showDivider = budgetDisabled || !BuiltinPlugins.isBuiltin(detail.id),
                         )
                     }
                     if (budgetDisabled) {
@@ -548,19 +504,16 @@ fun CloudVoicePluginsScreen(
                                 store.setBudgetDisabled(detail.id, false)
                                 refresh()
                             },
-                            showDivider = !BuiltinPlugins.isBuiltin(detail.id),
                         )
                     }
                     if (!BuiltinPlugins.isBuiltin(detail.id)) {
-                        VoiceIconRow(
-                            icon = FeatherIcons.trash,
+                        NavRow(
                             title = stringResource(R.string.cloud_voice_delete),
-                            // 删除行标题红色（方向稿样式），行尾无 ›。
-                            titleColor = MaterialTheme.colorScheme.error,
                             onClick = { deleteTarget = detail },
-                            showDivider = false,
                         )
                     }
+                }
+                Spacer(Modifier.height(16.dp))
             }
         } else {
         Column(
@@ -730,110 +683,64 @@ fun CloudVoicePluginsScreen(
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                 ) {
-                    // 对话框正文字号统一：标题行 16sp 半粗、说明 14sp 灰色、
-                    // 分组小标题 14sp 半粗、列表项 14sp 灰色。
-                    Text(
-                        text = meta.id + " · " + meta.version,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    Text(meta.id + " · " + meta.version)
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.cloud_voice_confirm_desc))
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = stringResource(R.string.cloud_voice_confirm_desc),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.cloud_voice_hosts) + "：",
-                        style = MaterialTheme.typography.bodyMedium,
+                        stringResource(R.string.cloud_voice_hosts) + "：",
                         fontWeight = FontWeight.SemiBold,
                     )
-                    for (host in meta.hosts) {
-                        Text(
-                            text = "· $host",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    for (host in meta.hosts) Text("· $host")
                     if (diff != null) {
                         if (diff.hostsAdded.isNotEmpty()) {
                             Text(
-                                text = stringResource(R.string.cloud_voice_diff_hosts_added) + "：" +
+                                stringResource(R.string.cloud_voice_diff_hosts_added) + "：" +
                                     diff.hostsAdded.joinToString("、"),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         if (diff.hostsRemoved.isNotEmpty()) {
                             Text(
-                                text = stringResource(R.string.cloud_voice_diff_hosts_removed) + "：" +
+                                stringResource(R.string.cloud_voice_diff_hosts_removed) + "：" +
                                     diff.hostsRemoved.joinToString("、"),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = stringResource(R.string.cloud_voice_capabilities) + "：",
-                        style = MaterialTheme.typography.bodyMedium,
+                        stringResource(R.string.cloud_voice_capabilities) + "：",
                         fontWeight = FontWeight.SemiBold,
                     )
-                    for (cap in meta.capabilities) {
-                        Text(
-                            text = "· $cap",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    for (cap in meta.capabilities) Text("· $cap")
                     if (diff != null) {
                         if (diff.capsAdded.isNotEmpty()) {
                             Text(
-                                text = stringResource(R.string.cloud_voice_diff_caps_added) + "：" +
+                                stringResource(R.string.cloud_voice_diff_caps_added) + "：" +
                                     diff.capsAdded.joinToString("、"),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         if (diff.capsRemoved.isNotEmpty()) {
                             Text(
-                                text = stringResource(R.string.cloud_voice_diff_caps_removed) + "：" +
+                                stringResource(R.string.cloud_voice_diff_caps_removed) + "：" +
                                     diff.capsRemoved.joinToString("、"),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                     if (meta.settings.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = stringResource(R.string.cloud_voice_settings_list) + "：",
-                            style = MaterialTheme.typography.bodyMedium,
+                            stringResource(R.string.cloud_voice_settings_list) + "：",
                             fontWeight = FontWeight.SemiBold,
                         )
-                        for (decl in meta.settings) {
-                            Text(
-                                text = "· ${decl.label}（${decl.key}）",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        for (decl in meta.settings) Text("· ${decl.label}（${decl.key}）")
                     }
                     if (meta.authHeaders.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = stringResource(R.string.cloud_voice_auth_list) + "：",
-                            style = MaterialTheme.typography.bodyMedium,
+                            stringResource(R.string.cloud_voice_auth_list) + "：",
                             fontWeight = FontWeight.SemiBold,
                         )
-                        for (auth in meta.authHeaders) {
-                            Text(
-                                text = "· ${auth.header}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        for (auth in meta.authHeaders) Text("· ${auth.header}")
                     }
                 }
             },
@@ -1014,11 +921,10 @@ fun CloudVoicePluginsScreen(
                                 modifier = Modifier.weight(1f),
                             )
                             if (option == current) {
-                                Icon(
-                                    imageVector = Icons.Filled.Check,
-                                    contentDescription = stringResource(R.string.cloud_voice_preferred),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp),
+                                Text(
+                                    text = "✓",
+                                    fontSize = rowSubFontSize,
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
                             }
                         }
@@ -1072,7 +978,6 @@ private fun SecretFieldRow(
                 shape = MaterialTheme.shapes.medium,
                 value = text,
                 onValueChange = { text = it },
-                label = { Text(decl.label) },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
                 modifier = Modifier.weight(1f),
@@ -1099,173 +1004,6 @@ private fun SecretFieldRow(
                 },
             )
         }
-    }
-}
-
-/**
- * v3 语音行：左侧 48dp 圆形图标底（方向稿 .icirc）＋标题＋副标题，
- * 副标题下可挂小药丸（内置），行尾可挂状态药丸／打勾／›。
- * 与 NavRow 同一套字号／纵向留白（16sp 标题、14sp 副标题、纵向 14dp），
- * 仅 NavRow 装不下的图标圆圈＋药丸才用本行；开关行仍用 SwitchRow。
- * 颜色全取主题 token（主色浅底圆圈、状态色浅底药丸），不写死方向稿深色值。
- * VoiceSettingsScreen 的首选列表页共用本行（同包 internal）。
- */
-@Composable
-internal fun VoiceIconCircle(icon: ImageVector) {
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .background(
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                CircleShape,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(24.dp),
-        )
-    }
-}
-
-/** 小药丸（方向稿 .pill）：7dp 圆点＋12sp 文字，浅底随主题走。 */
-@Composable
-internal fun VoicePill(text: String, color: Color) {
-    Row(
-        modifier = Modifier
-            .background(color.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
-            .padding(horizontal = 9.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(7.dp)
-                .background(color, CircleShape),
-        )
-        Spacer(Modifier.width(5.dp))
-        Text(
-            text = text,
-            fontSize = 12.sp,
-            color = color,
-        )
-    }
-}
-
-/** 行尾 ›（与 SliderRow 同款 20dp 箭头）；选中行的打勾见 [VoiceCheckIcon]。 */
-@Composable
-internal fun VoiceChevron() {
-    Icon(
-        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(20.dp),
-    )
-}
-
-/** 行尾选中打勾（主色 24dp，与方向稿首选列表页的打勾同款）。 */
-@Composable
-internal fun VoiceCheckIcon() {
-    Icon(
-        imageVector = FeatherIcons.check,
-        contentDescription = stringResource(R.string.cloud_voice_preferred),
-        tint = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.size(24.dp),
-    )
-}
-
-@Composable
-internal fun VoiceIconRow(
-    icon: ImageVector,
-    title: String,
-    onClick: () -> Unit,
-    titleColor: Color = MaterialTheme.colorScheme.onSurface,
-    subtitle: String? = null,
-    subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    pillBelow: (@Composable () -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null,
-    showDivider: Boolean = true,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = LocalIndication.current,
-                    onClick = onClick,
-                )
-                .padding(vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            VoiceIconCircle(icon)
-            Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    fontSize = 17.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = titleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (subtitle != null) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = subtitle,
-                        fontSize = 15.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = subtitleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (pillBelow != null) {
-                    Spacer(Modifier.height(6.dp))
-                    Row { pillBelow() }
-                }
-            }
-            if (trailing != null) {
-                Spacer(Modifier.width(8.dp))
-                trailing()
-            }
-        }
-        if (showDivider && !pressed) {
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
-                thickness = 0.75.dp,
-                // 标题 x：48dp 图标圆＋14dp 间距＝62dp。
-                modifier = Modifier.padding(start = 62.dp),
-            )
-        }
-    }
-}
-
-/**
- * “域名 · 版本”一行：单域名直接写，多域名写“首域名 等 N 个域名 · vX.Y”
- *（N＝域名总数，方向稿阿里云行即 2 个域名写“等 2 个域名”）；版本统一加 v 前缀
- *（plugin.js 里版本是 1.4，方向稿写 v1.4）。
- */
-@Composable
-private fun pluginHostsSummary(hosts: List<String>, version: String): String {
-    return if (hosts.size > 1) {
-        stringResource(
-            R.string.ui_voice_hosts_more_version,
-            hosts.first(),
-            hosts.size,
-            version,
-        )
-    } else {
-        stringResource(
-            R.string.ui_voice_hosts_version,
-            hosts.firstOrNull().orEmpty(),
-            version,
-        )
     }
 }
 

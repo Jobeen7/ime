@@ -1,7 +1,8 @@
 package com.jobeen.ime.ui
 
+import android.content.Intent
 import androidx.compose.runtime.Composable
-import com.jobeen.ime.ui.screen.AboutContent
+import com.jobeen.ime.ui.screen.AboutScreen
 
 class AboutActivity : ImeActivity() {
     override val dockIndex: Int get() = 4
@@ -9,6 +10,11 @@ class AboutActivity : ImeActivity() {
     override val backToHomeOnBack: Boolean get() = true
     @Composable
     override fun Content() {
-        AboutContent(onOpenAppearance = { SettingsRoutes.open(this, "appearance") })
+        AboutScreen(
+            onBack = { finish() },
+            onOpenLogs = {
+                startActivity(Intent(this@AboutActivity, LogActivity::class.java))
+            },
+        )
     }
 }

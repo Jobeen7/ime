@@ -9,6 +9,7 @@ import com.jobeen.ime.base.feedback.InputFeedbacks
 import com.jobeen.ime.base.util.ResourceExtractorUtil
 import com.jobeen.ime.base.util.extractWithManifest
 import com.jobeen.ime.base.update.WanxiangUpdateManager
+import com.jobeen.ime.data.ThemeStore
 import com.jobeen.ime.data.backup.BackupManager
 import com.jobeen.ime.data.manager.SchemeDirs
 import com.jobeen.ime.data.manager.SchemePackageImport
@@ -49,6 +50,7 @@ object AppStartup {
     fun initialize(context: Context) {
         synchronized(lock) {
             runStep("setupLogger") { setupLogger(context) }
+            runStep("setupThemeStore") { setupThemeStore(context) }
             val resourcesReady =
                 runStep("releaseResourcesIfNeeded") { releaseResourcesIfNeeded(context) }
             runStep("setupInputFeedbacks") { setupInputFeedbacks(context) }
@@ -112,6 +114,10 @@ object AppStartup {
                 )
             }
             .isSuccess
+    }
+
+    private fun setupThemeStore(context: Context) {
+        ThemeStore.refresh()
     }
 
     private fun setupLogger(context: Context) {

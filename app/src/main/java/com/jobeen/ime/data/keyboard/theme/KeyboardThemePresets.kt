@@ -4,6 +4,14 @@ import android.graphics.Color
 
 object KeyboardThemePresets {
 
+    @Volatile
+    var customThemes: List<KeyboardTheme> = emptyList()
+        private set
+
+    fun setCustomThemes(themes: List<KeyboardTheme>) {
+        customThemes = themes
+    }
+
     val Amoled = KeyboardTheme(
         id = "amoled",
         name = "暗夜",
@@ -158,5 +166,5 @@ object KeyboardThemePresets {
             Light,
             Sunset,
             Monet,
-        )
+        ) + customThemes
 }

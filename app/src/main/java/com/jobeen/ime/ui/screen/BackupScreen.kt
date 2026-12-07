@@ -2,14 +2,17 @@ package com.jobeen.ime.ui.screen
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,7 +24,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.jobeen.ime.R
-import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 
 /**
  * 中断还原横幅主文案是否提回滚（D-L1，WO36）：回滚入口禁用时
@@ -128,8 +130,7 @@ fun BackupScreen(
                 Spacer(Modifier.height(20.dp))
             }
 
-            // v5 屏 10：说明卡（intro 全文＋还原警告红字）与操作行分两张卡。
-            GroupCard {
+            ScreenComponent.GroupCard {
                 Text(
                     text = stringResource(R.string.backup_intro),
                     style = MaterialTheme.typography.bodyMedium,
@@ -168,8 +169,6 @@ fun BackupScreen(
 
             state.busyText?.let {
                 Spacer(Modifier.height(20.dp))
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
                 Text(text = it, style = MaterialTheme.typography.bodyMedium)
             }
     }
@@ -205,11 +204,7 @@ fun BackupScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     error?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
-                        )
+                        Text(it, color = MaterialTheme.colorScheme.error)
                     }
                 }
             },
@@ -237,8 +232,6 @@ fun BackupScreen(
 
     if (state.showRestorePasswordDialog) {
         var pw by androidx.compose.runtime.remember { mutableStateOf("") }
-        var error by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
-        val emptyPassword = stringResource(R.string.ui_backup_restore_password_empty)
         SettingsDialog(
             onDismissRequest = { state.showRestorePasswordDialog = false },
             title = stringResource(R.string.backup_restore_from_file),
@@ -246,19 +239,12 @@ fun BackupScreen(
                 com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = pw,
-                    onValueChange = { pw = it; error = null },
+                    onValueChange = { pw = it },
                     label = { Text(stringResource(R.string.backup_password)) },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                error?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
             },
             actions = listOf(
                 SettingsDialogAction(
@@ -268,16 +254,12 @@ fun BackupScreen(
                 SettingsDialogAction(
                     text = stringResource(R.string.backup_confirm_restore),
                     onClick = {
-                        if (pw.isEmpty()) {
-                            error = emptyPassword
-                        } else {
-                            state.showRestorePasswordDialog = false
-                            onRestoreWithPassword(pw)
-                        }
+                        state.showRestorePasswordDialog = false
+                        onRestoreWithPassword(pw)
                     },
+                    enabled = pw.isNotEmpty(),
                 ),
             ),
         )
     }
 }
-

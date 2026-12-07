@@ -1,7 +1,9 @@
 package com.jobeen.ime.ui.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -62,11 +64,13 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
     SettingsPageScaffold(
         title = stringResource(R.string.clipboard_manager),
         onBack = onBack,
+        // 目标行经 rowAnchor 注册同名锚点，脚手架等锚点出现后滚到该条。
+        focusTitle = if (targetIndex >= 0) "clipboard_entry_$initialClipboardId" else null,
     ) {
         SettingsGroup(title = stringResource(R.string.clipboard_listening)) {
+                Spacer(Modifier.height(4.dp))
                 SwitchRow(
                     title = stringResource(R.string.clipboard_listening),
-                    subtitle = stringResource(R.string.ui_clipboard_listening_desc),
                     checked = listeningEnabled,
                     onCheckedChange = {
                         listeningEnabled = it
@@ -75,22 +79,26 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                 )
                 SwitchRow(
                     title = stringResource(R.string.clipboard_prompt_bar),
-                    subtitle = stringResource(R.string.ui_clipboard_prompt_bar_desc),
                     checked = promptEnabled,
                     onCheckedChange = {
                         promptEnabled = it
                         ClipboardManager.setPromptEnabled(context, it)
                     },
                     enabled = listeningEnabled,
-                    showDivider = false,
+                    showDivider = true,
                 )
                 if (!listeningEnabled) {
-                    ListenerRequiredNote()
+                    Text(
+                        text = stringResource(R.string.clipboard_banner_requires_listener),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 
 
             SettingsGroup(title = stringResource(R.string.clipboard_history)) {
+                Spacer(Modifier.height(4.dp))
                 SliderRow(
                     title = stringResource(R.string.clipboard_max_entries),
                     value = maxEntries,
@@ -103,6 +111,7 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                     onValueChangeFinished = {
                         ClipboardManager.setMaxEntries(context, maxEntries.toInt())
                     },
+                    showDivider = true,
                 )
                 SliderRow(
                     title = stringResource(R.string.clipboard_retention_days),
@@ -114,33 +123,32 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                         retentionDays = it
                         ClipboardManager.setRetentionDays(context, it.toInt())
                     },
-                    showDivider = false,
                 )
             }
 
 
             SettingsGroup(title = stringResource(R.string.clipboard_rules)) {
+                Spacer(Modifier.height(4.dp))
                 SwitchRow(
                     title = stringResource(R.string.clipboard_dedup),
-                    subtitle = stringResource(R.string.ui_clipboard_dedup_desc),
                     checked = dedupEnabled,
                     onCheckedChange = {
                         dedupEnabled = it
                         ClipboardManager.setDedupEnabled(context, it)
                     },
+                    showDivider = true,
                 )
                 SwitchRow(
                     title = stringResource(R.string.clipboard_return_after_paste),
-                    subtitle = stringResource(R.string.ui_clipboard_return_after_paste_desc),
                     checked = returnAfterPaste,
                     onCheckedChange = {
                         returnAfterPaste = it
                         ClipboardManager.setReturnAfterPasteEnabled(context, it)
                     },
+                    showDivider = true,
                 )
                 SwitchRow(
                     title = stringResource(R.string.clipboard_auto_extract_code),
-                    subtitle = stringResource(R.string.ui_clipboard_auto_extract_code_desc),
                     checked = autoExtractCode,
                     onCheckedChange = {
                         autoExtractCode = it
@@ -149,11 +157,14 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                     // 前置提示（WO52 5.2 依赖链：监听 → 提示条 → 自动提取）：
                     // 任一前置未开时开关不可用，并显示缺哪一项。
                     enabled = listeningEnabled && promptEnabled,
-                    showDivider = false,
                 )
-                // “需先开启监听”只在监听组出现一次，不在这里重复；
-                // 监听已开、提示条未开时才提示缺提示条。
-                if (listeningEnabled && !promptEnabled) {
+                if (!listeningEnabled) {
+                    Text(
+                        text = stringResource(R.string.clipboard_banner_requires_listener),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else if (!promptEnabled) {
                     Text(
                         text = stringResource(R.string.clipboard_auto_extract_code_requires_banner),
                         style = MaterialTheme.typography.bodyMedium,
@@ -169,7 +180,8 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
             if (initialClipboardId > 0) {
                 val entries = deepLinkEntries
                 if (entries != null) {
-                    SettingsGroup(title = stringResource(R.string.ui_clipboard_located_title)) {
+                    SettingsGroup(title = stringResource(R.string.clipboard_history)) {
+                        Spacer(Modifier.height(4.dp))
                         if (targetIndex < 0) {
                             Text(
                                 text = stringResource(R.string.clipboard_entry_not_found),
@@ -184,19 +196,19 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                                     maxLines = 3,
                                     overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    // 目标行只换背景色：与普通行同一内边距（纵向 12dp）、
-                                    // 同一圆角（卡片的 large，不再套 medium 圆角块）。
                                     modifier = if (isTarget) {
                                         Modifier
                                             .fillMaxWidth()
+                                            .rowAnchor("clipboard_entry_$initialClipboardId")
                                             .background(
                                                 MaterialTheme.colorScheme.primaryContainer,
+                                                MaterialTheme.shapes.medium,
                                             )
-                                            .padding(vertical = 12.dp)
+                                            .padding(12.dp)
                                     } else {
                                         Modifier
                                             .fillMaxWidth()
-                                            .padding(vertical = 12.dp)
+                                            .padding(horizontal = 4.dp, vertical = 6.dp)
                                     },
                                 )
                             }
@@ -205,14 +217,4 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                 }
             }
     }
-}
-
-/** “需先开启监听”提示：全页只此一处（监听组内），规则组不再重复。 */
-@Composable
-private fun ListenerRequiredNote() {
-    Text(
-        text = stringResource(R.string.clipboard_banner_requires_listener),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }

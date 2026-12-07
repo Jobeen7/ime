@@ -18,8 +18,8 @@ import java.util.zip.ZipFile
  * BUILTIN_SCHEMA_VERSION == "v18.1.13" 时 zip 缺失也照过；
  * 哨兵使测试在 zip 缺失时失败，显式告警）。
  * 盖戳验证：unzip -p app/src/main/assets/resource.zip
- * shared/version.txt 应为 18.2.3，且 WanxiangUpdateManagerTest
- * 钉住 BUILTIN_SCHEMA_VERSION == "v18.2.3"（该测试只在盖戳值
+ * shared/version.txt 应为 18.2.1，且 WanxiangUpdateManagerTest
+ * 钉住 BUILTIN_SCHEMA_VERSION == "v18.2.1"（该测试只在盖戳值
  * 正确时通过）。
  * 注意：构建脚本里 `java` 会解析到 Java 插件扩展，不能写
  * `java.util.zip.ZipFile` 全限定名，故用上面 import；`try` 不作
@@ -64,8 +64,8 @@ fun readBundledWanxiangVersionForStamp(): String {
         minSdk = 24
         //noinspection OldTargetApi
         targetSdk = 36
-        versionCode = 232
-        versionName = "1.1.21.1"
+        versionCode = 233
+        versionName = "1.1.21.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // 应用名/输入法名不写在 strings.xml 里：debug 需要在同一资源名上
@@ -253,10 +253,7 @@ ksp {
 }
 
 dependencies {
-    // Kyant0 AndroidLiquidGlass (Backdrop 2.0.2)：玻璃代码用的 vibrancy /
-    // asComposeShader / colorControls 都在库里。仓库自带的
-    // com.kyant.backdrop 源码与该库同名类重复（release 的 R8 会报
-    // Type defined multiple times），已删除，统一走库。
+    // Kyant0 AndroidLiquidGlass (Backdrop)
     implementation("io.github.kyant0:backdrop:2.0.2")
     // Kyant0 的 shapes 库（Capsule / RoundedRectangle）：backdrop 只把它当 runtime
     // 传递依赖，编译期拿不到 Capsule，必须显式声明。官方底栏的圆角形状就来自这里。

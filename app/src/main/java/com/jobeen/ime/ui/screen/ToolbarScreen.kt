@@ -4,6 +4,7 @@ package com.jobeen.ime.ui.screen
 
 import android.content.Context
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -14,19 +15,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -42,12 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,6 +54,7 @@ import com.jobeen.ime.input.panel.toolbar.CustomButtonSlot
 import com.jobeen.ime.input.panel.toolbar.CustomDisplayKind
 import com.jobeen.ime.input.panel.toolbar.NamedFunction
 import com.jobeen.ime.input.panel.toolbar.ToolbarActionBinding
+import com.jobeen.ime.input.panel.toolbar.ToolbarBackground
 import com.jobeen.ime.input.panel.toolbar.ToolbarButtonEntry
 import com.jobeen.ime.input.panel.toolbar.ToolbarConfig
 import com.jobeen.ime.input.panel.toolbar.ToolbarCustomButton
@@ -69,27 +67,31 @@ import com.jobeen.ime.skin.model.WhitelistAction
 import com.jobeen.ime.skin.diag.DiagLog
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
+import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SliderRow
-import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
 import java.io.File
 import java.util.UUID
 
 /**
- * App 内工具栏页（2026-10-29 工具栏编辑轮；2026-12-04 v5 一页重排）。
+ * App 内工具栏编辑页（2026-10-29 工具栏编辑轮）。
  *
  * 分层与存储见 [ToolbarUserStore]：用户编辑按皮肤 id 分键，
  * 胜过皮肤工具栏；皮肤未定义处回落出厂默认。编辑在工具栏
  * 下次刷新时生效（键盘重开或皮肤／主题刷新，与皮肤工具栏
- * 改动同口径）。
+ * 改动同口径）。本页不设隐藏工具栏开关——Jime 无此能力，
+ * 不造开关。
  *
- * v5 单页结构：默认工具栏行（只作展示）＋按钮各一行
- * （图标＋名·id＋开关＋上移／下移／删除）＋隐藏工具栏开关
- * 同在一张卡里，下方添加按钮药丸；旧的“工具栏页＋编辑按钮
- * 子页”两页结构已删。进页即以生效列起步编辑草稿（与旧
- * enterEdit 同口径），只看不改不写盘。添加／图标选择／
- * 自定义按钮表单仍为对话框。
+ * 页内导航（单 Activity 内状态机，不另起 Activity）：
+ * 主页 → 编辑按钮／添加按钮／新建自定义按钮／自定义工具栏
+ * → 各表单；返回一律回主页（表单内返回回来源页）。
+ * 切换行为只走选择自定义工具栏对话框（管理页只做新建／编辑
+ * ／删除，不留行内切换入口，避免双入口歧义）。
  */
+private enum class ToolbarPage {
+    MAIN, EDIT, TOOLBARS,
+}
+
 /**
  * 编辑草稿列的保存器（U-M1）：ToolbarButtonEntry 只有 ref＋enabled，
  * 展平成字符串表保存（不拼分隔符，ref 含任意字符也安全），按对还原。
@@ -134,60 +136,41 @@ fun ToolbarScreen(onBack: () -> Unit) {
         ToolbarUserStore.BUILTIN_SKIN_KEY
     }
     var data by remember { mutableStateOf(ToolbarUserStore.load(storeFile).data) }
-    // v5 单页：进页即以生效列起步编辑草稿（与旧 enterEdit 同口径，
-    // 不再经“编辑按钮”行二次进入；旋转／进程重建由 rememberSaveable
-    // 恢复草稿，不重起步）。草稿列用上方的保存器；data 本身由防抖盘
-    // ＋退出刷盘覆盖，不进 rememberSaveable。
+    // U-M1：页内导航与编辑草稿随页内态保存——旋转不再丢编辑页与未保存
+    // 的草稿（data 本身由防抖盘＋退出刷盘覆盖，不进 rememberSaveable）。
+    // ToolbarPage 是枚举（Serializable），直接保存；草稿列用上方的保存器。
+    var page by rememberSaveable { mutableStateOf(ToolbarPage.MAIN) }
     // 编辑目标列：null＝当前皮肤默认列；toolbarId＝该自定义栏的列。
+    var editToolbarId by rememberSaveable { mutableStateOf<String?>(null) }
     // 编辑草稿（仅皮肤默认列起步情形）：seed == null 表示非起步
     // （用户列非空或自定义栏编辑），草稿即当前列；seed 非空时
     // 草稿起步于生效列，且仅草稿与起步列不同时才写盘。
-    val initialSkinState = data.skins[skinId] ?: ToolbarSkinState()
-    var editToolbarId by rememberSaveable {
-        mutableStateOf(initialSkinState.activeToolbarId)
-    }
     var editSeed by rememberSaveable(stateSaver = nullableToolbarEntryListSaver) {
-        mutableStateOf(
-            if (initialSkinState.activeToolbarId == null &&
-                initialSkinState.buttons.isEmpty()
-            ) {
-                ToolbarUserStore.seedEntries(null)
-            } else null,
-        )
+        mutableStateOf<List<ToolbarButtonEntry>?>(null)
     }
     var editDraft by rememberSaveable(stateSaver = toolbarEntryListSaver) {
-        mutableStateOf(
-            if (initialSkinState.activeToolbarId == null &&
-                initialSkinState.buttons.isEmpty()
-            ) {
-                ToolbarUserStore.seedEntries(null)
-            } else if (initialSkinState.activeToolbarId != null) {
-                data.customToolbars[initialSkinState.activeToolbarId]?.buttons
-                    ?: initialSkinState.buttons
-            } else {
-                initialSkinState.buttons
-            },
-        )
+        mutableStateOf<List<ToolbarButtonEntry>>(emptyList())
     }
-    // 图标覆盖草稿（与编辑草稿列同步；写盘与列表写盘同目标）。
+    // 图标覆盖草稿（与编辑草稿列同步进出编辑页；写盘与列表写盘同目标）。
     var editIconDraft by rememberSaveable(stateSaver = toolbarIconMapSaver) {
-        mutableStateOf(
-            if (initialSkinState.activeToolbarId != null) {
-                data.customToolbars[initialSkinState.activeToolbarId]?.iconOverrides
-                    ?: initialSkinState.iconOverrides
-            } else {
-                initialSkinState.iconOverrides
-            },
-        )
+        mutableStateOf<Map<String, String>>(emptyMap())
     }
     // 图标选择对话框目标：null＝关闭；ref＝正在改图标的按钮。
     var iconPickerRef by rememberSaveable { mutableStateOf<String?>(null) }
     // 自定义按钮表单目标：null＝新建；id＝编辑既有定义。
     var customFormId by rememberSaveable { mutableStateOf<String?>(null) }
-    // 对话框态：添加／自定义按钮表单均为对话框（页式入口已拆除）；
-    // customFormId 沿用“null＝新建、id＝编辑”语义。
+    // 自定义栏表单目标：null＝新建；id＝编辑既有栏。
+    var toolbarFormId by rememberSaveable { mutableStateOf<String?>(null) }
+    // 命名功能表单目标：null＝新建；id＝编辑既有命名功能。
+    var namedFormId by rememberSaveable { mutableStateOf<String?>(null) }
+    // 对话框态：添加／自定义按钮表单／自定义栏表单均为对话框（页式入口已拆除）；
+    // customFormId／toolbarFormId 沿用“null＝新建、id＝编辑”语义。
     var addDialog by rememberSaveable { mutableStateOf(false) }
     var customFormOpen by rememberSaveable { mutableStateOf(false) }
+    var toolbarFormOpen by rememberSaveable { mutableStateOf(false) }
+    var namedFormOpen by rememberSaveable { mutableStateOf(false) }
+    // 选择自定义工具栏对话框（切换唯一入口；管理页不再行内切换）。
+    var selectDialog by rememberSaveable { mutableStateOf(false) }
 
     fun persist(next: ToolbarUserData) {
         data = next
@@ -197,6 +180,16 @@ fun ToolbarScreen(onBack: () -> Unit) {
     DisposableEffect(Unit) {
         onDispose { ToolbarUserStore.flush() }
     }
+
+    fun backToMain() {
+        editToolbarId = null
+        editSeed = null
+        editDraft = emptyList()
+        editIconDraft = emptyMap()
+        iconPickerRef = null
+        page = ToolbarPage.MAIN
+    }
+    BackHandler(enabled = page != ToolbarPage.MAIN) { backToMain() }
 
     fun currentSkinState(): ToolbarSkinState =
         data.skins[skinId] ?: ToolbarSkinState()
@@ -244,6 +237,22 @@ fun ToolbarScreen(onBack: () -> Unit) {
         setCurrentIcons(icons)
     }
 
+    /** 进入编辑页：皮肤默认列且用户列为空时以生效列起步（不写盘）；其余用当前列。 */
+    fun enterEdit() {
+        val targetId = currentSkinState().activeToolbarId
+        editToolbarId = targetId
+        editIconDraft = currentIcons()
+        if (targetId == null && currentSkinState().buttons.isEmpty()) {
+            // 皮肤 v3 死壳删除后无皮肤栏按钮 id，起步列恒取默认 5 项。
+            editSeed = ToolbarUserStore.seedEntries(null)
+            editDraft = editSeed!!
+        } else {
+            editSeed = null
+            editDraft = currentList()
+        }
+        page = ToolbarPage.EDIT
+    }
+
     /** 草稿提交：非起步情形、或草稿与起步列不同时才写盘。 */
     fun applyEditList(next: List<ToolbarButtonEntry>) {
         editDraft = next
@@ -254,33 +263,69 @@ fun ToolbarScreen(onBack: () -> Unit) {
         if (ToolbarUserStore.shouldPersistEdit(editSeed, next)) setCurrentList(next, pruned)
     }
 
+    @Composable
+    fun editTitle(): String {
+        val active = editToolbarId?.let { data.customToolbars[it] }
+        return if (active != null) {
+            stringResource(R.string.toolbar_edit_named, active.name)
+        } else {
+            stringResource(R.string.toolbar_edit_buttons)
+        }
+    }
+
     SettingsPageScaffold(
         title = stringResource(R.string.toolbar_title),
         onBack = {
             if (customFormOpen) customFormOpen = false
+            else if (toolbarFormOpen) toolbarFormOpen = false
+            else if (namedFormOpen) namedFormOpen = false
             else if (addDialog) addDialog = false
             else if (iconPickerRef != null) iconPickerRef = null
+            else if (selectDialog) selectDialog = false
+            else if (page != ToolbarPage.MAIN) backToMain()
             else onBack()
         },
     ) {
-        // v5 单页：默认行＋按钮行＋隐藏开关同在一张卡里（见 ToolbarSinglePage）。
-        // 添加／图标选择／自定义按钮表单均为对话框（见下方的对话框挂载）。
-        ToolbarSinglePage(
-            data = data,
-            skinId = skinId,
-            activeToolbar = activeToolbar(),
-            hideToolbar = data.hideToolbar,
-            onHideChange = { persist(data.copy(hideToolbar = it)) },
-            list = editDraft,
-            onListChange = ::applyEditList,
-            defOf = { data.customButtons[it] },
-            onAdd = { addDialog = true },
-            onEditCustom = { id ->
-                customFormId = id
-                customFormOpen = true
-            },
-            onIconPick = { iconPickerRef = it },
-        )
+        when (page) {
+            ToolbarPage.MAIN -> ToolbarMainPage(
+                data = data,
+                skinId = skinId,
+                activeToolbar = activeToolbar(),
+                hideToolbar = data.hideToolbar,
+                onHideChange = { persist(data.copy(hideToolbar = it)) },
+                onEditCurrent = { enterEdit() },
+                onOpenToolbars = { page = ToolbarPage.TOOLBARS },
+            )
+            ToolbarPage.EDIT -> ToolbarEditPage(
+                title = editTitle(),
+                list = editDraft,
+                icons = editIconDraft,
+                onListChange = ::applyEditList,
+                defOf = { data.customButtons[it] },
+                onAdd = { addDialog = true },
+                onEditCustom = { id ->
+                    customFormId = id
+                    customFormOpen = true
+                },
+                onIconPick = { iconPickerRef = it },
+            )
+            // 添加／自定义按钮表单／自定义栏表单均为对话框（见 when 后的对话框挂载），
+            // 此处不再有页分支。
+            ToolbarPage.TOOLBARS -> ToolbarToolbarsPage(
+                data = data,
+                activeId = currentSkinState().activeToolbarId,
+                skinId = skinId,
+                onSelect = { selectDialog = true },
+                onOpenForm = { id ->
+                    toolbarFormId = id
+                    toolbarFormOpen = true
+                },
+                onNew = {
+                    toolbarFormId = null
+                    toolbarFormOpen = true
+                },
+            )
+        }
         if (addDialog) {
             ToolbarAddDialog(
                 list = editDraft,
@@ -328,7 +373,9 @@ fun ToolbarScreen(onBack: () -> Unit) {
                     // 新建保存后进当前列（列表未满时；满则只存定义）。
                     // 编辑页内新建走草稿：追加到草稿，草稿与起步列不同
                     // 才连同列写盘（加钮恒不同；只看不改不写盘）。
-                    if (isNew && editDraft.size < ToolbarUserStore.MAX_BUTTONS) {
+                    if (isNew && page == ToolbarPage.EDIT &&
+                        editDraft.size < ToolbarUserStore.MAX_BUTTONS
+                    ) {
                         val draftNext = editDraft + ToolbarButtonEntry(def.id)
                         editDraft = draftNext
                         if (ToolbarUserStore.shouldPersistEdit(editSeed, draftNext)) {
@@ -417,37 +464,116 @@ fun ToolbarScreen(onBack: () -> Unit) {
                 onDismiss = { customFormOpen = false },
             )
         }
+        if (namedFormOpen) {
+            ToolbarNamedFunctionFormDialog(
+                existing = namedFormId?.let { data.namedFunctions[it] },
+                namedFunctions = data.namedFunctions,
+                onSave = { fn, _ ->
+                    persist(data.copy(namedFunctions = data.namedFunctions + (fn.id to fn)))
+                    namedFormOpen = false
+                },
+                // 删命名功能只删定义：引用它的槽位按悬空引用处理
+                // （展开期逐项跳过），不改任何按钮绑定。
+                onDelete = { fn ->
+                    persist(data.copy(namedFunctions = data.namedFunctions - fn.id))
+                    namedFormOpen = false
+                },
+                onDismiss = { namedFormOpen = false },
+            )
+        }
+        if (toolbarFormOpen) {
+            ToolbarToolbarFormDialog(
+                existing = toolbarFormId?.let { data.customToolbars[it] },
+                customButtons = data.customButtons,
+                imageDir = imageDir,
+                skinId = skinId,
+                data = data,
+                onSave = { config, isNew ->
+                    val next = data.copy(
+                        customToolbars = data.customToolbars + (config.id to config),
+                    )
+                    persist(next)
+                    toolbarFormOpen = false
+                    // 新建后直进该栏的按钮编辑；编辑既有栏关对话框回栏列表。
+                    // 两路都须先设草稿（与主入口 enterEdit 同口径：以被
+                    // 编辑栏当前列起步），否则编辑页列表为空／残留，添加
+                    // 会整列覆盖原列。
+                    if (isNew) {
+                        editToolbarId = config.id
+                        editSeed = null
+                        editDraft = currentList()
+                        page = ToolbarPage.EDIT
+                    }
+                },
+                onEditButtons = { id ->
+                    editToolbarId = id
+                    editSeed = null
+                    editDraft = currentList()
+                    page = ToolbarPage.EDIT
+                    toolbarFormOpen = false
+                },
+                onDelete = { config ->
+                    var next = data.copy(customToolbars = data.customToolbars - config.id)
+                    next = next.copy(
+                        skins = next.skins.mapValues { (_, state) ->
+                            if (state.activeToolbarId == config.id) {
+                                state.copy(activeToolbarId = null)
+                            } else state
+                        },
+                    )
+                    if (config.background is ToolbarBackground.Image) {
+                        ToolbarUserStore.sanitizeImageFile(config.background.file)?.let { name ->
+                            runCatching { File(imageDir, name).delete() }
+                        }
+                    }
+                    persist(next)
+                    toolbarFormOpen = false
+                },
+                onDismiss = { toolbarFormOpen = false },
+            )
+        }
+        if (selectDialog) {
+            ToolbarSelectDialog(
+                data = data,
+                activeId = currentSkinState().activeToolbarId,
+                skinId = skinId,
+                onUse = { id ->
+                    persist(
+                        data.copy(
+                            skins = data.skins +
+                                (skinId to currentSkinState().copy(activeToolbarId = id)),
+                        ),
+                    )
+                    selectDialog = false
+                },
+                onUseDefault = {
+                    persist(
+                        data.copy(
+                            skins = data.skins +
+                                (skinId to currentSkinState().copy(activeToolbarId = null)),
+                        ),
+                    )
+                    selectDialog = false
+                },
+                onDismiss = { selectDialog = false },
+            )
+        }
     }
 }
 
-/**
- * v5 单页（屏 23）：默认工具栏行＋按钮各一行＋隐藏工具栏开关
- * 同在一张卡里，下方添加按钮药丸。旧的“工具栏页＋编辑按钮子页”
- * 两页结构已删；按钮行的开关／上移／下移／删除走旧编辑页同一批
- * 回调（[onListChange] 经起步门控写盘，见 [ToolbarUserStore.shouldPersistEdit]）。
- *
- * 行图标取键盘渲染层同一批资产（见 [toolbarButtonIconRes]）；
- * 无对应资产的按钮（撤销／重做／自定义钮）留空位对齐。
- * 点图标进图标选择（池钮）／按钮表单（自定义钮），与旧图标行同口；
- * 自定义钮点名·id 同样进表单。
- */
 @Composable
-private fun ToolbarSinglePage(
+private fun ToolbarMainPage(
     data: ToolbarUserData,
     skinId: String,
     activeToolbar: ToolbarCustomConfig?,
     hideToolbar: Boolean,
     onHideChange: (Boolean) -> Unit,
-    list: List<ToolbarButtonEntry>,
-    onListChange: (List<ToolbarButtonEntry>) -> Unit,
-    defOf: (String) -> ToolbarCustomButton?,
-    onAdd: () -> Unit,
-    onEditCustom: (String) -> Unit,
-    onIconPick: (String) -> Unit,
+    onEditCurrent: () -> Unit,
+    onOpenToolbars: () -> Unit,
 ) {
-    var deleteIndex by remember { mutableStateOf<Int?>(null) }
     val state = data.skins[skinId] ?: ToolbarSkinState()
-    // 皮肤 v3 死壳删除后无皮肤栏按钮 id，计数恒回落默认 5 项。
+    val context = LocalContext.current
+    // 皮肤 v3 死壳删除后无皮肤栏按钮 id，主页计数恒回落默认 5 项。
     val currentCount = ToolbarUserStore.mainPageCount(
         skinId,
         data,
@@ -473,99 +599,252 @@ private fun ToolbarSinglePage(
             ),
         )
     }
-    GroupCard {
-        // 默认工具栏行：只作展示（不可点，无箭头；v5r4 核过留原样），
-        // 标题＝当前栏名（无自定义栏时“默认工具栏”），值右对齐。
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.List,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(24.dp),
-            )
-            Spacer(Modifier.width(12.dp))
-            Text(
-                text = activeToolbar?.name ?: stringResource(R.string.toolbar_default),
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.toolbar_button_count, currentCount),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (list.isEmpty()) {
-            Text(
-                text = stringResource(R.string.toolbar_empty_note),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 12.dp),
-            )
-        }
-        list.forEachIndexed { index, entry ->
-            val customDef = if (ToolbarUserStore.isCustomRef(entry.ref)) {
-                defOf(entry.ref)
-            } else null
-            ToolbarButtonRow(
-                entry = entry,
-                index = index,
-                count = list.size,
-                customDef = customDef,
-                onToggle = { checked ->
-                    val next = list.toMutableList()
-                    next[index] = entry.copy(enabled = checked)
-                    onListChange(next)
-                },
-                onMoveUp = {
-                    if (index > 0) {
-                        val next = list.toMutableList()
-                        next[index] = next[index - 1].also { next[index - 1] = next[index] }
-                        onListChange(next)
-                    }
-                },
-                onMoveDown = {
-                    if (index < list.size - 1) {
-                        val next = list.toMutableList()
-                        next[index] = next[index + 1].also { next[index + 1] = next[index] }
-                        onListChange(next)
-                    }
-                },
-                onDelete = { deleteIndex = index },
-                onIconClick = {
-                    if (customDef != null) onEditCustom(entry.ref)
-                    else onIconPick(entry.ref)
-                },
-                onNameClick = if (customDef != null) {
-                    { onEditCustom(entry.ref) }
-                } else null,
-            )
-        }
+    // 2026-12-07 重做：原来 3 组 7 行铺满近三屏，其中「当前工具栏（默认工具栏）」
+    // 与「自定义工具栏」两行的 onClick 都指向同一个管理页，属重复入口。
+    // 现在压成两张卡：①当前工具栏／编辑按钮／隐藏工具栏 ②命名功能（新建收进
+    // 组标题右侧的 ＋）。每行从两行行高（标题＋副标题）改成单行（标题＋行尾灰字）。
+    SettingsGroup(title = stringResource(R.string.toolbar_current)) {
+        ToolbarValueRow(
+            title = activeToolbar?.name ?: stringResource(R.string.toolbar_default),
+            value = stringResource(R.string.toolbar_button_count, currentCount),
+            onClick = onOpenToolbars,
+        )
+        com.jobeen.ime.ui.theme.prism.PrismRowDivider()
+        ToolbarValueRow(
+            title = stringResource(R.string.toolbar_edit_buttons),
+            onClick = onEditCurrent,
+        )
+        com.jobeen.ime.ui.theme.prism.PrismRowDivider()
         // 隐藏工具栏：全局开关（不分皮肤），开＝只藏中间按钮区
         // （首尾固定槽与候选不受影响，条高不变），改动在工具栏
         // 下次刷新时生效（与工具栏编辑同口径）。
         SwitchRow(
             title = stringResource(R.string.toolbar_hide_toolbar),
-            subtitle = stringResource(R.string.ui_toolbar_hide_desc),
             checked = hideToolbar,
             onCheckedChange = onHideChange,
-            verticalPadding = 14.dp,
-            showDivider = false,
         )
     }
-    Spacer(Modifier.height(16.dp))
+    // 2026-12-07：命名功能整组从主页移除（用户：「这个应该是没有用的，可以删除」）。
+    // 一组只有一个「暂无命名功能」空卡＋一个新建按钮，却占掉半屏，收益不抵成本。
+    // 功能本体（ToolbarUserStore.namedFunctions／命名功能表单与动作选择对话框）
+    // 一行代码没删：已绑定到自定义按钮上的命名功能照常工作，只是主页不再给
+    // 新建／编辑入口。若要恢复，把这个 SettingsGroup 块贴回此处即可。
+    Spacer(Modifier.height(20.dp))
+}
+
+/**
+ * 紧凑单行：标题在左、值在右（灰字）＋›。
+ * 工具栏主页用它替掉「标题＋副标题」两行行高的 NavRow——选项没几条，
+ * 两行行高会让页面凭空长出一倍。
+ */
+@Composable
+private fun ToolbarValueRow(
+    title: String,
+    onClick: () -> Unit,
+    value: String? = null,
+) {
+    com.jobeen.ime.ui.theme.prism.PrismRow(
+        title = title,
+        onClick = onClick,
+        trailing = if (value == null) {
+            null
+        } else {
+            {
+                androidx.compose.foundation.layout.Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = value,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
+                        color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    com.jobeen.ime.ui.theme.prism.PrismChevron()
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun ToolbarEditPage(
+    title: String,
+    list: List<ToolbarButtonEntry>,
+    icons: Map<String, String>,
+    onListChange: (List<ToolbarButtonEntry>) -> Unit,
+    defOf: (String) -> ToolbarCustomButton?,
+    onAdd: () -> Unit,
+    onEditCustom: (String) -> Unit,
+    onIconPick: (String) -> Unit,
+) {
+    var deleteIndex by remember { mutableStateOf<Int?>(null) }
+    // 编辑页标题（与分组标题同式：14sp 半粗体正文色，左 4dp、上 8dp、下 6dp）。
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 6.dp),
+    ) {
+        Text(
+            text = title,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+    if (list.isEmpty()) {
+        Text(
+            text = stringResource(R.string.toolbar_empty_note),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical =  12.dp),
+        )
+    }
+    // 每钮一张卡：名·id 在上、图标行在中、控件行（开关＋上移＋下移＋删除）在下右对齐。
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        list.forEachIndexed { index, entry ->
+            val customDef = if (ToolbarUserStore.isCustomRef(entry.ref)) {
+                defOf(entry.ref)
+            } else null
+            val label = if (customDef != null) {
+                when {
+                    customDef.kind == CustomDisplayKind.IMAGE ->
+                        stringResource(R.string.toolbar_image_button)
+                    else -> customDef.display
+                }
+            } else if (ToolbarUserStore.isCustomRef(entry.ref)) {
+                entry.ref
+            } else {
+                ToolbarConfig.item(entry.ref)?.label ?: entry.ref
+            }
+            GroupCard {
+                // 编辑行：名·id 在上（名上 id 下）；自定义钮
+                // 的 id 行用内部标识（custom:xxxxxxxx），同名钮可区分。
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        // 卡内 24dp 横向必须每行自带（PrismCard 只给纵向 6dp），
+                        // 否则名/id 会直接贴在卡片左边框上（2026-12-07 实测截图）。
+                        .padding(
+                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listRowHorizontalPadding,
+                            vertical = 10.dp,
+                        )
+                        .then(
+                            if (customDef != null) {
+                                Modifier.clickable { onEditCustom(entry.ref) }
+                            } else Modifier,
+                        ),
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = entry.ref,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                // 图标行：当前图标灰色摘要在右；池钮点开选图标，
+                // 自定义钮点开按钮表单（图标即其显示形态，在表单里改）。
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            if (customDef != null) onEditCustom(entry.ref)
+                            else onIconPick(entry.ref)
+                        }
+                        .padding(
+                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listRowHorizontalPadding,
+                            vertical = 12.dp,
+                        ),
+                ) {
+                    Text(
+                        text = stringResource(R.string.toolbar_icon),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = iconOverrideSummary(icons[entry.ref], customDef),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Row(
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            // 右侧只给 12dp：行尾是 Material IconButton，它自带
+                            // 12dp 触控内边距（48dp 盒套 24dp 图标），补到 24dp
+                            // 之后垃圾桶图标的右缘才和上面「默认」的右缘同线。
+                            start = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listRowHorizontalPadding,
+                            end = 12.dp,
+                            top = 4.dp,
+                            bottom = 4.dp,
+                        ),
+                ) {
+                    com.jobeen.ime.ui.theme.prism.PrismSwitch(
+                        checked = entry.enabled,
+                        onCheckedChange = { checked ->
+                            val next = list.toMutableList()
+                            next[index] = entry.copy(enabled = checked)
+                            onListChange(next)
+                        },
+                    )
+                    IconButton(
+                        onClick = {
+                            if (index > 0) {
+                                val next = list.toMutableList()
+                                next[index] = next[index - 1].also { next[index - 1] = next[index] }
+                                onListChange(next)
+                            }
+                        },
+                        enabled = index > 0,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ArrowUpward,
+                            contentDescription = stringResource(R.string.toolbar_move_up),
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            if (index < list.size - 1) {
+                                val next = list.toMutableList()
+                                next[index] = next[index + 1].also { next[index + 1] = next[index] }
+                                onListChange(next)
+                            }
+                        },
+                        enabled = index < list.size - 1,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ArrowDownward,
+                            contentDescription = stringResource(R.string.toolbar_move_down),
+                        )
+                    }
+                    IconButton(onClick = { deleteIndex = index }) {
+                        Icon(
+                            imageVector = Icons.Filled.Delete,
+                            contentDescription = stringResource(R.string.toolbar_delete),
+                        )
+                    }
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(12.dp))
     val full = list.size >= ToolbarUserStore.MAX_BUTTONS
-    // 添加钮：居中药丸（与旧编辑页同形；页内居中，不做真悬浮）。
+    // 添加钮：居中药丸（与参考底部悬浮药丸同形；页内居中，不做真悬浮）。
     Row(
         horizontalArrangement = Arrangement.Center,
         modifier = Modifier.fillMaxWidth(),
@@ -582,7 +861,7 @@ private fun ToolbarSinglePage(
             text = stringResource(R.string.toolbar_full_note, ToolbarUserStore.MAX_BUTTONS),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp),
+            modifier = Modifier.padding(start = 4.dp, top = 4.dp),
         )
     }
     Spacer(Modifier.height(20.dp))
@@ -613,132 +892,31 @@ private fun ToolbarSinglePage(
 }
 
 /**
- * 按钮行（v5 屏 23）：图标＋名·id＋开关＋上移／下移／删除，
- * 与键盘菜单管理页同款行（见 KeyboardMenuSettingsScreen）。
- * 图标点按进图标选择／自定义钮表单（功能保留，旧图标行同口）。
+ * 图标行灰色摘要：自定义钮显示其显示形态（图片钮显文件名，
+ * 文字／表情钮显文字）；池钮无覆盖显“默认”，有覆盖显覆盖
+ * 图标名（内置图标显其中文名、符号显符号名、上传图片显文件名）。
  */
 @Composable
-private fun ToolbarButtonRow(
-    entry: ToolbarButtonEntry,
-    index: Int,
-    count: Int,
+private fun iconOverrideSummary(
+    iconId: String?,
     customDef: ToolbarCustomButton?,
-    onToggle: (Boolean) -> Unit,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit,
-    onDelete: () -> Unit,
-    onIconClick: () -> Unit,
-    onNameClick: (() -> Unit)?,
-) {
-    // 名·id（名上 id 下）；与旧编辑页同一口径，自定义钮靠内部标识
-    //（custom:xxxxxxxx）区分同名钮。
-    val label = if (customDef != null) {
-        when {
-            customDef.kind == CustomDisplayKind.IMAGE ->
-                stringResource(R.string.toolbar_image_button)
-            else -> customDef.display
+): String {
+    if (customDef != null) {
+        return when (customDef.kind) {
+            CustomDisplayKind.IMAGE -> stringResource(
+                R.string.toolbar_icon_image, customDef.imageFile.orEmpty(),
+            )
+            else -> customDef.display.ifBlank { customDef.id }
         }
-    } else if (ToolbarUserStore.isCustomRef(entry.ref)) {
-        entry.ref
-    } else {
-        ToolbarConfig.item(entry.ref)?.label ?: entry.ref
     }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val iconRes = toolbarButtonIconRes(entry.ref)
-        if (iconRes != null) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier
-                    .size(22.dp)
-                    .clickable { onIconClick() },
-            )
-        } else {
-            Spacer(Modifier.size(22.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .then(
-                    if (onNameClick != null) {
-                        Modifier.clickable { onNameClick() }
-                    } else Modifier,
-                ),
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = entry.ref,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Switch(
-            checked = entry.enabled,
-            onCheckedChange = onToggle,
+    if (iconId == null) return stringResource(R.string.toolbar_icon_default)
+    if (iconId.startsWith(ToolbarUserStore.IMAGE_ICON_PREFIX)) {
+        return stringResource(
+            R.string.toolbar_icon_image,
+            iconId.removePrefix(ToolbarUserStore.IMAGE_ICON_PREFIX),
         )
-        IconButton(
-            onClick = onMoveUp,
-            enabled = index > 0,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.ArrowUpward,
-                contentDescription = stringResource(R.string.toolbar_move_up),
-            )
-        }
-        IconButton(
-            onClick = onMoveDown,
-            enabled = index < count - 1,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.ArrowDownward,
-                contentDescription = stringResource(R.string.toolbar_move_down),
-            )
-        }
-        IconButton(onClick = onDelete) {
-            Icon(
-                imageVector = Icons.Filled.Delete,
-                contentDescription = stringResource(R.string.toolbar_delete),
-                tint = MaterialTheme.colorScheme.error,
-            )
-        }
     }
-}
-
-/**
- * 按钮行图标：取键盘渲染层同一批资产（KawaiiPanelView／KawaiiPanel
- * 传给 ToolbarRendererResources 的那批 drawable）；无对应资产的
- * 池钮（撤销／重做，渲染层走 Material Symbols）与自定义钮返回
- * null，行内留空位对齐。图标覆盖不改变行图标（覆盖只影响键盘
- * 渲染，见 ToolbarRenderer.iconFor）。
- */
-private fun toolbarButtonIconRes(ref: String): Int? = when (ref) {
-    "emoji" -> R.drawable.ic_toolbar_emoji
-    "select_all" -> R.drawable.ic_toolbar_select_all
-    "copy" -> R.drawable.ic_toolbar_copy
-    "paste" -> R.drawable.ic_toolbar_paste
-    "clipboard" -> R.drawable.ic_keyboard_clipboard
-    "symbol" -> R.drawable.ic_keyboard_symbol
-    "voice" -> R.drawable.ic_keyboard_voice
-    "cursor" -> R.drawable.ic_keyboard_cursor_move
-    "traditional_chinese" -> R.drawable.ic_keyboard_traditional_ch
-    "command_panel" -> R.drawable.ic_toolbar_command_panel
-    "voice_plugin" -> R.drawable.ic_keyboard_tune
-    "phrases" -> R.drawable.ic_keyboard_star_david
-    "palette" -> R.drawable.ic_keyboard_palette
-    else -> null
+    return ToolbarConfig.item(iconId)?.label ?: iconId
 }
 
 /**
@@ -757,7 +935,6 @@ private fun ToolbarIconPickerDialog(
 ) {
     val context = LocalContext.current
     var imageError by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
     val imagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
@@ -785,16 +962,7 @@ private fun ToolbarIconPickerDialog(
                     text = ToolbarConfig.item(ref)?.label ?: ref,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    label = { Text(text = stringResource(R.string.ui_toolbar_icon_search_desc)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
+                    modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
                 )
                 if (current != null) {
                     ToolbarIconPickRow(
@@ -804,11 +972,7 @@ private fun ToolbarIconPickerDialog(
                     )
                 }
                 ToolbarIconSectionHeader(stringResource(R.string.toolbar_icon_builtin))
-                ToolbarConfig.POOL.filter {
-                    query.isBlank() ||
-                        it.label.contains(query, ignoreCase = true) ||
-                        it.id.contains(query, ignoreCase = true)
-                }.forEach { item ->
+                ToolbarConfig.POOL.forEach { item ->
                     ToolbarIconPickRow(
                         text = "${item.label} · ${item.id}",
                         selected = current == item.id,
@@ -816,9 +980,7 @@ private fun ToolbarIconPickerDialog(
                     )
                 }
                 ToolbarIconSectionHeader(stringResource(R.string.toolbar_icon_symbols))
-                MaterialSymbols.NAMES.keys.sorted().filter {
-                    query.isBlank() || it.contains(query, ignoreCase = true)
-                }.forEach { name ->
+                MaterialSymbols.NAMES.keys.sorted().forEach { name ->
                     ToolbarIconPickRow(
                         text = name,
                         selected = current == name,
@@ -837,7 +999,7 @@ private fun ToolbarIconPickerDialog(
                         text = stringResource(R.string.toolbar_image_error),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 4.dp),
+                        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
                     )
                 }
             }
@@ -853,14 +1015,12 @@ private fun ToolbarIconPickerDialog(
 
 @Composable
 private fun ToolbarIconSectionHeader(text: String) {
-    // 节标题走 SettingsGroup 分组标题口径（17sp/22sp SemiBold 次字色）。
     Text(
         text = text,
-        fontSize = 17.sp,
-        lineHeight = 22.sp,
+        fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 6.dp),
     )
 }
 
@@ -875,8 +1035,10 @@ private fun ToolbarIconPickRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .semantics { this.selected = selected }
-            .clickable { onClick() }
+            .then(
+                if (selected) Modifier.alpha(0.5f)
+                else Modifier.clickable { onClick() },
+            )
             .padding(vertical = 12.dp),
     ) {
         Text(
@@ -1086,6 +1248,17 @@ private fun presetColorName(value: Int?): String {
     return if (res != null) stringResource(res) else stringResource(R.string.color_custom)
 }
 
+@Composable
+private fun toolbarBackgroundSummary(background: ToolbarBackground): String {
+    return when (background) {
+        is ToolbarBackground.Color -> stringResource(
+            R.string.toolbar_bg_color_named, presetColorName(background.argb),
+        )
+        is ToolbarBackground.Transparent -> stringResource(R.string.toolbar_bg_transparent)
+        is ToolbarBackground.Image -> stringResource(R.string.toolbar_bg_image)
+    }
+}
+
 /** 预设色选择对话框（跟随＋8 色；返回 null＝跟随；栏背景不含跟随项）。 */
 @Composable
 private fun ToolbarColorDialog(
@@ -1104,12 +1277,11 @@ private fun ToolbarColorDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .semantics { this.selected = argb == selected }
                             .clickable {
                                 onSelect(argb)
                                 onDismiss()
                             }
-                            .padding(vertical = 12.dp),
+                            .padding(vertical = 10.dp),
                     ) {
                         Text(
                             text = stringResource(nameRes),
@@ -1119,7 +1291,7 @@ private fun ToolbarColorDialog(
                         if (argb == selected) {
                             Icon(
                                 imageVector = Icons.Filled.Check,
-                                contentDescription = stringResource(R.string.toolbar_icon_selected),
+                                contentDescription = null,
                             )
                         }
                     }
@@ -1132,6 +1304,189 @@ private fun ToolbarColorDialog(
                 onClick = onDismiss,
             ),
         ),
+    )
+}
+
+@Composable
+/**
+ * 自定义工具栏管理页：只做新建／编辑（点行进表单，表单内删除），
+ * 切换只走选择对话框（顶部“选择自定义工具栏”按钮），行内不再
+ * 设使用／回默认入口，避免双入口歧义。
+ */
+private fun ToolbarToolbarsPage(
+    data: ToolbarUserData,
+    activeId: String?,
+    skinId: String,
+    onSelect: () -> Unit,
+    onOpenForm: (String) -> Unit,
+    onNew: () -> Unit,
+) {
+    com.jobeen.ime.ui.theme.prism.PrismWideButton(
+        text = stringResource(R.string.toolbar_select_toolbar),
+        onClick = onSelect,
+        primary = false,
+        modifier = Modifier.fillMaxWidth(),
+        height = 44.dp,
+    )
+    Spacer(Modifier.height(8.dp))
+    SettingsGroup(title = stringResource(R.string.toolbar_custom_toolbars)) {
+        if (data.customToolbars.isEmpty()) {
+            Text(
+                text = stringResource(R.string.toolbar_no_toolbars),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical =  12.dp),
+            )
+        }
+        data.customToolbars.values.forEach { config ->
+            val isActive = config.id == activeId
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // 卡内 24dp 横向每行自带（PrismCard 只给纵向 6dp）。
+                    .padding(
+                        horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                            .listRowHorizontalPadding,
+                    ),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { onOpenForm(config.id) }
+                        .padding(vertical = 12.dp),
+                ) {
+                    Text(
+                        text = config.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.toolbar_config_summary,
+                            ToolbarUserStore.listRowCount(
+                                skinId,
+                                data,
+                                null,
+                                config,
+                                isActive,
+                            ),
+                            toolbarBackgroundSummary(config.background),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (isActive) {
+                    Text(
+                        text = stringResource(R.string.toolbar_in_use),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+            }
+        }
+    }
+    com.jobeen.ime.ui.theme.prism.PrismWideButton(
+        text = stringResource(R.string.toolbar_new_toolbar),
+        leadingIcon = Icons.Filled.Add,
+        onClick = onNew,
+        modifier = Modifier.fillMaxWidth(),
+        height = 44.dp,
+    )
+    Spacer(Modifier.height(20.dp))
+}
+
+/** 选择自定义工具栏对话框：切换唯一入口——列出自定义栏（点行
+ * 使用并关闭），使用中行只标“使用中”不点；有使用中栏时给回默认
+ * 动作；空表时只显示暂无文案＋取消。 */
+@Composable
+private fun ToolbarSelectDialog(
+    data: ToolbarUserData,
+    activeId: String?,
+    skinId: String,
+    onUse: (String) -> Unit,
+    onUseDefault: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SettingsDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.toolbar_select_toolbar),
+        body = {
+            Column {
+                if (data.customToolbars.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.toolbar_no_toolbars),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical =  12.dp),
+                    )
+                }
+                data.customToolbars.values.forEach { config ->
+                    val isActive = config.id == activeId
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (isActive) Modifier
+                                else Modifier.clickable { onUse(config.id) },
+                            )
+                            .padding(vertical = 12.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = config.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.toolbar_config_summary,
+                                    ToolbarUserStore.listRowCount(
+                                        skinId,
+                                        data,
+                                        null,
+                                        config,
+                                        isActive,
+                                    ),
+                                    toolbarBackgroundSummary(config.background),
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (isActive) {
+                            Text(
+                                text = stringResource(R.string.toolbar_in_use),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        actions = buildList {
+            if (activeId != null) {
+                add(
+                    SettingsDialogAction(
+                        text = stringResource(R.string.toolbar_use_default),
+                        onClick = onUseDefault,
+                    ),
+                )
+            }
+            add(
+                SettingsDialogAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = onDismiss,
+                ),
+            )
+        },
     )
 }
 
@@ -1172,9 +1527,8 @@ private fun ToolbarAddDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .semantics { selected = row.added }
                                 .then(
-                                    if (row.added) Modifier
+                                    if (row.added) Modifier.alpha(0.5f)
                                     else Modifier.clickable { onAddPool(row.id) },
                                 )
                                 .padding(vertical = 12.dp),
@@ -1236,7 +1590,6 @@ private fun ToolbarCustomSlotRow(
     namedFunctions: Map<String, NamedFunction> = emptyMap(),
     onPick: () -> Unit,
     onValueChange: (String) -> Unit,
-    showDivider: Boolean = true,
 ) {
     NavRow(
         title = customSlotLabel(slot),
@@ -1250,7 +1603,6 @@ private fun ToolbarCustomSlotRow(
             else -> whitelistActionLabel(binding.action)
         },
         onClick = onPick,
-        showDivider = showDivider,
     )
     if (binding != null &&
         binding.action.valueRule == WhitelistAction.ValueRule.REQUIRED
@@ -1295,9 +1647,8 @@ private fun ToolbarActionSelectDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { selected = current == null }
                         .clickable { onClear() }
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = 10.dp),
                 ) {
                     Text(
                         text = stringResource(R.string.toolbar_unspecified),
@@ -1307,7 +1658,7 @@ private fun ToolbarActionSelectDialog(
                     if (current == null) {
                         Icon(
                             imageVector = Icons.Filled.Check,
-                            contentDescription = stringResource(R.string.toolbar_icon_selected),
+                            contentDescription = null,
                         )
                     }
                 }
@@ -1320,7 +1671,6 @@ private fun ToolbarActionSelectDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .semantics { selected = current?.namedFunctionId == fn.id }
                                 .clickable {
                                     onPick(
                                         ToolbarActionBinding(
@@ -1330,7 +1680,7 @@ private fun ToolbarActionSelectDialog(
                                         ),
                                     )
                                 }
-                                .padding(vertical = 12.dp),
+                                .padding(vertical = 10.dp),
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(
@@ -1349,7 +1699,7 @@ private fun ToolbarActionSelectDialog(
                             if (current?.namedFunctionId == fn.id) {
                                 Icon(
                                     imageVector = Icons.Filled.Check,
-                                    contentDescription = stringResource(R.string.toolbar_icon_selected),
+                                    contentDescription = null,
                                 )
                             }
                         }
@@ -1363,17 +1713,13 @@ private fun ToolbarActionSelectDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .semantics {
-                                selected = current?.namedFunctionId == null &&
-                                    current?.action == action
-                            }
                             .then(
                                 if (voiceBlocked) Modifier.alpha(0.5f)
                                 else Modifier.clickable {
                                     onPick(ToolbarActionBinding(action, null))
                                 },
                             )
-                            .padding(vertical = 12.dp),
+                            .padding(vertical = 10.dp),
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -1391,7 +1737,7 @@ private fun ToolbarActionSelectDialog(
                         if (current?.namedFunctionId == null && current?.action == action) {
                             Icon(
                                 imageVector = Icons.Filled.Check,
-                                contentDescription = stringResource(R.string.toolbar_icon_selected),
+                                contentDescription = null,
                             )
                         }
                     }
@@ -1405,6 +1751,238 @@ private fun ToolbarActionSelectDialog(
             ),
         ),
     )
+}
+
+/** 命名功能内单个动作行：动作选择行＋必填值输入框＋上移／下移／删。 */
+@Composable
+private fun ToolbarNamedFunctionActionRow(
+    index: Int,
+    binding: ToolbarActionBinding,
+    onPick: () -> Unit,
+    onValueChange: (String) -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onDelete: () -> Unit,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+) {
+    NavRow(
+        title = stringResource(R.string.toolbar_named_function_action_number, index + 1),
+        subtitle = when {
+            binding.action.valueRule == WhitelistAction.ValueRule.REQUIRED &&
+                binding.value.isNullOrBlank() -> stringResource(R.string.toolbar_value_missing)
+            else -> whitelistActionLabel(binding.action)
+        },
+        onClick = onPick,
+    )
+    if (binding.action.valueRule == WhitelistAction.ValueRule.REQUIRED) {
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
+            shape = MaterialTheme.shapes.medium,
+            value = binding.value ?: "",
+            onValueChange = onValueChange,
+            label = { Text(text = requiredValueHint(binding.action)) },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+        )
+    }
+    Row(
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        IconButton(onClick = onMoveUp, enabled = canMoveUp) {
+            Icon(
+                imageVector = Icons.Filled.ArrowUpward,
+                contentDescription = stringResource(R.string.toolbar_move_up),
+            )
+        }
+        IconButton(onClick = onMoveDown, enabled = canMoveDown) {
+            Icon(
+                imageVector = Icons.Filled.ArrowDownward,
+                contentDescription = stringResource(R.string.toolbar_move_down),
+            )
+        }
+        IconButton(onClick = onDelete) {
+            Icon(
+                imageVector = Icons.Filled.Delete,
+                contentDescription = stringResource(R.string.toolbar_delete),
+            )
+        }
+    }
+}
+
+/** 新建／编辑命名功能对话框：名称＋动作列表（复用槽位编辑结构）。 */
+@Composable
+private fun ToolbarNamedFunctionFormDialog(
+    existing: NamedFunction?,
+    namedFunctions: Map<String, NamedFunction>,
+    onSave: (NamedFunction, Boolean) -> Unit,
+    onDelete: (NamedFunction) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by remember { mutableStateOf(existing?.name ?: "") }
+    var actions by remember { mutableStateOf(existing?.actions ?: emptyList()) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    // 动作选择器目标：null＝关闭；0..actions.size，等于 size 时为追加。
+    var pickIndex by remember { mutableStateOf<Int?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+
+    SettingsDialog(
+        onDismissRequest = onDismiss,
+        title = if (existing == null) {
+            stringResource(R.string.toolbar_new_named_function)
+        } else {
+            stringResource(R.string.toolbar_edit_named, existing.name)
+        },
+        body = {
+            Column {
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
+                    shape = MaterialTheme.shapes.medium,
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(text = stringResource(R.string.toolbar_named_function_name)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                )
+                actions.forEachIndexed { index, binding ->
+                    ToolbarNamedFunctionActionRow(
+                        index = index,
+                        binding = binding,
+                        onPick = { pickIndex = index },
+                        onValueChange = { value ->
+                            val next = actions.toMutableList()
+                            next[index] = binding.copy(value = value)
+                            actions = next
+                        },
+                        onMoveUp = {
+                            if (index > 0) {
+                                val next = actions.toMutableList()
+                                next[index] = next[index - 1].also { next[index - 1] = next[index] }
+                                actions = next
+                            }
+                        },
+                        onMoveDown = {
+                            if (index < actions.size - 1) {
+                                val next = actions.toMutableList()
+                                next[index] = next[index + 1].also { next[index + 1] = next[index] }
+                                actions = next
+                            }
+                        },
+                        onDelete = {
+                            actions = actions.toMutableList().also { it.removeAt(index) }
+                        },
+                        canMoveUp = index > 0,
+                        canMoveDown = index < actions.size - 1,
+                    )
+                }
+                com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                    text = stringResource(R.string.toolbar_named_function_add_action),
+                    leadingIcon = Icons.Filled.Add,
+                    onClick = { pickIndex = actions.size },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    height = 44.dp,
+                )
+                if (errorText != null) {
+                    Text(
+                        text = errorText!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                    )
+                }
+                if (existing != null) {
+                    Spacer(Modifier.height(8.dp))
+                    com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                        text = stringResource(R.string.toolbar_delete),
+                        onClick = { confirmDelete = true },
+                        primary = false,
+                        contentColor = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.fillMaxWidth(),
+                        height = 44.dp,
+                    )
+                }
+            }
+        },
+        actions = listOf(
+            SettingsDialogAction(
+                text = stringResource(R.string.cancel),
+                onClick = onDismiss,
+            ),
+            SettingsDialogAction(
+                text = stringResource(R.string.toolbar_save),
+                onClick = {
+                    val id = existing?.id ?: ToolbarUserStore.newNamedFunctionId()
+                    val (fn, problems) = ToolbarUserStore.buildNamedFunction(
+                        id = id,
+                        name = name,
+                        actions = actions,
+                        all = namedFunctions,
+                    )
+                    if (fn != null) {
+                        errorText = null
+                        onSave(fn, existing == null)
+                    } else {
+                        errorText = problems.joinToString("；")
+                    }
+                },
+            ),
+        ),
+    )
+    val target = pickIndex
+    if (target != null) {
+        ToolbarActionSelectDialog(
+            title = stringResource(
+                R.string.toolbar_pick_action,
+                stringResource(
+                    R.string.toolbar_named_function_action_number,
+                    target + 1,
+                ),
+            ),
+            current = actions.getOrNull(target),
+            slot = null,
+            namedFunctions = null,
+            onClear = {
+                if (target < actions.size) {
+                    actions = actions.toMutableList().also { it.removeAt(target) }
+                }
+                pickIndex = null
+            },
+            onPick = { picked ->
+                val next = actions.toMutableList()
+                if (target < next.size) next[target] = picked else next += picked
+                actions = next
+                pickIndex = null
+            },
+            onDismiss = { pickIndex = null },
+        )
+    }
+    if (confirmDelete && existing != null) {
+        SettingsDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = stringResource(R.string.toolbar_delete_named_function_title),
+            description = stringResource(R.string.toolbar_delete_named_function_note),
+            actions = listOf(
+                SettingsDialogAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = { confirmDelete = false },
+                ),
+                SettingsDialogAction(
+                    text = stringResource(R.string.toolbar_delete),
+                    color = MaterialTheme.colorScheme.error,
+                    onClick = {
+                        confirmDelete = false
+                        onDelete(existing)
+                    },
+                ),
+            ),
+        )
+    }
 }
 
 /** 新建／编辑自定义按钮对话框：基本＋点击＋外观＋更多手势与尺寸（默认收起）。 */
@@ -1440,7 +2018,6 @@ private fun ToolbarCustomFormDialog(
     var borderColorDialog by remember { mutableStateOf(false) }
     var pressedColorDialog by remember { mutableStateOf(false) }
     var appearanceDialog by remember { mutableStateOf(false) }
-    var showKindDialog by remember { mutableStateOf(false) }
     var moreExpanded by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -1478,12 +2055,29 @@ private fun ToolbarCustomFormDialog(
         },
         body = {
             Column {
-                NavRow(
-                    title = stringResource(R.string.ui_toolbar_display_kind_desc),
-                    subtitle = customKindLabel(kind),
-                    onClick = { showKindDialog = true },
-                    showDivider = false,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                ) {
+                    CustomDisplayKind.entries.forEach { entry ->
+                        val selected = kind == entry
+                        if (selected) {
+                            com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                                text = customKindLabel(entry),
+                                onClick = {},
+                                selected = true,
+                            )
+                        } else {
+                            com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                                text = customKindLabel(entry),
+                                onClick = { kind = entry },
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                    }
+                }
                 if (kind != CustomDisplayKind.IMAGE) {
                     com.jobeen.ime.ui.theme.prism.PrismTextField(
                         shape = MaterialTheme.shapes.medium,
@@ -1521,7 +2115,7 @@ private fun ToolbarCustomFormDialog(
                             text = stringResource(R.string.toolbar_image_error),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(top = 4.dp),
+                            modifier = Modifier.padding(start = 4.dp),
                         )
                     }
                 }
@@ -1532,7 +2126,6 @@ private fun ToolbarCustomFormDialog(
                     valueLabel = stringResource(R.string.toolbar_dp_value, iconSize.toInt()),
                     range = ToolbarUserStore.MIN_ICON_DP.toFloat()..ToolbarUserStore.MAX_ICON_DP.toFloat(),
                     onValueChange = { iconSize = it },
-                    showDivider = false,
                 )
                 ToolbarCustomSlotRow(
                     slot = CustomButtonSlot.TAP,
@@ -1544,13 +2137,11 @@ private fun ToolbarCustomFormDialog(
                             bindings = bindings + (CustomButtonSlot.TAP to current.copy(value = value))
                         }
                     },
-                    showDivider = false,
                 )
                 NavRow(
                     title = stringResource(R.string.toolbar_button_appearance),
                     subtitle = presetColorName(backgroundArgb),
                     onClick = { appearanceDialog = true },
-                    showDivider = false,
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1564,16 +2155,10 @@ private fun ToolbarCustomFormDialog(
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.weight(1f),
                     )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = stringResource(
-                            if (moreExpanded) R.string.ui_toolbar_collapse_desc
-                            else R.string.ui_toolbar_expand_desc,
-                        ),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .rotate(if (moreExpanded) 90f else 0f),
+                    Text(
+                        text = if (moreExpanded) "▼" else "▶",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 if (moreExpanded) {
@@ -1584,7 +2169,6 @@ private fun ToolbarCustomFormDialog(
                         valueLabel = stringResource(R.string.toolbar_dp_value, width.toInt()),
                         range = ToolbarUserStore.MIN_WIDTH_DP.toFloat()..ToolbarUserStore.MAX_WIDTH_DP.toFloat(),
                         onValueChange = { width = it },
-                        showDivider = false,
                     )
                     listOf(
                         CustomButtonSlot.LONG_PRESS,
@@ -1604,7 +2188,6 @@ private fun ToolbarCustomFormDialog(
                                     bindings = bindings + (slot to current.copy(value = value))
                                 }
                             },
-                            showDivider = false,
                         )
                     }
                 }
@@ -1613,7 +2196,7 @@ private fun ToolbarCustomFormDialog(
                         text = errorText!!,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 4.dp),
+                        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
                     )
                 }
                 if (existing != null) {
@@ -1662,18 +2245,6 @@ private fun ToolbarCustomFormDialog(
             ),
         ),
     )
-    if (showKindDialog) {
-        SingleChoiceDialog(
-            title = stringResource(R.string.ui_toolbar_display_kind_desc),
-            options = CustomDisplayKind.entries.map { customKindLabel(it) },
-            selectedIndex = kind.ordinal,
-            onSelect = {
-                kind = CustomDisplayKind.entries[it]
-                showKindDialog = false
-            },
-            onDismiss = { showKindDialog = false },
-        )
-    }
     // 按钮外观子对话框：控件直写表单态（与颜色对话框同口径），完成即关闭，
     // 真正保存仍由主表单的保存按钮完成。
     if (appearanceDialog) {
@@ -1684,12 +2255,10 @@ private fun ToolbarCustomFormDialog(
                 Column {
                     SwitchRow(
                         title = stringResource(R.string.toolbar_font_follow_icon),
-                        subtitle = stringResource(R.string.ui_toolbar_font_follow_icon_desc),
                         checked = fontSizeSp == null,
                         onCheckedChange = { follow ->
                             fontSizeSp = if (follow) null else ToolbarUserStore.DEFAULT_FONT_SP
                         },
-                        showDivider = false,
                     )
                     val fontSp = fontSizeSp
                     if (fontSp != null) {
@@ -1700,14 +2269,12 @@ private fun ToolbarCustomFormDialog(
                             valueLabel = stringResource(R.string.toolbar_sp_value, fontSp.toInt()),
                             range = ToolbarUserStore.MIN_FONT_SP..ToolbarUserStore.MAX_FONT_SP,
                             onValueChange = { fontSizeSp = it },
-                            showDivider = false,
                         )
                     }
                     NavRow(
                         title = stringResource(R.string.toolbar_button_background),
                         subtitle = presetColorName(backgroundArgb),
                         onClick = { colorDialog = true },
-                        showDivider = false,
                     )
                     SliderRow(
                         title = stringResource(R.string.toolbar_border_width),
@@ -1721,21 +2288,18 @@ private fun ToolbarCustomFormDialog(
                                 borderArgb = ToolbarUserStore.DEFAULT_BORDER_ARGB
                             }
                         },
-                        showDivider = false,
                     )
                     NavRow(
                         title = stringResource(R.string.toolbar_button_border_color),
                         subtitle = borderArgb?.let { presetColorName(it) }
                             ?: stringResource(R.string.toolbar_border_none),
                         onClick = { borderColorDialog = true },
-                        showDivider = false,
                     )
                     NavRow(
                         title = stringResource(R.string.toolbar_pressed_color),
                         subtitle = pressedArgb?.let { presetColorName(it) }
                             ?: stringResource(R.string.toolbar_pressed_default),
                         onClick = { pressedColorDialog = true },
-                        showDivider = false,
                     )
                 }
             },
@@ -1792,6 +2356,262 @@ private fun ToolbarCustomFormDialog(
             onDismissRequest = { confirmDelete = false },
             title = stringResource(R.string.toolbar_delete_custom_title),
             description = stringResource(R.string.toolbar_delete_custom_note),
+            actions = listOf(
+                SettingsDialogAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = { confirmDelete = false },
+                ),
+                SettingsDialogAction(
+                    text = stringResource(R.string.toolbar_delete),
+                    color = MaterialTheme.colorScheme.error,
+                    onClick = {
+                        confirmDelete = false
+                        onDelete(existing)
+                    },
+                ),
+            ),
+        )
+    }
+}
+
+/** 新建／编辑自定义工具栏对话框：栏名＋栏背景＋（既有栏）按钮编辑入口。 */
+@Composable
+private fun ToolbarToolbarFormDialog(
+    existing: ToolbarCustomConfig?,
+    customButtons: Map<String, ToolbarCustomButton>,
+    imageDir: File,
+    skinId: String,
+    data: ToolbarUserData,
+    onSave: (ToolbarCustomConfig, Boolean) -> Unit,
+    onEditButtons: (String) -> Unit,
+    onDelete: (ToolbarCustomConfig) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    var name by remember { mutableStateOf(existing?.name ?: "") }
+    var background by remember {
+        mutableStateOf<ToolbarBackground>(
+            existing?.background ?: ToolbarBackground.Transparent,
+        )
+    }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    var backgroundDialog by remember { mutableStateOf(false) }
+    var colorDialog by remember { mutableStateOf(false) }
+    var imageError by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+
+    val imagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        imageError = false
+        val imported = importToolbarImage(context, imageDir, uri)
+        if (imported != null) {
+            val old = (background as? ToolbarBackground.Image)?.file
+            if (old != null && old != imported) {
+                runCatching { File(imageDir, old).delete() }
+            }
+            background = ToolbarBackground.Image(imported)
+        } else {
+            imageError = true
+        }
+    }
+
+    SettingsDialog(
+        onDismissRequest = onDismiss,
+        title = if (existing == null) {
+            stringResource(R.string.toolbar_new_toolbar)
+        } else {
+            stringResource(R.string.toolbar_edit_named, existing.name)
+        },
+        body = {
+            Column {
+                com.jobeen.ime.ui.theme.prism.PrismTextField(
+                    shape = MaterialTheme.shapes.medium,
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(text = stringResource(R.string.toolbar_toolbar_name)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                )
+                NavRow(
+                    title = stringResource(R.string.toolbar_toolbar_background),
+                    subtitle = toolbarBackgroundSummary(background),
+                    onClick = { backgroundDialog = true },
+                )
+                if (existing != null) {
+                    NavRow(
+                        title = stringResource(R.string.toolbar_edit_buttons),
+                        subtitle = stringResource(
+                            R.string.toolbar_button_count,
+                            ToolbarUserStore.listRowCount(
+                                skinId,
+                                data,
+                                null,
+                                existing,
+                                existing.id == data.skins[skinId]?.activeToolbarId,
+                            ),
+                        ),
+                        onClick = { onEditButtons(existing.id) },
+                    )
+                }
+                if (imageError) {
+                    Text(
+                        text = stringResource(R.string.toolbar_image_error),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+                if (errorText != null) {
+                    Text(
+                        text = errorText!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                    )
+                }
+                if (existing != null) {
+                    Spacer(Modifier.height(8.dp))
+                    com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                        text = stringResource(R.string.toolbar_delete),
+                        onClick = { confirmDelete = true },
+                        primary = false,
+                        contentColor = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.fillMaxWidth(),
+                        height = 44.dp,
+                    )
+                }
+            }
+        },
+        actions = listOf(
+            SettingsDialogAction(
+                text = stringResource(R.string.cancel),
+                onClick = onDismiss,
+            ),
+            SettingsDialogAction(
+                text = stringResource(R.string.toolbar_save),
+                onClick = {
+                    if (name.isBlank()) {
+                        errorText = context.getString(R.string.toolbar_name_empty)
+                    } else {
+                        errorText = null
+                        val config = ToolbarCustomConfig(
+                            id = existing?.id ?: ToolbarUserStore.newCustomToolbarId(),
+                            name = name.trim(),
+                            buttons = existing?.buttons ?: emptyList(),
+                            background = background,
+                        )
+                        val problems = ToolbarUserStore.validateCustomToolbar(config, customButtons)
+                        if (problems.isEmpty()) {
+                            onSave(config, existing == null)
+                        } else {
+                            errorText = problems.joinToString("；")
+                        }
+                    }
+                },
+            ),
+        ),
+    )
+    if (backgroundDialog) {
+        SettingsDialog(
+            onDismissRequest = { backgroundDialog = false },
+            title = stringResource(R.string.toolbar_toolbar_background),
+            body = {
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                backgroundDialog = false
+                                colorDialog = true
+                            }
+                            .padding(vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.toolbar_bg_color),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (background is ToolbarBackground.Color) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                            )
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                background = ToolbarBackground.Transparent
+                                backgroundDialog = false
+                            }
+                            .padding(vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.toolbar_bg_transparent),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (background is ToolbarBackground.Transparent) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                            )
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                backgroundDialog = false
+                                imagePicker.launch(arrayOf("image/*"))
+                            }
+                            .padding(vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.toolbar_bg_image),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (background is ToolbarBackground.Image) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                            )
+                        }
+                    }
+                }
+            },
+            actions = listOf(
+                SettingsDialogAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = { backgroundDialog = false },
+                ),
+            ),
+        )
+    }
+    if (colorDialog) {
+        ToolbarColorDialog(
+            selected = (background as? ToolbarBackground.Color)?.argb,
+            includeFollow = false,
+            onSelect = { argb ->
+                if (argb != null) background = ToolbarBackground.Color(argb)
+            },
+            onDismiss = { colorDialog = false },
+        )
+    }
+    if (confirmDelete && existing != null) {
+        SettingsDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = stringResource(R.string.toolbar_delete_toolbar_title),
+            description = stringResource(R.string.toolbar_delete_toolbar_note),
             actions = listOf(
                 SettingsDialogAction(
                     text = stringResource(R.string.cancel),

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,11 +24,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.jobeen.ime.R
+import com.jobeen.ime.ui.theme.LocalMonetCardColor
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,16 +51,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.jobeen.ime.input.stats.InputStats
-import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
-import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -109,7 +112,6 @@ fun InputStatsScreen(onBack: () -> Unit) {
     var showShareDialog by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showSchemeDialog by remember { mutableStateOf(false) }
-    var showPeriodDialog by remember { mutableStateOf(false) }
     var showBackupDialog by remember { mutableStateOf(false) }
     var shareOption by remember { mutableStateOf(ShareOption.SHORT) }
     // S10 一图分享：图片模块多选，记住上次勾选（旋转保留；存枚举名，
@@ -132,7 +134,6 @@ fun InputStatsScreen(onBack: () -> Unit) {
     val rank = InputStats.rank()
     val fastest = InputStats.fastestDaySpeed()
     val schemes = InputStats.schemeIds(period)
-    val text = statsText()
 
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent(),
@@ -188,7 +189,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
     fun shareImage() {
         scope.launch {
             val file = withContext(Dispatchers.IO) {
-                InputStatsImage.renderToFile(context, period, heroStats, rank, fastest, selectedModules, text)
+                InputStatsImage.renderToFile(context, period, heroStats, rank, fastest, selectedModules)
             }
             if (file == null) {
                 toast(context.getString(R.string.stats_share_image_failed))
@@ -239,7 +240,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
 
             item {
@@ -294,7 +295,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                             trackColor = onHero.copy(alpha = 0.25f),
                         )
                         Text(
-                            stageExpText(rank, text),
+                            stageExpText(rank),
                             fontSize = 13.sp,
                             color = onHero,
                         )
@@ -308,42 +309,41 @@ fun InputStatsScreen(onBack: () -> Unit) {
                                     fontWeight = FontWeight.Bold,
                                     color = onHero,
                                 )
-                                Text(stringResource(R.string.stats_total_input), fontSize = 13.sp, color = onHero)
+                                Text(stringResource(R.string.stats_total_input), fontSize = 12.sp, color = onHero)
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    stringResource(R.string.stats_speed_rating, speedRating(fastest, text.stageNames)),
+                                    stringResource(R.string.stats_speed_rating, speedRating(fastest)),
                                     fontWeight = FontWeight.Bold,
                                     color = onHero,
                                 )
                                 Text(
-                                    formatSpeed(fastest, text.speedFormat),
-                                    fontSize = 13.sp,
+                                    formatSpeed(fastest),
+                                    fontSize = 12.sp,
                                     color = onHero,
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    stringResource(R.string.stats_accuracy_rating, accuracyRating(yearStats.accuracy, text.stageNames)),
+                                    stringResource(R.string.stats_accuracy_rating, accuracyRating(yearStats.accuracy)),
                                     fontWeight = FontWeight.Bold,
                                     color = onHero,
                                 )
                                 Text(
                                     formatAccuracy(yearStats.accuracy),
-                                    fontSize = 13.sp,
+                                    fontSize = 12.sp,
                                     color = onHero,
                                 )
                             }
                         }
                         Text(
                             stringResource(R.string.stats_accuracy_note),
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                             color = onHero.copy(alpha = 0.8f),
                         )
                     }
                 }
             }
-            item { Spacer(Modifier.height(20.dp)) }
             item {
                 // 方案行：单行＋点按开方案选择对话框（图示为纯文本行，
                 // 此处为功能保留的呈现偏离，等否决）。
@@ -375,7 +375,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (p in InputStats.Period.entries) {
-                        val label = segmentLabel(p, text)
+                        val label = segmentLabel(p)
                         // 2026-12-06：Material 的 Button + OutlinedButton 分段选择
                         // → 玻璃小胶囊（选中＝强调色实心）。
                         com.jobeen.ime.ui.theme.prism.PrismSmallButton(
@@ -386,17 +386,6 @@ fun InputStatsScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            item { Spacer(Modifier.height(20.dp)) }
-            item {
-                // 周期：NavRow（标题＋当前周期灰色摘要），点行弹单选对话框。
-                NavRow(
-                    title = stringResource(R.string.ui_stats_period_desc),
-                    subtitle = segmentLabel(period, text),
-                    onClick = { showPeriodDialog = true },
-                    showDivider = false,
-                )
-            }
-            item { Spacer(Modifier.height(20.dp)) }
             item {
                 // 分段四项：上屏次数／输入字数／击键次数／误触率；
                 // 0 值显“—”（与图示零数据态一致）。
@@ -406,7 +395,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(segmentLabel(period, text), fontWeight = FontWeight.Bold)
+                        Text(segmentLabel(period), fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             StatMetric(
                                 stringResource(R.string.stats_commits),
@@ -446,12 +435,12 @@ fun InputStatsScreen(onBack: () -> Unit) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             StatMetric(
                                 stringResource(R.string.stats_fastest),
-                                formatSpeed(fastest, text.speedFormat),
+                                formatSpeed(fastest),
                                 Modifier.weight(1f),
                             )
                             StatMetric(
                                 stringResource(R.string.stats_avg_speed),
-                                formatSpeed(heroStats.avgSpeed, text.speedFormat),
+                                formatSpeed(heroStats.avgSpeed),
                                 Modifier.weight(1f),
                             )
                         }
@@ -483,12 +472,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Text(
-                                    label,
-                                    fontSize = 14.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.width(76.dp),
-                                )
+                                Text(label, fontSize = 13.sp, modifier = Modifier.width(76.dp))
                                 DistributionBar(fraction, Modifier.weight(1f))
                                 Text(
                                     if (wlTotal > 0L) {
@@ -558,7 +542,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                                         Text(key, fontSize = 13.sp)
                                         Text(
                                             pct,
-                                            fontSize = 13.sp,
+                                            fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
@@ -578,7 +562,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
             item {
                 Text(
                     stringResource(R.string.stats_privacy_note),
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -614,20 +598,6 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 toast(context.getString(R.string.stats_fastest_cleared))
             },
             dismissText = stringResource(R.string.cancel),
-        )
-    }
-
-    if (showPeriodDialog) {
-        SingleChoiceDialog(
-            title = stringResource(R.string.ui_stats_period_desc),
-            options = InputStats.Period.entries.map { segmentLabel(it, text) },
-            selectedIndex = period.ordinal,
-            onSelect = {
-                period = InputStats.Period.entries[it]
-                scheme = null
-                showPeriodDialog = false
-            },
-            onDismiss = { showPeriodDialog = false },
         )
     }
 
@@ -701,8 +671,8 @@ fun InputStatsScreen(onBack: () -> Unit) {
     }
 
     if (showShareDialog) {
-        val shortText = shortStatsReport(rank, stats, fastest, text)
-        val longText = longStatsReport(segmentLabel(period, text), rank, stats, fastest, text)
+        val shortText = shortStatsReport(rank, stats, fastest)
+        val longText = longStatsReport(segmentLabel(period), rank, stats, fastest)
         SettingsDialog(
             onDismissRequest = { showShareDialog = false },
             title = stringResource(R.string.stats_share_title),
@@ -800,13 +770,13 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 offset = com.jobeen.ime.ui.theme.prism.topBarMenuOffset(),
                 items = listOf(
                     com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
-                        label = stringResource(R.string.stats_clear_data),
+                        label = context.getString(R.string.stats_clear_data),
                     ) { showClearConfirm = true },
                     com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
-                        label = stringResource(R.string.stats_clear_fastest),
+                        label = context.getString(R.string.stats_clear_fastest),
                     ) { showClearFastestConfirm = true },
                     com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
-                        label = stringResource(R.string.stats_backup_restore),
+                        label = context.getString(R.string.stats_backup_restore),
                     ) { showBackupDialog = true },
                 ),
             )
@@ -832,7 +802,6 @@ private fun CheckRow(label: String, selected: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .semantics { this.selected = selected }
             .clickable { onClick() }
             .padding(vertical = 12.dp),
     ) {
@@ -844,7 +813,7 @@ private fun CheckRow(label: String, selected: Boolean, onClick: () -> Unit) {
         if (selected) {
             Icon(
                 imageVector = Icons.Filled.Check,
-                contentDescription = stringResource(R.string.toolbar_icon_selected),
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
@@ -860,7 +829,7 @@ private fun StatMetric(label: String, value: String, modifier: Modifier = Modifi
         Text(value, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Text(
             label,
-            fontSize = 14.sp,
+            fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -889,37 +858,3 @@ private fun DistributionBar(fraction: Float, modifier: Modifier = Modifier) {
         }
     }
 }
-
-/**
- * 资源解析结果：纯函数层（InputStatsFormat）只收已解析的文案，
- * 不直接碰资源；周期标签只有这一份映射，屏幕与分享图共用。
- */
-@Composable
-private fun statsText(): StatsText = StatsText(
-    periodDay = stringResource(R.string.ui_stats_period_day_desc),
-    periodWeek = stringResource(R.string.ui_stats_period_week_desc),
-    periodMonth = stringResource(R.string.ui_stats_period_month_desc),
-    periodYear = stringResource(R.string.ui_stats_period_year_desc),
-    speedFormat = stringResource(R.string.stats_speed_format),
-    stageNames = listOf(
-        stringResource(R.string.ui_stats_stage_1_desc),
-        stringResource(R.string.ui_stats_stage_2_desc),
-        stringResource(R.string.ui_stats_stage_3_desc),
-        stringResource(R.string.ui_stats_stage_4_desc),
-        stringResource(R.string.ui_stats_stage_5_desc),
-    ),
-    stageMax = stringResource(R.string.ui_stats_stage_max_desc),
-    stageExpFormat = stringResource(R.string.ui_stats_stage_exp_desc),
-    reportTitle = stringResource(R.string.input_stats_title),
-    reportRankFormat = stringResource(R.string.ui_stats_report_rank_desc),
-    reportTotalsFormat = stringResource(R.string.stats_img_totals),
-    reportAvgSpeedFormat = stringResource(R.string.stats_img_avg_speed),
-    reportFastestFormat = stringResource(R.string.ui_stats_report_fastest_desc),
-    reportAccuracyFormat = stringResource(R.string.stats_img_accuracy),
-    reportPeriodFormat = stringResource(R.string.ui_stats_report_period_desc),
-    reportWordLenFormat = stringResource(R.string.ui_stats_report_word_len_desc),
-    reportMistouchFormat = stringResource(R.string.ui_stats_report_mistouch_desc),
-    reportHeatFormat = stringResource(R.string.ui_stats_report_heat_desc),
-    reportHeatEmpty = stringResource(R.string.ui_stats_report_heat_empty_desc),
-    noData = stringResource(R.string.stats_no_data),
-)

@@ -10,11 +10,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -269,26 +269,23 @@ fun RimeScreen(
                         .clickable(enabled = webdavConfigured && !cleanupBusy) {
                             scope.launch {
                                 cleanupBusy = true
-                                try {
-                                    val result = WebDavSync.listUuidRootEntries(syncFolderUuid)
-                                    result.onSuccess { entries ->
-                                        if (entries.isEmpty()) {
-                                            toast(
-                                                context.getString(R.string.rime_sync_cleanup_empty)
-                                            )
-                                        } else {
-                                            cleanupEntries = entries
-                                        }
-                                    }.onFailure {
-                                        // 取消不是失败（S-M1）：不报失败提示。
-                                        if (DeepErrorMapper.isCancellation(it)) return@onFailure
-                                        Timber.w(it, "Rime sync cleanup list failed")
+                                val result = WebDavSync.listUuidRootEntries(syncFolderUuid)
+                                cleanupBusy = false
+                                result.onSuccess { entries ->
+                                    if (entries.isEmpty()) {
                                         toast(
-                                            DeepErrorMapper.userMessage(context, it),
+                                            context.getString(R.string.rime_sync_cleanup_empty)
                                         )
+                                    } else {
+                                        cleanupEntries = entries
                                     }
-                                } finally {
-                                    cleanupBusy = false
+                                }.onFailure {
+                                    // 取消不是失败（S-M1）：不报失败提示。
+                                    if (DeepErrorMapper.isCancellation(it)) return@onFailure
+                                    Timber.w(it, "Rime sync cleanup list failed")
+                                    toast(
+                                        DeepErrorMapper.userMessage(context, it),
+                                    )
                                 }
                             }
                         }
@@ -308,15 +305,6 @@ fun RimeScreen(
             }
     }
 
-    // 脚注：两句说明见 strings.xml（rime_sync_folder_footnote）。
-    Text(
-        text = stringResource(R.string.rime_sync_folder_footnote),
-        fontSize = 13.sp,
-        lineHeight = 20.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 16.dp),
-    )
-
     // 重置二次确认：与关于页同一对话框、同一动作，绝不加“不再询问”。
     ResetConfirmDialogs(
         step = resetStep,
@@ -335,7 +323,6 @@ fun RimeScreen(
                     shape = MaterialTheme.shapes.medium,
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text(stringResource(R.string.rime_sync_folder)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -371,7 +358,6 @@ fun RimeScreen(
                     shape = MaterialTheme.shapes.medium,
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text(stringResource(R.string.rime_sync_folder_path)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -420,41 +406,37 @@ fun RimeScreen(
                     cleanupEntries = null
                     scope.launch {
                         cleanupBusy = true
-                        try {
-                            var deleted = 0
-                            var failed = 0
-                            for (entry in doomed) {
-                                if (WebDavSync.deleteRemoteFile(
-                                        WebDavSync.uuidFileUrl(syncFolderUuid, entry.name)
-                                    )
-                                ) {
-                                    deleted++
-                                } else {
-                                    failed++
-                                }
-                            }
-                            var msg = context.getString(
-                                R.string.rime_sync_cleanup_done,
-                                deleted,
-                                dirCount,
-                            )
-                            if (failed > 0) {
-                                msg += context.getString(
-                                    R.string.rime_sync_cleanup_failed_count,
-                                    failed,
+                        var deleted = 0
+                        var failed = 0
+                        for (entry in doomed) {
+                            if (WebDavSync.deleteRemoteFile(
+                                    WebDavSync.uuidFileUrl(syncFolderUuid, entry.name)
                                 )
+                            ) {
+                                deleted++
+                            } else {
+                                failed++
                             }
-                            toast(msg)
-                        } finally {
-                            cleanupBusy = false
                         }
+                        cleanupBusy = false
+                        var msg = context.getString(
+                            R.string.rime_sync_cleanup_done,
+                            deleted,
+                            dirCount,
+                        )
+                        if (failed > 0) {
+                            msg += context.getString(
+                                R.string.rime_sync_cleanup_failed_count,
+                                failed,
+                            )
+                        }
+                        toast(msg)
                     }
             },
             dismissText = stringResource(R.string.cancel),
         )
     }
 }
-
 
 /** 完整远程路径编辑的解析结果。 */
 private enum class PathEditOutcome { OK, INVALID, SERVER_CHANGED }

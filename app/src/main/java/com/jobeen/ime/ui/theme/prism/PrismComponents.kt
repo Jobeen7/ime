@@ -174,11 +174,6 @@ fun PrismRow(
     // 副标题行数上限：默认 1（iOS 列表常态），长说明（如符号栏的两个开关）
     // 传 2–3 行，避免被省略号截断成半句话。
     subtitleMaxLines: Int = 1,
-    // 行间分隔线：默认不画（玻璃设计行间无分隔线）；调用方显式传 true 才画，
-    // 用玻璃的 PrismRowDivider（0.5dp 分隔色、自 16dp 起），按压时隐藏。
-    showDivider: Boolean = false,
-    // 纵向留白覆盖：默认 null＝按单／双行取玻璃标准值；调用方传值时以此为准。
-    verticalPadding: Dp? = null,
 ) {
     val colors = prismColors
     val interaction = remember { MutableInteractionSource() }
@@ -192,7 +187,7 @@ fun PrismRow(
         ),
         label = "prism-row-press",
     )
-    val vertical = verticalPadding ?: if (subtitle == null) {
+    val vertical = if (subtitle == null) {
         PrismMetrics.listRowVerticalPadding
     } else {
         PrismMetrics.listTwoLineRowVerticalPadding
@@ -263,15 +258,10 @@ fun PrismRow(
         }
     }
     }
-    Column(modifier = Modifier.fillMaxWidth()) {
-        if (asCard) {
-            GlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 26.dp) { androidx.compose.foundation.layout.Column { row() } }
-        } else {
-            row()
-        }
-        if (showDivider && !pressed) {
-            PrismRowDivider()
-        }
+    if (asCard) {
+        GlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 26.dp) { androidx.compose.foundation.layout.Column { row() } }
+    } else {
+        row()
     }
 
 }

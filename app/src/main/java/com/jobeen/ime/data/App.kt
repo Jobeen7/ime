@@ -7,6 +7,7 @@ object App {
     private fun extDir(name: String): File =
         File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, name).also { it.mkdirs() }
 
+    var themesDir = extDir(UserFiles.THEMES_DIR_NAME)
     var logDir = extDir(UserFiles.LOG_DIR_NAME)
     // 诊断日志目录（详设十三.4：应用私有 logs/，滚动保留；与旧 log/ 区分）
     val logsDir = extDir(UserFiles.LOGS_DIR_NAME)

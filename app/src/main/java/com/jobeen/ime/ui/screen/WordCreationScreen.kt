@@ -2,14 +2,10 @@
 
 package com.jobeen.ime.ui.screen
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import com.jobeen.ime.R
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
-import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 
 /** 独立造词页状态（2026-10-29 批量第 5 项）：词语＋编码 → 导入当前词库 */
@@ -51,9 +46,6 @@ fun WordCreationScreen(
     onImport: () -> Unit,
 ) {
     var showDictDialog by remember { mutableStateOf(false) }
-    // 行横向留白（PrismRow 默认内边距）：输入框、导入按钮共用，提至函数级，
-    // 免得 SettingsGroup 里的按钮够不着 GroupCard 内的局部 val。
-    val rowPad = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding
     SettingsPageScaffold(
         title = stringResource(R.string.word_creation_title),
         onBack = onBack,
@@ -63,6 +55,7 @@ fun WordCreationScreen(
                 // （PrismRow 的默认内边距）。这里两个输入框和一个按钮原来只写了
                 // vertical，结果横向直接顶到卡片边框上：输入框比下面的词库行宽一截，
                 // 按钮更是压出边框、底边还被卡片圆角切掉。
+                val rowPad = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding
                 com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = state.word,
@@ -83,24 +76,12 @@ fun WordCreationScreen(
                         .fillMaxWidth()
                         .padding(horizontal = rowPad, vertical = 8.dp),
                 )
-            }
-            SettingsGroup(title = stringResource(R.string.ui_wordcreation_dict_group)) {
                 when (val dicts = state.dicts) {
-                    null -> Row(
+                    null -> CircularProgressIndicator(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.ui_wordcreation_loading),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                            .padding(vertical = 16.dp)
+                            .align(Alignment.CenterHorizontally),
+                    )
                     else -> if (dicts.isEmpty()) {
                         Text(
                             text = stringResource(R.string.word_creation_no_dict),

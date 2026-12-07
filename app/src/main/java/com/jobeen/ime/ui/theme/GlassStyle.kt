@@ -3,6 +3,7 @@
 package com.jobeen.ime.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.jobeen.ime.ui.theme.prism.LiquidGlassMode
 
 /** 液态玻璃面：圆钮、底栏、对话框、sheet（卡片是实色，不用玻璃）。 */
 enum class GlassSurface { BUTTON, TAB_BAR, DIALOG, SHEET }

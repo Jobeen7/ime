@@ -2,9 +2,7 @@
 
 package com.jobeen.ime.ui.screen
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,18 +15,25 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Box
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -44,11 +49,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.composed
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -304,7 +309,7 @@ data class SettingsDialogAction(
 
 /**
  * 通用设置对话框：对话框＋子卡分段＋操作字（参考对话框结构，颜色用 Jime 主题）。
- * 对话框底＝玻璃（上游 DialogContent 原值）圆角 28dp；分段子卡＝ surface 圆角 20dp；
+ * 对话框底＝莫奈卡片色 圆角 28dp；分段子卡＝ surface 圆角 20dp；
  * 操作字默认主题强调色；3 个及以上操作字左右铺开，2 个及以下靠右。
  * scrollable 为 false 时内容自身滚动（如单选列表自带滚动），默认整框滚动。
  *
@@ -312,12 +317,8 @@ data class SettingsDialogAction(
  * 正文由 bodyPadding 决定——外观编辑器按
  * 内边距（左右 12dp，上 4dp，下 12dp）传 12dp，
  * 其余对话框保持 24dp；操作字外层 12dp，叠加 TextButton 自带 12dp 后文字对齐 24dp。
- * containerColor 缺省＝menu tint（见 glassTint，两档相同）；
- * 框内分区卡 surface，恢复色阶区分。
- * 调用方可显式覆盖（传值时作 tint 色）。
- * 液态玻璃档：none 走实色面（surfaceContainerHigh）；standard／ultra
- * 按 [glassChainFor]（ultra＝alert：blur 16＋饱和 1.75／2.0、
- * 对比 1.0，tint 取 menu 工厂值）。
+ * containerColor 缺省＝surfaceContainerHigh；框内分区卡 surface，恢复色阶区分。
+ * 调用方可显式覆盖。
  */
 @Composable
 fun SettingsDialog(

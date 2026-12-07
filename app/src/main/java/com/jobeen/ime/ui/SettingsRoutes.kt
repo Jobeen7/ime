@@ -19,7 +19,7 @@ object SettingsRoutes {
     fun open(context: Context, pageKey: String) {
         when (pageKey) {
             "schema" -> context.startActivity(Intent(context, SchemaSettingsActivity::class.java))
-            "scheme_update" -> context.startActivity(Intent(context, SchemaSettingsActivity::class.java))
+            "scheme_update" -> context.startActivity(Intent(context, SchemeUpdateActivity::class.java))
             "rime" -> context.startActivity(Intent(context, RimeActivity::class.java))
             "candidates" -> context.startActivity(Intent(context, PredictionSettingsActivity::class.java))
             "keyboard" -> context.startActivity(Intent(context, KeyboardSettingsActivity::class.java))
@@ -34,7 +34,7 @@ object SettingsRoutes {
             "skin" -> context.startActivity(Intent(context, KeyboardThemeActivity::class.java))
             "keyboardMenu" -> context.startActivity(Intent(context, KeyboardMenuSettingsActivity::class.java))
             "toolbar" -> context.startActivity(Intent(context, ToolbarActivity::class.java))
-            "symbol_bar" -> context.startActivity(Intent(context, SymbolBarActivity::class.java))
+            "symbol_bar" -> context.startActivity(Intent(context, SymbolBarSettingsActivity::class.java))
             "fonts" -> context.startActivity(
                 Intent(context, AppearanceActivity::class.java)
                     .putExtra("appearance_category", "fonts"),
