@@ -4,8 +4,8 @@ package com.jobeen.ime.ui.screen
 
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
+import com.jobeen.ime.ui.theme.prism.PrismMotion
 import com.jobeen.ime.ui.theme.prism.prismColors
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -101,6 +102,37 @@ private enum class FabGlyph { DEPLOY, SYNC }
  * 正式值必须是 1。
  */
 private const val DIAG_SPIN_SLOW = 1
+
+/** 闲置淡出到的透明度（已定值，不动）。 */
+internal const val FAB_FADED_ALPHA = 0.4f
+
+/** 闲置淡出时长：透明度走 tween＋ease-out，不用弹簧（better-motion：透明度永不用弹簧）。 */
+internal const val FAB_FADE_DURATION_MS = 300
+
+/** 闲置淡出规格：300ms tween＋项目 ease-out（[PrismMotion.EaseOutCubic]）。 */
+internal val FabFadeSpec: TweenSpec<Float> =
+    tween(durationMillis = FAB_FADE_DURATION_MS, easing = PrismMotion.EaseOutCubic)
+
+/** 扇出收起时长：短于展开（better-motion：退出比进入短小）。 */
+internal const val FAB_FANOUT_EXIT_DURATION_MS = 150
+
+/** 扇出收起规格（尺寸路）：150ms tween＋ease-out。 */
+internal val FabFanoutExitSizeSpec: TweenSpec<IntSize> =
+    tween(durationMillis = FAB_FANOUT_EXIT_DURATION_MS, easing = PrismMotion.EaseOutCubic)
+
+/** 扇出收起规格（透明度路）：150ms tween＋ease-out。 */
+internal val FabFanoutExitAlphaSpec: TweenSpec<Float> =
+    tween(durationMillis = FAB_FANOUT_EXIT_DURATION_MS, easing = PrismMotion.EaseOutCubic)
+
+/**
+ * 星芒旋转规格：时长保持 600ms（一圈，已定值，不动），缓动改
+ * ease-out（起步不再拖沓）。
+ */
+internal val FabSpinSpec: TweenSpec<Float> =
+    tween(
+        durationMillis = FAB_SPIN_DURATION_MS * DIAG_SPIN_SLOW,
+        easing = PrismMotion.EaseOutCubic,
+    )
 
 /**
  * 悬浮 FAB 覆盖层：铺满宿主区域，钮在其内自由拖动。
@@ -166,7 +198,8 @@ fun PrismFabOverlay(
     }
 
     val fabAlpha by animateFloatAsState(
-        targetValue = if (fabFaded) 0.4f else 1f,
+        targetValue = if (fabFaded) FAB_FADED_ALPHA else 1f,
+        animationSpec = FabFadeSpec,
         label = "fabFade",
     )
 
@@ -248,8 +281,9 @@ fun PrismFabOverlay(
                     expandFrom = if (expandDown) Alignment.Top else Alignment.Bottom,
                 ) + fadeIn(),
                 exit = shrinkVertically(
+                    animationSpec = FabFanoutExitSizeSpec,
                     shrinkTowards = if (expandDown) Alignment.Top else Alignment.Bottom,
-                ) + fadeOut(),
+                ) + fadeOut(animationSpec = FabFanoutExitAlphaSpec),
                 modifier = Modifier.offset {
                     IntOffset(fanoutX.roundToInt(), fanoutY.roundToInt())
                 },
@@ -320,10 +354,7 @@ fun PrismFabOverlay(
                 val fabInteractionSource = remember { MutableInteractionSource() }
                 val asteriskRotation by animateFloatAsState(
                     targetValue = spinDegrees,
-                    animationSpec = tween(
-                        durationMillis = FAB_SPIN_DURATION_MS * DIAG_SPIN_SLOW,
-                        easing = FastOutSlowInEasing,
-                    ),
+                    animationSpec = FabSpinSpec,
                     label = "fabAsteriskSpin",
                 )
                 Box(

@@ -6,7 +6,7 @@ import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.OvershootInterpolator
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -60,6 +60,15 @@ class ConfirmOverlay(
 
         /** Roboto 含字体内边距行高系数（复查报告算术口径，字号倍率 1.0）。 */
         internal const val ROBOTO_LINE_HEIGHT_WITH_PADDING = 1.32714844f
+
+        /**
+         * 确认卡片进场起步缩放：大面从 0.98 进场（better-motion），
+         * 不用 0 的整卡“弹出来”。
+         */
+        internal const val CARD_ENTER_START_SCALE = 0.98f
+
+        /** 确认卡片进场时长 200ms（保留）。 */
+        internal const val CARD_ENTER_DURATION_MS = 200L
 
         /**
          * 动作菜单卡片自然高（dp，P-中1 预算口径，字号倍率 1.0）：
@@ -328,8 +337,8 @@ class ConfirmOverlay(
         cardPositioned = false
         bringToFront()
         card.alpha = 0f
-        card.scaleX = 0f
-        card.scaleY = 0f
+        card.scaleX = CARD_ENTER_START_SCALE
+        card.scaleY = CARD_ENTER_START_SCALE
         visibility = VISIBLE
 
         // 定位与显形只执行一次，两个触发源任一先到：布局变化监听是
@@ -416,14 +425,14 @@ class ConfirmOverlay(
             card.translationX = finalCx.coerceIn(marginH, maxX).toFloat()
             card.translationY = finalCy.coerceIn(marginV, maxY).toFloat()
 
-            card.scaleX = 0f
-            card.scaleY = 0f
+            card.scaleX = CARD_ENTER_START_SCALE
+            card.scaleY = CARD_ENTER_START_SCALE
             card.alpha = 1f
             invalidate()
             card.animate()
                 .scaleX(1f).scaleY(1f)
-                .setDuration(200)
-                .setInterpolator(OvershootInterpolator(2f))
+                .setDuration(CARD_ENTER_DURATION_MS)
+                .setInterpolator(DecelerateInterpolator())
                 .start()
         }
 
