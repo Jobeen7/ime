@@ -15,6 +15,11 @@ import org.junit.Test
  * pressProgress／scale／velocity 初值）、跨页记忆的默认值
  * （[PrismDockMemory]）。
  *
+ * 例外：TabFadeMs=300（上游 220ms）与两档缓动统一，2026-12-08
+ * 用户令“小位移+淡入”改，偏离记在 PrismMotion.kt 注释里，本文件
+ * 按新值断言（见 motion_dockAndTabDurations 与
+ * tabSwitch_smallSlideFade_values）。
+ *
  * 覆盖缺口（无纯函数接缝，JVM 测不了）：
  * - 胶囊落点／pill 几何（tabWidth／pillWidth／pillX）与点按-拖动
  *   判别（dragAcc > tapSlop）都内联在 LiquidPrismDock.kt 的组合
@@ -30,13 +35,36 @@ class PrismDockLogicTest {
     // ---- PrismMotion：上游数值钉死（PrismMotion.kt 头注释：数值不自己编） ----
 
     @Test
-    fun motion_dockAndTabDurations_matchUpstream() {
-        // 底栏胶囊平移 300ms easeOutCubic；页签滑动 300ms easeOut；
-        // 页签淡入 220ms easeInOut；主题交叉淡 200ms。
+    fun motion_dockAndTabDurations() {
+        // 底栏胶囊平移 300ms easeOutCubic；页签滑动 300ms EaseOutCubic；
+        // 页签淡入 300ms EaseOutCubic（上游 220ms easeInOut，2026-12-08
+        // 用户令“小位移+淡入”改，偏离记在 PrismMotion.kt）；主题交叉淡 200ms。
         assertEquals(300, PrismMotion.DockMs)
         assertEquals(300, PrismMotion.TabSlideMs)
-        assertEquals(220, PrismMotion.TabFadeMs)
+        assertEquals(300, PrismMotion.TabFadeMs)
         assertEquals(200, PrismMotion.ThemeFadeMs)
+    }
+
+    // ---- 页签切换“小位移+淡入”（2026-12-08 用户令改） ----
+
+    @Test
+    fun tabSwitch_smallSlideFade_values() {
+        // 位移系数 0.12（原 0.34）、滑动起步透明度 0.6、两档时长 300、
+        // 共用缓动就是 EaseOutCubic（与底栏胶囊同一条曲线）。
+        assertEquals(0.12f, PrismMotion.TabSlideOffsetFraction, delta)
+        assertEquals(0.6f, PrismMotion.TabSlideStartAlpha, delta)
+        assertEquals(300, PrismMotion.TabSlideMs)
+        assertEquals(300, PrismMotion.TabFadeMs)
+        assertTrue(PrismMotion.TabEasing === PrismMotion.EaseOutCubic)
+        // 滑动档透明度：起步 0.6 → 1，中点 0.8。
+        assertEquals(0.6f, PrismMotion.tabSlideAlpha(0f), delta)
+        assertEquals(0.8f, PrismMotion.tabSlideAlpha(0.5f), delta)
+        assertEquals(1f, PrismMotion.tabSlideAlpha(1f), delta)
+        // 滑动档位移：起步 0.12 屏宽，到位 0；方向反向时位移反向。
+        assertEquals(48f, PrismMotion.tabSlideOffsetX(0f, 400f, 1), delta)
+        assertEquals(24f, PrismMotion.tabSlideOffsetX(0.5f, 400f, 1), delta)
+        assertEquals(0f, PrismMotion.tabSlideOffsetX(1f, 400f, 1), delta)
+        assertEquals(-48f, PrismMotion.tabSlideOffsetX(0f, 400f, -1), delta)
     }
 
     @Test

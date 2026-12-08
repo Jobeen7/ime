@@ -159,9 +159,11 @@ abstract class ImeActivity : ComponentActivity() {
                                 ),
                         ) { PrismBackdrop() }
 
-                        // 页签切换：移植自上游的两档（lib/pages/home.dart:325-331）。
-                        //   SLIDE → PageView.animateToPage，kTabScrollDuration 300ms，Curves.easeOut
-                        //   FADE  → _FadeTabPage 抵掉滑动、原地交叉淡入，220ms，Curves.easeInOut
+                        // 页签切换：移植自上游的两档（lib/pages/home.dart:325-331），
+                        // 2026-12-08 用户令“小位移+淡入”改过参数（偏离上游处见 PrismMotion）：
+                        //   SLIDE → PageView.animateToPage，300ms，EaseOutCubic，
+                        //            位移 0.12 屏宽（上游整屏宽）、透明度 0.6 → 1（上游不做透明度）
+                        //   FADE  → _FadeTabPage 抵掉滑动、原地交叉淡入，300ms（上游 220ms），EaseOutCubic
                         // 注意 FADE 档在 上游 里**没有任何位移**（只有 Opacity 1-|delta|）。
                         //
                         // 进度放在 PrismDockMemory.enterProgress 而不是本页的 Animatable：
@@ -197,11 +199,9 @@ abstract class ImeActivity : ComponentActivity() {
                                     } else {
                                         PrismMotion.TabFadeMs
                                     }) * DIAG_SLOW,
-                                    easing = if (slideIn) {
-                                        PrismMotion.EaseOut
-                                    } else {
-                                        PrismMotion.EaseInOut
-                                    },
+                                    // 两档共用同一缓动（TabEasing = EaseOutCubic），
+                                    // 与底栏胶囊同一条曲线、同一时长，页和胶囊像一个动作。
+                                    easing = PrismMotion.TabEasing,
                                 ),
                             ) { v, _ -> mem.enterProgress = v }
                         }
@@ -212,23 +212,32 @@ abstract class ImeActivity : ComponentActivity() {
                                 // 缓存成一个 render node，底栏背板采样到的是上一次的贴图，
                                 // 滚动时胶囊内部亮度变化只有 0.2（实测），内容穿不过玻璃。
                                 //
-                                // SLIDE 档**不做透明度**：上游 的 SLIDE 就是 PageView 平移
-                                // （lib/pages/home.dart，kTabScrollDuration 300ms easeOut），
-                                // 只有 FADE 档才有 Opacity。之前这里写了 0.45 + 0.55*progress，
-                                // 整页在切换中半透明，压在下面的窗口会透出来（连它的底栏胶囊一起），
-                                // 录屏里看就是「胶囊在别的格子上闪一下」。
-                                .alpha(if (slideIn) 1f else progress)
+                                // SLIDE 档也淡入（0.6 → 1）：上游 的 SLIDE 是 PageView 纯平移、
+                                // 不做透明度，但我们每个页签是独立 Activity、旧页瞬间消失，
+                                // 纯平移读起来是「跳一下再滑」。0.6 起步让新页从极光背景里浮出来，
+                                // 与小位移一起把切换接起来。
+                                // 0.6 安全的理由：淡的只是 Content() 这一层，极光背景
+                                // （PrismBackdrop）是同层先画的兄弟节点、底色 colors.page
+                                // 全不透明（浅色 0xFFEDF3F2／深色 scheme.background／
+                                // 纯黑 Color.Black），半透明时透出的是极光、不是下面窗口。
+                                // 之前 0.45 + 0.55*progress 闪胶囊，是因为当时整页（含背景）
+                                // 都在透明层里，窗口下面直接透出来；现在背景在透明层外，
+                                // 同一机制不再成立。真机仍须看一眼 0.6 下胶囊是否闪（见差距）。
+                                .alpha(if (slideIn) PrismMotion.tabSlideAlpha(progress) else progress)
                                 .offset(
                                     // SLIDE：整页从移动方向的一侧滑进来。
                                     // 上游 是 PageView 整页滑动、旧页同时滑出；我们每个页签是
                                     // 独立 Activity，看不到旧页——位移取整屏宽会**空出一整帧**（实测），
-                                    // 读起来是「闪白再出现」。取 1/3 屏宽：页面背景本来就是同一层极光，
+                                    // 读起来是「闪白再出现」。位移只够指明方向就行：
+                                    // 取 0.12 屏宽（原 1/3 屏宽 0.34，2026-12-08 用户令
+                                    // “小位移+淡入”改小），页面背景本来就是同一层极光，
                                     // 留出的那条不会像空洞，位移仍然清楚。
                                     x = if (slideIn) {
-                                        (
-                                            (1f - progress) * pageWidthDp * 0.34f *
-                                                PrismDockMemory.lastDirection
-                                            ).dp
+                                        PrismMotion.tabSlideOffsetX(
+                                            progress,
+                                            pageWidthDp.toFloat(),
+                                            PrismDockMemory.lastDirection,
+                                        ).dp
                                     } else {
                                         0.dp
                                     },
