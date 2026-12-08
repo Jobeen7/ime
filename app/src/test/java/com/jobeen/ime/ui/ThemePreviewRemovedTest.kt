@@ -62,10 +62,10 @@ class ThemePreviewRemovedTest {
             }
     }
 
-    /** MiniScreenThumb 留着：定义 1 处＋各 ChoiceRow 调用 10 处。 */
+    /** MiniScreenThumb 留着：定义 1 处＋各 ChoiceRow 调用 11 处（主题模式 4 行：跟随系统／莫奈色／浅色／深色）。 */
     @Test
     fun miniScreenThumbStillUsed() {
         val text = themePage()
-        assertEquals(11, countOf(text, "MiniScreenThumb("))
+        assertEquals(12, countOf(text, "MiniScreenThumb("))
     }
 }

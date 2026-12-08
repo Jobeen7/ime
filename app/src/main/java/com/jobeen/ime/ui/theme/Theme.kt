@@ -153,8 +153,11 @@ fun ImeTheme(
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
-    val colorScheme = if (palette.dynamic) {
+    val colorScheme = if (palette.dynamic || dynamicColor) {
         // 莫奈：强调色已经是壁纸主色，不再覆盖，否则等于把动态色改回固定色。
+        // 动态来源有二：莫奈色主题色点（palette.dynamic）或莫奈色模式
+        // （dynamicColor，仅 MONET 模式为真）；任一成立都整套走壁纸色，
+        // 强调色也按壁纸主色，不被固定配色覆盖。
         baseScheme
     } else {
         baseScheme.copy(        // 浅色下主色偏亮：分段控选中态是 primary 底 + onPrimary 字（实测 2.84:1），

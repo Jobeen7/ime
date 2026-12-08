@@ -84,6 +84,17 @@ fun PrismThemePage(
                 },
             )
             ChoiceRow(
+                label = "莫奈色",
+                selected = mode == AppAppearanceMode.MONET,
+                onClick = { onModeChange(AppAppearanceMode.MONET) },
+                thumb = {
+                    MiniScreenThumb(
+                        dark = colors.isDark, accent = dynamicPrimary(accent), split = true,
+                        selectedIndex = 1, modifier = Modifier.height(30.dp),
+                    )
+                },
+            )
+            ChoiceRow(
                 label = "浅色",
                 selected = mode == AppAppearanceMode.LIGHT,
                 onClick = { onModeChange(AppAppearanceMode.LIGHT) },
@@ -308,29 +319,34 @@ private fun PaletteRow() {
     }
 }
 
+/**
+ * 莫奈（动态取色）的主色：S+ 取系统壁纸主色，低版本／取不到时用兜底色。
+ * 莫奈色模式行与莫奈色点共用，壁纸换了两处一起变。
+ */
+@Composable
+private fun dynamicPrimary(fallback: Color): Color {
+    val context = LocalContext.current
+    val dark = prismColors.isDark
+    return androidx.compose.runtime.remember(dark) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            runCatching {
+                if (dark) {
+                    androidx.compose.material3.dynamicDarkColorScheme(context).primary
+                } else {
+                    androidx.compose.material3.dynamicLightColorScheme(context).primary
+                }
+            }.getOrDefault(fallback)
+        } else {
+            fallback
+        }
+    }
+}
+
 @Composable
 private fun PaletteDot(palette: PrismPalette, selected: Boolean, onClick: () -> Unit) {
     // 莫奈格要显示壁纸真实主色，而不是 accent 兜底色，否则九格里它看不出
     // 和固定色的区别（点下去却整屏变色，反差很奇怪）。
-    val dotColor = if (palette.dynamic) {
-        val context = androidx.compose.ui.platform.LocalContext.current
-        val dark = prismColors.isDark
-        androidx.compose.runtime.remember(dark) {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                runCatching {
-                    if (dark) {
-                        androidx.compose.material3.dynamicDarkColorScheme(context).primary
-                    } else {
-                        androidx.compose.material3.dynamicLightColorScheme(context).primary
-                    }
-                }.getOrDefault(palette.accent)
-            } else {
-                palette.accent
-            }
-        }
-    } else {
-        palette.accent
-    }
+    val dotColor = if (palette.dynamic) dynamicPrimary(palette.accent) else palette.accent
     Box(
         Modifier
             .size(if (selected) 32.dp else 26.dp)
