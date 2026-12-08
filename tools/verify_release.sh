@@ -24,7 +24,7 @@ APK="${1:?usage: verify_release.sh <apk> <versionName> <versionCode>}"
 EXPECTED_VERSION_NAME="${2:?usage: verify_release.sh <apk> <versionName> <versionCode>}"
 EXPECTED_VERSION_CODE="${3:?usage: verify_release.sh <apk> <versionName> <versionCode>}"
 EXPECTED_SIGNER_SHA256="511831cbb45c4248d15508c0ca1fe563799b31be2b45ac07b40ded6bf9a44744"
-EXPECTED_RESOURCE_SHA256="c089f8b3e67771bee9507e65075f283491a108d9a160573923b59ac32a4c5278"
+EXPECTED_RESOURCE_SHA256="b253787c957176701aab72e17ff50e8412dc1454c7282e90aa6a2b1102e492d5"
 # 自编 sherpa-onnx 库（关 TTS）在 APK lib/arm64-v8a 下的未压缩字节数
 EXPECTED_SHERPA_JNI=3514248
 EXPECTED_SHERPA_CAPI=3265488

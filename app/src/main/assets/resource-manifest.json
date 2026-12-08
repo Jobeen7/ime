@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "zipSha256": "c089f8b3e67771bee9507e65075f283491a108d9a160573923b59ac32a4c5278",
+  "zipSha256": "b253787c957176701aab72e17ff50e8412dc1454c7282e90aa6a2b1102e492d5",
   "preserve": [
     "shared/opencc/wanxiang/Custom_"
   ],
@@ -17,8 +17,8 @@
     },
     {
       "path": "shared/README.md",
-      "size": 6834,
-      "crc": "cd0f6f36"
+      "size": 7189,
+      "crc": "4a3d753c"
     },
     {
       "path": "shared/custom/wanxiang_abbrev.custom.yaml",
@@ -77,13 +77,13 @@
     },
     {
       "path": "shared/dicts/diming.lite.dict.yaml",
-      "size": 2954844,
-      "crc": "efb5100d"
+      "size": 2954866,
+      "crc": "7549b05b"
     },
     {
       "path": "shared/dicts/duoyin.lite.dict.yaml",
-      "size": 116912,
-      "crc": "0ab8fb95"
+      "size": 116966,
+      "crc": "3e920a7d"
     },
     {
       "path": "shared/dicts/en.dict.yaml",
@@ -92,13 +92,13 @@
     },
     {
       "path": "shared/dicts/jichu.lite.dict.yaml",
-      "size": 46108752,
-      "crc": "82ffe81b"
+      "size": 45917303,
+      "crc": "ab0a3ad6"
     },
     {
       "path": "shared/dicts/mingren.lite.dict.yaml",
-      "size": 600837,
-      "crc": "94ff06a0"
+      "size": 600871,
+      "crc": "b6c4fe1d"
     },
     {
       "path": "shared/dicts/mixed.dict.yaml",
@@ -112,13 +112,13 @@
     },
     {
       "path": "shared/dicts/yiren.lite.dict.yaml",
-      "size": 380068,
-      "crc": "bcc40f71"
+      "size": 380092,
+      "crc": "e8e239f2"
     },
     {
       "path": "shared/dicts/zi.lite.dict.yaml",
       "size": 547187,
-      "crc": "08e765d9"
+      "crc": "23f6e09e"
     },
     {
       "path": "shared/lua/data/chaifen.txt",
@@ -263,7 +263,7 @@
     {
       "path": "shared/lua/wanxiang/wanxiang.lua",
       "size": 13587,
-      "crc": "6a19baa5"
+      "crc": "1ab1f669"
     },
     {
       "path": "shared/opencc/wanxiang/Custom_Emoji.txt",
@@ -287,8 +287,8 @@
     },
     {
       "path": "shared/opencc/wanxiang/STPhrases.ocd2",
-      "size": 926049,
-      "crc": "1529fec4"
+      "size": 926068,
+      "crc": "d8dc2d17"
     },
     {
       "path": "shared/opencc/wanxiang/TWVariants.ocd2",
@@ -323,7 +323,7 @@
     {
       "path": "shared/version.txt",
       "size": 7,
-      "crc": "79efb2d3"
+      "crc": "36ae2414"
     },
     {
       "path": "shared/wanxiang_abbrev.dict.yaml",
