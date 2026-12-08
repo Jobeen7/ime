@@ -5,8 +5,10 @@ package com.jobeen.ime.ui
 import com.jobeen.ime.ui.screen.filePageSections
 import com.jobeen.ime.ui.screen.mainPageSections
 import com.jobeen.ime.ui.screen.toolPageSections
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 /**
@@ -118,5 +120,42 @@ class HubSingleCardTest {
     fun hubPages_noGroupTitlesRemain() {
         val titles = mainPageSections() + filePageSections() + toolPageSections()
         assertTrue(titles.all { it.title.isEmpty() })
+    }
+
+    /**
+     * 空标题的 section 不渲染标题占位（2026-12-08 用户令：合卡后不应再有
+     * 分组留白）。读源码断言：PrismHubScreen 里唯一的 section 标题 Text
+     * 调用被 `if (section.title.isNotEmpty())` 守卫，空标题时 Text 连同
+     * 它的 padding 一起不画；标题非空时原样显示（守卫条件本身即是口径）。
+     * （主机无 Robolectric，Compose 布局断言不到，守卫读源码是现有做法。）
+     */
+    @Test
+    fun hubScreen_emptySectionTitleRendersNoTitlePlaceholder() {
+        val lines = hubScreenSourceLines()
+        assertEquals(1, lines.count { it.contains("text = section.title,") })
+        val titleLine = lines.indexOfFirst { it.contains("text = section.title,") }
+        val guardLine = lines.subList(0, titleLine)
+            .indexOfLast { it.contains("if (section.title.isNotEmpty())") }
+        assertTrue("section 标题 Text 未被 isNotEmpty 守卫", guardLine >= 0)
+        val between = lines.subList(guardLine + 1, titleLine)
+        assertTrue(
+            "守卫与标题 Text 之间应只有 Text( 开头一行",
+            between.size == 1 && between[0].trimStart().startsWith("Text("),
+        )
+    }
+
+    private fun hubScreenSourceLines(): List<String> {
+        var dir: File? = File(System.getProperty("user.dir"))
+        repeat(6) {
+            val current = dir ?: return@repeat
+            val candidate = File(
+                current,
+                "app/src/main/java/com/jobeen/ime/ui/screen/PrismHubScreen.kt",
+            )
+            if (candidate.isFile) return candidate.readLines()
+            dir = current.parentFile
+        }
+        fail("找不到 PrismHubScreen.kt（user.dir=${System.getProperty("user.dir")}）")
+        error("unreachable")
     }
 }

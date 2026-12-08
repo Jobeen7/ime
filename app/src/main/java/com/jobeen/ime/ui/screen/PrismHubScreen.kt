@@ -122,12 +122,16 @@ fun PrismHubScreen(
             }
         }
         sections.forEach { section ->
-            Text(
-                text = section.title,
-                style = prismType.subheadline.copy(fontSize = 13.sp),
-                color = colors.secondaryLabel,
-                modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
-            )
+            // 标题为空的 section 不画标题 Text：合卡后三页标题都是 ""，
+            // 空 Text 上下各 8dp padding 会在卡片上方留白；标题非空时原样显示。
+            if (section.title.isNotEmpty()) {
+                Text(
+                    text = section.title,
+                    style = prismType.subheadline.copy(fontSize = 13.sp),
+                    color = colors.secondaryLabel,
+                    modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
+                )
+            }
             PrismCard {
                 section.rows.forEachIndexed { index, row ->
                     PrismRow(
