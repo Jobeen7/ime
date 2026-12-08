@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package com.jobeen.ime.ui
+
+import com.jobeen.ime.ui.screen.filePageSections
+import com.jobeen.ime.ui.screen.mainPageSections
+import com.jobeen.ime.ui.screen.toolPageSections
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 去分组、一页一张卡（2026-12-08）：主页、文件页、工具页三页的分组标题
+ * 全部删掉，不留作卡内小标题、不以任何形式保留；每页只剩一个 section，
+ * 行合进一张卡。钉死：section 数、标题为空、行键与顺序、行标题／副标题
+ * 原样。卡内行间分隔线由 PrismHubScreen 的既有口径画（末行不画），
+ * 这里只钉数据模型；真机卡面需实测。
+ */
+class HubSingleCardTest {
+
+    /** 主页：一张卡，五 行，顺序与合卡前一致。 */
+    @Test
+    fun mainPage_singleSectionFiveRowsInOrder() {
+        val sections = mainPageSections()
+        assertEquals(1, sections.size)
+        assertEquals("", sections[0].title)
+        assertEquals(
+            listOf("schema", "keyboard", "fonts", "toolbar", "skin"),
+            sections[0].rows.map { it.key },
+        )
+    }
+
+    /** 主页：各行标题／副标题原样，未因合卡改动。 */
+    @Test
+    fun mainPage_rowTitlesAndSubtitlesUnchanged() {
+        val byKey = mainPageSections().flatMap { it.rows }.associateBy { it.key }
+        assertEquals("输入方案", byKey["schema"]?.title)
+        assertEquals("切换与导入导出方案", byKey["schema"]?.subtitle)
+        assertEquals("键盘设置", byKey["keyboard"]?.title)
+        assertEquals("候选栏与按键布局调整", byKey["keyboard"]?.subtitle)
+        assertEquals("键盘字体", byKey["fonts"]?.title)
+        assertEquals("个性化键盘所使用的字体", byKey["fonts"]?.subtitle)
+        assertEquals("工具栏设置", byKey["toolbar"]?.title)
+        assertEquals("工具栏按钮与排列顺序", byKey["toolbar"]?.subtitle)
+        assertEquals("键盘皮肤", byKey["skin"]?.title)
+        assertEquals("皮肤库与自定义", byKey["skin"]?.subtitle)
+    }
+
+    /** 文件页：一张卡，六行，顺序与合卡前一致。 */
+    @Test
+    fun filePage_singleSectionSixRowsInOrder() {
+        val sections = filePageSections()
+        assertEquals(1, sections.size)
+        assertEquals("", sections[0].title)
+        assertEquals(
+            listOf("scheme_update", "files", "backup", "userdict", "phrase", "clipboard"),
+            sections[0].rows.map { it.key },
+        )
+    }
+
+    /** 文件页：各行标题／副标题原样，未因合卡改动。 */
+    @Test
+    fun filePage_rowTitlesAndSubtitlesUnchanged() {
+        val byKey = filePageSections().flatMap { it.rows }.associateBy { it.key }
+        assertEquals("方案更新", byKey["scheme_update"]?.title)
+        assertEquals("检查并同步方案更新", byKey["scheme_update"]?.subtitle)
+        assertEquals("应用文件", byKey["files"]?.title)
+        assertEquals("浏览应用数据目录", byKey["files"]?.subtitle)
+        assertEquals("备份与恢复", byKey["backup"]?.title)
+        assertEquals("导出与还原全部设置", byKey["backup"]?.subtitle)
+        assertEquals("用户词库", byKey["userdict"]?.title)
+        assertEquals("管理自造词与同步", byKey["userdict"]?.subtitle)
+        assertEquals("常用语", byKey["phrase"]?.title)
+        assertEquals("快捷短语与分组", byKey["phrase"]?.subtitle)
+        assertEquals("剪贴板", byKey["clipboard"]?.title)
+        assertEquals("历史记录与固定项", byKey["clipboard"]?.subtitle)
+    }
+
+    /** 工具页：一张卡，五行，顺序与合卡前一致。 */
+    @Test
+    fun toolPage_singleSectionFiveRowsInOrder() {
+        val sections = toolPageSections()
+        assertEquals(1, sections.size)
+        assertEquals("", sections[0].title)
+        assertEquals(
+            listOf("rime", "candidates", "stats", "ai", "voice"),
+            sections[0].rows.map { it.key },
+        )
+    }
+
+    /** 工具页：各行标题／副标题原样，未因合卡改动。 */
+    @Test
+    fun toolPage_rowTitlesAndSubtitlesUnchanged() {
+        val byKey = toolPageSections().flatMap { it.rows }.associateBy { it.key }
+        assertEquals("RIME 部署", byKey["rime"]?.title)
+        assertEquals("重新部署方案与词库", byKey["rime"]?.subtitle)
+        assertEquals("候选与预测", byKey["candidates"]?.title)
+        assertEquals("候选数量与联想纠错", byKey["candidates"]?.subtitle)
+        assertEquals("输入统计", byKey["stats"]?.title)
+        assertEquals("速度字数与热力图", byKey["stats"]?.subtitle)
+        assertEquals("AI 辅助", byKey["ai"]?.title)
+        assertEquals("模型与接口配置", byKey["ai"]?.subtitle)
+        assertEquals("语音输入", byKey["voice"]?.title)
+        assertEquals("语音引擎与权限设置", byKey["voice"]?.subtitle)
+    }
+
+    /** 三页行键各自无重复。 */
+    @Test
+    fun hubPages_rowKeysAreUnique() {
+        listOf(mainPageSections(), filePageSections(), toolPageSections()).forEach { sections ->
+            val keys = sections.flatMap { it.rows }.map { it.key }
+            assertEquals(keys.size, keys.toSet().size)
+        }
+    }
+
+    /** 三页没有任何非空分组标题残留。 */
+    @Test
+    fun hubPages_noGroupTitlesRemain() {
+        val titles = mainPageSections() + filePageSections() + toolPageSections()
+        assertTrue(titles.all { it.title.isEmpty() })
+    }
+}

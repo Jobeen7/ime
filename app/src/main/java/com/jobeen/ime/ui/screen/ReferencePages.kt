@@ -48,28 +48,20 @@ import androidx.compose.ui.Modifier
 internal const val MAIN_PAGE_TITLE = "主页"
 
 /**
- * 主页入口（纯数据，可单测）：分组顺序即主页呈现顺序。
- * 「当前方案」「外观」两组是从旧主页原样搬来的（标题、副标题、图标不变）；
- * 中间一组是原设置页的三行（键盘设置／键盘字体／工具栏设置），顺序不变。
+ * 主页入口（纯数据，可单测）：2026-12-08 去分组——分组标题全部删掉，
+ * 不留作卡内小标题、不以任何形式保留；五 行合成一张卡，顺序即呈现
+ * 顺序：输入方案在首（旧主页）、键盘设置／键盘字体／工具栏设置居中
+ * （原设置页）、键盘皮肤在末（旧主页）。各行标题、副标题、图标、
+ * 点击目标一字未动。
  */
 internal fun mainPageSections(): List<HubSection> = listOf(
     HubSection(
-        "当前方案",
-        listOf(
-            HubRow("schema", "输入方案", "切换与导入导出方案", Icons.Outlined.LibraryBooks),
-        ),
-    ),
-    HubSection(
         "",
         listOf(
+            HubRow("schema", "输入方案", "切换与导入导出方案", Icons.Outlined.LibraryBooks),
             HubRow("keyboard", "键盘设置", "候选栏与按键布局调整", Icons.Outlined.Tune),
             HubRow("fonts", "键盘字体", "个性化键盘所使用的字体", Icons.Outlined.TextFormat),
             HubRow("toolbar", "工具栏设置", "工具栏按钮与排列顺序", Icons.Outlined.GridView),
-        ),
-    ),
-    HubSection(
-        "外观",
-        listOf(
             HubRow("skin", "键盘皮肤", "皮肤库与自定义", Icons.Outlined.TextFormat),
         ),
     ),
@@ -140,55 +132,59 @@ fun ReferenceSettingsScreen(
     }
 }
 
-/** 底栏「文件」页：文件与传输 + 数据管理。 */
+/**
+ * 文件页入口（纯数据，可单测）：2026-12-08 去分组——分组标题全部删掉，
+ * 不留作卡内小标题、不以任何形式保留；六行合成一张卡，顺序即呈现
+ * 顺序（与合卡前一致）。各行标题、副标题、图标、点击目标一字未动。
+ */
+internal fun filePageSections(): List<HubSection> = listOf(
+    HubSection(
+        "",
+        listOf(
+            HubRow("scheme_update", "方案更新", "检查并同步方案更新", Icons.Outlined.Download),
+            HubRow("files", "应用文件", "浏览应用数据目录", Icons.Outlined.Folder),
+            HubRow("backup", "备份与恢复", "导出与还原全部设置", Icons.Outlined.CloudUpload),
+            HubRow("userdict", "用户词库", "管理自造词与同步", Icons.Outlined.LibraryBooks),
+            HubRow("phrase", "常用语", "快捷短语与分组", Icons.Outlined.TextFields),
+            HubRow("clipboard", "剪贴板", "历史记录与固定项", Icons.Outlined.ContentPaste),
+        ),
+    ),
+)
+
+/** 底栏「文件」页：一张卡装六行。 */
 @Composable
 fun FileHubScreen(onOpen: (String) -> Unit) {
     PrismHubScreen(
         title = "文件",
-        sections = listOf(
-            HubSection(
-                "文件与传输",
-                listOf(
-                    HubRow("scheme_update", "方案更新", "检查并同步方案更新", Icons.Outlined.Download),
-                    HubRow("files", "应用文件", "浏览应用数据目录", Icons.Outlined.Folder),
-                    HubRow("backup", "备份与恢复", "导出与还原全部设置", Icons.Outlined.CloudUpload),
-                ),
-            ),
-            HubSection(
-                "数据管理",
-                listOf(
-                    HubRow("userdict", "用户词库", "管理自造词与同步", Icons.Outlined.LibraryBooks),
-                    HubRow("phrase", "常用语", "快捷短语与分组", Icons.Outlined.TextFields),
-                    HubRow("clipboard", "剪贴板", "历史记录与固定项", Icons.Outlined.ContentPaste),
-                ),
-            ),
-        ),
+        sections = filePageSections(),
         onOpen = onOpen,
     )
 }
 
-/** 底栏「工具」页：方案引擎与辅助能力。 */
+/**
+ * 工具页入口（纯数据，可单测）：2026-12-08 去分组——分组标题全部删掉，
+ * 不留作卡内小标题、不以任何形式保留；五行合成一张卡，顺序即呈现
+ * 顺序（与合卡前一致）。各行标题、副标题、图标、点击目标一字未动。
+ */
+internal fun toolPageSections(): List<HubSection> = listOf(
+    HubSection(
+        "",
+        listOf(
+            HubRow("rime", "RIME 部署", "重新部署方案与词库", Icons.Outlined.Settings),
+            HubRow("candidates", "候选与预测", "候选数量与联想纠错", Icons.Outlined.Spellcheck),
+            HubRow("stats", "输入统计", "速度字数与热力图", Icons.Outlined.BarChart),
+            HubRow("ai", "AI 辅助", "模型与接口配置", Icons.Outlined.AutoAwesome),
+            HubRow("voice", "语音输入", "语音引擎与权限设置", Icons.Outlined.VolumeUp),
+        ),
+    ),
+)
+
+/** 底栏「工具」页：一张卡装五行。 */
 @Composable
 fun ToolHubScreen(onOpen: (String) -> Unit) {
     PrismHubScreen(
         title = "工具",
-        sections = listOf(
-            HubSection(
-                "引擎",
-                listOf(
-                    HubRow("rime", "RIME 部署", "重新部署方案与词库", Icons.Outlined.Settings),
-                    HubRow("candidates", "候选与预测", "候选数量与联想纠错", Icons.Outlined.Spellcheck),
-                ),
-            ),
-            HubSection(
-                "辅助",
-                listOf(
-                    HubRow("stats", "输入统计", "速度字数与热力图", Icons.Outlined.BarChart),
-                    HubRow("ai", "AI 辅助", "模型与接口配置", Icons.Outlined.AutoAwesome),
-                    HubRow("voice", "语音输入", "语音引擎与权限设置", Icons.Outlined.VolumeUp),
-                ),
-            ),
-        ),
+        sections = toolPageSections(),
         onOpen = onOpen,
     )
 }
