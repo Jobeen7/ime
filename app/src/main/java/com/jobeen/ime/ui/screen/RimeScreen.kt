@@ -315,6 +315,8 @@ fun RimeScreen(
                             toast(context.getString(R.string.rime_sync_folder_invalid))
                         }
                     },
+                    // UUID 非法时只提示、不关闭，不播退出。
+                    dismisses = false,
                 ),
             ),
         )
@@ -356,6 +358,8 @@ fun RimeScreen(
                             }
                         }
                     },
+                    // 路径无效／服务器变化时只提示、不关闭，不播退出。
+                    dismisses = false,
                 ),
             ),
         )

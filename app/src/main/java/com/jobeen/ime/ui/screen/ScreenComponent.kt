@@ -428,6 +428,8 @@ object ScreenComponent {
                                     dialogDraft = defaultValue
                                     onValueChange(defaultValue)
                                 },
+                                // 只改草稿值、不关闭对话框，不播退出。
+                                dismisses = false,
                             ),
                         )
                     }
@@ -471,6 +473,8 @@ object ScreenComponent {
                 confirmText = stringResource(R.string.about_reset_continue),
                 onConfirm = { onStepChange(2) },
                 dismissText = stringResource(R.string.cancel),
+                // 第一步确认只推进到第二步、不关闭对话框，不播退出。
+                confirmDismisses = false,
             )
         }
         if (step == 2) {

@@ -1925,6 +1925,8 @@ private fun ToolbarNamedFunctionFormDialog(
                         errorText = problems.joinToString("；")
                     }
                 },
+                // 校验失败时留框内显示错误、不关闭，不播退出。
+                dismisses = false,
             ),
         ),
     )
@@ -2234,6 +2236,8 @@ private fun ToolbarCustomFormDialog(
                         errorText = problems.joinToString("；")
                     }
                 },
+                // 校验失败时留框内显示错误、不关闭，不播退出。
+                dismisses = false,
             ),
         ),
     )
@@ -2503,6 +2507,8 @@ private fun ToolbarToolbarFormDialog(
                         }
                     }
                 },
+                // 名空／校验失败时留框内显示错误、不关闭，不播退出。
+                dismisses = false,
             ),
         ),
     )

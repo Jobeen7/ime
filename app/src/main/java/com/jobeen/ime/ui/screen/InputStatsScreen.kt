@@ -743,6 +743,8 @@ fun InputStatsScreen(onBack: () -> Unit) {
                             }
                         }
                     },
+                    // 图片选项下复制只提示、不关闭，不播退出。
+                    dismisses = false,
                 ),
                 SettingsDialogAction(
                     text = stringResource(R.string.share),

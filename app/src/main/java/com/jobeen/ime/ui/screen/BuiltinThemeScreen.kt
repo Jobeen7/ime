@@ -459,10 +459,14 @@ fun BuiltinThemeScreen(
                 SettingsDialogAction(
                     text = stringResource(R.string.share),
                     onClick = { qrCodeText?.let { shareTheme(it) } },
+                    // 分享后不关闭对话框，不播退出。
+                    dismisses = false,
                 ),
                 SettingsDialogAction(
                     text = stringResource(R.string.keyboard_theme_copy_code),
                     onClick = { copyThemeCode() },
+                    // 复制后不关闭对话框，不播退出。
+                    dismisses = false,
                 ),
                 SettingsDialogAction(
                     text = stringResource(R.string.close),

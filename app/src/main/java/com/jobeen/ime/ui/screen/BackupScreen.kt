@@ -220,6 +220,8 @@ fun BackupScreen(
                             }
                         }
                     },
+                    // 密码校验失败时留框内报错、不关闭，不播退出。
+                    dismisses = false,
                 ),
             ),
         )

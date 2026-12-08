@@ -290,12 +290,18 @@ fun SettingsPageLazyScaffold(
 }
 
 /**
- * 对话框操作字：默认主题强调色；传 color 可覆盖（如错误色用于破坏性确认）。 */
+ * 对话框操作字：默认主题强调色；传 color 可覆盖（如错误色用于破坏性确认）。
+ * dismisses：点按后是否关闭对话框。默认 true——点按先播 150ms 退出再调
+ * onClick；为 false 的操作字立即调 onClick、不播退出，用于点按不关闭的
+ * 情形（分享／复制、恢复默认、或校验失败时留框内报错的保存），否则回调
+ * 不关闭会把对话框以透明状态挂在界面上。
+ */
 data class SettingsDialogAction(
     val text: String,
     val onClick: () -> Unit,
     val color: Color? = null,
     val enabled: Boolean = true,
+    val dismisses: Boolean = true,
 )
 
 /**
@@ -314,6 +320,13 @@ internal fun dialogExitScale(progress: Float): Float = 0.99f + 0.01f * progress
 
 /** 对话框退出时长：150ms，短于进场 404ms（DialogMs）。 */
 internal const val DialogExitMs = 150
+
+/**
+ * 对话框退出后回调未关闭的宽限：500ms 后仍在组合内，则把退出播回可见、
+ * 恢复可点按（兜底，见 requestDismissThen）。触发情形只有两类：漏标
+ * dismisses 的不关闭操作字，或异步关闭尚未完成；本地快速操作远短于此时长。
+ */
+internal const val DialogExitRestoreGraceMs = 500L
 
 /**
  * 通用设置对话框：对话框＋子卡分段＋操作字（参考对话框结构，颜色用 Jime 主题）。
@@ -340,29 +353,49 @@ fun SettingsDialog(
     bodyPadding: PaddingValues = PaddingValues(horizontal = 24.dp),
     containerColor: Color? = null,
 ) {
-    // P4：退出状态机——Dialog 移除即消失，关闭须先播退出再回调 onDismissRequest。
-    // 只覆盖 onDismissRequest 路径（返回键／点框外）：操作字点按直接调各自
-    // onClick、调用方随即撤掉对话框，退出动画插不进去；要操作字路径也带
-    // 退出，需调用方改成“先播退出再撤挂载”，本次文件范围外，见审计报告。
+    // P4：退出状态机——Dialog 移除即消失，关闭须先播 150ms 退出（淡出＋微缩
+    // 到 0.99）再回调。返回键／点框外与操作字点按共用同一状态机：操作字在
+    // 对话框内部渲染，点按先播退出、播完再调各自 onClick，调用方随即撤掉
+    // 对话框；dismisses=false 的操作字立即调回调、不播退出。
     var dismissing by remember { mutableStateOf(false) }
     val exit = androidx.compose.runtime.remember {
         androidx.compose.animation.core.Animatable(1f)
     }
     val dismissScope = rememberCoroutineScope()
-    fun requestDismiss() {
+    fun requestDismissThen(afterExit: () -> Unit) {
         if (dismissing) return
         dismissing = true
         dismissScope.launch {
-            exit.animateTo(
-                0f,
-                androidx.compose.animation.core.tween(
-                    durationMillis = DialogExitMs,
-                    easing = com.jobeen.ime.ui.theme.prism.PrismMotion.EaseOutCubic,
-                ),
-            )
-            onDismissRequest()
+            try {
+                exit.animateTo(
+                    0f,
+                    androidx.compose.animation.core.tween(
+                        durationMillis = DialogExitMs,
+                        easing = com.jobeen.ime.ui.theme.prism.PrismMotion.EaseOutCubic,
+                    ),
+                )
+            } finally {
+                // 点按已发生，回调不能因退出中途被外部卸载而丢失。
+                kotlinx.coroutines.withContext(
+                    kotlinx.coroutines.NonCancellable,
+                ) { afterExit() }
+            }
+            // 兜底：回调未撤掉对话框（漏标 dismisses 的不关闭操作字、或异步
+            // 关闭尚未完成）时，播回可见、恢复可点按，避免隐形框卡死界面。
+            kotlinx.coroutines.delay(DialogExitRestoreGraceMs)
+            if (isActive) {
+                exit.animateTo(
+                    1f,
+                    androidx.compose.animation.core.tween(
+                        durationMillis = DialogExitMs,
+                        easing = com.jobeen.ime.ui.theme.prism.PrismMotion.EaseOutCubic,
+                    ),
+                )
+                dismissing = false
+            }
         }
     }
+    fun requestDismiss() = requestDismissThen(onDismissRequest)
     Dialog(
         onDismissRequest = { requestDismiss() },
         // 弹窗自绘整屏，才能在弹窗窗口里自己铺一层「可采样的背板」。
@@ -506,7 +539,10 @@ fun SettingsDialog(
                         }
                         com.jobeen.ime.ui.theme.prism.PrismTextButton(
                             text = action.text,
-                            onClick = action.onClick,
+                            onClick = {
+                                if (action.dismisses) requestDismissThen(action.onClick)
+                                else action.onClick()
+                            },
                             enabled = action.enabled,
                             contentColor = action.color
                                 ?: MaterialTheme.colorScheme.primary,
@@ -520,7 +556,9 @@ fun SettingsDialog(
     }
 }
 
-/** 二选确认对话框：标题＋说明文字＋取消／确认操作字（确认可传错误色）。 */
+/** 二选确认对话框：标题＋说明文字＋取消／确认操作字（确认可传错误色）。
+ * confirmDismisses：确认字点按后是否关闭对话框，默认 true；为 false 时
+ * 立即调 onConfirm、不播退出（用于确认后不关闭、只推进到下一步的情形）。 */
 @Composable
 fun SettingsConfirmDialog(
     onDismissRequest: () -> Unit,
@@ -531,12 +569,20 @@ fun SettingsConfirmDialog(
     dismissText: String? = null,
     onDismiss: (() -> Unit)? = null,
     confirmColor: Color? = null,
+    confirmDismisses: Boolean = true,
 ) {
     val actions = buildList {
         if (dismissText != null) {
             add(SettingsDialogAction(dismissText, onDismiss ?: onDismissRequest))
         }
-        add(SettingsDialogAction(confirmText, onConfirm, confirmColor))
+        add(
+            SettingsDialogAction(
+                confirmText,
+                onConfirm,
+                confirmColor,
+                dismisses = confirmDismisses,
+            ),
+        )
     }
     SettingsDialog(
         onDismissRequest = onDismissRequest,
