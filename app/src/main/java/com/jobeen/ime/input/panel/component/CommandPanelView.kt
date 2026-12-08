@@ -318,7 +318,11 @@ class CommandPanelView(
             rowsContainer.addView(emptyRowView())
             return
         }
-        for (instruction in instructions) {
+        // 只显示前四条（Jobeen 2026-12-08：五条塞不下，第五条不显示）。
+        // 五条指令（翻译／润色／改写语气／回复／场景回复）全塞要 253dp，
+        // 可视高约 224dp，第五条只露一条蓝边；四条 212dp 刚好塞进。
+        // 场景回复（第五条）不在此列表显示。
+        for (instruction in instructions.take(MAX_VISIBLE_INSTRUCTIONS)) {
             rowsContainer.addView(instructionRowView(instruction))
         }
     }
@@ -553,6 +557,9 @@ class CommandPanelView(
     }
 
     companion object {
+        /** 命令面板最多显示的指令行数（Jobeen 2026-12-08：只显示四条，第五条不显示；五条塞不下）。 */
+        const val MAX_VISIBLE_INSTRUCTIONS = 4
+
         /** 3 秒后状态行开始显示已过时间（松烟 ToolPanelView 同值）。 */
         const val ELAPSED_SHOWN_AFTER_SECONDS = 3L
 
