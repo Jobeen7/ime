@@ -1723,10 +1723,12 @@ private fun ManageEnabledList(
     Column {
         items.forEachIndexed { index, schema ->
             val isDragging = dragState.dragIndex == index
+            // P9：拖动缩放用无回弹弹簧（原 MediumBouncy 阻尼比 0.5，1.03 的缩放
+            // 会冲过终点再回摆）；拖动跟手位移（直接 offset）保持不动。
             val dragScale by animateFloatAsState(
                 targetValue = if (isDragging) 1.03f else 1f,
                 animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    dampingRatio = Spring.DampingRatioNoBounce,
                     stiffness = Spring.StiffnessMedium,
                 ),
                 label = "dragScale",

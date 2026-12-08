@@ -6,6 +6,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -59,6 +64,7 @@ import com.jobeen.ime.ui.theme.prism.PrismCard
 import com.jobeen.ime.ui.theme.prism.PrismChevron
 import com.jobeen.ime.ui.theme.prism.PrismCorner
 import com.jobeen.ime.ui.theme.prism.PrismMetrics
+import com.jobeen.ime.ui.theme.prism.PrismMotion
 import com.jobeen.ime.ui.theme.prism.PrismRow
 import com.jobeen.ime.ui.theme.prism.PrismSectionHeader
 import com.jobeen.ime.ui.theme.prism.PrismSwitch
@@ -207,7 +213,33 @@ object ScreenComponent {
                     null
                 },
             )
-            AnimatedVisibility(visible = expanded) {
+            // P7：进出显式分开——进场 300ms 淡入＋展开，退出 150ms 淡出＋收缩，
+            // 比进场短小（原来未指定 enter／exit，默认进出同规格）。
+            AnimatedVisibility(
+                visible = expanded,
+                enter = fadeIn(
+                    animationSpec = tween(
+                        durationMillis = 300,
+                        easing = PrismMotion.EaseOutCubic,
+                    ),
+                ) + expandVertically(
+                    animationSpec = tween(
+                        durationMillis = 300,
+                        easing = PrismMotion.EaseOutCubic,
+                    ),
+                ),
+                exit = fadeOut(
+                    animationSpec = tween(
+                        durationMillis = 150,
+                        easing = PrismMotion.EaseOutCubic,
+                    ),
+                ) + shrinkVertically(
+                    animationSpec = tween(
+                        durationMillis = 150,
+                        easing = PrismMotion.EaseOutCubic,
+                    ),
+                ),
+            ) {
                 GroupCard {
                     content()
                 }

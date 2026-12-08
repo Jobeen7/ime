@@ -9,6 +9,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -193,10 +194,13 @@ private fun SetupScreen(
 
             Spacer(Modifier.height(32.dp))
 
+            // P10：状态缩放用无回弹弹簧（原 MediumBouncy 阻尼比 0.5 会冲过终点再回摆）。
+            // 外层这层是“是否已配置”的状态缩放（0.98↔1），内层 PrismWideButton
+            // 自带的按压缩放（0.96）是按压反馈，两层目的不同，都保留，不叠加抵消。
             val buttonScale by animateFloatAsState(
                 targetValue = if (isConfigured) 1f else 0.98f,
                 animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    dampingRatio = Spring.DampingRatioNoBounce,
                     stiffness = Spring.StiffnessMedium,
                 ),
                 label = "buttonScale",
@@ -242,11 +246,13 @@ private fun SetupStatusCard(
     val successColor = MaterialTheme.colorScheme.primary
     val successContainer = MaterialTheme.colorScheme.primaryContainer
 
+    // P8：颜色变化不用弹簧（颜色／透明度看不出弹簧与缓动的区别）：
+    // 改 tween 180ms＋EaseOutCubic，与开关轨道同档（原 MediumBouncy 弹簧）。
     val iconColor by animateColorAsState(
         targetValue = if (isComplete) successColor else MaterialTheme.colorScheme.error,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
+        animationSpec = tween(
+            durationMillis = 180,
+            easing = com.jobeen.ime.ui.theme.prism.PrismMotion.EaseOutCubic,
         ),
         label = "iconColor",
     )

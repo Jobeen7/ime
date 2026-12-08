@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -62,6 +63,7 @@ import com.jobeen.ime.ui.theme.prism.prismColors
 import com.jobeen.ime.ui.theme.prism.prismType
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -297,6 +299,23 @@ data class SettingsDialogAction(
 )
 
 /**
+ * 对话框进场缩放：起步 0.98（progress 0→1 对应 0.98→1）。对话框最宽 360dp
+ * 属大面，better-motion 要求大面从 0.98／0.99 进场。
+ * 偏离上游：dialog.dart:35 原值 0.92，0.92→1 的缩放全屏可见、像“弹出来”，
+ * 故改 0.98；时长 404ms（DialogMs）与 EaseOutCubic 不动。
+ */
+internal fun dialogEnterScale(progress: Float): Float = 0.98f + 0.02f * progress
+
+/**
+ * 对话框退出缩放：progress 1＝完全可见、0＝已退出，对应 1→0.99。
+ * 退出只微缩到 0.99，比进场起步的 0.98 更小。
+ */
+internal fun dialogExitScale(progress: Float): Float = 0.99f + 0.01f * progress
+
+/** 对话框退出时长：150ms，短于进场 404ms（DialogMs）。 */
+internal const val DialogExitMs = 150
+
+/**
  * 通用设置对话框：对话框＋子卡分段＋操作字（参考对话框结构，颜色用 Jime 主题）。
  * 对话框底＝莫奈卡片色 圆角 28dp；分段子卡＝ surface 圆角 20dp；
  * 操作字默认主题强调色；3 个及以上操作字左右铺开，2 个及以下靠右。
@@ -321,8 +340,31 @@ fun SettingsDialog(
     bodyPadding: PaddingValues = PaddingValues(horizontal = 24.dp),
     containerColor: Color? = null,
 ) {
+    // P4：退出状态机——Dialog 移除即消失，关闭须先播退出再回调 onDismissRequest。
+    // 只覆盖 onDismissRequest 路径（返回键／点框外）：操作字点按直接调各自
+    // onClick、调用方随即撤掉对话框，退出动画插不进去；要操作字路径也带
+    // 退出，需调用方改成“先播退出再撤挂载”，本次文件范围外，见审计报告。
+    var dismissing by remember { mutableStateOf(false) }
+    val exit = androidx.compose.runtime.remember {
+        androidx.compose.animation.core.Animatable(1f)
+    }
+    val dismissScope = rememberCoroutineScope()
+    fun requestDismiss() {
+        if (dismissing) return
+        dismissing = true
+        dismissScope.launch {
+            exit.animateTo(
+                0f,
+                androidx.compose.animation.core.tween(
+                    durationMillis = DialogExitMs,
+                    easing = com.jobeen.ime.ui.theme.prism.PrismMotion.EaseOutCubic,
+                ),
+            )
+            onDismissRequest()
+        }
+    }
     Dialog(
-        onDismissRequest = onDismissRequest,
+        onDismissRequest = { requestDismiss() },
         // 弹窗自绘整屏，才能在弹窗窗口里自己铺一层「可采样的背板」。
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
     ) {
@@ -359,7 +401,8 @@ fun SettingsDialog(
         androidx.compose.runtime.CompositionLocalProvider(
             com.jobeen.ime.ui.theme.prism.LocalGlassBackdrop provides dialogBackdrop,
         ) {
-        // 上游 dialog.dart:35 alert 进场 404ms：淡入＋由 0.92 放大到 1。
+        // 上游 dialog.dart:35 alert 进场 404ms：淡入＋由 0.98 放大到 1
+        // （原上游值 0.92，见 dialogEnterScale 注释的偏离说明）。
         val enter = androidx.compose.runtime.remember {
             androidx.compose.animation.core.Animatable(0f)
         }
@@ -378,8 +421,8 @@ fun SettingsDialog(
             modifier = Modifier
                 .widthIn(max = 360.dp)
                 .graphicsLayer {
-                    alpha = enter.value
-                    val grow = 0.92f + 0.08f * enter.value
+                    alpha = enter.value * exit.value
+                    val grow = dialogEnterScale(enter.value) * dialogExitScale(exit.value)
                     scaleX = grow
                     scaleY = grow
                 },

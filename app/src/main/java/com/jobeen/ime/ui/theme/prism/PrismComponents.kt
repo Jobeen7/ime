@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -40,9 +41,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -174,11 +180,13 @@ fun PrismRow(
     val colors = prismColors
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    // 上游 popup.dart:75 / 138-141：按压回缩 200ms 走 easeOut，不是弹簧。
+    // 按压缩放全家统一 0.96／150ms／EaseOutCubic（better-motion：按压精确值）。
+    // 偏离上游：原 0.985＋200ms（PopupShrinkMs）取自上游 popup.dart:75 /
+    // 138-141 的按压回缩；统一口径后行与按钮同一手感，200ms 档不再使用。
     val pressScale by animateFloatAsState(
-        targetValue = if (pressed) 0.985f else 1f,
+        targetValue = if (pressed) 0.96f else 1f,
         animationSpec = tween(
-            durationMillis = PrismMotion.PopupShrinkMs,
+            durationMillis = 150,
             easing = PrismMotion.EaseOutCubic,
         ),
         label = "prism-row-press",
@@ -286,9 +294,11 @@ fun PrismSwitch(
     val trackWidth = 51.dp
     val trackHeight = 31.dp
     val knob = 27.dp
+    // 旋钮位移用无回弹弹簧：阻尼比 1.0（原 0.78 欠阻尼，旋钮会冲过终点再回摆）。
+    // 刚度保持 StiffnessMedium。
     val offset by animateDpAsState(
         targetValue = if (checked) trackWidth - knob - 2.dp else 2.dp,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium),
         label = "prism-switch-offset",
     )
     val trackColor by animateColorAsState(
@@ -299,7 +309,8 @@ fun PrismSwitch(
         } else {
             Color(0xFFD3DBD9)
         },
-        animationSpec = tween(180),
+        // 颜色变化不用默认缓动：显式 EaseOutCubic，与行按压同一条曲线。
+        animationSpec = tween(durationMillis = 180, easing = PrismMotion.EaseOutCubic),
         label = "prism-switch-track",
     )
     Box(
@@ -359,6 +370,7 @@ fun PrismPillButton(
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = tween(durationMillis = 150, easing = PrismMotion.EaseOutCubic),
         label = "prism-pill-press",
     )
     GlassSurface(
@@ -403,7 +415,8 @@ fun PrismIconButton(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.92f else 1f,
+        targetValue = if (pressed && enabled) 0.96f else 1f,
+        animationSpec = tween(durationMillis = 150, easing = PrismMotion.EaseOutCubic),
         label = "prism-icon-press",
     )
     GlassSurface(
@@ -613,6 +626,22 @@ fun PrismSlider(
     val accent = MaterialTheme.colorScheme.primary
     val span = (valueRange.endInclusive - valueRange.start).takeIf { it > 0f } ?: 1f
     val frac = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+    // P11：拇指落点用无回弹弹簧过渡，但只对非拖动的值变化（点按轨道跳值）
+    // 生效；拖动中直接跟手（shownFrac 取 frac），拖动结束时拇指已由 commit
+    // 里的 snapTo 同步到手指位置，不会跳回。thumbAnim 只在非拖动时追值。
+    val thumbAnim = remember { Animatable(frac) }
+    var dragging by remember { mutableStateOf(false) }
+    val thumbScope = rememberCoroutineScope()
+    val latestFrac = rememberUpdatedState(frac)
+    LaunchedEffect(frac, dragging) {
+        if (!dragging && thumbAnim.value != frac) {
+            thumbAnim.animateTo(
+                frac,
+                spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium),
+            )
+        }
+    }
+    val shownFrac = if (dragging) frac else thumbAnim.value
     BoxWithConstraints(
         modifier = modifier.height(28.dp),
     ) {
@@ -629,6 +658,10 @@ fun PrismSlider(
                 v = valueRange.start + (Math.round((v - valueRange.start) / stepValue)) * stepValue
             }
             onValueChange(v.coerceIn(valueRange.start, valueRange.endInclusive))
+            // 拖动中把拇指动画值同步到手指位置，松手时不跳回旧值。
+            if (dragging) {
+                thumbScope.launch { thumbAnim.snapTo(f) }
+            }
         }
         Box(
             Modifier
@@ -641,7 +674,7 @@ fun PrismSlider(
         Box(
             Modifier
                 .align(Alignment.CenterStart)
-                .fillMaxWidth(frac)
+                .fillMaxWidth(shownFrac)
                 .height(4.dp)
                 .clip(CircleShape)
                 .background(accent),
@@ -649,7 +682,7 @@ fun PrismSlider(
         Box(
             Modifier
                 .align(Alignment.CenterStart)
-                .offset(x = (trackWidth - thumb) * frac)
+                .offset(x = (trackWidth - thumb) * shownFrac)
                 .size(thumb)
                 .clip(CircleShape)
                 .background(androidx.compose.ui.graphics.Color.White),
@@ -659,7 +692,18 @@ fun PrismSlider(
                 .fillMaxSize()
                 .pointerInput(valueRange, steps) {
                     detectTapGestures { commit(it.x) }
-                    detectHorizontalDragGestures { change, _ -> commit(change.position.x) }
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragging = true },
+                        onDragEnd = {
+                            dragging = false
+                            thumbScope.launch { thumbAnim.snapTo(latestFrac.value) }
+                        },
+                        onDragCancel = {
+                            dragging = false
+                            thumbScope.launch { thumbAnim.snapTo(latestFrac.value) }
+                        },
+                        onDrag = { change, _ -> commit(change.position.x) },
+                    )
                 },
         )
     }
@@ -688,7 +732,8 @@ fun PrismWideButton(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.97f else 1f,
+        targetValue = if (pressed && enabled) 0.96f else 1f,
+        animationSpec = tween(durationMillis = 150, easing = PrismMotion.EaseOutCubic),
         label = "prism-wide-press",
     )
     val shape = RoundedCornerShape(14.dp)

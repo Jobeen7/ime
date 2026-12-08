@@ -1,6 +1,7 @@
 package com.jobeen.ime.ui
 
 import android.os.SystemClock
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -252,7 +253,8 @@ private fun LoadingIndicator(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1200),
+            // 连续循环用 linear：默认 FastOutSlowIn 会让每 1200ms 周期转速先慢后快再慢。
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "rotation",
@@ -262,7 +264,7 @@ private fun LoadingIndicator(
         initialValue = 0f,
         targetValue = 290f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1200),
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "headAngle",
@@ -272,7 +274,7 @@ private fun LoadingIndicator(
         initialValue = 0f,
         targetValue = 290f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1200),
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "tailAngle",
