@@ -1,7 +1,6 @@
 package com.jobeen.ime.ui.theme.prism
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -46,7 +45,7 @@ fun PrismThemeCrossFade(
         a.snapTo(1f)
         a.animateTo(
             targetValue = 0f,
-            animationSpec = tween(PrismMotion.ThemeFadeMs, easing = LinearEasing),
+            animationSpec = tween(PrismMotion.ThemeFadeMs, easing = PrismMotion.EaseOutCubic),
         )
         animating = false
         previousScrim = scrimColor

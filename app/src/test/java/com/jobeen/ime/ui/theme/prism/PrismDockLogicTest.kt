@@ -36,10 +36,9 @@ class PrismDockLogicTest {
 
     @Test
     fun motion_dockAndTabDurations() {
-        // 底栏胶囊平移 300ms easeOutCubic；页签滑动 300ms EaseOutCubic；
+        // 页签滑动 300ms EaseOutCubic；
         // 页签淡入 300ms EaseOutCubic（上游 220ms easeInOut，2026-12-08
         // 用户令“小位移+淡入”改，偏离记在 PrismMotion.kt）；主题交叉淡 200ms。
-        assertEquals(300, PrismMotion.DockMs)
         assertEquals(300, PrismMotion.TabSlideMs)
         assertEquals(300, PrismMotion.TabFadeMs)
         assertEquals(200, PrismMotion.ThemeFadeMs)
@@ -69,15 +68,12 @@ class PrismDockLogicTest {
 
     @Test
     fun motion_popupAndDialogDurations_matchUpstream() {
-        assertEquals(450, PrismMotion.PopupOpenMs)
-        assertEquals(500, PrismMotion.PopupDismissMs)
+        // 仅留仍在用的两个时长：面板回缩 200ms、弹窗 404ms。
+        // 其余常量（PopupOpenMs、PopupDismissMs、PopupDwellMs、
+        // DialogSecondaryMs、EntryMs、VisibilityMs、EnterStaggerStart、
+        // DockMs）2026-12-08 已删：零生产使用，断言随常量一并删掉。
         assertEquals(200, PrismMotion.PopupShrinkMs)
-        assertEquals(400, PrismMotion.PopupDwellMs)
         assertEquals(404, PrismMotion.DialogMs)
-        assertEquals(275, PrismMotion.DialogSecondaryMs)
-        assertEquals(300, PrismMotion.EntryMs)
-        assertEquals(300, PrismMotion.VisibilityMs)
-        assertEquals(0.3f, PrismMotion.EnterStaggerStart, delta)
     }
 
     @Test
