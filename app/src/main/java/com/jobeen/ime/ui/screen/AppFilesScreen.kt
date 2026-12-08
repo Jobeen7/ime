@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
@@ -17,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.theme.prism.PrismRow
+import com.jobeen.ime.ui.theme.prism.PrismRowDivider
 import com.jobeen.ime.ui.theme.prism.PrismSectionHeader
 import com.jobeen.ime.ui.theme.prism.prismColors
 import java.io.File
@@ -44,7 +46,8 @@ fun AppFilesScreen(onBack: () -> Unit) {
                 if (entries.isEmpty()) {
                     PrismRow(title = "目录为空", subtitle = "首次启动后会生成方案与词库")
                 } else {
-                    entries.take(24).forEach { file ->
+                    val shown = entries.take(24)
+                    shown.forEachIndexed { index, file ->
                         PrismRow(
                             title = file.name,
                             subtitle = if (file.isDirectory) "文件夹" else readableSize(file),
@@ -54,9 +57,13 @@ fun AppFilesScreen(onBack: () -> Unit) {
                                     else Icons.Outlined.Description,
                                     contentDescription = null,
                                     tint = colors.secondaryLabel,
+                                    modifier = Modifier.size(24.dp),
                                 )
                             },
                         )
+                        if (index != shown.lastIndex) {
+                            PrismRowDivider(startInset = 48.dp)
+                        }
                     }
                 }
             }

@@ -13,11 +13,11 @@ import org.junit.Assert.fail
  * 核实：showDivider 在 ScreenComponent.kt 里 SwitchRow／ActionRow／SliderRow
  * 三处声明，函数体都不引用它、不传给 PrismRow（PrismRow 根本没有这个参数）、
  * 不画分隔线；分隔线靠 PrismRowDivider／GroupDivider 显式画。
- * 已清：SwitchRow 与 SliderRow 的声明＋45 处调用实参。
- * 故意保留：ActionRow 的声明＋2 处调用（AboutScreen.kt:420、
- * CandidateSettingsScreen.kt:265），因 AboutScreen.kt 正被另一路施工员
- * （删外观页中间层）改着、未提交，动它会把别人的改动卷进提交；
- * 那路落袋后剩下的 3 行（1 声明＋2 实参）再清。
+ * 已清：SwitchRow 与 SliderRow 的声明＋45 处调用实参（提交 aa79c743）。
+ * ActionRow 的声明＋2 处调用（AboutScreen.kt、CandidateSettingsScreen.kt）
+ * 当时故意保留，因 AboutScreen.kt 正被另一路施工员（删外观页中间层）
+ * 改着、未提交；那路落袋（9f3b949d）后由行风格统一批顺手清掉（本批），
+ * 全树 showDivider 归零。
  * 主机无 Robolectric，守卫读源码是现有做法。
  */
 class ShowDividerGuardTest {
@@ -44,11 +44,11 @@ class ShowDividerGuardTest {
         "app/src/main/java/com/jobeen/ime/ui/screen/ScreenComponent.kt",
     )
 
-    /** SwitchRow 与 SliderRow 不再声明 showDivider，只剩 ActionRow 一处。 */
+    /** SwitchRow／ActionRow／SliderRow 三处声明里全无 showDivider。 */
     @Test
-    fun switchAndSlider_haveNoShowDividerParam() {
+    fun noRow_hasShowDividerParam() {
         val text = screenComponent()
-        assertEquals(1, countOf(text, "showDivider"))
+        assertEquals(0, countOf(text, "showDivider"))
         val switchChunk = text.substringAfter("fun SwitchRow(")
             .substringBefore("fun ActionRow(")
         assertTrue(!switchChunk.contains("showDivider"))
@@ -56,13 +56,14 @@ class ShowDividerGuardTest {
         assertTrue(!sliderChunk.contains("showDivider"))
         val actionChunk = text.substringAfter("fun ActionRow(")
             .substringBefore("fun SliderRow(")
-        assertTrue(actionChunk.contains("showDivider"))
+        assertTrue(!actionChunk.contains("showDivider"))
     }
 
-    /** 四个调用文件里 showDivider 已清零。 */
+    /** 五个调用文件里 showDivider 已清零。 */
     @Test
     fun callSites_haveNoShowDivider() {
         listOf(
+            "app/src/main/java/com/jobeen/ime/ui/screen/AboutScreen.kt",
             "app/src/main/java/com/jobeen/ime/ui/screen/ClipboardScreen.kt",
             "app/src/main/java/com/jobeen/ime/ui/screen/CloudVoicePluginsScreen.kt",
             "app/src/main/java/com/jobeen/ime/ui/screen/KeyboardSettingsScreen.kt",
@@ -72,12 +73,12 @@ class ShowDividerGuardTest {
         }
     }
 
-    /** CandidateSettingsScreen 只剩 ActionRow 那一处调用。 */
+    /** CandidateSettingsScreen 里 showDivider 已清零。 */
     @Test
-    fun candidateScreen_onlyActionRowKeepsShowDivider() {
+    fun candidateScreen_hasNoShowDivider() {
         val text = textOf(
             "app/src/main/java/com/jobeen/ime/ui/screen/CandidateSettingsScreen.kt",
         )
-        assertEquals(1, countOf(text, "showDivider"))
+        assertEquals(0, countOf(text, "showDivider"))
     }
 }

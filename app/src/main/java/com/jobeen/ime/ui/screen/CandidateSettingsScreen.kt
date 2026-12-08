@@ -262,7 +262,6 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
                                 )
                             }
                         },
-                        showDivider = true,
                     )
                 }
                 SwitchRow(

@@ -44,7 +44,7 @@ data class HubSection(val title: String, val rows: List<HubRow>)
 
 /**
  * 页签页骨架（对齐上游 2.2.0）：页标题居中、一张 26dp 玻璃卡装该页所有行，
- * 行间 0.67dp 发丝线，分组标题 13sp 次级灰。
+ * 行间 0.5dp 发丝线，分组标题 13sp 次级灰。
  */
 @Composable
 fun PrismHubScreen(
@@ -129,7 +129,7 @@ fun PrismHubScreen(
                     text = section.title,
                     style = prismType.subheadline.copy(fontSize = 13.sp),
                     color = colors.secondaryLabel,
-                    modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
+                    modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 6.dp),
                 )
             }
             PrismCard {

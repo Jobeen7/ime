@@ -302,7 +302,6 @@ object ScreenComponent {
         title: String,
         subtitle: String? = null,
         trailing: @Composable () -> Unit,
-        showDivider: Boolean = false,
     ) {
         PrismRow(
             title = title,

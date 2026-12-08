@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
@@ -46,6 +45,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.ActionRow
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupDivider
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.theme.prism.prismColors
+import com.jobeen.ime.ui.theme.prism.prismType
 
 /**
  * 键盘菜单管理页（2026-12-06 重做版）。
@@ -119,7 +119,7 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
                             }
                         },
                     )
-                    if (index < ids.lastIndex) GroupDivider(startInset = 54.dp)
+                    if (index < ids.lastIndex) GroupDivider(startInset = 48.dp)
                 }
             }
         }
@@ -151,7 +151,7 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
                             }
                         },
                     )
-                    if (index < addable.lastIndex) GroupDivider(startInset = 54.dp)
+                    if (index < addable.lastIndex) GroupDivider(startInset = 48.dp)
                 }
             }
         }
@@ -163,24 +163,11 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
                 subtitle = stringResource(R.string.keyboard_menu_restore_desc),
                 trailing = {
                     val enabled = ids != KeyboardMenuConfigOps.defaultIds()
-                    Box(
-                        modifier = Modifier
-                            .height(32.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (enabled) accent.copy(alpha = 0.14f) else colors.fill)
-                            .clickable(enabled = enabled) {
-                                persist(KeyboardMenuConfigOps.defaultIds())
-                            }
-                            .padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.symbol_bar_restore_action),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (enabled) accent else colors.tertiaryLabel,
-                        )
-                    }
+                    com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                        text = stringResource(R.string.symbol_bar_restore_action),
+                        onClick = { persist(KeyboardMenuConfigOps.defaultIds()) },
+                        enabled = enabled,
+                    )
                 },
             )
         }
@@ -206,19 +193,19 @@ private fun MenuEntryRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp)
-            .padding(start = 18.dp, end = 10.dp),
+            .padding(start = 24.dp, end = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
             painter = painterResource(iconRes),
             contentDescription = null,
-            colorFilter = ColorFilter.tint(colors.secondaryLabel),
+            colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary),
             modifier = Modifier.size(22.dp),
         )
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(16.dp))
         Text(
             text = label,
-            fontSize = 16.sp,
+            style = prismType.body,
             color = colors.label,
             modifier = Modifier.weight(1f),
         )

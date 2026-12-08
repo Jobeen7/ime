@@ -4,11 +4,12 @@ package com.jobeen.ime.ui.screen
 
 import android.content.Context
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -22,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -38,6 +40,7 @@ import com.jobeen.ime.engine.rime.data.userdict.UserDictPrefs
 import com.jobeen.ime.engine.rime.data.userdict.WebDavSync
 import com.jobeen.ime.error.DeepErrorMapper
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
+import com.jobeen.ime.ui.screen.ScreenComponent.GroupDivider
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.ResetConfirmDialogs
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
@@ -154,6 +157,7 @@ fun RimeScreen(
                     },
                     onClick = { if (!deployRunning) onDeploy() },
                 )
+                GroupDivider()
                 NavRow(
                     title = stringResource(R.string.rime_sync),
                     subtitle = if (syncRunning) {
@@ -163,6 +167,7 @@ fun RimeScreen(
                     },
                     onClick = { if (!syncRunning) onSync() },
                 )
+                GroupDivider()
                 NavRow(
                     title = stringResource(R.string.rime_reset),
                     subtitle = if (resetting) {
@@ -174,98 +179,75 @@ fun RimeScreen(
                     onClick = { if (!resetting) resetStep = 1 },
                 )
             }
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             GroupCard {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp),
-                ) {
-                    SwitchRow(
-                        title = stringResource(R.string.rime_notice),
-                        checked = noticeEnabled,
-                        onCheckedChange = {
-                            noticeEnabled = it
-                            RimeSyncPrefs.setNoticeEnabled(context, it)
-                        },
-                    )
-                    Text(
-                        text = stringResource(R.string.rime_notice_desc),
-                        style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        // GroupCard（PrismCard）只给纵向 6dp，卡内横向 24dp 必须每行自带。
-                        // 这里原来只有 top/bottom，说明文字直接贴到卡片左边缘。
-                        modifier = Modifier.padding(
-                            start = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                            end = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                            top = 4.dp,
-                            bottom = 6.dp,
-                        ),
-                    )
-                }
+                SwitchRow(
+                    title = stringResource(R.string.rime_notice),
+                    subtitle = stringResource(R.string.rime_notice_desc),
+                    subtitleMaxLines = 2,
+                    checked = noticeEnabled,
+                    onCheckedChange = {
+                        noticeEnabled = it
+                        RimeSyncPrefs.setNoticeEnabled(context, it)
+                    },
+                )
             }
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             GroupCard {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowMinHeight)
                         .clickable { uuidEdit = syncFolderUuid }
                         .rowAnchor(stringResource(R.string.rime_sync_folder))
                         .padding(
                             horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
                                 .listRowHorizontalPadding,
-                            vertical = 12.dp,
+                            vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listRowVerticalPadding,
                         ),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = stringResource(R.string.rime_sync_folder),
                         style = com.jobeen.ime.ui.theme.prism.prismType.body,
                         modifier = Modifier.weight(1f),
                     )
+                    Spacer(Modifier.width(12.dp))
                     // UUID 是 36 个字符，内联放右侧必然顶到卡片边缘。
                     // 给它固定权重 + 单行省略，标题才不会被挤成 0 宽。
                     Text(
                         text = syncFolderUuid,
                         style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1.4f),
                     )
+                    Spacer(Modifier.width(8.dp))
+                    com.jobeen.ime.ui.theme.prism.PrismChevron()
                 }
-                Column(
-                    modifier = Modifier
-                        .clickable(enabled = webdavConfigured) {
-                            pathEdit = syncRemotePath
-                        }
-                        .rowAnchor(stringResource(R.string.rime_sync_folder_path))
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                            vertical = 12.dp,
-                        ),
-                ) {
-                    Text(
-                        text = stringResource(R.string.rime_sync_folder_path),
-                        style = com.jobeen.ime.ui.theme.prism.prismType.body,
-                    )
-                    Text(
-                        text = if (webdavConfigured) {
-                            syncRemotePath
-                        } else {
-                            stringResource(R.string.rime_sync_folder_unconfigured)
-                        },
-                        style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = webdavConfigured && !cleanupBusy) {
+                GroupDivider()
+                com.jobeen.ime.ui.theme.prism.PrismRow(
+                    title = stringResource(R.string.rime_sync_folder_path),
+                    subtitle = if (webdavConfigured) {
+                        syncRemotePath
+                    } else {
+                        stringResource(R.string.rime_sync_folder_unconfigured)
+                    },
+                    subtitleMaxLines = 3,
+                    onClick = if (webdavConfigured) {
+                        { pathEdit = syncRemotePath }
+                    } else {
+                        null
+                    },
+                    modifier = Modifier.rowAnchor(stringResource(R.string.rime_sync_folder_path)),
+                )
+                GroupDivider()
+                com.jobeen.ime.ui.theme.prism.PrismRow(
+                    title = stringResource(R.string.rime_sync_cleanup_orphans),
+                    onClick = if (webdavConfigured && !cleanupBusy) {
+                        {
                             scope.launch {
                                 runCleanupWithBusyReset({ cleanupBusy = it }) {
                                     val result = WebDavSync.listUuidRootEntries(syncFolderUuid)
@@ -288,19 +270,11 @@ fun RimeScreen(
                                 }
                             }
                         }
-                        .rowAnchor(stringResource(R.string.rime_sync_cleanup_orphans))
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                            vertical = 12.dp,
-                        ),
-                ) {
-                    Text(
-                        text = stringResource(R.string.rime_sync_cleanup_orphans),
-                        style = com.jobeen.ime.ui.theme.prism.prismType.body,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                    } else {
+                        null
+                    },
+                    modifier = Modifier.rowAnchor(stringResource(R.string.rime_sync_cleanup_orphans)),
+                )
             }
     }
 

@@ -81,9 +81,8 @@ import kotlinx.coroutines.withContext
  * - 键盘热力：新增按键身份采集（InputStats.heatKeyOf，向前采
  *   集，历史为 0%）；热力为全局量，不受方案过滤影响；T9 数字
  *   键与符号键无唯一动作身份，不映射（对应格恒 0%，已报告）。
- * - 方案行：图示为纯文本行，本实现为单行＋点按开方案选择对话
- *   框（功能保留、呈现偏离，等否决）；仅 period＝DAY 且当日
- *   字数为 0 时追加“ · 🐢 今天刚起步～”。
+ * - 方案行：标准导航行（NavRow），点按开方案选择对话框；
+ *   仅 period＝DAY 且当日字数为 0 时追加“ · 🐢 今天刚起步～”。
  * - 速度卡第二行“—”在图示中无法识别为何值，故只渲染值＋单位。
  * - 打字时长与按键类别分布不再上屏（数据仍采集）；底部按钮行
  *   移除，功能迁入：导出／导入→⋮菜单的备份与恢复，分享为图→
@@ -244,17 +243,19 @@ fun InputStatsScreen(onBack: () -> Unit) {
 
             item {
                 // M3：总开关行（标题＋一行说明＋右侧 Switch，与设置页
-                // 开关行同一口径）。
-                ScreenComponent.SwitchRow(
-                    title = stringResource(R.string.stats_enabled_title),
-                    subtitle = stringResource(R.string.stats_enabled_desc),
-                    subtitleMaxLines = 2,
-                    checked = statsEnabledUi,
-                    onCheckedChange = { checked ->
-                        InputStats.setStatsEnabled(context, checked)
-                        statsEnabledUi = checked
-                    },
-                )
+                // 开关行同一口径），包进分组卡。
+                ScreenComponent.GroupCard {
+                    ScreenComponent.SwitchRow(
+                        title = stringResource(R.string.stats_enabled_title),
+                        subtitle = stringResource(R.string.stats_enabled_desc),
+                        subtitleMaxLines = 2,
+                        checked = statsEnabledUi,
+                        onCheckedChange = { checked ->
+                            InputStats.setStatsEnabled(context, checked)
+                            statsEnabledUi = checked
+                        },
+                    )
+                }
             }
             item {
                 // Hero 卡：五阶段位 pill＋Lv＋EXP 条＋累计／迅速／精准；
@@ -360,32 +361,22 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 }
             }
             item {
-                // 方案行：单行＋点按开方案选择对话框（图示为纯文本行，
-                // 此处为功能保留的呈现偏离，等否决）。
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showSchemeDialog = true }
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(
-                            R.string.stats_scheme_line,
-                            scheme?.ifBlank { stringResource(R.string.stats_unknown_scheme) }
-                                ?: stringResource(R.string.schema_manage_all),
-                            if (period == InputStats.Period.DAY &&
-                                stats.total.chars == 0L
-                            ) {
-                                stringResource(R.string.stats_just_started)
-                            } else {
-                                ""
-                            },
-                        ),
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                // 方案行：标准导航行，点按开方案选择对话框。
+                ScreenComponent.NavRow(
+                    title = stringResource(
+                        R.string.stats_scheme_line,
+                        scheme?.ifBlank { stringResource(R.string.stats_unknown_scheme) }
+                            ?: stringResource(R.string.schema_manage_all),
+                        if (period == InputStats.Period.DAY &&
+                            stats.total.chars == 0L
+                        ) {
+                            stringResource(R.string.stats_just_started)
+                        } else {
+                            ""
+                        },
+                    ),
+                    onClick = { showSchemeDialog = true },
+                )
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

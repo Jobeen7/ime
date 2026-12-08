@@ -1,12 +1,9 @@
 package com.jobeen.ime.ui.screen
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,6 +22,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
+import com.jobeen.ime.ui.theme.prism.PrismRow
+import com.jobeen.ime.ui.theme.prism.PrismRowDivider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -67,28 +66,24 @@ fun LicenseScreen(onBack: () -> Unit) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
             ) {
-
-                items(files) { name ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selected = name }
-                            .padding(vertical = 14.dp),
-                    ) {
-                        Text(
-                            text = if (name == INDEX_FILE) {
-                                stringResource(R.string.licenses_index)
-                            } else {
-                                name.removeSuffix(".txt")
-                            },
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = name,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                if (files.isNotEmpty()) {
+                    item {
+                        ScreenComponent.GroupCard {
+                            files.forEachIndexed { index, name ->
+                                PrismRow(
+                                    title = if (name == INDEX_FILE) {
+                                        stringResource(R.string.licenses_index)
+                                    } else {
+                                        name.removeSuffix(".txt")
+                                    },
+                                    subtitle = name,
+                                    onClick = { selected = name },
+                                )
+                                if (index != files.lastIndex) {
+                                    PrismRowDivider()
+                                }
+                            }
+                        }
                     }
                 }
             }

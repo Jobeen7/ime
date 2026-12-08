@@ -23,6 +23,7 @@ import com.jobeen.ime.R
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
+import com.jobeen.ime.ui.theme.prism.PrismRow
 
 /** 独立造词页状态（2026-10-29 批量第 5 项）：词语＋编码 → 导入当前词库 */
 class WordCreationUiState {
@@ -55,7 +56,6 @@ fun WordCreationScreen(
                 // 按钮更是压出边框、底边还被卡片圆角切掉。
                 val rowPad = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding
                 com.jobeen.ime.ui.theme.prism.PrismTextField(
-                    shape = MaterialTheme.shapes.medium,
                     value = state.word,
                     onValueChange = { state.word = it },
                     label = { Text(stringResource(R.string.word_creation_word)) },
@@ -65,7 +65,6 @@ fun WordCreationScreen(
                         .padding(horizontal = rowPad, vertical = 8.dp),
                 )
                 com.jobeen.ime.ui.theme.prism.PrismTextField(
-                    shape = MaterialTheme.shapes.medium,
                     value = state.code,
                     onValueChange = { state.code = it },
                     label = { Text(stringResource(R.string.word_creation_code)) },
@@ -94,11 +93,11 @@ fun WordCreationScreen(
                             onClick = { if (!state.busy) showDictDialog = true },
                         )
                     } else {
-                        Text(
-                            text = state.selectedDict.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical =  10.dp),
+                        // 只有一个词库时无切换动作：标准单行（无 ›），不用
+                        // NavRow——它要求 onClick 且必画 ›，空点击是假入口。
+                        PrismRow(
+                            title = state.selectedDict.orEmpty(),
+                            showChevron = false,
                         )
                     }
                 }
@@ -112,7 +111,6 @@ fun WordCreationScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = rowPad, vertical = 12.dp),
-                    height = 44.dp,
                 )
             }
             state.error?.let { error ->

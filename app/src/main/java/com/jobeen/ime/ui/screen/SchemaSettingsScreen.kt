@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,9 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -1087,7 +1086,6 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     text = stringResource(R.string.schema_download_save),
                     onClick = { submitDownloadForm() },
                     modifier = Modifier.fillMaxWidth(),
-                    height = 46.dp,
                 )
                 com.jobeen.ime.ui.theme.prism.PrismTextButton(
                     text = stringResource(R.string.schema_download_cancel),
@@ -1152,7 +1150,6 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     text = stringResource(R.string.schema_download_cancel_download),
                     onClick = { cancelDownload() },
                     primary = false,
-                    height = 44.dp,
                 )
             }
             return@SettingsPageLazyScaffold
@@ -1176,7 +1173,6 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     text = stringResource(R.string.schema_banner_close),
                     onClick = { downloadError = null },
                     primary = false,
-                    height = 44.dp,
                 )
             }
             return@SettingsPageLazyScaffold
@@ -1210,23 +1206,21 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable { openDownloadForm(entry) }
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        .padding(horizontal = 24.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Column(Modifier.weight(1f)) {
                                         Text(
                                             entry.name,
-                                            fontSize = 16.sp,
-                                            lineHeight = 21.sp,
-                                            fontWeight = FontWeight.Medium,
+                                            style = com.jobeen.ime.ui.theme.prism.prismType.body,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        Spacer(Modifier.height(4.dp))
+                                        Spacer(Modifier.height(2.dp))
                                         Text(
                                             entry.url,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                                            color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                                             maxLines = 1,
                                             overflow = TextOverflow.MiddleEllipsis,
                                         )
@@ -1253,7 +1247,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                                         Icon(
                                             Icons.Filled.Delete,
                                             contentDescription = null,
-                                            modifier = Modifier.scale(0.8f),
+                                            modifier = Modifier.size(22.dp),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
@@ -1460,25 +1454,23 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                                             stateDescription = schemaCurrentText
                                         }
                                     }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    .padding(horizontal = 24.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(
                                         schema.name.ifBlank { schema.id },
-                                        fontSize = 16.sp,
-                                        lineHeight = 21.sp,
-                                        fontWeight = FontWeight.Medium,
+                                        style = com.jobeen.ime.ui.theme.prism.prismType.body,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
                                     if (schema.name.isNotBlank()) {
-                                        Spacer(Modifier.height(4.dp))
+                                        Spacer(Modifier.height(2.dp))
                                         Text(
                                             schema.id,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                                            color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -1634,27 +1626,16 @@ private fun SchemaManageContent(
     val draftAvailable = allItems.filter { it.id !in draftIds }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.schema_manage_selected),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.weight(1f))
-            com.jobeen.ime.ui.theme.prism.PrismWideButton(
-                text = stringResource(R.string.schema_manage_save),
-                onClick = { onSave(draftEnabled.toList()) },
-                enabled = draftEnabled.isNotEmpty(),
-                height = 44.dp,
-            )
-        }
+        com.jobeen.ime.ui.theme.prism.PrismSectionHeader(
+            title = stringResource(R.string.schema_manage_selected),
+            trailing = {
+                com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                    text = stringResource(R.string.schema_manage_save),
+                    onClick = { onSave(draftEnabled.toList()) },
+                    enabled = draftEnabled.isNotEmpty(),
+                )
+            },
+        )
         Spacer(Modifier.height(4.dp))
         GlassListCard(
             modifier = Modifier.fillMaxWidth(),
@@ -1665,13 +1646,8 @@ private fun SchemaManageContent(
             )
         }
         Spacer(Modifier.height(12.dp))
-        Text(
-            text = stringResource(R.string.schema_manage_all),
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp),
+        com.jobeen.ime.ui.theme.prism.PrismSectionHeader(
+            title = stringResource(R.string.schema_manage_all),
         )
         Spacer(Modifier.height(4.dp))
         GlassListCard(
@@ -1683,7 +1659,7 @@ private fun SchemaManageContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { draftEnabled.add(item) }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .padding(horizontal = 24.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
@@ -1696,22 +1672,20 @@ private fun SchemaManageContent(
                                     CircleShape,
                                 ),
                         )
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(16.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
                                 item.name.ifBlank { item.id },
-                                fontSize = 16.sp,
-                                lineHeight = 21.sp,
-                                fontWeight = FontWeight.Medium,
+                                style = com.jobeen.ime.ui.theme.prism.prismType.body,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             if (item.name.isNotBlank()) {
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(2.dp))
                                 Text(
                                     item.id,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                                    color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -1795,40 +1769,27 @@ private fun ManageEnabledList(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .padding(horizontal = 24.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .clickable { onUncheck(schema) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Filled.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
+                        com.jobeen.ime.ui.theme.prism.PrismRadio(
+                            selected = true,
+                            onClick = { onUncheck(schema) },
+                        )
+                        Spacer(Modifier.width(16.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
                                 schema.name.ifBlank { schema.id },
-                                fontSize = 16.sp,
-                                lineHeight = 21.sp,
-                                fontWeight = FontWeight.Medium,
+                                style = com.jobeen.ime.ui.theme.prism.prismType.body,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             if (schema.name.isNotBlank()) {
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(2.dp))
                                 Text(
                                     schema.id,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                                    color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -1988,30 +1949,28 @@ private fun SchemeDirBrowserContent(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable { onOpenDetail(name) }
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        .padding(horizontal = 24.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(
                                         Icons.Filled.Folder,
                                         contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(22.dp),
+                                        tint = MaterialTheme.colorScheme.primary,
                                     )
-                                    Spacer(Modifier.width(12.dp))
+                                    Spacer(Modifier.width(16.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(
                                             dirDisplayName(name),
-                                            fontSize = 16.sp,
-                                            lineHeight = 21.sp,
-                                            fontWeight = FontWeight.Medium,
+                                            style = com.jobeen.ime.ui.theme.prism.prismType.body,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        Spacer(Modifier.height(4.dp))
+                                        Spacer(Modifier.height(2.dp))
                                         Text(
                                             stringResource(R.string.schema_dir_schemes, count),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                                            color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                                         )
                                     }
                                     if (name == currentDir) {
@@ -2022,16 +1981,10 @@ private fun SchemeDirBrowserContent(
                                         )
                                         Spacer(Modifier.width(8.dp))
                                     }
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                            .copy(alpha = 0.3f),
-                                    )
+                                    com.jobeen.ime.ui.theme.prism.PrismChevron()
                                 }
                                 if (index < dirs.lastIndex) {
-                                    GroupDivider()
+                                    GroupDivider(startInset = 48.dp)
                                 }
                             }
                         }
@@ -2060,14 +2013,13 @@ private fun SchemeDirBrowserContent(
                             schemes.forEachIndexed { index, id ->
                                 Text(
                                     id,
-                                    fontSize = 16.sp,
-                                    lineHeight = 21.sp,
-                                    fontWeight = FontWeight.Medium,
+                                    style = com.jobeen.ime.ui.theme.prism.prismType.body,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        .heightIn(min = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowMinHeight)
+                                        .padding(horizontal = 24.dp, vertical = 15.5.dp),
                                 )
                                 if (index < schemes.lastIndex) {
                                     GroupDivider()
@@ -2108,7 +2060,6 @@ private fun SchemeDirBrowserContent(
                     onUseDir(target)
                 },
                 enabled = detailDir != null && detailDir != currentDir && !switching,
-                height = 44.dp,
             )
         }
     }

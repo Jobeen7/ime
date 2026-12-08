@@ -122,7 +122,7 @@ fun BackupScreen(
                     }
                 }
 
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(16.dp))
             }
 
             ScreenComponent.GroupCard {
@@ -133,7 +133,7 @@ fun BackupScreen(
                 )
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
 
             com.jobeen.ime.ui.theme.prism.PrismWideButton(
                 text = stringResource(R.string.backup_create),
@@ -163,7 +163,7 @@ fun BackupScreen(
             )
 
             state.busyText?.let {
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(16.dp))
                 Text(text = it, style = MaterialTheme.typography.bodyMedium)
             }
     }

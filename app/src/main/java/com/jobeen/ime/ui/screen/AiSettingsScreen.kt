@@ -7,12 +7,12 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -40,7 +40,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -211,48 +210,34 @@ fun AiSettingsScreen(
             title = stringResource(R.string.ai_providers),
             defaultExpanded = defaultExpanded(GROUP_AI_PROVIDERS),
         ) {
-            for (provider in providers) {
-                Row(
-                    // 卡内 24dp 横向必须每行自带：GroupCard（PrismCard）只给纵向 6dp。
-                    // 原来只有 fillMaxWidth()，服务商名和指令名直接贴在卡片左边框上，
-                    // 而同一张卡里的「新增服务器」是缩进的 —— 一张卡里两种左边距。
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                            vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listTwoLineRowVerticalPadding,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = provider.name,
-                            style = com.jobeen.ime.ui.theme.prism.prismType.body,
-                            // 深色实测 1.48:1：这行原来没指定颜色，吃了 Scaffold 的
-                            // 默认 LocalContentColor（近黑），夜里几乎看不见。
-                            color = com.jobeen.ime.ui.theme.prism.prismColors.label,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = models[provider.id]?.modelID ?: provider.baseURL,
-                            style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
-                            color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    IconButton(onClick = { editingId = provider.id }) {
-                        Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.edit))
-                    }
-                    if (provider.builtInCanBeDelete) {
-                        IconButton(onClick = { confirmDeleteId = provider.id }) {
-                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
+            for ((index, provider) in providers.withIndex()) {
+                if (index > 0) ScreenComponent.GroupDivider()
+                com.jobeen.ime.ui.theme.prism.PrismRow(
+                    title = provider.name,
+                    subtitle = models[provider.id]?.modelID ?: provider.baseURL,
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { editingId = provider.id }) {
+                                Icon(
+                                    Icons.Filled.Edit,
+                                    contentDescription = stringResource(R.string.edit),
+                                    tint = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                            if (provider.builtInCanBeDelete) {
+                                IconButton(onClick = { confirmDeleteId = provider.id }) {
+                                    Icon(
+                                        Icons.Filled.Delete,
+                                        contentDescription = stringResource(R.string.delete),
+                                        tint = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                            }
                         }
-                    }
-                }
+                    },
+                )
             }
             val newProviderName = stringResource(R.string.ai_new_provider)
             com.jobeen.ime.ui.theme.prism.PrismTextButton(
@@ -458,13 +443,13 @@ fun AiSettingsScreen(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(12.dp))
         }
         SettingsGroup(
             title = stringResource(R.string.ai_instructions),
             defaultExpanded = defaultExpanded(GROUP_AI_INSTRUCTIONS),
         ) {
-            for (instruction in instructions) {
+            for ((index, instruction) in instructions.withIndex()) {
+                if (index > 0) ScreenComponent.GroupDivider()
                 // 本行的下沿与右缘（dp）。必须**每行各存一份**：
                 // 之前是每一行都往共用的 providerMenuAt 里写，最后写的是
                 // 列表末行，于是点第 1 行的 GLM 弹出来却挂在第 4 行下面
@@ -477,10 +462,10 @@ fun AiSettingsScreen(
                 // 的节奏对不上（用户：「你改的位置不对了啊，高了」）。改为把
                 // 过长的副标题文案本身收短（见 AiSeeds.instructions），
                 // 左列 weight(1f) 就不会被长服务商名压到只剩省略号。
-                Row(
-                    // 卡内 24dp 横向必须每行自带：GroupCard（PrismCard）只给纵向 6dp。
+                com.jobeen.ime.ui.theme.prism.PrismRow(
+                    title = instruction.name,
+                    subtitle = instruction.detail,
                     modifier = Modifier
-                        .fillMaxWidth()
                         .onGloballyPositioned { coords ->
                             val pos = coords.positionInRoot()
                             rowTopDp = with(density) { pos.y.toDp().value }
@@ -490,30 +475,9 @@ fun AiSettingsScreen(
                             rowRightDp = with(density) {
                                 (pos.x + coords.size.width).toDp().value
                             }
-                        }
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                            vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listTwoLineRowVerticalPadding,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = instruction.name,
-                        style = com.jobeen.ime.ui.theme.prism.prismType.body,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = instruction.detail,
-                        style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    }
+                        },
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                     // 每条指令自选服务商（2026-11-30 他令换 GLM）：
                     // 当前服务商名即按钮，点开列出全部服务商，选完即存
                     // 到该指令的 providerID；运行器按此 id 取服务商。
@@ -551,7 +515,9 @@ fun AiSettingsScreen(
                             confirmRunId = instruction.id
                         },
                     )
-                }
+                        }
+                    },
+                )
             }
             if (runName.isNotEmpty()) {
                 // 结果区与指令行同一条左边缘：GroupCard（PrismCard）只给纵向 6dp，
@@ -768,50 +734,37 @@ fun AiSettingsScreen(
                     }
                 },
             )
+            if (memoryNotes.isNotEmpty()) ScreenComponent.GroupDivider()
             // 笔记列表：标题＋标签／内容预览，点铅笔改、点垃圾桶删。
-            for (note in memoryNotes) {
+            for ((index, note) in memoryNotes.withIndex()) {
+                if (index > 0) ScreenComponent.GroupDivider()
                 val noteSubtitle = listOf(note.tags, note.content.replace("\n", " "))
                     .filter { it.isNotBlank() }
                     .joinToString(" · ")
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                            vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listTwoLineRowVerticalPadding,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = note.title.ifBlank { untitledText },
-                            style = com.jobeen.ime.ui.theme.prism.prismType.body,
-                            color = com.jobeen.ime.ui.theme.prism.prismColors.label,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (noteSubtitle.isNotEmpty()) {
-                            Text(
-                                text = noteSubtitle,
-                                style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
-                                color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                com.jobeen.ime.ui.theme.prism.PrismRow(
+                    title = note.title.ifBlank { untitledText },
+                    subtitle = noteSubtitle.takeIf { it.isNotEmpty() },
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { editingNoteId = note.id }) {
+                                Icon(
+                                    Icons.Filled.Edit,
+                                    contentDescription = stringResource(R.string.edit),
+                                    tint = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                            IconButton(onClick = { confirmDeleteNoteId = note.id }) {
+                                Icon(
+                                    Icons.Filled.Delete,
+                                    contentDescription = stringResource(R.string.delete),
+                                    tint = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
                         }
-                    }
-                    IconButton(onClick = { editingNoteId = note.id }) {
-                        Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.edit))
-                    }
-                    IconButton(onClick = { confirmDeleteNoteId = note.id }) {
-                        Icon(
-                            Icons.Filled.Delete,
-                            contentDescription = stringResource(R.string.delete),
-                        )
-                    }
-                }
+                    },
+                )
             }
             com.jobeen.ime.ui.theme.prism.PrismTextButton(
                 text = stringResource(R.string.ai_memory_add_note),
@@ -834,50 +787,36 @@ fun AiSettingsScreen(
                 },
             )
             // 联系人列表：姓名＋关系／别名，点铅笔改、点垃圾桶删。
-            for (contact in memoryContacts) {
+            for ((index, contact) in memoryContacts.withIndex()) {
+                if (index > 0) ScreenComponent.GroupDivider()
                 val contactSubtitle = listOf(
                     contact.relationship,
                     contact.aliases.split("\n").filter { it.isNotBlank() }.joinToString("、"),
                 ).filter { it.isNotBlank() }.joinToString(" · ")
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                            vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listTwoLineRowVerticalPadding,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = contact.name.ifBlank { untitledText },
-                            style = com.jobeen.ime.ui.theme.prism.prismType.body,
-                            color = com.jobeen.ime.ui.theme.prism.prismColors.label,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (contactSubtitle.isNotEmpty()) {
-                            Text(
-                                text = contactSubtitle,
-                                style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
-                                color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                com.jobeen.ime.ui.theme.prism.PrismRow(
+                    title = contact.name.ifBlank { untitledText },
+                    subtitle = contactSubtitle.takeIf { it.isNotEmpty() },
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { editingContactId = contact.id }) {
+                                Icon(
+                                    Icons.Filled.Edit,
+                                    contentDescription = stringResource(R.string.edit),
+                                    tint = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                            IconButton(onClick = { confirmDeleteContactId = contact.id }) {
+                                Icon(
+                                    Icons.Filled.Delete,
+                                    contentDescription = stringResource(R.string.delete),
+                                    tint = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
                         }
-                    }
-                    IconButton(onClick = { editingContactId = contact.id }) {
-                        Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.edit))
-                    }
-                    IconButton(onClick = { confirmDeleteContactId = contact.id }) {
-                        Icon(
-                            Icons.Filled.Delete,
-                            contentDescription = stringResource(R.string.delete),
-                        )
-                    }
-                }
+                    },
+                )
             }
             com.jobeen.ime.ui.theme.prism.PrismTextButton(
                 text = stringResource(R.string.ai_memory_add_contact),
@@ -900,41 +839,22 @@ fun AiSettingsScreen(
                 },
             )
             // 历史列表：发言人＋原文，只看只删（历史开关关着时这里为空）。
-            for (record in memoryHistory) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                            vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listTwoLineRowVerticalPadding,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = record.speaker,
-                            style = com.jobeen.ime.ui.theme.prism.prismType.body,
-                            color = com.jobeen.ime.ui.theme.prism.prismColors.label,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = record.text.replace("\n", " "),
-                            style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
-                            color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    IconButton(onClick = { confirmDeleteHistoryId = record.id }) {
-                        Icon(
-                            Icons.Filled.Delete,
-                            contentDescription = stringResource(R.string.delete),
-                        )
-                    }
-                }
+            for ((index, record) in memoryHistory.withIndex()) {
+                if (index > 0) ScreenComponent.GroupDivider()
+                com.jobeen.ime.ui.theme.prism.PrismRow(
+                    title = record.speaker,
+                    subtitle = record.text.replace("\n", " ").takeIf { it.isNotEmpty() },
+                    trailing = {
+                        IconButton(onClick = { confirmDeleteHistoryId = record.id }) {
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = stringResource(R.string.delete),
+                                tint = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    },
+                )
             }
             if (memoryNotes.isEmpty() && memoryContacts.isEmpty() && memoryHistory.isEmpty()) {
                 Text(
@@ -1046,7 +966,6 @@ fun AiSettingsScreen(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(12.dp))
         }
         // 联系人编辑器：与笔记编辑器同一做法。
         editingContact?.let { contact ->
@@ -1154,7 +1073,6 @@ fun AiSettingsScreen(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 

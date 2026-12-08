@@ -113,8 +113,9 @@ fun SettingsPageScaffold(
     showBack: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // 悬浮底栏约占 88dp，再留 24dp 呼吸位。
-    val dockClearance = 112.dp
+    // 底部留白 150dp，与 PrismHubScreen、SettingsPageLazyScaffold 一致：
+    // 末行滚到底栏之上完整露出。
+    val dockClearance = 150.dp
     val scrollState = rememberScrollState()
     val registry = remember { RowAnchorRegistry() }
     // m7：PendingFocus 已随目录搜索系统删除（生产代码从不写入）——

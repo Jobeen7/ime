@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -28,9 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jobeen.ime.ImeApplication
 import com.jobeen.ime.R
@@ -302,21 +301,24 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .rowAnchor(stringResource(R.string.schema_model_grammar))
+                        .heightIn(
+                            min = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowMinHeight,
+                        )
                         .padding(
                             horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
                                 .listRowHorizontalPadding,
-                            vertical = 12.dp,
+                            vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listTwoLineRowVerticalPadding,
                         ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             stringResource(R.string.schema_model_grammar),
-                            fontSize = 16.sp,
-                            lineHeight = 21.sp,
-                            fontWeight = FontWeight.Medium,
+                            style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                            color = com.jobeen.ime.ui.theme.prism.prismColors.label,
                         )
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             when {
                                 grammarLanguage == null ->
@@ -327,8 +329,8 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                                     stringResource(R.string.schema_grammar_model_failed)
                                 else -> stringResource(R.string.schema_grammar_model_desc)
                             },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                            color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                         )
                     }
                     when {
@@ -356,10 +358,12 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                     label = stringResource(R.string.schema_update_current_schema),
                     value = currentSchemaName.ifEmpty { "—" },
                 )
+                ScreenComponent.GroupDivider()
                 UpdateInfoRow(
                     label = stringResource(R.string.schema_update_local_schema),
                     value = local?.schemaVersion?.takeIf { it.isNotEmpty() } ?: "—",
                 )
+                ScreenComponent.GroupDivider()
                 UpdateInfoRow(
                     label = stringResource(R.string.schema_update_local_dict),
                     value = local?.dictFingerprint?.takeIf { it.isNotEmpty() }?.let {
@@ -368,6 +372,7 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                 )
                 // 非万象目录不显示模型行（模型是万象专属）。
                 if (updateSource is WanxiangUpdateManager.UpdateSource.Wanxiang) {
+                    ScreenComponent.GroupDivider()
                     UpdateInfoRow(
                         label = stringResource(R.string.schema_update_local_gram),
                         value = local?.gramFingerprint?.let {
@@ -395,6 +400,7 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                         value = info.schemaRemoteVersion,
                         valueColor = if (schemaDiff) diffColor else darkColor,
                     )
+                    ScreenComponent.GroupDivider()
                     UpdateInfoRow(
                         label = stringResource(R.string.schema_update_remote_dict),
                         value = info.dictRemoteFingerprint?.let {
@@ -402,6 +408,7 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                         } ?: "—",
                         valueColor = if (dictDiff) diffColor else darkColor,
                     )
+                    ScreenComponent.GroupDivider()
                     UpdateInfoRow(
                         label = stringResource(R.string.schema_update_remote_gram),
                         value = info.gramRemoteFingerprint?.let {
@@ -415,7 +422,10 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 4.dp),
+                    .padding(
+                        vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                            .listRowVerticalPadding,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -458,7 +468,7 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                 Text(
                     text = statusText,
                     fontSize = rowSubFontSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                     modifier = Modifier.weight(1f),
                 )
                 when {
@@ -522,25 +532,29 @@ private fun UpdateInfoRow(
         modifier = Modifier
             .fillMaxWidth()
             .rowAnchor(label)
+            .heightIn(
+                min = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowMinHeight,
+            )
             // 卡内 24dp 横向必须每行自带（GroupCard 只给纵向 6dp）。
             // 少了它标签贴左边框、右侧的值顶到右边框。
             .padding(
                 horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
                     .listRowHorizontalPadding,
-                vertical = 12.dp,
+                vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                    .listRowVerticalPadding,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyMedium,
+            style = com.jobeen.ime.ui.theme.prism.prismType.body,
             // 与标准行（PrismRow）的副标题用同一个令牌，避免同一页两种灰。
             color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
             modifier = Modifier.weight(1f),
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyMedium,
+            style = com.jobeen.ime.ui.theme.prism.prismType.body,
             color = valueColor,
             maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,

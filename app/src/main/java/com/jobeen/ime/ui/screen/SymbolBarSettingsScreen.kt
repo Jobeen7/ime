@@ -3,7 +3,6 @@
 package com.jobeen.ime.ui.screen
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -37,10 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -166,7 +162,7 @@ fun SymbolBarSettingsScreen(onBack: () -> Unit) {
                         onSymbolChange = { draft[index] = it },
                         onDelete = { draft.removeAt(index) },
                     )
-                    if (index < draft.lastIndex) GroupDivider(startInset = 24.dp)
+                    if (index < draft.lastIndex) GroupDivider(startInset = 48.dp)
                 }
             }
         }
@@ -223,53 +219,30 @@ private fun EditableSymbolRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp)
-            .padding(start = 16.dp, end = 10.dp),
+            .padding(start = 24.dp, end = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = Icons.Outlined.Edit,
             contentDescription = null,
-            tint = colors.tertiaryLabel,
-            modifier = Modifier.size(20.dp),
+            tint = accent,
+            modifier = Modifier.size(22.dp),
         )
-        Spacer(Modifier.width(12.dp))
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(40.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.fill)
-                .border(0.5.dp, colors.separator, RoundedCornerShape(10.dp)),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            BasicTextField(
-                value = symbol,
-                onValueChange = { onSymbolChange(it.take(4)) },
-                singleLine = true,
-                textStyle = TextStyle(
-                    color = colors.label,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                cursorBrush = SolidColor(accent),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
-                decorationBox = { inner ->
-                    Box {
-                        if (symbol.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.symbol_bar_row_hint),
-                                fontSize = 15.sp,
-                                color = colors.tertiaryLabel,
-                            )
-                        }
-                        inner()
-                    }
-                },
-            )
-        }
+        Spacer(Modifier.width(16.dp))
+        com.jobeen.ime.ui.theme.prism.PrismTextField(
+            value = symbol,
+            onValueChange = { onSymbolChange(it.take(4)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            placeholder = {
+                Text(
+                    text = stringResource(R.string.symbol_bar_row_hint),
+                    fontSize = 15.sp,
+                    color = colors.tertiaryLabel,
+                )
+            },
+            modifier = Modifier.weight(1f),
+        )
         Spacer(Modifier.width(10.dp))
         Box(
             modifier = Modifier
@@ -328,8 +301,8 @@ private fun PillButton(
         Spacer(Modifier.width(6.dp))
         Text(
             text = text,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
             color = fg,
         )
     }

@@ -149,7 +149,7 @@ fun PrismRowDivider(startInset: Dp = PrismMetrics.listRowHorizontalPadding) {
 
 /**
  * 列表行：字形＋标题＋可选副标题＋尾随内容（默认 ›）。
- * 单行纵向 15.5dp、双行 10dp，最小高 44dp；整行可点。
+ * 单行纵向 15.5dp、双行 10dp，最小高 54dp；整行可点。
  */
 /** GroupCard 内部为 true 时，行自己画一张 26dp 玻璃卡（对齐参考图的逐行卡片）。 */
 val LocalPrismRowCard = androidx.compose.runtime.compositionLocalOf { false }
@@ -460,8 +460,10 @@ fun GlassListCard(
         cornerRadius = cornerRadius,
         style = GlassStyle.regular(prismColors.isDark),
     ) {
+        // 与 PrismCard 一致的卡内纵向 6dp：调用方内层自带 12dp 时合计 18dp，
+        // 仅对话框分组卡上下各多 6dp，无重叠风险。
         androidx.compose.foundation.layout.Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
             content = content,
         )
     }

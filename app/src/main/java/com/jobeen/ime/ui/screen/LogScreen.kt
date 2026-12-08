@@ -22,8 +22,6 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -96,78 +94,81 @@ fun LogScreen(onBack: () -> Unit) {
                     val crash = pendingCrash
                     if (crash != null) {
                         val copiedLabel = stringResource(R.string.crash_copied)
-                        IconButton(onClick = {
-                            copySensitiveClip(
-                                context,
-                                // 字素口径截断：String.take 按 UTF-16
-                                // 码元计数会劈开代理对/组合 emoji
-                                crash.text.takeCodePoints(CrashTrap.MAX_CHARS),
-                                "Jime crash log",
-                            )
-                            ToastUtil.showToast(context, copiedLabel)
-                        }) {
-                            Icon(
-                                Icons.Filled.BugReport,
-                                contentDescription = stringResource(R.string.copy_last_crash),
-                            )
-                        }
+                        com.jobeen.ime.ui.theme.prism.PrismIconButton(
+                            icon = Icons.Filled.BugReport,
+                            contentDescription = stringResource(R.string.copy_last_crash),
+                            onClick = {
+                                copySensitiveClip(
+                                    context,
+                                    // 字素口径截断：String.take 按 UTF-16
+                                    // 码元计数会劈开代理对/组合 emoji
+                                    crash.text.takeCodePoints(CrashTrap.MAX_CHARS),
+                                    "Jime crash log",
+                                )
+                                ToastUtil.showToast(context, copiedLabel)
+                            },
+                        )
                     }
                     // 导出诊断日志（详设十三.5）：DiagLog 近期日志 +
                     // CrashTrap 崩溃文件打成单个 zip 走系统分享
                     val exportFailedLabel = stringResource(R.string.diag_export_failed)
-                    IconButton(onClick = {
-                        scope.launch {
-                            val zip = withContext(Dispatchers.IO) {
-                                runCatching {
-                                    DiagLog.flush()
-                                    DiagExporter.buildExportZip(
-                                        logsDir = DiagLog.logsDir()
-                                            ?: File(context.filesDir, "logs"),
-                                        // CrashTrap 的崩溃目录（filesDir/crash）
-                                        crashDir = File(context.filesDir, "crash"),
-                                        outDir = File(context.cacheDir, "shared"),
-                                        // 性能报告目录（2026-10-29 item-1 B）
-                                        performanceDir = File(
-                                            context.filesDir,
-                                            "Logs/performance",
-                                        ),
-                                    )
-                                }.getOrNull()
-                            }
-                            if (zip == null) {
-                                ToastUtil.showToast(context, exportFailedLabel)
-                            } else {
-                                // m23：取 URI 与起分享也在 runCatching 内——
-                                // 此前只包了 buildExportZip，FileProvider 或
-                                // 分享起不来会直接崩（对照 AboutScreen.exportDiag 全链包法）。
-                                runCatching {
-                                    val uri = FileProvider.getUriForFile(
-                                        context,
-                                        "${context.packageName}.fileprovider",
-                                        zip,
-                                    )
-                                    val intent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "application/zip"
-                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(Intent.createChooser(intent, null))
-                                }.onFailure {
+                    com.jobeen.ime.ui.theme.prism.PrismIconButton(
+                        icon = Icons.Filled.Share,
+                        contentDescription = stringResource(R.string.export_diag_logs),
+                        onClick = {
+                            scope.launch {
+                                val zip = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        DiagLog.flush()
+                                        DiagExporter.buildExportZip(
+                                            logsDir = DiagLog.logsDir()
+                                                ?: File(context.filesDir, "logs"),
+                                            // CrashTrap 的崩溃目录（filesDir/crash）
+                                            crashDir = File(context.filesDir, "crash"),
+                                            outDir = File(context.cacheDir, "shared"),
+                                            // 性能报告目录（2026-10-29 item-1 B）
+                                            performanceDir = File(
+                                                context.filesDir,
+                                                "Logs/performance",
+                                            ),
+                                        )
+                                    }.getOrNull()
+                                }
+                                if (zip == null) {
                                     ToastUtil.showToast(context, exportFailedLabel)
+                                } else {
+                                    // m23：取 URI 与起分享也在 runCatching 内——
+                                    // 此前只包了 buildExportZip，FileProvider 或
+                                    // 分享起不来会直接崩（对照 AboutScreen.exportDiag 全链包法）。
+                                    runCatching {
+                                        val uri = FileProvider.getUriForFile(
+                                            context,
+                                            "${context.packageName}.fileprovider",
+                                            zip,
+                                        )
+                                        val intent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "application/zip"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        context.startActivity(Intent.createChooser(intent, null))
+                                    }.onFailure {
+                                        ToastUtil.showToast(context, exportFailedLabel)
+                                    }
                                 }
                             }
-                        }
-                    }) {
-                        Icon(
-                            Icons.Filled.Share,
-                            contentDescription = stringResource(R.string.export_diag_logs),
-                        )
-                    }
+                        },
+                    )
                     val logsLabel = stringResource(R.string.app_logs)
-                    IconButton(onClick = { copyLogs(context, entries.joinToString("\n") { "${it.time} ${it.tag} ${it.message}" }, logsLabel) }, enabled = entries.isNotEmpty()) {
-                        Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.copy_logs))
-                    }
-                    IconButton(
+                    com.jobeen.ime.ui.theme.prism.PrismIconButton(
+                        icon = Icons.Filled.ContentCopy,
+                        contentDescription = stringResource(R.string.copy_logs),
+                        onClick = { copyLogs(context, entries.joinToString("\n") { "${it.time} ${it.tag} ${it.message}" }, logsLabel) },
+                        enabled = entries.isNotEmpty(),
+                    )
+                    com.jobeen.ime.ui.theme.prism.PrismIconButton(
+                        icon = Icons.Filled.DeleteSweep,
+                        contentDescription = stringResource(R.string.clear_logs),
                         onClick = {
                             AppLogBuffer.clear()
                             // 崩溃记录一并清除（此前只清日志：崩溃文件
@@ -178,9 +179,7 @@ fun LogScreen(onBack: () -> Unit) {
                             }
                         },
                         enabled = entries.isNotEmpty() || pendingCrash != null,
-                    ) {
-                        Icon(Icons.Filled.DeleteSweep, contentDescription = stringResource(R.string.clear_logs))
-                    }
+                    )
                 },
     ) {
         // 2026-12-06 统一观感：原来是 Material 的纯色底
