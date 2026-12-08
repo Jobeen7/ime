@@ -39,7 +39,7 @@ object SettingsRoutes {
                 Intent(context, AppearanceActivity::class.java)
                     .putExtra("appearance_category", "fonts"),
             )
-            "appearance" -> context.startActivity(
+            "app_appearance" -> context.startActivity(
                 Intent(context, AppearanceActivity::class.java)
                     .putExtra("appearance_category", "app"),
             )

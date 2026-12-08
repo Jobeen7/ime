@@ -71,9 +71,11 @@ class PanelActionListener(
             PanelAction.Paste ->
                 service.activeInputConnection()?.performContextMenuAction(android.R.id.paste)
 
-            // 调色板（皮肤库已删）：改跳外观设置页，内置主题在该页切换。
+            // 调色板：调设置页外观颜色（应用强调色，九套配色在应用外观页）；
+            // 外观分类列表页已删（2026-12-08），直达应用外观页。
             PanelAction.Palette -> service.startActivity(
                 Intent(service, com.jobeen.ime.ui.AppearanceActivity::class.java).apply {
+                    putExtra("appearance_category", "app")
                     addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or
                             Intent.FLAG_ACTIVITY_CLEAR_TOP or

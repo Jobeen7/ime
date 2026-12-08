@@ -11,8 +11,9 @@ import org.junit.Test
  * 应用外观页字体入口守卫（2026-12-08 用户实拍：关于页经外观与主题进应用
  * 外观页，里面「字体」段与主页键盘字体同到一页，属重复入口）。钉死：
  * PrismThemePage 里不再有字体段与 onOpenFonts 回调；字体页本身未删，
- * AppearanceScreen 的 FONTS 分组与分类列表的字体行仍在（主页键盘字体
- * 与调色板入口仍走它们）。主机无 Robolectric，守卫读源码是现有做法。
+ * AppearanceScreen 的 FONTS 分组仍在（主页键盘字体直达它）；分类列表
+ * 页已删（2026-12-08），AppearanceScreen 里不再有分类列表与分组栈。
+ * 主机无 Robolectric，守卫读源码是现有做法。
  */
 class ThemeFontEntryGuardTest {
 
@@ -42,7 +43,7 @@ class ThemeFontEntryGuardTest {
         assertTrue(!theme.contains("ChoiceGroup(\"字体\")"))
     }
 
-    /** 字体页本身未删：FONTS 分组与分类列表的字体行仍在。 */
+    /** 字体页本身未删：FONTS 分组仍在；分类列表与分组栈已删。 */
     @Test
     fun fontPageItself_stillExists() {
         val appearance = textOf(
@@ -50,6 +51,8 @@ class ThemeFontEntryGuardTest {
         )
         assertTrue(appearance.contains("AppearanceCategory.FONTS"))
         assertTrue(appearance.contains("R.string.fonts_title"))
-        assertTrue(appearance.contains("AppearanceCategoryStack"))
+        assertTrue(!appearance.contains("AppearanceCategoryStack"))
+        assertTrue(!appearance.contains("categoryStack"))
+        assertTrue(!appearance.contains("R.string.app_appearance"))
     }
 }

@@ -127,18 +127,19 @@ class DeepLinkRouterTest {
         assertEquals("7", target?.params?.get("id"))
     }
 
-    // ---- 15 别名 ----
+    // ---- 16 别名 ----
 
     @Test
-    fun `fifteen aliases map to pages`() {
+    fun `sixteen aliases map to pages`() {
         val expected = mapOf(
             "inputSchema" to "schema",
             "finder" to "files",
             "keyboardSettings" to "keyboard",
             // M1：子页别名不再抹到父页——inputBehavior 指键盘设置
             // BEHAVIOR 分类、feedback 指 SOUND 分类（按键反馈在
-            // 该分类）、fonts 指外观 FONTS 分区，各走 SettingsRoutes
-            // 的带分类目标。
+            // 该分类）、fonts 指字体页直达，各走 SettingsRoutes
+            // 的直达目标；appearance 是旧外观深链改道（分类列表页
+            // 已删，直达应用外观页）。
             "inputBehavior" to "keyboard_behavior",
             "feedback" to "keyboard_sound",
             "fonts" to "fonts",
@@ -150,8 +151,9 @@ class DeepLinkRouterTest {
             "rime" to "rime",
             "backup" to "backup",
             "remoteStorage" to "userdict",
+            "appearance" to "app_appearance",
         )
-        assertEquals(14, expected.size)
+        assertEquals(15, expected.size)
         for ((alias, page) in expected) {
             assertEquals(
                 "alias $alias",
@@ -159,7 +161,7 @@ class DeepLinkRouterTest {
                 pageOf("jime://com.jobeen.ime/$alias"),
             )
         }
-        // 第 15 项 typingPractice 已定不做：不导航。
+        // 第 16 项 typingPractice 已定不做：不导航。
         assertNull(pageOf("jime://com.jobeen.ime/typingPractice"))
     }
 
@@ -180,10 +182,10 @@ class DeepLinkRouterTest {
 
     @Test
     fun `catalog keys route directly`() {
-        // S1 单源化：深链键表由设置目录派生，与目录 18 键一致；
+        // S1 单源化：深链键表由设置目录派生，与目录 19 键一致；
         // 已删的 scripts／skin_editor 两键不再路由（见下）。
         val keys = catalogPages().map { it.key }
-        assertEquals(18, keys.size)
+        assertEquals(19, keys.size)
         for (key in keys) {
             assertEquals(key, pageOf("jime://com.jobeen.ime/$key"))
         }

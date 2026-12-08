@@ -451,7 +451,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                 // 2026-12-06 一度挪到设置主页，属于误判，已改回。
                 NavRow(
                     title = "外观与主题",
-                    onClick = { SettingsRoutes.open(context, "appearance") },
+                    onClick = { SettingsRoutes.open(context, "app_appearance") },
                 )
                 NavRow(
                     title = stringResource(R.string.about_diag_export),

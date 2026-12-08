@@ -140,7 +140,6 @@
     <string name="row_sub_rime">部署、同步与方案目录</string>
     <string name="row_sub_candidates">预测、序号与候选显示</string>
     <string name="row_sub_keyboard">按键音、振动、高度与手势</string>
-    <string name="row_sub_appearance">字体与应用外观</string>
     <string name="row_sub_clipboard">历史记录与保存规则</string>
     <string name="row_sub_voice">离线识别与云端语音插件</string>
     <string name="input_stats_title">输入统计</string>

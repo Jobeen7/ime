@@ -38,12 +38,13 @@ object DeepLinkRouter {
     data class Target(val pageKey: String, val params: Map<String, String>)
 
     /**
-     * dr.a 别名表（14 项）＋ bx0 路由 id 回落（4 项）＋页签／工具键
-     * （4 项），值＝SettingsRoutes 页键。子页键直接指带分类参数的
-     * 目标，不再抹到父页：fonts→fonts（外观 FONTS 分区，见
-     * SettingsRoutes）、inputBehavior→keyboard_behavior、feedback→
-     * keyboard_sound（按键反馈在 SOUND 分类）；typingPractice／
-     * pro／keyboardPreview／appIcon 不在表内（不导航）。
+     * dr.a 别名表（15 项）＋ bx0 路由 id 回落（4 项）＋页签／工具键
+     * （4 项），值＝SettingsRoutes 页键。子页键直接指直达目标，不再
+     * 抹到父页：fonts→fonts（字体页直达）、inputBehavior→
+     * keyboard_behavior、feedback→keyboard_sound（按键反馈在 SOUND
+     * 分类）；appearance→app_appearance（旧外观深链改道：分类列表
+     * 页已删，直达应用外观页）；typingPractice／pro／
+     * keyboardPreview／appIcon 不在表内（不导航）。
      */
     private val aliasToPageKey: Map<String, String> = mapOf(
         // dr.a 别名
@@ -61,6 +62,9 @@ object DeepLinkRouter {
         "rime" to "rime",
         "backup" to "backup",
         "remoteStorage" to "userdict",
+        // 旧外观深链改道（2026-12-08）：外观分类列表页已删，旧
+        // `jime://com.jobeen.ime/appearance` 直达应用外观页。
+        "appearance" to "app_appearance",
         // bx0 回落 id（别名表未覆盖的）
         "skins" to "skin",
         "keyboardMenu" to "keyboardMenu",

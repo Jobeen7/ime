@@ -7,12 +7,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -29,26 +26,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.jobeen.ime.R
 import com.jobeen.ime.data.keyboard.theme.FontChoice
 import com.jobeen.ime.data.keyboard.theme.FontRole
 import com.jobeen.ime.data.keyboard.theme.GlobalFonts
 import android.text.format.Formatter
-import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import com.jobeen.ime.ui.screen.SettingsPageScaffold
 import com.jobeen.ime.ui.theme.AppAppearanceMode
 import java.io.ByteArrayOutputStream
-import androidx.compose.material.icons.outlined.TextFormat
-import androidx.compose.material.icons.outlined.BrightnessMedium
 import kotlinx.coroutines.launch
 
 /**
- * 外观页：分类列表页（与键盘设置同构）。主页行＝字体／应用外观，
- * 各行进各详情页；各详情页内容复用旧长页的各段，不新做设置项、不改行为。
+ * 外观页：单分组页（2026-12-08 起不再是分类列表页）。
+ * 主页「键盘字体」直达字体分组、关于「外观与主题」与键盘调色板动作
+ * 直达应用外观分组；本页只渲染 initialCategory 指定的一个分组，
+ * 返回直接出页。两个分组的内容复用旧长页的各段，不新做设置项、
+ * 不改行为。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,9 +52,9 @@ fun AppearanceScreen(
     mode: AppAppearanceMode,
     onModeChange: (AppAppearanceMode) -> Unit,
     onBack: () -> Unit,
-    // 设置主页「键盘字体」直接进字体分组、「应用外观」直接进外观分组，
-    // 与 iOS 上游 2.2.0 的层级一致（不再是外观页里的二级列表）。
-    initialCategory: AppearanceCategory? = null,
+    // 直达分组：三处入口都带分类（主页键盘字体 fonts、关于外观与主题
+    // 与键盘调色板动作 app），调用方必须指定，不再有“未选分类”的状态。
+    initialCategory: AppearanceCategory,
 ) {
     val context = LocalContext.current
     // 2026-12-06：删掉 showModeDialog / modeLabels / modeValues。顶栏那套
@@ -123,86 +119,55 @@ fun AppearanceScreen(
         }
     }
 
-    // 分类列表页（与键盘设置同构）：主页为分类行列表，点行进各详情页；
-    // 皮肤行直达皮肤库页，不另开详情页。顶栏标题仍为外观，子页标题在组内，
-    // 主页之下不再有标题为外观的长单页。
-    //
-    // 返回栈（2026-12-08 用户实拍：主页点键盘字体进字体页，返回应直接回
-    // 主页，不经过外观分类列表）：直达进入（initialCategory 非空）时栈底
-    // 即入口分组，返回直接出页；从分类列表进入（键盘调色板动作）时返回
-    // 先回列表、列表再返回才出页。栈逻辑是纯数据，见 AppearanceCategoryStack。
-    var categoryStack by remember {
-        mutableStateOf(AppearanceCategoryStack.initial(initialCategory))
-    }
-    val category = categoryStack.current
-    fun handleBack() {
-        val (next, stay) = categoryStack.back()
-        if (stay) categoryStack = next else onBack()
-    }
-    BackHandler(enabled = category != null) { handleBack() }
+    // 返回直接出页：分类列表页已删（2026-12-08），无分组栈、无列表
+    // 状态；顶栏标题仍为外观，分组标题在组内。
+    BackHandler { onBack() }
 
     var showTopMenu by remember { mutableStateOf(false) }
     SettingsPageScaffold(
         title = stringResource(R.string.appearance_title),
-        onBack = { handleBack() },
+        onBack = onBack,
     ) {
-        val open = category
-        if (open == null) {
-            GroupCard {
-                NavRow(
-                    title = stringResource(R.string.fonts_title),
-                    onClick = { categoryStack = categoryStack.push(AppearanceCategory.FONTS) },
-                    icon = Icons.Outlined.TextFormat,
-                )
-                NavRow(
-                    title = stringResource(R.string.app_appearance),
-                    onClick = { categoryStack = categoryStack.push(AppearanceCategory.APP) },
-                    icon = Icons.Outlined.BrightnessMedium,
-                )
-            }
-            Spacer(Modifier.height(20.dp))
-        } else {
-            when (open) {
-                AppearanceCategory.FONTS -> {
-                    SettingsGroup(title = stringResource(R.string.fonts_title)) {
-                        if (fontImportError) {
-                            Text(
-                                text = stringResource(R.string.font_import_failed),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(
-                                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                        .listRowHorizontalPadding,
-                                ),
-                            )
-                        }
-                        for (role in FontRole.entries) {
-                            NavRow(
-                                title = fontRoleLabel(role),
-                                subtitle = fontChoiceLabel(fontChoices[role]),
-                                onClick = { fontTarget = role },
-                            )
-                        }
-                        NavRow(
-                            title = stringResource(R.string.font_manage_imported),
-                            subtitle = stringResource(R.string.font_manage_imported_desc),
-                            onClick = {
-                                managedFonts = GlobalFonts.listImported(context)
-                                showManageFonts = true
-                            },
+        when (initialCategory) {
+            AppearanceCategory.FONTS -> {
+                SettingsGroup(title = stringResource(R.string.fonts_title)) {
+                    if (fontImportError) {
+                        Text(
+                            text = stringResource(R.string.font_import_failed),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(
+                                start = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                    .listRowHorizontalPadding,
+                            ),
                         )
                     }
-                }
-                AppearanceCategory.APP -> {
-                    // 上游 ThemeView 全量移植：主题模式/深色模式/主题色/
-                    // 导航栏/标签动画/液态玻璃/字号，逐项一个「小屏预览」行。
-                    // 2026-12-08：字体段已删，与主页键盘字体重复，字体页只
-                    // 从主页／分类列表进，不从应用外观页进。
-                    PrismThemePage(
-                        mode = mode,
-                        onModeChange = onModeChange,
+                    for (role in FontRole.entries) {
+                        NavRow(
+                            title = fontRoleLabel(role),
+                            subtitle = fontChoiceLabel(fontChoices[role]),
+                            onClick = { fontTarget = role },
+                        )
+                    }
+                    NavRow(
+                        title = stringResource(R.string.font_manage_imported),
+                        subtitle = stringResource(R.string.font_manage_imported_desc),
+                        onClick = {
+                            managedFonts = GlobalFonts.listImported(context)
+                            showManageFonts = true
+                        },
                     )
                 }
+            }
+            AppearanceCategory.APP -> {
+                // 上游 ThemeView 全量移植：主题模式/深色模式/主题色/
+                // 导航栏/标签动画/液态玻璃/字号，逐项一个「小屏预览」行。
+                // 2026-12-08：字体段已删，与主页键盘字体重复，字体页只
+                // 从主页进，不从应用外观页进。
+                PrismThemePage(
+                    mode = mode,
+                    onModeChange = onModeChange,
+                )
             }
         }
     }
@@ -377,42 +342,6 @@ private fun fontChoiceLabel(choice: FontChoice?): String = when (choice) {
     is FontChoice.Imported -> stringResource(R.string.font_imported)
 }
 
+/** 外观页直达分组：字体页（主页键盘字体）与应用外观页（关于外观与主题／键盘调色板动作）。 */
 enum class AppearanceCategory { FONTS, APP }
-
-/**
- * 外观页分组返回栈（纯数据，可单测）。
- *
- * 2026-12-08 用户实拍：主页点键盘字体进字体页，返回应直接回主页，不经过
- * 外观分类列表。直达进入（initialCategory 非空：主页键盘字体、关于外观与
- * 主题）时栈底即入口分组，返回直接出页；从分类列表进入（initialCategory
- * 为空：键盘调色板动作）时返回先回列表、列表再返回才出页。
- */
-internal data class AppearanceCategoryStack(
-    val enteredDirectly: Boolean,
-    val stack: List<AppearanceCategory> = emptyList(),
-) {
-    companion object {
-        fun initial(initialCategory: AppearanceCategory?): AppearanceCategoryStack =
-            AppearanceCategoryStack(
-                enteredDirectly = initialCategory != null,
-                stack = listOfNotNull(initialCategory),
-            )
-    }
-
-    /** 当前分组；null＝分类列表。 */
-    val current: AppearanceCategory? get() = stack.lastOrNull()
-
-    fun push(category: AppearanceCategory): AppearanceCategoryStack =
-        copy(stack = stack + category)
-
-    /**
-     * 返回一步：返回 Pair(新栈，是否留在本页)。
-     * false＝应退出本页（调 onBack）。
-     */
-    fun back(): Pair<AppearanceCategoryStack, Boolean> {
-        if (stack.isEmpty()) return this to false
-        if (stack.size == 1 && enteredDirectly) return this to false
-        return copy(stack = stack.dropLast(1)) to true
-    }
-}
 

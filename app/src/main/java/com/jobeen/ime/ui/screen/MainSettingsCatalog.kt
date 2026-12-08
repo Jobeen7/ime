@@ -35,7 +35,7 @@ enum class MainSettingGroup(val key: String) {
 // 导航来源是 ReferencePages.kt 的 HubRow（主页显示哪些入口）；
 // 本文件是深链与焦点定位的来源——catalogPageKeys() 供 DeepLinkRouter
 // 校验深链键，catalogRows() 供 CandidateSettingsScreen 取焦点标题。
-// 两集合已核对一致：18 个目录键全有路由，无深链键指向不存在的页；
+// 两集合已核对一致：19 个目录键全有路由，无深链键指向不存在的页；
 // 加页时两处都要对上（HubRow 管主页显不显示，本文件管深链到不到）。
 
 /**
@@ -80,7 +80,8 @@ fun catalogPages(): List<CatalogPage> = listOf(
     CatalogPage("keyboardMenu", R.string.keyboard_menu_title, R.string.row_sub_keyboard_menu, MainSettingGroup.KEYBOARD),
     CatalogPage("toolbar", R.string.toolbar_title, R.string.toolbar_settings_desc, MainSettingGroup.KEYBOARD),
     CatalogPage("symbol_bar", R.string.symbol_bar_title, R.string.row_sub_symbol_bar, MainSettingGroup.KEYBOARD),
-    CatalogPage("appearance", R.string.appearance_title, R.string.row_sub_appearance, MainSettingGroup.APPEARANCE),
+    CatalogPage("fonts", R.string.fonts_title, null, MainSettingGroup.APPEARANCE),
+    CatalogPage("app_appearance", R.string.appearance_title, R.string.app_appearance, MainSettingGroup.APPEARANCE),
     CatalogPage("phrase", R.string.phrase_title, R.string.row_sub_phrase, MainSettingGroup.DATA),
     CatalogPage("clipboard", R.string.clipboard_manager, R.string.row_sub_clipboard, MainSettingGroup.DATA),
     CatalogPage("ai", R.string.ai_title, R.string.row_sub_ai, MainSettingGroup.TOOLS),
@@ -171,7 +172,7 @@ fun catalogRows(): List<CatalogRow> = listOf(
     CatalogRow(R.string.user_dict_deleted_words, "userdict", R.string.user_dict_advanced),
     // 关于：无分段。
     // 外观：应用外观。
-    CatalogRow(R.string.app_appearance, "appearance", R.string.app_appearance),
+    CatalogRow(R.string.app_appearance, "app_appearance", R.string.app_appearance),
     // 方案更新：语法模型＋本地信息（远程信息行须先联网检查才出现，不进索引）。
     CatalogRow(R.string.schema_model_grammar, "scheme_update", R.string.schema_model_grammar),
     CatalogRow(R.string.schema_update_current_schema, "scheme_update", R.string.schema_update_local_info),

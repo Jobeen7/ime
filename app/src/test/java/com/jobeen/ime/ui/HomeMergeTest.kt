@@ -40,13 +40,12 @@ class HomeMergeTest {
         assertEquals(listOf("schema", "keyboard", "fonts", "toolbar", "skin"), keys)
     }
 
-    /** 入口键无重复，且都能走到子页：目录键走 SettingsRoutes；
-     *  fonts 不在目录里（走 AppearanceActivity 的字体分类）。 */
+    /** 入口键无重复，且都能走到子页：全部键都在目录里（含直达的 fonts）。 */
     @Test
     fun mainPage_rowKeysAreUniqueAndResolvable() {
         val keys = mainPageSections().flatMap { it.rows }.map { it.key }
         assertEquals(keys.size, keys.toSet().size)
-        val resolvable = catalogPageKeys() + "fonts"
+        val resolvable = catalogPageKeys()
         assertTrue(keys.all { it in resolvable })
     }
 
