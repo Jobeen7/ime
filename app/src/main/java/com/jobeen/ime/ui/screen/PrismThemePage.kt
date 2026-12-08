@@ -64,7 +64,6 @@ import com.jobeen.ime.ui.theme.prism.prismType
 fun PrismThemePage(
     mode: AppAppearanceMode,
     onModeChange: (AppAppearanceMode) -> Unit,
-    onOpenFonts: () -> Unit,
 ) {
     val context = LocalContext.current
     val colors = prismColors
@@ -247,20 +246,9 @@ fun PrismThemePage(
             }
         }
 
-        // ---- _FontFamilyItem ----
-        ChoiceGroup("字体") {
-            Row(
-                Modifier.fillMaxWidth()
-                    .clickable { onOpenFonts() }
-                    .padding(horizontal = 18.dp, vertical = 15.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("键盘字体与导入字体", style = prismType.body, color = colors.label)
-                Spacer(Modifier.weight(1f))
-                Text("›", style = prismType.body, color = colors.tertiaryLabel)
-            }
-        }
-
+        // ---- _FontFamilyItem ---- 已删（2026-12-08）：字体段与主页键盘字体
+        // 同到一页（字体分组），属重复入口；字体页本身未删，仍从主页／
+        // 分类列表进。
         // ---- _TextScaleFactorItem ----
         ChoiceGroup("字号") {
             Row(

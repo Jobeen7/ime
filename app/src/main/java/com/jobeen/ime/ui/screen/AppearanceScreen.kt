@@ -126,25 +126,37 @@ fun AppearanceScreen(
     // 分类列表页（与键盘设置同构）：主页为分类行列表，点行进各详情页；
     // 皮肤行直达皮肤库页，不另开详情页。顶栏标题仍为外观，子页标题在组内，
     // 主页之下不再有标题为外观的长单页。
-    var category by remember { mutableStateOf(initialCategory) }
-    BackHandler(enabled = category != null) { category = null }
+    //
+    // 返回栈（2026-12-08 用户实拍：主页点键盘字体进字体页，返回应直接回
+    // 主页，不经过外观分类列表）：直达进入（initialCategory 非空）时栈底
+    // 即入口分组，返回直接出页；从分类列表进入（键盘调色板动作）时返回
+    // 先回列表、列表再返回才出页。栈逻辑是纯数据，见 AppearanceCategoryStack。
+    var categoryStack by remember {
+        mutableStateOf(AppearanceCategoryStack.initial(initialCategory))
+    }
+    val category = categoryStack.current
+    fun handleBack() {
+        val (next, stay) = categoryStack.back()
+        if (stay) categoryStack = next else onBack()
+    }
+    BackHandler(enabled = category != null) { handleBack() }
 
     var showTopMenu by remember { mutableStateOf(false) }
     SettingsPageScaffold(
         title = stringResource(R.string.appearance_title),
-        onBack = { if (category != null) category = null else onBack() },
+        onBack = { handleBack() },
     ) {
         val open = category
         if (open == null) {
             GroupCard {
                 NavRow(
                     title = stringResource(R.string.fonts_title),
-                    onClick = { category = AppearanceCategory.FONTS },
+                    onClick = { categoryStack = categoryStack.push(AppearanceCategory.FONTS) },
                     icon = Icons.Outlined.TextFormat,
                 )
                 NavRow(
                     title = stringResource(R.string.app_appearance),
-                    onClick = { category = AppearanceCategory.APP },
+                    onClick = { categoryStack = categoryStack.push(AppearanceCategory.APP) },
                     icon = Icons.Outlined.BrightnessMedium,
                 )
             }
@@ -183,11 +195,12 @@ fun AppearanceScreen(
                 }
                 AppearanceCategory.APP -> {
                     // 上游 ThemeView 全量移植：主题模式/深色模式/主题色/
-                    // 导航栏/标签动画/液态玻璃/字体/字号，逐项一个「小屏预览」行。
+                    // 导航栏/标签动画/液态玻璃/字号，逐项一个「小屏预览」行。
+                    // 2026-12-08：字体段已删，与主页键盘字体重复，字体页只
+                    // 从主页／分类列表进，不从应用外观页进。
                     PrismThemePage(
                         mode = mode,
                         onModeChange = onModeChange,
-                        onOpenFonts = { category = AppearanceCategory.FONTS },
                     )
                 }
             }
@@ -365,4 +378,41 @@ private fun fontChoiceLabel(choice: FontChoice?): String = when (choice) {
 }
 
 enum class AppearanceCategory { FONTS, APP }
+
+/**
+ * 外观页分组返回栈（纯数据，可单测）。
+ *
+ * 2026-12-08 用户实拍：主页点键盘字体进字体页，返回应直接回主页，不经过
+ * 外观分类列表。直达进入（initialCategory 非空：主页键盘字体、关于外观与
+ * 主题）时栈底即入口分组，返回直接出页；从分类列表进入（initialCategory
+ * 为空：键盘调色板动作）时返回先回列表、列表再返回才出页。
+ */
+internal data class AppearanceCategoryStack(
+    val enteredDirectly: Boolean,
+    val stack: List<AppearanceCategory> = emptyList(),
+) {
+    companion object {
+        fun initial(initialCategory: AppearanceCategory?): AppearanceCategoryStack =
+            AppearanceCategoryStack(
+                enteredDirectly = initialCategory != null,
+                stack = listOfNotNull(initialCategory),
+            )
+    }
+
+    /** 当前分组；null＝分类列表。 */
+    val current: AppearanceCategory? get() = stack.lastOrNull()
+
+    fun push(category: AppearanceCategory): AppearanceCategoryStack =
+        copy(stack = stack + category)
+
+    /**
+     * 返回一步：返回 Pair(新栈，是否留在本页)。
+     * false＝应退出本页（调 onBack）。
+     */
+    fun back(): Pair<AppearanceCategoryStack, Boolean> {
+        if (stack.isEmpty()) return this to false
+        if (stack.size == 1 && enteredDirectly) return this to false
+        return copy(stack = stack.dropLast(1)) to true
+    }
+}
 
