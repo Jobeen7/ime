@@ -13,6 +13,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -296,9 +297,15 @@ fun PrismSwitch(
     val knob = 27.dp
     // 旋钮位移用无回弹弹簧：阻尼比 1.0（原 0.78 欠阻尼，旋钮会冲过终点再回摆）。
     // 刚度保持 StiffnessMedium。
+    // G-RM：减弱动效时旋钮直接到位，不滑（位移只在无偏好时出现）；轨道变色
+    // 是颜色过渡，本就保留。
     val offset by animateDpAsState(
         targetValue = if (checked) trackWidth - knob - 2.dp else 2.dp,
-        animationSpec = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium),
+        animationSpec = if (PrismMotion.isReducedMotion()) {
+            snap()
+        } else {
+            spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium)
+        },
         label = "prism-switch-offset",
     )
     val trackColor by animateColorAsState(

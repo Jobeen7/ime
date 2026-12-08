@@ -233,10 +233,12 @@ abstract class ImeActivity : ComponentActivity() {
                                     // “小位移+淡入”改小），页面背景本来就是同一层极光，
                                     // 留出的那条不会像空洞，位移仍然清楚。
                                     x = if (slideIn) {
+                                        // G-RM：减弱动效时不滑，只淡入（位移 0，透明度仍 0.6 → 1）。
                                         PrismMotion.tabSlideOffsetX(
                                             progress,
                                             pageWidthDp.toFloat(),
                                             PrismDockMemory.lastDirection,
+                                            PrismMotion.isReducedMotion(),
                                         ).dp
                                     } else {
                                         0.dp

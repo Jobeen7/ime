@@ -283,7 +283,12 @@ fun LiquidPrismDock(
                     if (dragAcc[0] > tapSlop) {
                         val target = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
                         animateToValue(target.toFloat())
-                        scope.launch { offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f)) }
+                        // G-RM：减弱动效时整栏直接回位，不弹。
+                        if (PrismMotion.isReducedMotion()) {
+                            scope.launch { offsetAnimation.snapTo(0f) }
+                        } else {
+                            scope.launch { offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f)) }
+                        }
                         if (target != latestSelected.value) {
                             android.util.Log.d("prismDock", "lensDrag target=$target -> SELECT")
                             onSelect(target)
@@ -298,6 +303,8 @@ fun LiquidPrismDock(
                     )
                     scope.launch { offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x) }
                 },
+                // G-RM：减弱动效时胶囊直接落位（见 PrismDockDragAnimation）。
+                reducedMotion = PrismMotion.isReducedMotion(),
             )
         }
 

@@ -231,6 +231,14 @@ internal class PrismDockDragAnimation(
     val onDragStarted: PrismDockDragAnimation.(position: Offset) -> Unit,
     val onDragStopped: PrismDockDragAnimation.() -> Unit,
     val onDrag: PrismDockDragAnimation.(size: IntSize, dragAmount: Offset) -> Unit,
+    /**
+     * 减弱动效（G-RM）：胶囊是指示器本身，不消失、只换位，减弱时直接落到
+     * 目标格，跳过旅行弹簧与按压放大（位移／缩放只在无偏好时出现）。
+     * 默认 false：调用方不传时保持原有行为，生产调用方传
+     * PrismMotion.isReducedMotion() 的 live 值。拖动跟手（[updateValue]）
+     * 与手势按压反馈（[press]／[release] 的手势路径）不受影响。
+     */
+    val reducedMotion: Boolean = false,
 ) {
 
     // 弹簧规格只引 DockMotionSpecs（I4）；收敛时间均为 4/(ζω) 估算（O3）。
@@ -376,8 +384,14 @@ internal class PrismDockDragAnimation(
     fun animateToValue(value: Float) {
         animationScope.launch {
             mutatorMutex.mutate {
-                press()
                 val targetValue = value.coerceIn(valueRange)
+                if (reducedMotion) {
+                    // G-RM：直接落位，不滑、不放大。
+                    valueAnimation.snapTo(targetValue)
+                    velocityAnimation.snapTo(0f)
+                    return@mutate
+                }
+                press()
                 // I2：拖动结束落点与点按共用旅行弹簧（过冲果冻），不用跟手的
                 // 临界阻尼规格——同是“胶囊到新格子”，手感只有一种。
                 launch { valueAnimation.animateTo(targetValue, travelAnimationSpec) }
@@ -408,10 +422,15 @@ internal class PrismDockDragAnimation(
                 scaleXAnimation.snapTo(initialScale)
                 scaleYAnimation.snapTo(initialScale)
                 if (start != target) {
-                    press()
-                    // 用 _travelSpring 而不是 valueAnimationSpec：见 travelAnimationSpec 注释。
-                    launch { valueAnimation.animateTo(target, travelAnimationSpec) }
-                    release()
+                    if (reducedMotion) {
+                        // G-RM：直接落到目标格，不滑、不放大。
+                        valueAnimation.snapTo(target)
+                    } else {
+                        press()
+                        // 用 _travelSpring 而不是 valueAnimationSpec：见 travelAnimationSpec 注释。
+                        launch { valueAnimation.animateTo(target, travelAnimationSpec) }
+                        release()
+                    }
                 }
             }
         }

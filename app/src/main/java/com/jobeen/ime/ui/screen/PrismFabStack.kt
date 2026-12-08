@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -197,6 +198,10 @@ fun PrismFabOverlay(
         if (fabAnyRunning && expanded) onExpandedChange(false)
     }
 
+    // G-RM：减弱动效时只淡入淡出，不展开／收缩、不贴边滑、不转星芒
+    // （位移／缩放／旋转只在无偏好时出现；闲置淡出本就是透明度，不动）。
+    val reducedMotion = PrismMotion.isReducedMotion()
+
     val fabAlpha by animateFloatAsState(
         targetValue = if (fabFaded) FAB_FADED_ALPHA else 1f,
         animationSpec = FabFadeSpec,
@@ -222,7 +227,7 @@ fun PrismFabOverlay(
     )
     val snapX by animateFloatAsState(
         targetValue = boundedX,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        animationSpec = if (reducedMotion) snap() else spring(stiffness = Spring.StiffnessMediumLow),
         label = "fabSnapX",
     )
     val displayX = if (dragging || containerSize == IntSize.Zero) boundedX else snapX
@@ -277,13 +282,21 @@ fun PrismFabOverlay(
             }
             AnimatedVisibility(
                 visible = expanded,
-                enter = expandVertically(
-                    expandFrom = if (expandDown) Alignment.Top else Alignment.Bottom,
-                ) + fadeIn(),
-                exit = shrinkVertically(
-                    animationSpec = FabFanoutExitSizeSpec,
-                    shrinkTowards = if (expandDown) Alignment.Top else Alignment.Bottom,
-                ) + fadeOut(animationSpec = FabFanoutExitAlphaSpec),
+                enter = if (reducedMotion) {
+                    fadeIn()
+                } else {
+                    expandVertically(
+                        expandFrom = if (expandDown) Alignment.Top else Alignment.Bottom,
+                    ) + fadeIn()
+                },
+                exit = if (reducedMotion) {
+                    fadeOut(animationSpec = FabFanoutExitAlphaSpec)
+                } else {
+                    shrinkVertically(
+                        animationSpec = FabFanoutExitSizeSpec,
+                        shrinkTowards = if (expandDown) Alignment.Top else Alignment.Bottom,
+                    ) + fadeOut(animationSpec = FabFanoutExitAlphaSpec)
+                },
                 modifier = Modifier.offset {
                     IntOffset(fanoutX.roundToInt(), fanoutY.roundToInt())
                 },
@@ -354,7 +367,8 @@ fun PrismFabOverlay(
                 val fabInteractionSource = remember { MutableInteractionSource() }
                 val asteriskRotation by animateFloatAsState(
                     targetValue = spinDegrees,
-                    animationSpec = FabSpinSpec,
+                    // G-RM：减弱动效时星芒不转（转满一圈终态与起点视觉一致，直接到位）。
+                    animationSpec = if (reducedMotion) snap() else FabSpinSpec,
                     label = "fabAsteriskSpin",
                 )
                 Box(

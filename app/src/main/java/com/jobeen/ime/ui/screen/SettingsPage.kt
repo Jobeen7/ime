@@ -59,6 +59,7 @@ import com.jobeen.ime.ui.theme.prism.GlassStyle
 import com.jobeen.ime.ui.theme.prism.GlassSurface
 import com.jobeen.ime.ui.theme.prism.PrismCorner
 import com.jobeen.ime.ui.theme.prism.PrismIconButton
+import com.jobeen.ime.ui.theme.prism.PrismMotion
 import com.jobeen.ime.ui.theme.prism.prismColors
 import com.jobeen.ime.ui.theme.prism.prismType
 import kotlinx.coroutines.flow.filterNotNull
@@ -318,6 +319,18 @@ internal fun dialogEnterScale(progress: Float): Float = 0.98f + 0.02f * progress
  */
 internal fun dialogExitScale(progress: Float): Float = 0.99f + 0.01f * progress
 
+/**
+ * 对话框综合缩放（G-RM）：减弱动效时不缩放，只留透明度淡入淡出
+ * （better-motion：位移／缩放只在无偏好时出现；对话框的进出缩放
+ * 不是按压反馈，不保留）。不减弱时与原来一致：进场缩放 × 退出缩放。
+ */
+internal fun dialogGrowScale(
+    enterProgress: Float,
+    exitProgress: Float,
+    reducedMotion: Boolean,
+): Float =
+    if (reducedMotion) 1f else dialogEnterScale(enterProgress) * dialogExitScale(exitProgress)
+
 /** 对话框退出时长：150ms，短于进场 404ms（DialogMs）。 */
 internal const val DialogExitMs = 150
 
@@ -455,7 +468,12 @@ fun SettingsDialog(
                 .widthIn(max = 360.dp)
                 .graphicsLayer {
                     alpha = enter.value * exit.value
-                    val grow = dialogEnterScale(enter.value) * dialogExitScale(exit.value)
+                    // G-RM：减弱动效时不缩放，只留透明度淡入淡出。
+                    val grow = dialogGrowScale(
+                        enter.value,
+                        exit.value,
+                        PrismMotion.isReducedMotion(),
+                    )
                     scaleX = grow
                     scaleY = grow
                 },

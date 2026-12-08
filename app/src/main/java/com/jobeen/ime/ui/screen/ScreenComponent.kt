@@ -5,6 +5,7 @@ package com.jobeen.ime.ui.screen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -180,7 +181,12 @@ object ScreenComponent {
         }
         val arrow by animateFloatAsState(
             targetValue = if (expanded) 90f else 0f,
-            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+            // G-RM：减弱动效时箭头不转，直接到位（旋转是位移，只在无偏好时出现）。
+            animationSpec = if (PrismMotion.isReducedMotion()) {
+                snap()
+            } else {
+                spring(stiffness = Spring.StiffnessMediumLow)
+            },
             label = "prism-group-arrow",
         )
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -215,30 +221,50 @@ object ScreenComponent {
             )
             // P7：进出显式分开——进场 300ms 淡入＋展开，退出 150ms 淡出＋收缩，
             // 比进场短小（原来未指定 enter／exit，默认进出同规格）。
+            // G-RM：减弱动效时只淡入淡出，不展开／收缩（位移只在无偏好时出现）。
+            val reducedMotion = PrismMotion.isReducedMotion()
             AnimatedVisibility(
                 visible = expanded,
-                enter = fadeIn(
-                    animationSpec = tween(
-                        durationMillis = 300,
-                        easing = PrismMotion.EaseOutCubic,
-                    ),
-                ) + expandVertically(
-                    animationSpec = tween(
-                        durationMillis = 300,
-                        easing = PrismMotion.EaseOutCubic,
-                    ),
-                ),
-                exit = fadeOut(
-                    animationSpec = tween(
-                        durationMillis = 150,
-                        easing = PrismMotion.EaseOutCubic,
-                    ),
-                ) + shrinkVertically(
-                    animationSpec = tween(
-                        durationMillis = 150,
-                        easing = PrismMotion.EaseOutCubic,
-                    ),
-                ),
+                enter = if (reducedMotion) {
+                    fadeIn(
+                        animationSpec = tween(
+                            durationMillis = 300,
+                            easing = PrismMotion.EaseOutCubic,
+                        ),
+                    )
+                } else {
+                    fadeIn(
+                        animationSpec = tween(
+                            durationMillis = 300,
+                            easing = PrismMotion.EaseOutCubic,
+                        ),
+                    ) + expandVertically(
+                        animationSpec = tween(
+                            durationMillis = 300,
+                            easing = PrismMotion.EaseOutCubic,
+                        ),
+                    )
+                },
+                exit = if (reducedMotion) {
+                    fadeOut(
+                        animationSpec = tween(
+                            durationMillis = 150,
+                            easing = PrismMotion.EaseOutCubic,
+                        ),
+                    )
+                } else {
+                    fadeOut(
+                        animationSpec = tween(
+                            durationMillis = 150,
+                            easing = PrismMotion.EaseOutCubic,
+                        ),
+                    ) + shrinkVertically(
+                        animationSpec = tween(
+                            durationMillis = 150,
+                            easing = PrismMotion.EaseOutCubic,
+                        ),
+                    )
+                },
             ) {
                 GroupCard {
                     content()

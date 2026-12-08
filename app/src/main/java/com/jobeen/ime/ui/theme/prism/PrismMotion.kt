@@ -2,6 +2,8 @@
 
 package com.jobeen.ime.ui.theme.prism
 
+import android.animation.ValueAnimator
+import android.os.Build
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 
@@ -90,5 +92,48 @@ object PrismMotion {
 
     /** 页签切换滑动档横向位移（dp 数值）：起步 0.12 屏宽，到位 0；方向反向时位移反向。 */
     fun tabSlideOffsetX(progress: Float, pageWidthDp: Float, direction: Int): Float =
-        (1f - progress) * pageWidthDp * TabSlideOffsetFraction * direction
+        tabSlideOffsetX(progress, pageWidthDp, direction, reducedMotion = false)
+
+    /**
+     * 同上，减弱动效时位移为 0，只留透明度淡入（better-motion
+     * transitions.md reduced-motion fallback：位移／缩放只在无偏好时出现，
+     * 透明度淡入人人都有）。
+     */
+    fun tabSlideOffsetX(
+        progress: Float,
+        pageWidthDp: Float,
+        direction: Int,
+        reducedMotion: Boolean,
+    ): Float =
+        if (reducedMotion) 0f else (1f - progress) * pageWidthDp * TabSlideOffsetFraction * direction
+
+    // ---- 减弱动效门（G-RM） ----
+    //
+    // Android 没有 iOS 式的“减弱动态效果”开关，唯一系统信号是
+    // Settings.Global.ANIMATOR_DURATION_SCALE：开发者选项“删除动画”
+    // 会把它置 0，ValueAnimator.areAnimatorsEnabled() 此时返回 false。
+    // Compose 动画不自动跟随该值（Compose 用自己的帧时钟，不读
+    // animator duration scale），View 侧的 ValueAnimator／ObjectAnimator
+    // 则由框架按 scale 缩放时长、scale 0 时直接跳到终态——所以门控必须
+    // 手动接，重点在 Compose 侧；View 侧不动（框架已接管）。
+    //
+    // 减弱时只做透明度过渡（better-motion transitions.md
+    // reduced-motion fallback：透明度淡入 150ms ease-out，人人都有；
+    // 位移／缩放／模糊只在无偏好时加入；按压缩放可保留）。
+    // 门在组合时读一次（各接线点在组合期取 isReducedMotion() 的值）；
+    // 设置在界面打开期间才改动时，下次进该界面才生效。
+
+    /**
+     * 系统信号换算：动画缩放为 0（开发者选项“删除动画”）即减弱动效。
+     * 纯函数，供 JVM 单元测试（测试跑不了 android stub）。
+     */
+    fun isReducedMotion(animatorsEnabled: Boolean): Boolean = !animatorsEnabled
+
+    /**
+     * 生产入口：读系统动画开关。areAnimatorsEnabled() 是 API 26 才有的读法，
+     * minSdk 24：26 以下读不到信号，默认全动效（不断言减弱）。
+     * JVM 单元测试里 SDK_INT 为 0，走同一条默认分支，不触 android stub。
+     */
+    fun isReducedMotion(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ValueAnimator.areAnimatorsEnabled()
 }
