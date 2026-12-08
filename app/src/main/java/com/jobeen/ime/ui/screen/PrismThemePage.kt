@@ -25,10 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,8 +41,6 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.jobeen.ime.ui.theme.AppAppearanceMode
 import com.jobeen.ime.ui.theme.prism.LiquidGlassMode
 import com.jobeen.ime.ui.theme.prism.PrismCard
@@ -63,8 +57,7 @@ import com.jobeen.ime.ui.theme.prism.prismType
  * 上游 `lib/views/theme.dart` 的 ThemeView，逐项移植到 jime 的外观页。
  *
  * 版式也按上游移植：每一项是一张「小屏预览 + 名称 + 选中勾」的行
- * （上游 的 `PreviewChoiceGroup` + `MiniScreenThumb`），
- * 顶部先给一张当前主题的实时预览卡（`ThemeLivePreview`）。
+ * （上游 的 `PreviewChoiceGroup` + `MiniScreenThumb`）。
  */
 @Composable
 fun PrismThemePage(
@@ -75,38 +68,8 @@ fun PrismThemePage(
     val colors = prismColors
     val accent = MaterialTheme.colorScheme.primary
     PrismThemeSettings.ensureLoaded(context)
-    var showEnlargedPreview by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxWidth()) {
-        // ---- ThemeLivePreview ----
-        // 点一下开放大预览对话框（2026-12-08 用户定）。
-        PrismCard(
-            modifier = Modifier.clickable(onClick = { showEnlargedPreview = true }),
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ThemeLivePreviewThumb(modifier = Modifier.height(64.dp))
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("主题预览", style = prismType.headline, color = colors.label)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = listOf(
-                            if (colors.isDark) "深色" else "浅色",
-                            if (PrismThemeSettings.pureBlack) "纯黑" else "标准",
-                            PrismThemeSettings.liquidGlass.label + "玻璃",
-                            if (PrismThemeSettings.floatingBar) "悬浮底栏" else "停靠底栏",
-                        ).joinToString(" · "),
-                        style = prismType.footnote,
-                        color = colors.secondaryLabel,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(PrismMetrics.listSectionGap))
-
         // ---- _ThemeModeItem ----
         ChoiceGroup("主题模式") {
             ChoiceRow(
@@ -274,35 +237,6 @@ fun PrismThemePage(
         }
         Spacer(Modifier.height(PrismMetrics.listSectionGap))
     }
-
-    // ---- 主题预览放大：只放放大后的同一份预览，不加主题切换、
-    // 不加皮肤库入口、不加别的按钮；点空白处／返回键关（纯 Dialog
-    // 口径，与皮肤库页的图片对话框一致）。
-    if (showEnlargedPreview) {
-        Dialog(
-            onDismissRequest = { showEnlargedPreview = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            ThemeLivePreviewThumb(modifier = Modifier.height(360.dp))
-        }
-    }
-}
-
-/**
- * 当前主题的实时小屏预览：卡片与放大对话框共用同一处渲染、同一份
- * 主题数据，放大只是换个尺寸，不另写一套预览。
- */
-@Composable
-private fun ThemeLivePreviewThumb(modifier: Modifier = Modifier) {
-    MiniScreenThumb(
-        dark = prismColors.isDark,
-        accent = MaterialTheme.colorScheme.primary,
-        pureBlack = PrismThemeSettings.pureBlack,
-        floatingBar = PrismThemeSettings.floatingBar,
-        glass = PrismThemeSettings.liquidGlass != LiquidGlassMode.NONE,
-        selectedIndex = 1,
-        modifier = modifier,
-    )
 }
 
 /** 分组标题 + 一张玻璃卡，对应 上游 的 `InfoHeader` + `generateGroup`。 */
