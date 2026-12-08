@@ -219,6 +219,8 @@ class CommandPanelView(
 
     /** 指令列表滚动区（与场景结果区互斥：显示场景结果时隐藏）。 */
     private val instructionsScrollView = ScrollView(context).apply {
+        // 五条可滚动：竖向滚动条显式开启，滑到第五条时有视觉提示。
+        isVerticalScrollBarEnabled = true
         addView(
             rowsContainer,
             LinearLayout.LayoutParams(
@@ -318,12 +320,45 @@ class CommandPanelView(
             rowsContainer.addView(emptyRowView())
             return
         }
-        // 只显示前四条（Jobeen 2026-12-08：五条塞不下，第五条不显示）。
-        // 五条指令（翻译／润色／改写语气／回复／场景回复）全塞要 253dp，
-        // 可视高约 224dp，第五条只露一条蓝边；四条 212dp 刚好塞进。
-        // 场景回复（第五条）不在此列表显示。
-        for (instruction in instructions.take(MAX_VISIBLE_INSTRUCTIONS)) {
+        // 五条全显示（Jobeen 2026-12-09：恢复第五条场景回复，面板改成可滚动）。
+        // 滚动区初态只露四行：高 = 首行实测高 × 4，第五条不露边、滑到底才看得见。
+        // 行高由两行文字定（约 41dp），实测为准、不写死 dp，字号变了也不怕。
+        for (instruction in instructions) {
             rowsContainer.addView(instructionRowView(instruction))
+        }
+        // 换数据先回顶：不然上次滑到底的偏移会留下来，新列表初态直接露第五条。
+        instructionsScrollView.scrollTo(0, 0)
+        if (instructions.size > VISIBLE_ROWS) {
+            instructionsScrollView.post {
+                val firstRow = rowsContainer.getChildAt(0) ?: return@post
+                var rowH = firstRow.height
+                if (rowH <= 0) {
+                    // 尚未 layout：手动量一次（宽取滚动区实测宽，高不限）。
+                    val w = instructionsScrollView.width
+                    if (w > 0) {
+                        firstRow.measure(
+                            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                        )
+                        rowH = firstRow.measuredHeight
+                    }
+                }
+                if (rowH > 0) {
+                    val targetH = rowH * VISIBLE_ROWS
+                    val params = instructionsScrollView.layoutParams
+                    if (params.height != targetH) {
+                        params.height = targetH
+                        instructionsScrollView.layoutParams = params
+                    }
+                }
+            }
+        } else {
+            // 四条及以下：内容塞得下，滚动区恢复自适应高，不留空。
+            val params = instructionsScrollView.layoutParams
+            if (params.height != LinearLayout.LayoutParams.MATCH_PARENT) {
+                params.height = LinearLayout.LayoutParams.MATCH_PARENT
+                instructionsScrollView.layoutParams = params
+            }
         }
     }
 
@@ -557,8 +592,8 @@ class CommandPanelView(
     }
 
     companion object {
-        /** 命令面板最多显示的指令行数（Jobeen 2026-12-08：只显示四条，第五条不显示；五条塞不下）。 */
-        const val MAX_VISIBLE_INSTRUCTIONS = 4
+        /** 指令列表滚动区初态可见行数（Jobeen 2026-12-09：恢复第五条，面板可滚动；只露四行，第五条滑到底才见）。 */
+        const val VISIBLE_ROWS = 4
 
         /** 3 秒后状态行开始显示已过时间（松烟 ToolPanelView 同值）。 */
         const val ELAPSED_SHOWN_AFTER_SECONDS = 3L
