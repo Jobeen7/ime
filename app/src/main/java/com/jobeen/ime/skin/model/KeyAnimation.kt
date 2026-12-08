@@ -41,7 +41,8 @@ data class KeyAnimationSpec(
     /**
      * WO38 按压下沉（对端 KeyEffects.pressSink，0..8dp）：压下时
      * 键面整体下移，抬起回 0；0 = 不下沉（缺省，旧皮肤行为不变）。
-     * 与 pressedScale 同一动画器、同一分段时长跑（见 KeyView 接线差距）。
+     * 与 pressedScale 同一动画器、同一分段时长跑（KeyView 全局
+     * 动效分支接线；脱窗时随缩放一并归零）。
      */
     val pressedSinkDp: Float = DEFAULT_PRESSED_SINK_DP,
 ) {

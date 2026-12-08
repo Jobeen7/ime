@@ -1,7 +1,6 @@
 package com.jobeen.ime.input.panel.component
 
 import android.animation.Animator
-import android.animation.AnimatorSet
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
@@ -11,12 +10,15 @@ import android.graphics.drawable.LayerDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
 import com.jobeen.ime.R
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.input.keyboard.key.CustomGestureView
+import com.jobeen.ime.input.keyboard.key.KEY_PRESS_FADE_MS
+import com.jobeen.ime.input.keyboard.key.KEY_RELEASE_FADE_MS
 import com.jobeen.ime.input.keyboard.key.borderedKeyBackgroundDrawable
 import com.jobeen.ime.input.keyboard.key.flatKeyBackgroundDrawable
 import splitties.dimensions.dp
@@ -469,19 +471,19 @@ class TextEditingButton(
         val pressedDrawable = bg.getDrawable(1) ?: return
         fun anim(from: Int, to: Int, durationMs: Long) = ValueAnimator.ofInt(from, to).apply {
             duration = durationMs
+            interpolator = DecelerateInterpolator()
             addUpdateListener {
                 val alpha = animatedValue as Int
                 pressedLayerAlpha = alpha
                 pressedDrawable.alpha = alpha
             }
         }
+        // M3：与 KeyView 同口径——按下 150ms ease-out 淡入；抬起单段
+        // 120ms 淡出（旧 70ms 补满＋180ms 淡出的两段式已删）。
         bgAnimator = if (isPressed) {
-            anim(pressedLayerAlpha, 255, 220).also { it.start() }
+            anim(pressedLayerAlpha, 255, KEY_PRESS_FADE_MS).also { it.start() }
         } else {
-            AnimatorSet().apply {
-                playSequentially(anim(pressedLayerAlpha, 255, 70), anim(255, 0, 180))
-                start()
-            }
+            anim(pressedLayerAlpha, 0, KEY_RELEASE_FADE_MS).also { it.start() }
         }
     }
 

@@ -10,12 +10,15 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.animation.DecelerateInterpolator
 import android.widget.OverScroller
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.base.feedback.InputFeedbacks
-import com.jobeen.ime.input.keyboard.key.KeyboardAction
+import com.jobeen.ime.input.keyboard.key.KEY_RELEASE_FADE_MS
 import com.jobeen.ime.input.keyboard.key.KeyDef
 import com.jobeen.ime.input.keyboard.key.KeyView
+import com.jobeen.ime.input.keyboard.key.KeyboardAction
+import com.jobeen.ime.input.keyboard.key.StretchBackSpring
 import splitties.dimensions.dp
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.lParams
@@ -251,8 +254,11 @@ abstract class SidePanelView(
                                 pressedAlpha = 255
                                 pressAnimator?.cancel()
                                 pressAnimator = ValueAnimator.ofInt(255, 0).apply {
-                                    duration = 180
-                                    startDelay = 70
+                                    // M6b：去掉 70ms startDelay，淡出直接起步；
+                                    // 单段 120ms ease-out，与 KeyView 抬起同口径
+                                    // （旧：等 70ms 再淡 180ms，共 250ms）。
+                                    duration = KEY_RELEASE_FADE_MS
+                                    interpolator = DecelerateInterpolator()
                                     addUpdateListener {
                                         pressedAlpha = animatedValue as Int
                                         invalidate()
@@ -377,8 +383,12 @@ abstract class SidePanelView(
             stretchAnimator?.cancel()
             val start = stretch
 
+            // M6a：与 GridKeyboardView 同口径——临界阻尼弹簧回弹
+            // （StretchBackSpring，阻尼比 1.0、无回弹，收敛约 260ms），
+            // 不再是 260ms 默认缓动 tween。
             stretchAnimator = ValueAnimator.ofFloat(start, 0f).apply {
-                duration = 260
+                duration = StretchBackSpring.DURATION_MS
+                interpolator = StretchBackSpring.interpolator()
                 addUpdateListener {
                     stretch = it.animatedValue as Float
                     invalidate()

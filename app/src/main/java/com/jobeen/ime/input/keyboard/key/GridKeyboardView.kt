@@ -351,13 +351,15 @@ class GridKeyboardView(
         stretchAnimator = null
         if (stretch == 0f) return
         // I-L6：拉伸是真实位移，回弹须逐帧播回去——每帧把 stretch
-        // 推向 0 并经 applyScrollOffset 落地（260ms，与此前空转动画
-        // 同长）；动画结束再归零一次收尾。抬手后 fling 与本动画可并
-        // 存：两者各推自己的量（滚动／拉伸），applyScrollOffset 按
-        // 两项增量分别落地，互不覆盖。
+        // 推向 0 并经 applyScrollOffset 落地。A5：回弹改临界阻尼弹簧
+        // （StretchBackSpring，阻尼比 1.0、无回弹，收敛约 260ms），
+        // 不再是 260ms tween；动画结束再归零一次收尾。抬手后 fling 与
+        // 本动画可并存：两者各推自己的量（滚动／拉伸），applyScrollOffset
+        // 按两项增量分别落地，互不覆盖。
         val startValue = stretch
         stretchAnimator = ValueAnimator.ofFloat(startValue, 0f).apply {
-            duration = STRETCH_BACK_DURATION_MS
+            duration = StretchBackSpring.DURATION_MS
+            interpolator = StretchBackSpring.interpolator()
             addUpdateListener { animator ->
                 stretch = animator.animatedValue as Float
                 applyScrollOffset()
@@ -508,10 +510,32 @@ class GridKeyboardView(
 
         /** detach 后缓存保留的套数上限：键盘隐藏期间不养全量缓存 */
         private const val DETACHED_KEEP_SETS = 3
-
-        /** 拉伸回弹时长（I-L6）：与此前空转动画同长 260ms */
-        private const val STRETCH_BACK_DURATION_MS = 260L
     }
+}
+
+/**
+ * 越界拉伸回弹弹簧（A5／M6a，GridKeyboardView 与 SidePanelView 共用同一规格）：
+ * 拉伸是“有重量的拖动落点”，松手按临界阻尼弹簧（阻尼比 1.0，无回弹）
+ * 弹回 0，不再用 260ms tween。临界阻尼阶跃响应为
+ * progress(t) = 1 − (1+ωt)·e^(−ωt)；取 ω·T = 5.8，T = 260ms 时
+ * 末帧残余约 2%，2% 收敛时间约 260ms，与旧 tween 同长、手感为弹簧。
+ * 无外部弹簧库依赖（dynamicanimation 未在生产依赖中），故以插值器实现。
+ */
+internal object StretchBackSpring {
+    /** 回弹时长：与旧 tween 同长 260ms。 */
+    const val DURATION_MS = 260L
+
+    /** ω·T：末帧残余 (1+5.8)·e^−5.8 ≈ 2%，动画结束时由收尾置零补齐。 */
+    private const val OMEGA_T = 5.8f
+
+    /** 临界阻尼阶跃响应（纯函数）：0→1 单调、无过冲；fraction ∈ [0, 1]。 */
+    fun progressAt(fraction: Float): Float {
+        val x = OMEGA_T * fraction.coerceIn(0f, 1f)
+        return 1f - (1f + x) * kotlin.math.exp(-x)
+    }
+
+    fun interpolator(): android.animation.TimeInterpolator =
+        android.animation.TimeInterpolator { input -> progressAt(input) }
 }
 
 /**

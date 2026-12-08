@@ -1,7 +1,6 @@
 package com.jobeen.ime.input.keyboard.key
 
 import android.animation.Animator
-import android.animation.AnimatorSet
 import android.animation.TimeInterpolator
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
@@ -19,7 +18,6 @@ import android.util.TypedValue
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
-import android.view.animation.OvershootInterpolator
 import android.widget.TextView
 import androidx.annotation.FloatRange
 import androidx.constraintlayout.widget.ConstraintLayout
@@ -74,6 +72,34 @@ internal fun visibleTextCenterOffset(
     boundsLeft: Float,
     boundsRight: Float,
 ): Float = containerWidth / 2f - (viewLeft + paddingLeft + (boundsLeft + boundsRight) / 2f)
+
+/**
+ * 按压层淡入时长（A1）：打字是最高频动作，按 better-motion 高频
+ * 反馈只动透明度且 ≤150ms、ease-out。旧值 220ms 且默认 easeInOut，
+ * 每次按键都慢半拍。
+ */
+internal const val KEY_PRESS_FADE_MS = 150L
+
+/**
+ * 抬起淡出时长（A2／M3／M6b）：单段淡出、短于按下（退出比进入短小）。
+ * 旧值是 70ms 补满＋180ms 淡出的两段式、共 250ms，比按下还长，
+ * 快速连打时残影叠加。
+ */
+internal const val KEY_RELEASE_FADE_MS = 120L
+
+/** transform 循环上限（C15）：repeatCount 钳制在 0..10；负值（含 INFINITE=-1）视为 0。 */
+internal const val MAX_TRANSFORM_REPEAT_COUNT = 10
+
+/** transform 循环钳制（C15，纯函数）：负值（含 INFINITE）禁循环，上限 10。 */
+internal fun clampTransformRepeatCount(repeatCount: Int): Int =
+    repeatCount.coerceIn(0, MAX_TRANSFORM_REPEAT_COUNT)
+
+/**
+ * transform 复原时长（B10，纯函数）：固定比进入短一档——取进入时长
+ * 的 2/3，且不超过皮肤的 releaseDurationMs；下限 50ms。
+ */
+internal fun transformRestoreDurationMs(enterDurationMs: Int, releaseDurationMs: Int): Long =
+    minOf(releaseDurationMs, enterDurationMs * 2 / 3).coerceAtLeast(50).toLong()
 
 private fun TextView.alignVisibleTextCenter() {
     val text = text?.toString().orEmpty()
@@ -678,7 +704,9 @@ abstract class KeyView(
     /** 按压态内容切换钩子（重点候选 8-2）：子类按需覆写（字形切换）；基类只切图片层。 */
     protected open fun onPressedContentChanged(pressed: Boolean) {}
 
-    // 按压动画器池（见 drawableStateChanged）：三个动画器终身复用
+    // 按压动画器池（见 drawableStateChanged）：两个动画器终身复用。
+    // 抬起是单段淡出（A2）：旧两段式（70ms 补满＋180ms 淡出）已删，
+    // 抬起直接从当前透明度淡到 0，不再先补满。
     private var animTarget: Drawable? = null
     private val alphaUpdateListener = ValueAnimator.AnimatorUpdateListener { animator ->
         val alpha = animator.animatedValue as Int
@@ -686,16 +714,12 @@ abstract class KeyView(
         animTarget?.alpha = alpha
     }
     private val pressFadeAnim = ValueAnimator.ofInt(0, 255).apply {
+        interpolator = DecelerateInterpolator()
         addUpdateListener(alphaUpdateListener)
     }
-    private val releaseFadeAnim1 = ValueAnimator.ofInt(0, 255).apply {
+    private val releaseFadeAnim = ValueAnimator.ofInt(255, 0).apply {
+        interpolator = DecelerateInterpolator()
         addUpdateListener(alphaUpdateListener)
-    }
-    private val releaseFadeAnim2 = ValueAnimator.ofInt(255, 0).apply {
-        addUpdateListener(alphaUpdateListener)
-    }
-    private val releaseSet = AnimatorSet().apply {
-        playSequentially(releaseFadeAnim1, releaseFadeAnim2)
     }
 
     /** 上次已发面色诊断的签名（快照＋键＋来源＋取值）：变化才重发，压住按压态重建的重复行。 */
@@ -918,15 +942,23 @@ abstract class KeyView(
                     particle.rotation = def.startAngleDeg ?: 0f
                 }
                 physicsViews += particle
+                // C13：位移＋旋转显式 ease-out；淡出另起一个更短的
+                // 动画器（进入时长的 2/3），比位移先淡完，不与位移同程。
                 val animator = particle.animate()
                     .translationX(endX)
                     .translationY(endY)
                     .setDuration(def.durationMs.toLong())
+                    .setInterpolator(DecelerateInterpolator())
                 if (def.useRotation) {
                     animator.rotation(def.endAngleDeg ?: particle.rotation)
                 }
                 if (def.useOpacity) {
-                    animator.alpha(0f)
+                    ValueAnimator.ofFloat(1f, 0f).apply {
+                        duration = (def.durationMs * 2 / 3).coerceAtLeast(1).toLong()
+                        interpolator = DecelerateInterpolator()
+                        addUpdateListener { particle.alpha = it.animatedValue as Float }
+                        start()
+                    }
                 }
                 animator.withEndAction {
                     appearanceView.removeView(particle)
@@ -984,6 +1016,10 @@ abstract class KeyView(
         def.anchorY?.let { if (view.height > 0) view.pivotY = it * view.height }
         transformActive = true
         transformCurrentFraction = 0f
+        // C15：循环钳制——生产代码里没有构造 Transform 的解析点
+        // （skinAnimations 无赋值入口），INFINITE 今日到不了渲染层；
+        // 这里仍作防御：负值（含 INFINITE=-1）禁循环，上限 10。
+        val safeRepeatCount = clampTransformRepeatCount(def.repeatCount)
         val animator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = def.durationMs.toLong()
             startDelay = def.delayMs.toLong()
@@ -991,7 +1027,7 @@ abstract class KeyView(
                 android.view.animation.PathInterpolator(it[0], it[1], it[2], it[3])
             } ?: interpolatorFor(def.easing)
             if (!def.holdUntilRelease) {
-                repeatCount = def.repeatCount
+                repeatCount = safeRepeatCount
                 repeatMode = if (def.autoReverse) {
                     ValueAnimator.REVERSE
                 } else {
@@ -1010,7 +1046,7 @@ abstract class KeyView(
                     if (generation != transformGeneration) return
                     transformAnimator = null
                     if (def.holdUntilRelease) return
-                    val atEnd = !def.autoReverse || def.repeatCount % 2 == 0
+                    val atEnd = !def.autoReverse || safeRepeatCount % 2 == 0
                     if (def.restoreOnFinish && atEnd) {
                         restoreTransform(def)
                     } else if (def.restoreOnFinish) {
@@ -1036,8 +1072,10 @@ abstract class KeyView(
         val generation = transformGeneration
         transformAnimator?.cancel()
         val animator = ValueAnimator.ofFloat(from, 0f).apply {
-            duration = def.releaseDurationMs.toLong()
-            interpolator = interpolatorFor(def.easing)
+            // B10：复原固定 ease-out，不跟随进入缓动；时长比进入短一档
+            // （进入时长的 2/3，且不超过皮肤 releaseDurationMs）。
+            duration = transformRestoreDurationMs(def.durationMs, def.releaseDurationMs)
+            interpolator = DecelerateInterpolator()
             addUpdateListener { animated ->
                 transformCurrentFraction = animated.animatedValue as Float
                 applyTransformFraction(def, transformCurrentFraction)
@@ -1100,7 +1138,10 @@ abstract class KeyView(
         com.jobeen.ime.skin.model.KeyAnimationEasing.EASE_OUT -> DecelerateInterpolator()
         com.jobeen.ime.skin.model.KeyAnimationEasing.EASE_IN_OUT ->
             AccelerateDecelerateInterpolator()
-        com.jobeen.ime.skin.model.KeyAnimationEasing.OVERSHOOT -> OvershootInterpolator(2f)
+        // B7：OVERSHOOT 旧映射 OvershootInterpolator(2f) 带回弹，
+        // 与项目 ease-out 动效不是同一语言；改映射为无回弹的 ease-out。
+        // 枚举档位保留——已有皮肤数据可能引用该档，删档会拒包。
+        com.jobeen.ime.skin.model.KeyAnimationEasing.OVERSHOOT -> DecelerateInterpolator()
     }
 
     private fun strokeWidthFor(): Int = dp(colors.keyBorderWidthDp).roundToInt()
@@ -1168,6 +1209,9 @@ abstract class KeyView(
                         } else {
                             styleScale.releaseDurationMs
                         }
+                        // C14：Scale 档固定 ease-out——Scale 定义本身无
+                        // easing 字段（见模型），渲染层不取皮肤 easing；
+                        // 这是写明的口径，不是遗漏。
                         appearanceView.animate()
                             .scaleX(target)
                             .scaleY(target)
@@ -1189,9 +1233,15 @@ abstract class KeyView(
                             } else {
                                 spec.releaseDurationMs ?: spec.durationMs
                             }
+                            // C16b：按压下沉与按压缩放同一动画器、同一
+                            // 分段时长跑（translationY 与 scale 同程；
+                            // 0dp 时即 0，不下沉，旧皮肤行为不变）。
                             appearanceView.animate()
                                 .scaleX(target)
                                 .scaleY(target)
+                                .translationY(
+                                    if (pressed) dp(spec.pressedSinkDp) else 0f,
+                                )
                                 .setDuration(duration.toLong())
                                 .setInterpolator(interpolatorFor(spec.easing))
                                 .start()
@@ -1232,19 +1282,17 @@ abstract class KeyView(
 
         val pressedDrawable = bg.getDrawable(1) ?: return
         // 动画器池化复用：旧实现每次按压新建 1 个、每次抬起新建 3 个
-        // Animator（高频打字时持续分配）；三个动画器各建一次反复复用，
+        // Animator（高频打字时持续分配）；两个动画器各建一次反复复用，
         // 监听统一走 animTarget 指向当前按压层
         animTarget = pressedDrawable
         bgAnimator = if (pressed) {
             pressFadeAnim.setIntValues(pressedLayerAlpha, 255)
-            pressFadeAnim.duration = 220
+            pressFadeAnim.duration = KEY_PRESS_FADE_MS
             pressFadeAnim.also { it.start() }
         } else {
-            releaseFadeAnim1.setIntValues(pressedLayerAlpha, 255)
-            releaseFadeAnim1.duration = 70
-            releaseFadeAnim2.setIntValues(255, 0)
-            releaseFadeAnim2.duration = 180
-            releaseSet.also { it.start() }
+            releaseFadeAnim.setIntValues(pressedLayerAlpha, 0)
+            releaseFadeAnim.duration = KEY_RELEASE_FADE_MS
+            releaseFadeAnim.also { it.start() }
         }
     }
 
@@ -1286,6 +1334,8 @@ abstract class KeyView(
         appearanceView.animate().cancel()
         appearanceView.scaleX = 1f
         appearanceView.scaleY = 1f
+        // C16b：下沉与缩放同一动画器，脱窗时一并归零，防残留位移。
+        appearanceView.translationY = 0f
         // 审计 H 项动效复位：停帧序列、清粒子、停变换并复原
         // （alpha 按启用态复原，不干扰 setEnabled 的 0.3 暗态）。
         cartoonPlayers.forEach { it.stop() }

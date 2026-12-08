@@ -11,6 +11,12 @@ import android.view.animation.DecelerateInterpolator
 import kotlin.math.sqrt
 
 /**
+ * 按键涟漪单程时长（M1）：高频反馈，650ms 旧值连打时多道叠加；
+ * 取 200ms（150–250ms 档内），缓动仍为 DecelerateInterpolator。
+ */
+internal const val KEYBOARD_RIPPLE_DURATION_MS = 200L
+
+/**
  * 键盘点击水波纹效果视图。
  * 通过扩散的不规则圆环模拟水波纹动画，避免使用截屏 + drawBitmapMesh
  * 导致的软件/硬件渲染差异引发的按键背景变亮问题。
@@ -36,7 +42,7 @@ class KeyboardRippleView(
         // 1 / (2*PI)，用于相位转索引
         private const val TWO_PI_INV = 0.159154943f
 
-        private const val ANIM_DURATION = 650L
+        private const val ANIM_DURATION = KEYBOARD_RIPPLE_DURATION_MS
         private const val RING_COUNT = 2
     }
 
@@ -44,7 +50,7 @@ class KeyboardRippleView(
     private var animator: ValueAnimator? = null
     var rippleEnabled = true
 
-    /** WO38：皮肤涟漪参数生效后的单程时长（缺省 650ms＝既有硬编码值）。 */
+    /** WO38：皮肤涟漪参数生效后的单程时长（缺省 200ms＝既有硬编码值）。 */
     private var rippleDurationMs: Long = ANIM_DURATION
 
     fun cancelRipple() {

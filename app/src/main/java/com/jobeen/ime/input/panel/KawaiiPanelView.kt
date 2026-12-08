@@ -17,6 +17,7 @@ import android.graphics.Paint
 import android.graphics.Shader
 import android.view.MotionEvent
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import com.jobeen.ime.R
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.data.manager.KeyboardManager
@@ -39,6 +40,9 @@ import com.jobeen.ime.skin.runtime.KeyActionMapping
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.max
+
+/** 工具栏按压涟漪时长（M4）：150ms、显式 ease-out，与按键按压淡入同口径。 */
+internal const val TOOLBAR_PRESS_DURATION_MS = 150L
 
 @SuppressLint("UseCompatLoadingForDrawables")
 class KawaiiPanelView(context: Context) : View(context) {
@@ -515,7 +519,10 @@ class KawaiiPanelView(context: Context) : View(context) {
         renderer.pressAlpha = 160
         renderer.pressRadius = 0f
         pressAnimator = ValueAnimator.ofFloat(0f, renderer.pressRadiusMax).apply {
-            duration = 300
+            // M4：工具栏按压涟漪 300ms 默认 easeInOut → 150ms 显式 ease-out，
+            // 与按键按压淡入口径一致。
+            duration = TOOLBAR_PRESS_DURATION_MS
+            interpolator = DecelerateInterpolator()
             addUpdateListener {
                 renderer.pressRadius = animatedValue as Float
                 invalidate()
