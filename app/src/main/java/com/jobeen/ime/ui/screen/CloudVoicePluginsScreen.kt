@@ -534,7 +534,6 @@ fun CloudVoicePluginsScreen(
                         optIn = it
                         store.setOptIn(it)
                     },
-                    showDivider = true,
                 )
                 Text(
                     text = stringResource(R.string.cloud_voice_opt_in_desc),

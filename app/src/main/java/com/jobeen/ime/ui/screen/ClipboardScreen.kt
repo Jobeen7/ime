@@ -132,7 +132,6 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                         ClipboardManager.setPromptEnabled(context, it)
                     },
                     enabled = listeningEnabled,
-                    showDivider = true,
                 )
                 if (!listeningEnabled) {
                     Text(
@@ -162,7 +161,6 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                     onValueChangeFinished = {
                         ClipboardManager.setMaxEntries(context, maxEntries.toInt())
                     },
-                    showDivider = true,
                 )
                 SliderRow(
                     title = stringResource(R.string.clipboard_retention_days),
@@ -187,7 +185,6 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                         dedupEnabled = it
                         ClipboardManager.setDedupEnabled(context, it)
                     },
-                    showDivider = true,
                 )
                 SwitchRow(
                     title = stringResource(R.string.clipboard_return_after_paste),
@@ -196,7 +193,6 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                         returnAfterPaste = it
                         ClipboardManager.setReturnAfterPasteEnabled(context, it)
                     },
-                    showDivider = true,
                 )
                 SwitchRow(
                     title = stringResource(R.string.clipboard_auto_extract_code),

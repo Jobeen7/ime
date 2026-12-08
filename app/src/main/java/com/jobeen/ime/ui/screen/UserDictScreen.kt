@@ -280,7 +280,6 @@ fun UserDictScreen(
                             title = stringResource(R.string.user_dict_periodic_sync),
                             checked = state.periodicSyncEnabled,
                             onCheckedChange = onPeriodicSyncEnabledChange,
-                            showDivider = true,
                         )
                         NavRow(
                             title = stringResource(R.string.user_dict_periodic_interval),
