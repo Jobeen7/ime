@@ -526,6 +526,9 @@
     <string name="email_suffix_enable">邮箱后缀候选</string>
     <string name="rare_characters_enable">生僻字</string>
     <string name="rare_characters_enable_desc">候选优先显示生僻字</string>
+    <!-- F15 计算器候选 -->
+    <string name="calculator_title">计算器</string>
+    <string name="row_sub_calculator">输入算式时在候选栏首位显示结果</string>
     <string name="menu_traditional_chinese">繁体输入</string>
     <string name="menu_emoji_input">表情输入</string>
     <string name="menu_ascii_mode">英文输入</string>

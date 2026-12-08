@@ -12,6 +12,8 @@ object CandidateManager {
     const val KEY_PREDICTION_ENABLED = "prediction_enabled"
     const val KEY_RERANK_ENABLED = "rerank_enabled"
     const val KEY_EMAIL_SUFFIX_ENABLED = "email_suffix_enabled"
+    /** 计算器候选开关（F15，默认开，独立开关）：关时算式不再注入候选栏首位。 */
+    const val KEY_CALCULATOR_ENABLED = "calculator_enabled"
     const val KEY_RARE_CHARACTERS_ENABLED = "rare_characters_enabled"
     const val KEY_SHOW_INDEX = "show_index"
     const val KEY_SHOW_COMMENT = "show_comment"
@@ -59,6 +61,18 @@ object CandidateManager {
     fun setEmailSuffixEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
             putBoolean(KEY_EMAIL_SUFFIX_ENABLED, enabled)
+        }
+    }
+
+    /** 计算器候选（默认开，独立开关，不受预测开关影响）：输入算式时在候选栏首位显示结果 */
+    fun isCalculatorEnabled(context: Context): Boolean {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_CALCULATOR_ENABLED, true)
+    }
+
+    fun setCalculatorEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putBoolean(KEY_CALCULATOR_ENABLED, enabled)
         }
     }
 

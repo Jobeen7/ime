@@ -20,6 +20,7 @@ import com.jobeen.ime.base.util.TextUtil
 import com.jobeen.ime.engine.behavior.IBehavior
 import com.jobeen.ime.input.InputFieldKey
 import com.jobeen.ime.input.InputDropLog
+import com.jobeen.ime.input.calculator.CalculatorExpression
 import com.jobeen.ime.input.isInputFieldChanged
 import com.jobeen.ime.engine.rime.behavior.Segmentation
 import com.jobeen.ime.data.database.AppDatabase
@@ -556,6 +557,9 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
     private var cachedEmailSuffixEnabled = true
 
     @Volatile
+    private var cachedCalculatorEnabled = true
+
+    @Volatile
     private var cachedPredictionEnabled = true
 
     @Volatile
@@ -565,6 +569,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
         cachedRerankEnabled = CandidateManager.isRerankEnabled(context)
         cachedRareCharactersEnabled = CandidateManager.isRareCharactersEnabled(context)
         cachedEmailSuffixEnabled = CandidateManager.isEmailSuffixEnabled(context)
+        cachedCalculatorEnabled = CandidateManager.isCalculatorEnabled(context)
         cachedPredictionEnabled = CandidateManager.isPredictionEnabled(context)
         cachedTraditionalChineseEnabled = CandidateManager.isTraditionalChineseEnabled(context)
     }
@@ -589,6 +594,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
         CandidateManager.KEY_RERANK_ENABLED,
         CandidateManager.KEY_RARE_CHARACTERS_ENABLED,
         CandidateManager.KEY_EMAIL_SUFFIX_ENABLED,
+        CandidateManager.KEY_CALCULATOR_ENABLED,
         CandidateManager.KEY_PREDICTION_ENABLED,
         CandidateManager.KEY_TRADITIONAL_ENABLED,
     )
@@ -1264,6 +1270,38 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
             return
         }
 
+        if (candidate.type == Candidate.TYPE_CALCULATOR) {
+            // 计算器候选点选（F15）：合成候选不在 Rime 菜单里，不进
+            // Rime 选词；只把候选文本上屏（候选 1 为结果、候选 2 为
+            // 算式=结果，表达式在 comment，仅展示），不记偏好、不学搭配；
+            // 断链（与生僻字补字同口径），下一打字词不跨计算器配对
+            // 数字键盘补线：committedLength > 0 表示表达式已上屏，
+            // 点选先删掉光标前该算式再上屏候选文本；删前复核光标前确以
+            // 该算式结尾（过期候选不删，只上屏候选文本）。删段在主线程
+            // await 完成、并清前文缓存，再入队提交（与
+            // selectEmailSuffix 同模式）。Rime 组字路径
+            // committedLength 恒为 0，走原有只上屏候选文本。
+            if (candidate.committedLength > 0) {
+                val expr = candidate.comment
+                val before = runCatching {
+                    peekTextBeforeCursor(candidate.committedLength, expectedGen = null)
+                }.getOrNull()
+                if (expr.isNotEmpty() && before != null && before.endsWith(expr)) {
+                    withContext(Dispatchers.Main.immediate) {
+                        runCatching {
+                            inputConnection()?.deleteSurroundingText(expr.length, 0)
+                        }
+                    }
+                    invalidateBeforeCursorCache()
+                }
+            }
+            emitMessage(EngineMessage.Commit(candidate.text))
+            invalidateBeforeCursorCache()
+            lastLearnSegment = null
+            requestPrediction(candidate.text, learnable = false)
+            return
+        }
+
         // Only Rime selection produces the empty candidate response that must be hidden.
         // Prediction candidates bypass Rime and must not arm this flag.
         state.suppressNextEmptyCandidates = true
@@ -1432,9 +1470,11 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
             )
             // 输入码候选是按组字码临时拼到帧首的合成项，不进 Rime 菜单：
             // 不随拖拽保存进排序表，否则它的文本哈希会套到以后的
-            // 真实候选上（与长按删除的墓碑排除同口径）。
+            // 真实候选上（与长按删除的墓碑排除同口径）。计算器候选
+            // 同为合成项，同口径排除。
             val snapshot = candidates.filterNot {
-                it.type == Candidate.TYPE_PHRASE_SHORTCUT
+                it.type == Candidate.TYPE_PHRASE_SHORTCUT ||
+                    it.type == Candidate.TYPE_CALCULATOR
             }.toList()
             if (snapshot.isEmpty()) return@sendJob
             // 写库与选词偏好同走 preferDbScope 串行 IO 通道（与 28
@@ -2627,6 +2667,23 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                     }
                 }.getOrDefault(emptyList())
 
+                // F15 计算器候选：组字原始输入为四则表达式（纯数字／
+                // 运算符／括号）且可求值时，拼到候选帧首（Rime 候选之前）。
+                // 只算值不查库；非算式／除零时不注入，普通组字零影响。
+                // 两条候选：结果在前、等式在后；点选只上屏候选文本，
+                // 见 selectCandidateInternal。门控关时不注入（默认开，
+                // 见 CandidateManager）；其余守卫（isLikelyExpression）
+                // 只拦非算式，不替门控。迟到批次与输入码候选同口径，不注入。
+                val calculatorPrefix: List<Candidate> = runCatching {
+                    if (state.latestCandidateRequestId.get() != requestId) {
+                        emptyList()
+                    } else if (!cachedCalculatorEnabled) {
+                        emptyList()
+                    } else {
+                        calculatorPrefixCandidates(msg.composition.firstRawInput, msg.composition.preedit)
+                    }
+                }.getOrDefault(emptyList())
+
                 /** 输入码候选拼到帧首：按 text 去重（输入码候选与 Rime 候选
                  * 同文时只留一条，2026-11-16 debug 问题 3“辛苦了”重复）；
                  * 高亮下标后移，总数未知（-1）时保持，未知以外加条数。 */
@@ -2641,6 +2698,22 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                         msg.highlighted + deduped.size,
                         msg.page,
                         total = if (msg.total < 0) msg.total else msg.total + deduped.size,
+                        append = msg.append,
+                        revision = msg.revision,
+                        isLastPage = msg.isLastPage,
+                    )
+                }
+
+                /** 计算器候选拼到帧首：纯展示注入，不做 text 去重——结果与
+                 * Rime 候选同文时仍保留计算器条（点选语义不同：只上屏候选
+                 * 文本）；高亮后移、总数同口径。 */
+                fun withCalculatorPrefix(msg: EngineMessage.Candidates): EngineMessage.Candidates {
+                    if (calculatorPrefix.isEmpty()) return msg
+                    return EngineMessage.Candidates(
+                        calculatorPrefix + msg.list,
+                        if (msg.highlighted < 0) msg.highlighted else msg.highlighted + calculatorPrefix.size,
+                        msg.page,
+                        total = if (msg.total < 0) msg.total else msg.total + calculatorPrefix.size,
                         append = msg.append,
                         revision = msg.revision,
                         isLastPage = msg.isLastPage,
@@ -2730,31 +2803,8 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                     actions.send(
                         Action.CandidatesReady(
                             requestId,
-                            withPhrasePrefix(
-                                supplementedCandidates(
-                                    ordered, 0, filteredMsg.total, rareSpellings, rareFirstRawInput,
-                                    filteredMsg.page, filteredMsg.isLastPage,
-                                )
-                                    ?: EngineMessage.Candidates(
-                                        ordered, 0, filteredMsg.page,
-                                        total = filteredMsg.total,
-                                        isLastPage = filteredMsg.isLastPage,
-                                    )
-                            )
-                        )
-                    )
-                } else {
-                    actions.send(
-                        Action.CandidatesReady(
-                            requestId, withPhrasePrefix(
-                                if (savedOrder.isNullOrEmpty()) {
-                                    supplementedCandidates(
-                                        filteredMsg.list, filteredMsg.highlighted, filteredMsg.total,
-                                        rareSpellings, rareFirstRawInput,
-                                        filteredMsg.page, filteredMsg.isLastPage,
-                                    ) ?: filteredMsg
-                                } else {
-                                    val ordered = applySavedCandidateOrder(filteredMsg.list, savedOrder)
+                            withCalculatorPrefix(
+                                withPhrasePrefix(
                                     supplementedCandidates(
                                         ordered, 0, filteredMsg.total, rareSpellings, rareFirstRawInput,
                                         filteredMsg.page, filteredMsg.isLastPage,
@@ -2764,7 +2814,34 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                                             total = filteredMsg.total,
                                             isLastPage = filteredMsg.isLastPage,
                                         )
-                                }
+                                )
+                            )
+                        )
+                    )
+                } else {
+                    actions.send(
+                        Action.CandidatesReady(
+                            requestId, withCalculatorPrefix(
+                                withPhrasePrefix(
+                                    if (savedOrder.isNullOrEmpty()) {
+                                        supplementedCandidates(
+                                            filteredMsg.list, filteredMsg.highlighted, filteredMsg.total,
+                                            rareSpellings, rareFirstRawInput,
+                                            filteredMsg.page, filteredMsg.isLastPage,
+                                        ) ?: filteredMsg
+                                    } else {
+                                        val ordered = applySavedCandidateOrder(filteredMsg.list, savedOrder)
+                                        supplementedCandidates(
+                                            ordered, 0, filteredMsg.total, rareSpellings, rareFirstRawInput,
+                                            filteredMsg.page, filteredMsg.isLastPage,
+                                        )
+                                            ?: EngineMessage.Candidates(
+                                                ordered, 0, filteredMsg.page,
+                                                total = filteredMsg.total,
+                                                isLastPage = filteredMsg.isLastPage,
+                                            )
+                                    }
+                                )
                             )
                         )
                     )
@@ -2924,6 +3001,29 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
         dispatchAction(Action.Predict(commit, predictionFieldGen.get()))
     }
 
+    /**
+     * F15 计算器候选（数字键盘直送提交补线）：直送提交不走
+     * Rime 组字，restoreCandidates 的计算器注入够不着；此处在落屏后
+     * 读前文，尾部是合法算式时返回两个候选（结果在前、等式在后）。
+     * 门控独立（默认开），不受预测开关影响；只在刚提交单字算式字符
+     * 时才读前文（其余提交不做这次 IPC）。密码框／禁学习框由函数
+     * 头与 peek 代次／隐私复检兜底。
+     */
+    private suspend fun calculatorCandidateAfterCommit(
+        commit: String,
+        fieldGen: Long,
+    ): List<Candidate> {
+        if (commit.length != 1) return emptyList()
+        val c = commit[0]
+        if (!c.isDigit() && c != '.' && c != '+' && c != '-' && c != '*' && c != '/' &&
+            c != '(' && c != ')' && c != '='
+        ) return emptyList()
+        if (!cachedCalculatorEnabled) return emptyList()
+        val before = peekTextBeforeCursor(64, expectedGen = fieldGen) ?: return emptyList()
+        val resolved = CalculatorExpression.resolveCommittedCandidate(before) ?: return emptyList()
+        return calculatorCommittedCandidates(resolved)
+    }
+
     private suspend fun requestPrediction(
         commit: String,
         learnable: Boolean = false,
@@ -2991,8 +3091,12 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                         }
                     }
                 }
+                // F15 计算器（数字键盘直送提交补线）：落屏后读前文，
+                // 尾部是合法算式时把两个候选拼到本轮候选帧首（预测之前）。
+                val calcCandidates: List<Candidate> =
+                    calculatorCandidateAfterCommit(commit, startFieldGen)
                 if (!cachedPredictionEnabled) {
-                    actions.send(Action.PredictionReady(requestId, emptyList(), startFieldGen))
+                    actions.send(Action.PredictionReady(requestId, calcCandidates, startFieldGen))
                     return@launch
                 }
                 // 复检一（用上下文之前）：发起后已切框（代次推进）或
@@ -3032,6 +3136,9 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                         )
                     }
                 }
+                // F15 计算器候选拼到帧首（预测之前；繁体映射之后，
+                // 计算器文本是数字／运算符，不参与繁简转换）。
+                if (calcCandidates.isNotEmpty()) candidates = calcCandidates + candidates
                 // 复检二（出结果之前）：读前文与计算期间切了框，
                 // 同样整轮作废，不把旧框联想送去交付（交付侧还有
                 // 代次门控，此处提前丢弃省掉无谓的 actions 投递）

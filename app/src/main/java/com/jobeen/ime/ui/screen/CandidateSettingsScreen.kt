@@ -51,6 +51,9 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
     var rareCharactersEnabled by remember {
         mutableStateOf(CandidateManager.isRareCharactersEnabled(context))
     }
+    var calculatorEnabled by remember {
+        mutableStateOf(CandidateManager.isCalculatorEnabled(context))
+    }
     var showIndex by remember {
         mutableStateOf(CandidateManager.isShowIndex(context))
     }
@@ -148,6 +151,15 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
                     onCheckedChange = {
                         rareCharactersEnabled = it
                         CandidateManager.setRareCharactersEnabled(context, it)
+                    },
+                )
+                SwitchRow(
+                    title = stringResource(R.string.calculator_title),
+                    subtitle = stringResource(R.string.row_sub_calculator),
+                    checked = calculatorEnabled,
+                    onCheckedChange = {
+                        calculatorEnabled = it
+                        CandidateManager.setCalculatorEnabled(context, it)
                     },
                 )
             }
