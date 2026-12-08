@@ -131,14 +131,20 @@ class ComponentsAnimationFixTest {
     @Test
     fun dialog_enterUses098_exitStateMachine() {
         val text = mainSrc("screen/SettingsPage.kt")
-        // P3：进场缩放走 dialogEnterScale（起步 0.98），旧式 0.92＋0.08 已删。
-        assertTrue(text.contains("dialogEnterScale(enter.value)"))
+        // P3：进场缩放走 dialogGrowScale（G-RM 后由它组合进场×退出缩放；
+        // 不减弱时仍是 dialogEnterScale 起步 0.98），旧式 0.92＋0.08 已删。
+        assertTrue(text.contains("dialogGrowScale("))
+        assertTrue(
+            text.contains(
+                "if (reducedMotion) 1f else dialogEnterScale(enterProgress) * dialogExitScale(exitProgress)",
+            ),
+        )
         assertEquals(0, countOf(text, "0.92f + 0.08f"))
         // P4：退出状态机——先播 150ms 退出（淡出＋微缩到 0.99）再回调关闭。
         assertTrue(text.contains("fun requestDismiss()"))
         assertTrue(text.contains("exit.animateTo("))
         assertTrue(text.contains("alpha = enter.value * exit.value"))
-        assertTrue(text.contains("dialogExitScale(exit.value)"))
+        assertTrue(text.contains("dialogExitScale(exitProgress)"))
         assertTrue(text.contains("onDismissRequest = { requestDismiss() }"))
     }
 
@@ -147,15 +153,17 @@ class ComponentsAnimationFixTest {
     @Test
     fun groupExpand_exitShorterThanEnter() {
         val text = mainSrc("screen/ScreenComponent.kt")
-        val enterAt = text.indexOf("enter = fadeIn(")
-        val exitAt = text.indexOf("exit = fadeOut(")
+        val enterAt = text.indexOf("enter = if (reducedMotion)")
+        val exitAt = text.indexOf("exit = if (reducedMotion)")
         assertTrue(enterAt >= 0)
         assertTrue(exitAt > enterAt)
         val enterBlock = text.substring(enterAt, exitAt)
-        val exitBlock = text.substring(exitAt, minOf(exitAt + 600, text.length))
+        val exitBlock = text.substring(exitAt, minOf(exitAt + 1000, text.length))
         // 进场 300ms 淡入＋展开，退出 150ms 淡出＋收缩，退出比进场短小。
-        assertEquals(2, countOf(enterBlock, "durationMillis = 300"))
-        assertEquals(2, countOf(exitBlock, "durationMillis = 150"))
+        // G-RM 后进出各分减弱／不减弱两支：减弱支只淡入淡出，不减弱支
+        // 淡入淡出＋展开／收缩；两支时长不变，故每档各计 3 处。
+        assertEquals(3, countOf(enterBlock, "durationMillis = 300"))
+        assertEquals(3, countOf(exitBlock, "durationMillis = 150"))
         assertTrue(exitBlock.contains("shrinkVertically("))
         assertTrue(enterBlock.contains("expandVertically("))
     }
