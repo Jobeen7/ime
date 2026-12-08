@@ -236,8 +236,9 @@ class CommandPanelView(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             val hPad = (16 * context.resources.displayMetrics.density).toInt()
-            val vPad = (8 * context.resources.displayMetrics.density).toInt()
-            setPadding(hPad, vPad, hPad, vPad)
+            // 标题纵向边距 0：标题高由关闭钮 48dp 定（64dp→48dp），
+            // 省 16dp 给四行。标题 18sp、关闭 × 20sp 本身不撑高。
+            setPadding(hPad, 0, hPad, 0)
         }
         header.addView(
             titleView,
@@ -489,11 +490,11 @@ class CommandPanelView(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             isClickable = !running
-            // 行上下边距 2dp：四行全显示（标题 64dp＋4×45dp＝244dp）。
-            // 行高由两行文字定（约 41dp），按钮 32dp 不撑高；
-            // 行间 4dp，整行可点、触摸高够。
-            val vPad = (2 * context.resources.displayMetrics.density).toInt()
-            setPadding(0, vPad, 0, vPad)
+            // 行上下边距 0：四行全显示。真机面板可视高约 224dp，标题
+            // 64dp＋四行 180dp＝244dp 超出约 20dp，第四行运行钮被裁。
+            // 行高由两行文字定（约 41dp），行不再自带上下边距；
+            // 行间只剩文字行距，整行可点、触摸高够。
+            setPadding(0, 0, 0, 0)
             setOnClickListener {
                 if (!running) onInstructionClick?.invoke(instruction)
             }
