@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -52,10 +53,12 @@ import com.jobeen.ime.base.speech.cloud.SettingType
 import com.jobeen.ime.base.speech.cloud.SharedPrefsStore
 import com.jobeen.ime.base.speech.cloud.TlsHostProber
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
+import com.jobeen.ime.ui.screen.ScreenComponent.GroupDivider
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
 import com.jobeen.ime.ui.screen.ScreenComponent.rowSubFontSize
+import com.jobeen.ime.ui.theme.prism.PrismMetrics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
@@ -583,22 +586,33 @@ fun CloudVoicePluginsScreen(
                         modifier = Modifier.padding(horizontal = 24.dp, vertical =  6.dp),
                     )
                 }
-                for (plugin in plugins) {
+                // 插件列表顶一条发丝线：列表从卡片中部起（前面是开关行／说明／导入行），
+                // 首行上方无分隔线会与「导入插件脚本」行连成一片；空列表时不画。
+                if (plugins.isNotEmpty()) {
+                    GroupDivider()
+                }
+                for ((index, plugin) in plugins.withIndex()) {
                     val isPreferred = preferred == plugin.id
                     val budgetDisabled = store.isBudgetDisabled(plugin.id)
                     val authFields = plugin.authHeaders.map { it.field }.toSet()
                     val missingKeys = authFields.any { !secrets.has(plugin.id, it) }
+                    // 行间发丝线：与主页三页 PrismHubScreen 行间 PrismHairline 同口径，
+                    // 无图标行起自 24dp（GroupDivider 默认＝文字列起点）。
+                    if (index > 0) {
+                        GroupDivider()
+                    }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            // 标准单行：PrismRow（PrismComponents.kt:158）纵向 15.5dp、
+                            // 最小高 54dp；之前 vertical 6dp、无最小高，行高只有约 32dp，
+                            // 三行挤在一起（2026-12-08 用户实拍）。横向 24dp 不动，
+                            // 上批已与同卡片里的 NavRow 对齐。
+                            .heightIn(min = PrismMetrics.listRowMinHeight)
                             .clickable { openDetail(plugin) }
-                            // 之前只有 vertical：插件行横向贴到卡片边框上，
-                            // 右侧「内置 / 需填密钥」两个标签直接顶出边界（截图实测被裁）。
-                            // 与同卡片里的 NavRow 对齐，统一用 24dp。
                             .padding(
-                                horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                    .listRowHorizontalPadding,
-                                vertical = 6.dp,
+                                horizontal = PrismMetrics.listRowHorizontalPadding,
+                                vertical = PrismMetrics.listRowVerticalPadding,
                             ),
                     ) {
                         // 2026-12-08 域名隐藏：列表行只留名／版本／状态；
