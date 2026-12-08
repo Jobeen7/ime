@@ -1282,7 +1282,12 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
             // selectEmailSuffix 同模式）。Rime 组字路径
             // committedLength 恒为 0，走原有只上屏候选文本。
             if (candidate.committedLength > 0) {
-                val expr = candidate.comment
+                // 删前复核用的算式：候选 1 的 comment 即算式；候选 2 的
+                // comment 为空（算式已在 text 的 `=` 之前），从 text 取。
+                // 候选 2 旧逻辑取 comment 为空串，isNotEmpty 恒假、永不
+                // 删已上屏算式，点选后算式重复上屏（2+5+4+3+5+4 后又跟
+                // 2+5+4+3+5+4=23）。
+                val expr = calculatorExpressionToDelete(candidate)
                 val before = runCatching {
                     peekTextBeforeCursor(candidate.committedLength, expectedGen = null)
                 }.getOrNull()

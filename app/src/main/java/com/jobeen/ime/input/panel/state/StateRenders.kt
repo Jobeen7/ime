@@ -203,7 +203,7 @@ class ClipboardStateRender(
             clipLabelClipboard = ctx.context.getString(R.string.clipboard_tab),
             clipLabelPhrase = ctx.context.getString(R.string.phrase_tab),
             clipSelectedTextColor = KeyboardColors.resolve(ctx.context).accentKeyText,
-            clipSelectedBgColor = KeyboardColors.resolve(ctx.context).accentKeyBackground,
+            clipSelectedBgColor = KeyboardColors.resolve(ctx.context).panel.toolbarActived,
         )
 
     override fun showExpand(isExpanded: Boolean) {

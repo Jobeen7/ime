@@ -39,6 +39,14 @@ internal fun calculatorPrefixCandidates(rawInput: String, preedit: String): List
 }
 
 /**
+ * 点选计算器候选前、删已上屏算式用的算式文本：候选 1 取 comment（即算式）；
+ * 候选 2 的 comment 为空（算式已在 text 的 `=` 之前），从 text 取；都取不到
+ * 返回空串（调用方不删，只上屏候选文本）。
+ */
+internal fun calculatorExpressionToDelete(candidate: Candidate): String =
+    candidate.comment.ifEmpty { candidate.text.substringBefore('=', "") }
+
+/**
  * F15 计算器直送提交后补线的纯函数本体（calculatorCandidateAfterCommit
  * 的可测部分）：已上屏算式 [resolved] 求值后返回两个候选：候选 1 text=结果、
  * comment=算式；候选 2 text=算式=结果、comment 为空；两个候选的

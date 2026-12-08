@@ -75,6 +75,52 @@ class DiagExportTest {
     }
 
     @Test
+    fun writeDiagZip_extraFiles_roundTrip() {
+        val cache = tmpDir()
+        val zip = DiagExport.diagZipFile(cache, "20261208-214800")
+        val perf = File(cache, "perf-20261208.jsonl").also {
+            it.writeText("{\"event\":\"KEY_TO_COMMIT\",\"ms\":42}\n", Charsets.UTF_8)
+        }
+        DiagExport.writeDiagZip(
+            zip, "diag\n",
+            extraFiles = listOf("performance/perf-20261208.jsonl" to perf),
+        )
+        val entries = mutableMapOf<String, String>()
+        ZipInputStream(zip.inputStream()).use { zis ->
+            var e = zis.nextEntry
+            while (e != null) {
+                entries[e.name] = zis.readBytes().toString(Charsets.UTF_8)
+                e = zis.nextEntry
+            }
+        }
+        assertEquals("diag\n", entries[DiagExport.ZIP_ENTRY_NAME])
+        assertEquals(
+            "{\"event\":\"KEY_TO_COMMIT\",\"ms\":42}\n",
+            entries["performance/perf-20261208.jsonl"],
+        )
+    }
+
+    @Test
+    fun writeDiagZip_extraFiles_missingFileSkipped() {
+        val cache = tmpDir()
+        val zip = DiagExport.diagZipFile(cache, "20261208-214800")
+        val missing = File(cache, "perf-20261207.jsonl") // 不存在
+        DiagExport.writeDiagZip(
+            zip, "diag\n",
+            extraFiles = listOf("performance/perf-20261207.jsonl" to missing),
+        )
+        val names = mutableListOf<String>()
+        ZipInputStream(zip.inputStream()).use { zis ->
+            var e = zis.nextEntry
+            while (e != null) {
+                names += e.name
+                e = zis.nextEntry
+            }
+        }
+        assertEquals(listOf(DiagExport.ZIP_ENTRY_NAME), names)
+    }
+
+    @Test
     fun writeDiagZip_parentIsFile_throws() {
         val cache = tmpDir()
         val blocker = File(cache, "shared").also { it.createNewFile() }

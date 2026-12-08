@@ -108,7 +108,8 @@ sealed class EngineMessage {
         /**
          * 已上屏算式长度（F15 数字键盘补线）：仅 [TYPE_CALCULATOR]
          * 候选携带（>0），表示点选时要先删掉的光标前已上屏算式
-         * 字符数（与 comment 所载算式等长）；其余恒为 0。
+         * 字符数（与算式等长：候选 1 的 comment 即算式，候选 2 的
+         * 算式在 text 的 `=` 之前）；其余恒为 0。
          * Rime 组字路径的算式在 preedit 里、不在编辑器前文，恒为 0。
          * 不参与内容判等（见 [candidatesContentEqual] 四字段口径）。
          */

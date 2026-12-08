@@ -79,4 +79,26 @@ class CalculatorPrefixCandidatesTest {
         assertEquals("12+3=15", out[1].text)
         assertEquals(4, out[1].committedLength)
     }
+
+    @Test fun expressionToDeleteCandidate2TakesFromText() {
+        // 候选 2 的 comment 为空，删前复核用的算式须从 text 的 `=` 之前取；
+        // 否则 isNotEmpty 恒假、永不删已上屏算式，点选后算式重复上屏
+        //（2+5+4+3+5+4 后又跟 2+5+4+3+5+4=23）。
+        val resolved = CalculatorExpression.resolveCommittedCandidate("2+5+4+3+5+4")!!
+        val out = calculatorCommittedCandidates(resolved)
+        assertEquals("2+5+4+3+5+4", calculatorExpressionToDelete(out[0]))
+        assertEquals("2+5+4+3+5+4", calculatorExpressionToDelete(out[1]))
+    }
+
+    @Test fun expressionToDeleteNoEqualsReturnsEmpty() {
+        // 既无 comment、text 里又无 `=` 时返回空串，调用方不删。
+        val candidate = Candidate(
+            index = Candidate.CALCULATOR_INDEX_BASE + 1,
+            text = "23",
+            comment = "",
+            type = Candidate.TYPE_CALCULATOR,
+            committedLength = 11,
+        )
+        assertEquals("", calculatorExpressionToDelete(candidate))
+    }
 }

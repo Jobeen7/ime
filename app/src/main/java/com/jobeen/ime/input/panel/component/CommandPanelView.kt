@@ -92,7 +92,7 @@ class CommandPanelView(
 
     private val titleView = TextView(context).apply {
         text = context.getString(R.string.ai_title)
-        setTextSize(22f)
+        setTextSize(18f)
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(colors.panel.candidateText)
     }
@@ -200,18 +200,21 @@ class CommandPanelView(
     /** 「运行」按钮的圆角背景：换肤时与按钮文字一起重着色。 */
     private val runButtonBackgrounds = mutableListOf<GradientDrawable>()
 
-    /** 「运行」真按钮背景：强调色填充＋全圆角（不用裸文字冒充按钮）。 */
+    /** 「运行」真按钮背景：活动色填充＋全圆角（不用裸文字冒充按钮）。 */
     private fun runButtonBackground(): GradientDrawable =
         GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 24f * context.resources.displayMetrics.density
-            setColor(this@CommandPanelView.colors.accentKeyBackground)
+            setColor(this@CommandPanelView.colors.panel.toolbarActived)
         }.also { runButtonBackgrounds.add(it) }
 
     private val rowsContainer = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         val pad = (16 * context.resources.displayMetrics.density).toInt()
-        setPadding(pad, pad / 2, pad, pad / 2)
+        // 容器不占纵向内边距：行自带上下边距，容器再加 8dp 会三层叠加
+        // （标题底 8dp＋容器顶 8dp＋首行顶 8dp＝24dp 空档），
+        // 行间也只留行自身的边距。
+        setPadding(pad, 0, pad, 0)
     }
 
     /** 指令列表滚动区（与场景结果区互斥：显示场景结果时隐藏）。 */
@@ -292,7 +295,7 @@ class CommandPanelView(
         cancelView.setTextColor(errorColor())
         progressView.setTextColor(newColors.panel.candidateText)
         for (background in runButtonBackgrounds) {
-            background.setColor(newColors.accentKeyBackground)
+            background.setColor(newColors.panel.toolbarActived)
         }
         for (button in runButtons) {
             (button as? TextView)?.setTextColor(newColors.accentKeyText)
@@ -486,7 +489,10 @@ class CommandPanelView(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             isClickable = !running
-            val vPad = (8 * context.resources.displayMetrics.density).toInt()
+            // 行上下边距 2dp：四行全显示（标题 64dp＋4×45dp＝244dp）。
+            // 行高由两行文字定（约 41dp），按钮 32dp 不撑高；
+            // 行间 4dp，整行可点、触摸高够。
+            val vPad = (2 * context.resources.displayMetrics.density).toInt()
             setPadding(0, vPad, 0, vPad)
             setOnClickListener {
                 if (!running) onInstructionClick?.invoke(instruction)
@@ -515,7 +521,9 @@ class CommandPanelView(
             textBlock,
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
         )
-        // 「运行」是真按钮：强调色圆角背景＋最小高 48dp（原裸文字约 23dp 高）。
+        // 「运行」是真按钮：活动色圆角背景＋最小高 32dp。行本身可点（整行
+        // onClick 与按钮同动作），按钮不必占满 48dp 触摸高；行高由两行
+        // 文字定（约 41dp），32dp 按钮不撑高，四行能全显示。
         val runButton = TextView(context).apply {
             text = context.getString(R.string.ai_run)
             setTextSize(15f)
@@ -525,7 +533,7 @@ class CommandPanelView(
             gravity = Gravity.CENTER
             isEnabled = !running
             val hPad = (16 * context.resources.displayMetrics.density).toInt()
-            val minH = (48 * context.resources.displayMetrics.density).toInt()
+            val minH = (32 * context.resources.displayMetrics.density).toInt()
             minimumHeight = minH
             setPadding(hPad, 0, hPad, 0)
             setOnClickListener {

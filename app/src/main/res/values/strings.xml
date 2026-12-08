@@ -238,6 +238,8 @@
     <string name="about_diag_share">导出诊断日志</string>
     <string name="about_diag_failed">导出失败，请重试</string>
     <string name="about_diag_empty">暂无日志可导出</string>
+    <string name="about_diag_mode">诊断模式</string>
+    <string name="about_diag_mode_desc">开启后记录按键到上屏的耗时，用于排查输入延迟</string>
     <string name="about_reset">重置应用设置</string>
     <string name="about_reset_footnote">重置后回到默认安装状态：仅内置 Lite 方案可用，全部方案目录、WebDAV 绑定与学习词全部清除。</string>
     <string name="rime_title">RIME</string>

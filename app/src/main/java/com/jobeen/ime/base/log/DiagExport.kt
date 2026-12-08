@@ -56,13 +56,25 @@ object DiagExport {
         }
     }
 
-    /** 写 zip（自动建父目录），返回落盘文件。 */
-    fun writeDiagZip(zipFile: File, txt: String): File {
+    /** 写 zip（自动建父目录），返回落盘文件。extraFiles 为附加文件
+     * （条目名 → 文件），用于把性能 JSONL 一并打进诊断包；默认不附加，
+     * 旧调用不受影响。 */
+    fun writeDiagZip(
+        zipFile: File,
+        txt: String,
+        extraFiles: List<Pair<String, File>> = emptyList(),
+    ): File {
         zipFile.parentFile?.mkdirs()
         ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
             zos.putNextEntry(ZipEntry(ZIP_ENTRY_NAME))
             zos.write(txt.toByteArray(Charsets.UTF_8))
             zos.closeEntry()
+            for ((entryName, file) in extraFiles) {
+                if (!file.isFile) continue
+                zos.putNextEntry(ZipEntry(entryName))
+                file.inputStream().use { it.copyTo(zos) }
+                zos.closeEntry()
+            }
         }
         return zipFile
     }

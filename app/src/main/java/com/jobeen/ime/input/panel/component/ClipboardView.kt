@@ -1207,24 +1207,15 @@ class ClipboardView(
             val checkReserve = if (multiSelectActive) 26f * density else 0f
             val handleReserve = if (reorderActive) 26f * density else 0f
             val maxTextW = w - hMargin * 2 - pillPad * 2 - ip.measureText("9. ") - 2f * density - handleReserve - checkReserve
-            val secFm = sp.fontMetrics
-            val secLh = secFm.descent - secFm.ascent
             phrasesToLayout.map { phrase ->
                 val lines = breakText(tp, phrase.text, maxTextW, 4)
-                // 常用语行补第二行（标签·输入码·分类，14sp 灰色），
-                // 与设置页常用语行“标题＋正文·输入码·分类”的信息结构一致。
-                val secondaryText = listOfNotNull(
-                    phrase.label.takeIf { it.isNotBlank() },
-                    phrase.shortcut.takeIf { it.isNotBlank() },
-                    phrase.category.takeIf { it.isNotBlank() },
-                ).joinToString(" · ")
-                val secondaryLines = if (secondaryText.isEmpty()) {
-                    emptyList()
-                } else {
-                    breakText(sp, secondaryText, maxTextW, 1)
-                }
+                // 常用语行只显示正文：第二行（标签·输入码·分类）与正文重复——
+                // 标签为空时落库默认取正文前 12 字（PhraseManager.add/update），
+                // 标签即正文开头；只显示标题会更糟（无自定义标签时标题就是
+                // 正文前 12 字，是截断的）。输入码·分类只在设置页看。
+                val secondaryLines = emptyList<String>()
                 RowLayout(
-                    height = lh * lines.size + secLh * secondaryLines.size + pillPad * 2,
+                    height = lh * lines.size + pillPad * 2,
                     indexLabel = "",
                     primaryLines = lines,
                     secondaryLines = secondaryLines,

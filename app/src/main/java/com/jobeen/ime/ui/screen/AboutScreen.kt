@@ -44,6 +44,8 @@ import com.jobeen.ime.ui.screen.ScreenComponent.ActionRow
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.ResetConfirmDialogs
+import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
+import com.jobeen.ime.skin.diag.DiagPrefs
 import com.jobeen.ime.ui.screen.ScreenComponent.rowSubFontSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -97,6 +99,11 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
     val msgResetFailed = stringResource(R.string.about_reset_failed)
     var resetStep by remember { mutableStateOf(0) }
     var resetting by remember { mutableStateOf(false) }
+    // 诊断模式开关：读写 DiagPrefs（keyboard_settings 内 skin.diag 键）。
+    // PerfMonitor 监听同一键，开关即时生效、无需重启；开启后按键到
+    // 上屏的分段耗时才落盘（filesDir/Logs/performance/perf-<日期>.jsonl），
+    // 导出诊断日志时会一并打进 zip 发回。
+    var diagMode by remember { mutableStateOf(DiagPrefs.isDiagnosticMode(context)) }
 
     if (showLicenses) {
         LicenseScreen(onBack = { showLicenses = false })
@@ -132,12 +139,20 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
      * 下次导出成功时可直接从日志里看到上次断在哪一步；用户侧仍只出 Toast。
      * 日志与崩溃记录都为空时不分享空包，只出 Toast（正式版曾因缓冲
      * 未装而恒为空包）。崩溃记录（CrashTrap）附在正文末尾，不经日志缓冲。
+     * 性能 JSONL（诊断模式开启后才落盘）一并打进 zip（performance/ 目录）；
+     * 只有日志、崩溃、性能文件三者全空时才算空包。
      * 调用方在页面协程里调（scope 为主线程）：写 zip 在 IO 上下文跑，
      * 完成后回主线程起分享 / 弹提示（沿用本页 doReset 的协程体例）。 */
     suspend fun exportDiag() {
         val entries = AppLogBuffer.entries.value
         val pendingCrash = com.jobeen.ime.base.CrashTrap.readPendingCrashInfo(context)
-        if (entries.isEmpty() && pendingCrash == null) {
+        // 性能 JSONL：filesDir/Logs/performance/perf-<日期>.jsonl（诊断模式
+        // 开启后 PerfMonitor 才写）。按名排序后全量带上（按日分文件、体量小）。
+        val perfDir = java.io.File(context.filesDir, "Logs/performance")
+        val perfFiles = perfDir.listFiles { f ->
+            f.isFile && f.name.startsWith("perf-") && f.name.endsWith(".jsonl")
+        }?.sortedBy { it.name } ?: emptyList()
+        if (entries.isEmpty() && pendingCrash == null && perfFiles.isEmpty()) {
             toast(msgDiagEmpty)
             return
         }
@@ -169,6 +184,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                 DiagExport.writeDiagZip(
                     DiagExport.diagZipFile(context.cacheDir, now),
                     txt,
+                    extraFiles = perfFiles.map { "performance/${it.name}" to it },
                 )
             }
             step = "get-uri"
@@ -450,6 +466,17 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                 NavRow(
                     title = "外观与主题",
                     onClick = { SettingsRoutes.open(context, "app_appearance") },
+                )
+                // 诊断模式开关：标题＋一行说明＋右侧 Switch（标准开关行）。
+                // PerfMonitor 监听同一偏好键，开关即时生效、无需重启。
+                SwitchRow(
+                    title = stringResource(R.string.about_diag_mode),
+                    subtitle = stringResource(R.string.about_diag_mode_desc),
+                    checked = diagMode,
+                    onCheckedChange = { checked ->
+                        diagMode = checked
+                        DiagPrefs.setDiagnosticMode(context, checked)
+                    },
                 )
                 NavRow(
                     title = stringResource(R.string.about_diag_export),
