@@ -200,7 +200,7 @@ private fun SetupScreen(
             val buttonScale by animateFloatAsState(
                 targetValue = if (isConfigured) 1f else 0.98f,
                 animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBounce,
+                    dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMedium,
                 ),
                 label = "buttonScale",

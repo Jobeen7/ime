@@ -98,8 +98,9 @@ class ComponentsAnimationFixTest {
         assertEquals(0, countOf(text, "0.985f"))
         assertEquals(0, countOf(text, "0.92f"))
         assertEquals(0, countOf(text, "0.97f"))
-        // 行不再用 200ms 的 PopupShrinkMs 档。
-        assertEquals(0, countOf(text, "PopupShrinkMs"))
+        // 行不再用 200ms 的 PopupShrinkMs 档（代码引用为零；注释里的“偏离上游”
+        // 说明有意保留，不计入）。
+        assertEquals(0, countOf(text, "PrismMotion.PopupShrinkMs"))
     }
 
     @Test
@@ -171,7 +172,7 @@ class ComponentsAnimationFixTest {
         )
         // P10：底部按钮状态缩放改无回弹弹簧；文件内不再有回弹弹簧。
         assertEquals(0, countOf(text, "Spring.DampingRatioMediumBouncy"))
-        assertEquals(1, countOf(text, "Spring.DampingRatioNoBounce"))
+        assertEquals(1, countOf(text, "Spring.DampingRatioNoBouncy"))
         // 两层缩放都保留：外层状态缩放与内层按钮按压缩放目的不同。
         assertTrue(text.contains(".scale(buttonScale)"))
     }
@@ -185,7 +186,7 @@ class ComponentsAnimationFixTest {
         assertEquals(0, countOf(text, "Spring.DampingRatioMediumBouncy"))
         assertTrue(
             text.contains(
-                "animationSpec = spring(\n                    dampingRatio = Spring.DampingRatioNoBounce,",
+                "animationSpec = spring(\n                    dampingRatio = Spring.DampingRatioNoBouncy,",
             ),
         )
         assertTrue(text.contains("label = \"dragScale\""))

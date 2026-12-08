@@ -702,7 +702,7 @@ fun PrismSlider(
                             dragging = false
                             thumbScope.launch { thumbAnim.snapTo(latestFrac.value) }
                         },
-                        onDrag = { change, _ -> commit(change.position.x) },
+                        onHorizontalDrag = { change, _ -> commit(change.position.x) },
                     )
                 },
         )

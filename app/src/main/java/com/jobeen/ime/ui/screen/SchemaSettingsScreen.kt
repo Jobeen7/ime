@@ -1728,7 +1728,7 @@ private fun ManageEnabledList(
             val dragScale by animateFloatAsState(
                 targetValue = if (isDragging) 1.03f else 1f,
                 animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBounce,
+                    dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMedium,
                 ),
                 label = "dragScale",
