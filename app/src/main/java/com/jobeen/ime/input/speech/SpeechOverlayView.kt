@@ -7,7 +7,6 @@ import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
-import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -314,13 +313,8 @@ class SpeechOverlayView(
         )
         alpha = 0f
         animate().alpha(1f).setDuration(300).setInterpolator(DecelerateInterpolator()).start()
-        waveView.view.apply {
-            animate().cancel()
-            scaleX = 1.3f
-            scaleY = 1.3f
-            animate().scaleX(1f).scaleY(1f).setDuration(300)
-                .setInterpolator(DecelerateInterpolator()).start()
-        }
+        // 波形不做缩放进场，只留淡入：从 1.3 缩回是 30% 的变化，每次显示
+        // 都先放大再缩回；淡入本身已足够提示出现。
         waveView.startAnim()
         // 语音波形偶发不动钉根因（2026-11-02 修复批）：show() 时记
         // 一次绘制链 + 音量链状态。浮层已出但波形不动时，本条可直
@@ -339,7 +333,7 @@ class SpeechOverlayView(
 
     fun hide() {
         animate().cancel()
-        animate().alpha(0f).setDuration(100).setInterpolator(AccelerateInterpolator())
+        animate().alpha(0f).setDuration(100).setInterpolator(DecelerateInterpolator())
             .withEndAction {
                 visibility = GONE
                 waveView.stopAnim()
