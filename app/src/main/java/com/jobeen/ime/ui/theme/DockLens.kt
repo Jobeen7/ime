@@ -135,13 +135,32 @@ object DockLens {
     const val LENS_SHADOW_STRENGTH_DARK = 3f
     const val LENS_SHADOW_STRENGTH_LIGHT = 1f
 
-    /** 弹簧：Flutter SpringDescription → Compose spring(dampingRatio, stiffness) 的同一参数。 */
+    /**
+     * 弹簧：Flutter SpringDescription → Compose spring(dampingRatio, stiffness) 的同一参数。
+     *
+     * 注意（动画审计 §2 I1／I4）：下面六套是对端原值记录（DockLensTest 钉死），
+     * 不是生效规格——生效规格的唯一来源是 PrismDockGlass.kt 的 DockMotionSpecs，
+     * 两处数值对不上是已知状态；不要把这里的原值接线到底栏，也不要改这里的值
+     * 去“统一”，统一的口径在 DockMotionSpecs 的注释里。
+     */
     data class Spring(val stiffness: Float, val dampingRatio: Float)
+
+    /**
+     * 弹簧 2% 收敛时间估算（毫秒）：4/(ζω)，ω=√k（mass 1）。估算值，
+     * 非实测帧数据；真机核对见审计已知差距（O3）。
+     */
+    fun settlingMs(spring: Spring): Float =
+        4000f / (spring.dampingRatio * kotlin.math.sqrt(spring.stiffness))
 
     /**
      * _travelSpring：withDurationAndBounce(400ms, bounce 0.15)（navigation_dock.dart:89-92）。
      * stiffness = 4π²/0.4² = 246.74；dampingRatio = 1−0.15 = 0.85
      * （spring_simulation.dart:143-147）。
+     *
+     * 换算口径（I1）：此处按 `1−bounce`；生效的旅行弹簧按过冲反推
+     * （bounce 0.15 = 首次过冲 15% → ζ≈0.52、刚度 370，见 DockMotionSpecs.travel），
+     * 两者不能混用——`1−bounce` 得出的 ζ=0.85 只剩约 0.6% 过冲，与“bounce 0.15”
+     * 的含义不符。本值只作对端原值记录（DockLensTest 钉死），不接线到底栏。
      */
     val TRAVEL_SPRING = Spring(
         stiffness = ((4.0 * PI * PI) / (0.4 * 0.4)).toFloat(),
@@ -495,4 +514,14 @@ object DockLens {
 
     /** 内侧内容放大倍率（:2295 magnified）：1 + 0.16·lift。 */
     fun lensMagnify(lift: Float): Float = 1f + LENS_MAGNIFY * lift
+
+    /**
+     * 选中项内容放大倍率（F1）：由胶囊连续位置驱动，与滑动同一时间线。
+     * 位置与下标重合时 1 + 0.16 = 1.16；相距 ≥1 格时 1；中间线性插值。
+     * 终态与原来按 selectedIndex 的离散值一致（选中 1.16、其余 1）。
+     */
+    fun selectionMagnify(lensPosition: Float, index: Int): Float {
+        val distance = kotlin.math.abs(lensPosition - index).coerceIn(0f, 1f)
+        return 1f + LENS_MAGNIFY * (1f - distance)
+    }
 }

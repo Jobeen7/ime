@@ -71,7 +71,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -89,6 +88,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.lerp
+import com.jobeen.ime.ui.theme.DockLens
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
@@ -233,6 +233,12 @@ fun LiquidPrismDock(
         val barWidthDp = with(density) { constraints.maxWidth.toDp() }
 
         // 拖动时整条栏会有 4dp 的跟手位移（官方 panelOffset）。
+        //
+        // 整栏回弹（O4）：跟手用 snapTo 瞬时（拖动必须零延迟），松手才弹回 0。
+        // 回弹弹簧 spring(1f, 300f, 0.5f)：临界阻尼，约 231ms（4/(ζω) 估算）。
+        // 阈值 0.5f 单位 px：回弹停稳判据，半个物理像素以下肉眼不可见。
+        // 与胶囊弹簧不同族是刻意设计：整栏是大幅面复位，回弹比胶囊慢；
+        // “跟手瞬时、回弹弹簧”本身就是该动效的定稿形态，不是漏统一。
         val offsetAnimation = remember { Animatable(0f) }
         val panelOffset by remember(density) {
             derivedStateOf {
@@ -423,7 +429,6 @@ fun LiquidPrismDock(
             DockTabs(
                 items = items,
                 accent = false,
-                selectedIndex = selectedIndex,
                 onClick = { index ->
                     if (index != selectedIndex) {
                         // 只触发跳转，**不要**在这里 damped.animateToValue(index)：
@@ -503,6 +508,9 @@ fun LiquidPrismDock(
                         },
                         layerBlock = {
                             // 官方用速度做一点横向拉伸：滑得越快，胶囊越“长”。
+                            // F4：速度平滑现为临界阻尼（DockMotionSpecs.velocity，约 127ms），
+                            // 停手后拉伸直接回正、不摆；±0.2 夹取只是安全上限，
+                            // 不再截断过冲摆动。
                             val velocity = damped.velocity / 10f
                             scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
                             scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
@@ -521,7 +529,9 @@ fun LiquidPrismDock(
                         translationX = pillX()
                         scaleX = damped.scaleX
                         scaleY = damped.scaleY
-                        alpha = 1f - damped.pressProgress
+                        // O1：井的淡出不走弹簧，走 ease-out 补间的 pressAlpha，
+                        // 与按压形变同一时间线（按下 127ms／松手 85ms）。
+                        alpha = 1f - damped.pressAlpha
                     }
                     .height(pillHeight)
                     .width(pillWidthDp)
@@ -560,8 +570,8 @@ fun LiquidPrismDock(
                 DockTabs(
                     items = items,
                     accent = true,
-                    selectedIndex = selectedIndex,
                     onClick = {},
+                    lensPosition = { damped.value },
                 )
             }
         }
@@ -571,15 +581,19 @@ fun LiquidPrismDock(
 /**
  * 一排页签。官方 LiquidBottomTab：clip(Capsule) + clickable + fillMaxHeight + weight(1f)。
  *
- * [accent] = true 时画在井里：图标与文字都用主题色，选中项按 prism_ui 的
- * `_lensMagnify = 0.16` 放大 16%，并且不注册点击（点击交给底条那一层）。
+ * [accent] = true 时画在井里：图标与文字都用主题色，并且不注册点击（点击交给底条那一层）。
+ *
+ * [lensPosition]：胶囊连续位置（只在 accent 层传）。选中项放大倍率由它驱动
+ * （DockLens.selectionMagnify，F1），与胶囊滑动同一时间线；静止时选中 1.16、
+ * 其余 1，与原来按 selectedIndex 的离散值一致。位置在 graphicsLayer 里读，
+ * 不触发重组（与 pillX 同款做法）。
  */
 @Composable
 private fun RowScope.DockTabs(
     items: List<PrismDockItem>,
     accent: Boolean,
-    selectedIndex: Int,
     onClick: (Int) -> Unit,
+    lensPosition: (() -> Float)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     // prism_ui：未选中 = onSurfaceVariant，镜头内 = primary。
@@ -608,12 +622,16 @@ private fun RowScope.DockTabs(
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val magnify = if (accent && index == selectedIndex) 1.16f else 1f
+            // F1：放大倍率由胶囊连续位置驱动，不由离散下标瞬时切换。
             Icon(
                 imageVector = item.icon,
                 contentDescription = item.label,
                 tint = tint,
-                modifier = Modifier.size(28.dp).scale(magnify),
+                modifier = Modifier.size(28.dp).graphicsLayer {
+                    val magnify = lensPosition?.let { DockLens.selectionMagnify(it(), index) } ?: 1f
+                    scaleX = magnify
+                    scaleY = magnify
+                },
             )
             Text(
                 text = item.label,
@@ -621,7 +639,11 @@ private fun RowScope.DockTabs(
                 color = tint,
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.scale(magnify),
+                modifier = Modifier.graphicsLayer {
+                    val magnify = lensPosition?.let { DockLens.selectionMagnify(it(), index) } ?: 1f
+                    scaleX = magnify
+                    scaleY = magnify
+                },
             )
         }
     }
