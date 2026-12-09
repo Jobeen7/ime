@@ -48,9 +48,10 @@ class WanxiangUpdateManagerTest {
 
     @Test
     fun builtinVersion_matchesBundledResource() {
-        // resource.zip 内 shared/version.txt 为 18.2.3
-        // （D-L3：内置已升 .14，常量曾滞后一版停在 v18.1.12）
-        assertEquals("v18.2.3", WanxiangUpdateManager.BUILTIN_SCHEMA_VERSION)
+        // resource.zip 内 shared/version.txt 为 18.2.4
+        // （D-L3：内置已升 .14，常量曾滞后一版停在 v18.1.12；
+        //  换包时须同步改此钉住值，.12 换 18.2.4 时漏改、靠旧 BuildConfig 才过）
+        assertEquals("v18.2.4", WanxiangUpdateManager.BUILTIN_SCHEMA_VERSION)
     }
 
     // ---- B-M6 ----

@@ -18,9 +18,9 @@ import java.util.zip.ZipFile
  * BUILTIN_SCHEMA_VERSION == "v18.1.13" 时 zip 缺失也照过；
  * 哨兵使测试在 zip 缺失时失败，显式告警）。
  * 盖戳验证：unzip -p app/src/main/assets/resource.zip
- * shared/version.txt 应为 18.2.1，且 WanxiangUpdateManagerTest
- * 钉住 BUILTIN_SCHEMA_VERSION == "v18.2.1"（该测试只在盖戳值
- * 正确时通过）。
+ * shared/version.txt 应为 18.2.4，且 WanxiangUpdateManagerTest
+ * 钉住 BUILTIN_SCHEMA_VERSION == "v18.2.4"（该测试只在盖戳值
+ * 正确时通过；换包时须同步改测试里的钉住值）。
  * 注意：构建脚本里 `java` 会解析到 Java 插件扩展，不能写
  * `java.util.zip.ZipFile` 全限定名，故用上面 import；`try` 不作
  * 返回值表达式，用语句形式＋显式 return。
@@ -64,8 +64,8 @@ fun readBundledWanxiangVersionForStamp(): String {
         minSdk = 24
         //noinspection OldTargetApi
         targetSdk = 36
-        versionCode = 243
-        versionName = "1.1.21.12"
+        versionCode = 244
+        versionName = "1.1.21.13"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // 应用名/输入法名不写在 strings.xml 里：debug 需要在同一资源名上

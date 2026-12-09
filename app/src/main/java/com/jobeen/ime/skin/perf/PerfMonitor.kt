@@ -80,6 +80,7 @@ object PerfMonitor {
             val handler = Handler(Looper.getMainLooper())
             MainThreadWatchdog(
                 post = { r -> handler.post(r) },
+                postDelayed = { r, delayMs -> handler.postDelayed(r, delayMs) },
                 remove = { r -> handler.removeCallbacks(r) },
                 clockMs = { SystemClock.elapsedRealtime() },
                 onLag = onLag,

@@ -203,6 +203,7 @@ class PerfMonitorTest {
         PerfMonitor.watchdogFactory = { onLag ->
             MainThreadWatchdog(
                 post = { r -> posts.add(r) },
+                postDelayed = { _, _ -> },
                 remove = { r -> removes.add(r) },
                 clockMs = { 0L },
                 onLag = onLag,
