@@ -1020,11 +1020,19 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                 // （字母／数字／点）时先判后走，对得上字面上屏（不进
                 // 拼音）、对不上照常进 Rime。判定在 jobs 里做（读前文
                 // 与查方案都是挂起调用），见 handleEmailDomainKey。
+                // 细化探针：rime 作业起点，reduce 分发时刻——序列键
+                // （九宫格数字／26 键字母）与普通键同口径入队，出队点
+                // 在 InputString.invoke() 的 sendJob 体首行（邮箱分支
+                // 在下方 sendJob 体首行）。
+                com.jobeen.ime.skin.perf.PerfMonitor.noteRimeQueued()
                 val sequence = key.sequence
                 if (state.emailSuffixVisible &&
                     EmailSuffixes.normalizeDomainChar(sequence) != null
                 ) {
-                    sendJob { handleEmailDomainKey(sequence) }
+                    sendJob {
+                        com.jobeen.ime.skin.perf.PerfMonitor.noteRimeDequeued()
+                        handleEmailDomainKey(sequence)
+                    }
                 } else {
                     dispatchAction(Action.Behavior(InputString(sequence)))
                 }

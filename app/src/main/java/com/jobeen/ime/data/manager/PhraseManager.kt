@@ -6,9 +6,11 @@ import androidx.core.content.edit
 import androidx.room.withTransaction
 import com.jobeen.ime.R
 import com.jobeen.ime.data.database.AppDatabase
+import com.jobeen.ime.data.database.PhraseDao
 import com.jobeen.ime.data.database.PhraseRecord
 import com.jobeen.ime.data.database.PhraseVariable
 import com.jobeen.ime.data.database.PhraseVariables
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.jobeen.ime.base.util.WeakProperty
@@ -165,8 +167,45 @@ object PhraseManager {
         if (validateShortcut(normalized) != null) return emptyList()
         return db(context) { db ->
             ensureSeeded(context, db)
-            db.phraseDao().getByShortcut(normalized).map { it.toPhrase() }
+            getByShortcutCached(db.phraseDao(), normalized)
         } ?: emptyList()
+    }
+
+    /**
+     * 输入码查询内存缓存（P1-2）：键＝归一化输入码，值＝该码的短语
+     * 列表（保持 DAO 返回顺序 pinned／sortOrder／createdAt）。
+     * 常用语表量小、读多写少；写路径成功后整表失效（按码逐项失效
+     * 省不了多少、反而易漏）。ConcurrentHashMap：读路径与失效可
+     * 并发；两路并发读同码都查库也无害（同值，后写胜出）。
+     * markUsed 不失效：getByShortcut 的 ORDER BY 从不含
+     * lastUsedAt，改它不影响本缓存的任何值（见 PhraseShortcutTest
+     * 的 daoGetByShortcut_doesNotUseLastUsed）。
+     */
+    private val shortcutCache = ConcurrentHashMap<String, List<Phrase>>()
+
+    /** 输入码缓存失效：全部写路径成功后调；备份还原绕开本对象直接写库，还原侧也要调。 */
+    fun invalidateShortcutCache() {
+        shortcutCache.clear()
+    }
+
+    /**
+     * 带缓存的输入码查询（internal 供单测以假 DAO 驱动）：先读缓存，
+     * 未命中再查库、查到即缓存（含空结果：该码无常用语是稳定事实，
+     * 有新增时写路径失效）。库失败返空、不缓存（失败语义与 db() 的
+     * 返空口径一致）；取消按协程语义上抛。
+     */
+    internal suspend fun getByShortcutCached(dao: PhraseDao, code: String): List<Phrase> {
+        shortcutCache[code]?.let { return it }
+        val result = try {
+            dao.getByShortcut(code).map { it.toPhrase() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.e(e, "phrase shortcut cache load failed")
+            return emptyList()
+        }
+        shortcutCache[code] = result
+        return result
     }
 
     /** 最近使用打点（自动排序的排序键；上屏成功后由调用方记一次）。 */
@@ -178,7 +217,10 @@ object PhraseManager {
 
     suspend fun setPinned(context: Context, id: Long, pinned: Boolean) {
         val rows = db(context) { db -> db.phraseDao().setPinnedById(id, pinned) } ?: 0
-        if (rows > 0) withContext(Dispatchers.Main) { onContentChanged?.invoke() }
+        if (rows > 0) {
+            invalidateShortcutCache()
+            withContext(Dispatchers.Main) { onContentChanged?.invoke() }
+        }
     }
 
     suspend fun insert(
@@ -216,7 +258,10 @@ object PhraseManager {
                 )
             }
         } ?: -1
-        if (id > 0) withContext(Dispatchers.Main) { onContentChanged?.invoke() }
+        if (id > 0) {
+            invalidateShortcutCache()
+            withContext(Dispatchers.Main) { onContentChanged?.invoke() }
+        }
         return id
     }
 
@@ -247,7 +292,10 @@ object PhraseManager {
                 )
             }
         } ?: 0
-        if (rows > 0) withContext(Dispatchers.Main) { onContentChanged?.invoke() }
+        if (rows > 0) {
+            invalidateShortcutCache()
+            withContext(Dispatchers.Main) { onContentChanged?.invoke() }
+        }
     }
 
     /**
@@ -256,7 +304,7 @@ object PhraseManager {
      * 只给子集编号时新序号与未更新条目的旧序号交错。
      */
     suspend fun applyOrder(context: Context, orderedIds: List<Long>) {
-        db(context) { db ->
+        val ok = db(context) { db ->
             db.withTransaction {
                 val dao = db.phraseDao()
                 val all = dao.getAll()
@@ -288,17 +336,24 @@ object PhraseManager {
                     db.openHelper.writableDatabase.execSQL(sql, args.toTypedArray())
                 }
             }
-        }
+        } != null
+        if (ok) invalidateShortcutCache()
     }
 
     suspend fun delete(context: Context, id: Long) {
         val rows = db(context) { db -> db.phraseDao().deleteById(id) } ?: 0
-        if (rows > 0) withContext(Dispatchers.Main) { onContentChanged?.invoke() }
+        if (rows > 0) {
+            invalidateShortcutCache()
+            withContext(Dispatchers.Main) { onContentChanged?.invoke() }
+        }
     }
 
     suspend fun deleteAll(context: Context) {
         val rows = db(context) { db -> db.phraseDao().deleteAll() } ?: 0
-        if (rows > 0) withContext(Dispatchers.Main) { onContentChanged?.invoke() }
+        if (rows > 0) {
+            invalidateShortcutCache()
+            withContext(Dispatchers.Main) { onContentChanged?.invoke() }
+        }
     }
 
     private suspend fun ensureSeeded(context: Context, db: AppDatabase) {

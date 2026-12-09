@@ -26,7 +26,15 @@ class PerformancePanelViewTest {
         assertEquals(32, PerformancePanelView.DOT_DP)
         assertEquals(24, PerformancePanelView.ICON_DP)
         assertEquals(48, PerformancePanelView.HIT_DP)
-        assertEquals(24, PerformancePanelView.PANEL_CORNER_DP)
+    }
+
+    @Test
+    fun panelTopCorners_areSquare() {
+        // 规格改动（Jobeen 2026-12-09 真机验收定）：面板顶角直角 0dp，
+        // 顶边与工具栏齐平。原 24dp 圆角顶来自玻璃设计图（浮在聊天内容
+        // 上的面板）；真机上面板是贴着工具栏的替换面板，圆角顶在顶角
+        // 处露出窗口底色、像缝隙，故改直角。此测试钉死新口径。
+        assertEquals(0, PerformancePanelView.PANEL_CORNER_DP)
     }
 
     @Test

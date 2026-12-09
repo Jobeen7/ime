@@ -5,7 +5,6 @@ package com.jobeen.ime.input.panel.component
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.Context
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Debug
@@ -43,8 +42,9 @@ import java.util.Locale
 
 /**
  * 键盘性能面板（P2-10，View 体系；v1.1.16.19 按对端 iOS 面板样式重做；
- * v1.1.21.14 按 Jime 玻璃设计图重做：MENU tint 回落面＋顶线＋圆角、
- * 对端式圆形三钮、五段说明文字、子行结构）：
+ * v1.1.21.14 按 Jime 玻璃设计图重做：MENU tint 回落面、
+ * 对端式圆形三钮、五段说明文字、子行结构；顶线与圆角顶已于
+ * 2026-12-09 真机验收后删除（顶边与工具栏齐平）：
  * 顶部标题「键盘性能」＋复制（灰底白文档：报告文本进系统剪贴板）
  * ＋发送（蓝色纸飞机：报告文本上屏到宿主并关闭面板回键盘，
  * 对端 0.1.0(39) 同款口径）＋关闭（红色 ×）。
@@ -66,7 +66,8 @@ import java.util.Locale
  *   IME 窗口画实色底，面板身后没有可采的实时内容；View 侧没有
  *   blur-behind 通路——面板玻璃只落 MENU tint 回落面（见
  *   PerfPanelSupport.glassFallbackArgb，仓库 GlassSurface 无背板
- *   分支同式）＋顶线＋圆角顶；blur 16／饱和／lens 在此面板上
+ *   分支同式）；顶线与圆角顶已删（见 applyGlassChrome）；
+ *   blur 16／饱和／lens 在此面板上
  *   没有采样源、不生效，不自绘渐变冒充。
  * - 内存单位 KB，其余单位 ms；只记元数据与耗时（与 PerfMonitor
  *   同口径，绝不记输入内容、候选词、剪贴板）。
@@ -125,29 +126,11 @@ class PerformancePanelView(
         setPadding(hPad, (8 * density).toInt(), hPad, (12 * density).toInt())
     }
 
-    /** 顶线：1dp 发丝线（面板上缘）＋2dp 透镜亮线（横向渐变）。 */
-    private val hairlineView = View(context)
-    private val lensView = View(context)
-
     init {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
         }
         val density = context.resources.displayMetrics.density
-        root.addView(
-            hairlineView,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                (1 * density).toInt().coerceAtLeast(1),
-            ),
-        )
-        root.addView(
-            lensView,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                (2 * density).toInt(),
-            ),
-        )
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -206,8 +189,9 @@ class PerformancePanelView(
 
     /**
      * 玻璃面（无背板回落）：面板底＝MENU tint 盖到页色上的预合成不透明色
-     * （与 Compose GlassSurface 无背板分支同式）；发丝线＋透镜亮线按
-     * 深浅取设计图值；圆角顶 24dp，子视图裁到圆角内。
+     * （与 Compose GlassSurface 无背板分支同式）；顶角直角 0dp，顶边与
+     * 工具栏齐平。顶线（发丝线＋透镜亮线）与圆角顶已删：2026-12-09 真机
+     * 验收——亮线在平底上成了一条发白横带、圆角在顶角露出窗口底色成缺口。
      */
     private fun applyGlassChrome() {
         val dark = SkinColorMode.isDark(context)
@@ -220,17 +204,6 @@ class PerformancePanelView(
             cornerRadii = floatArrayOf(corner, corner, corner, corner, 0f, 0f, 0f, 0f)
             setColor(solid)
         }
-        clipToOutline = true
-        hairlineView.setBackgroundColor(if (dark) HAIRLINE_DARK else HAIRLINE_LIGHT)
-        val lensAlpha = if (dark) LENS_DARK_ALPHA else LENS_LIGHT_ALPHA
-        lensView.background = GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(
-                Color.TRANSPARENT,
-                Color.argb((lensAlpha * 255).toInt(), 255, 255, 255),
-                Color.TRANSPARENT,
-            ),
-        )
     }
 
     /** 重采快照、重建分区行、写报告文件（空耗时聚合时耗时分区显“暂无数据”）。 */
@@ -397,11 +370,11 @@ class PerformancePanelView(
         internal val SEND_BLUE = 0xFF007DFF.toInt()
         internal val CLOSE_RED = 0xFFFF2F36.toInt()
 
-        /** 圆钮直径 32dp、图标本体 24dp、命中区 48dp、面板顶圆角 24dp。 */
+        /** 圆钮直径 32dp、图标本体 24dp、命中区 48dp、面板顶角直角 0dp。 */
         internal const val DOT_DP = 32
         internal const val ICON_DP = 24
         internal const val HIT_DP = 48
-        internal const val PANEL_CORNER_DP = 24
+        internal const val PANEL_CORNER_DP = 0
 
         /** 行标签字号：主行 15sp、子行 13sp（设计图 .sub2）。 */
         internal const val MAIN_LABEL_SP = 15f
@@ -422,14 +395,6 @@ class PerformancePanelView(
         /** 子行灰：深 #9C9CA1／浅 #8A8A8E（设计图值）。 */
         internal val SUBROW_TEXT_DARK = 0xFF9C9CA1.toInt()
         internal val SUBROW_TEXT_LIGHT = 0xFF8A8A8E.toInt()
-
-        /** 顶发丝线：深白 20%／浅黑 12%（设计图值）。 */
-        internal val HAIRLINE_DARK = 0x33FFFFFF.toInt()
-        internal val HAIRLINE_LIGHT = 0x1F000000
-
-        /** 透镜亮线中心白 alpha：深 0.22／浅 0.85（设计图值）。 */
-        internal const val LENS_DARK_ALPHA = 0.22f
-        internal const val LENS_LIGHT_ALPHA = 0.85f
 
         /** Linux USER_HZ：/proc/self/stat 的 utime/stime 单位是 1/100 秒。 */
         private const val CLK_TCK = 100L

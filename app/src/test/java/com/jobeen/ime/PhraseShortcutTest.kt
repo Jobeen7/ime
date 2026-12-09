@@ -146,4 +146,23 @@ class PhraseShortcutTest {
             daoClassText.contains("ORDER BY pinned DESC, lastUsedAt DESC, createdAt DESC"),
         )
     }
+
+    @Test
+    fun daoGetByShortcut_doesNotUseLastUsed() {
+        // P1-2：markUsed 只改 lastUsedAt，不失效输入码缓存——依据是
+        // getByShortcut 语句的排序项里根本没有 lastUsedAt（自动排序
+        // 开／关都不影响它的结果）。只截取该条语句的 ORDER BY 段断言，
+        // 免得 getAllAutoSorted 的 lastUsedAt 串进来。
+        val afterWhere = daoClassText.substringAfter("WHERE shortcut = :code")
+        assertTrue(
+            "输入码查询应按 pinned／sortOrder／createdAt 排序",
+            afterWhere.contains("ORDER BY pinned DESC, sortOrder ASC, createdAt DESC"),
+        )
+        val orderClause =
+            afterWhere.substringBefore("createdAt DESC") + "createdAt DESC"
+        assertFalse(
+            "输入码查询的排序不得含 lastUsedAt，否则 markUsed 会改结果、缓存须失效",
+            orderClause.contains("lastUsedAt"),
+        )
+    }
 }

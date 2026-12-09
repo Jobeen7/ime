@@ -24,6 +24,7 @@ import com.jobeen.ime.data.database.dedupeClipboardByText
 import com.jobeen.ime.data.database.PhraseRecord
 import com.jobeen.ime.data.manager.CandidatePreferCache
 import com.jobeen.ime.data.manager.ClipboardManager
+import com.jobeen.ime.data.manager.PhraseManager
 import com.jobeen.ime.skin.store.AtomicFiles
 import androidx.room.withTransaction
 import org.json.JSONArray
@@ -1811,6 +1812,11 @@ object BackupManager {
 
         // 引擎侧候选偏好有内存快照，还原后显式失效，不依赖随后的杀进程重启
         CandidatePreferCache.invalidate()
+
+        // 常用语输入码查询同样有内存缓存（P1-2）：还原直接写 phrase 表、
+        // 绕开 PhraseManager 写路径，此处不失效则还原后的常用语在进程
+        // 重启前一直按旧表出候选。
+        PhraseManager.invalidateShortcutCache()
 
         // —— 输入统计文件：写回后还原流程末尾重启进程，InputStats
         // 下次启动读回新文件；无字段（旧备份）时不碰现文件。

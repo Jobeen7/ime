@@ -300,10 +300,11 @@ object PerfMonitor {
     }
 
     /**
-     * rime 作业入队起点（RimeEngine.processKeyInternal 普通键分支，
-     * dispatchAction Behavior 之前，诊断门控）：记 reduce 分发时刻，
-     * 供 [noteRimeDequeued] 配对 jobs 通道等待。空格/退格走 StatefulKey
-     * job，不经此处，不在 KEY_RIME_QUEUE 口径内。
+     * rime 作业入队起点（RimeEngine.processKeyInternal 普通键分支与
+     * 序列键分支，dispatchAction Behavior 之前，诊断门控）：记 reduce
+     * 分发时刻，供 [noteRimeDequeued] 配对 jobs 通道等待。空格/退格走
+     * StatefulKey job，不经此处，不在 KEY_RIME_QUEUE 口径内；分隔符
+     * Segmentation 行为是空操作、不入 jobs 队列，也不在口径内。
      */
     fun noteRimeQueued() {
         if (!diagnosticEnabled) return
@@ -311,7 +312,8 @@ object PerfMonitor {
     }
 
     /**
-     * rime 作业终点（InputKey 行为的 sendJob 体首行，rime-main 上，诊断门控）：
+     * rime 作业终点（InputKey／InputString 行为的 sendJob 体首行，
+     * 以及邮箱后缀分支的 sendJob 体首行，rime-main 上，诊断门控）：
      * reduce→rime-main 执行的等待（jobs 通道排队＋rime-main 忙）。
      * 单槽近似值（与 KEY_TO_COMMIT 同口径）。
      */

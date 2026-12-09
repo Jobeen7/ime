@@ -15,7 +15,14 @@ import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
 import java.io.File
 
-class PredictionManager(private val context: Context) {
+class PredictionManager internal constructor(
+    private val context: Context,
+    // 测试缝（P1-1 方向 A）：模型构造步。生产用默认实现（真实
+    // Prediction/GramDb）；单测注入可控的假构造（可挂起、可返回标记
+    // 实例），以覆盖“加载中预测／销毁中预测／销毁后不赋值”的并发时序。
+    // 构造步只建实例、不碰共享字段，故注入不改变生产互斥语义。
+    private val modelFactory: ModelFactory = RealModelFactory,
+) {
 
     // 两字段在 rime job 线程写（loadModels/destroy）、Default 线程读
     // （makePredictions/重排打分），无锁交接靠 @Volatile 保证可见性
@@ -51,36 +58,78 @@ class PredictionManager(private val context: Context) {
     @Volatile
     private var destroyed = false
 
-    suspend fun loadModels(modelDir: File, sharedDataDir: File, language: String?) =
-        mutex.withLock {
-            if (destroyed) return@withLock
-            destroyLocked()
+    /** 模型构造步（P1-1 方向 A）：只建实例、不碰共享字段。 */
+    internal interface ModelFactory {
+        suspend fun build(modelDir: File, sharedDataDir: File, language: String?): BuiltModels
+    }
 
-            //预测模型
+    internal data class BuiltModels(val prediction: Prediction?, val gramDb: GramDb?)
+
+    /** 生产用模型构造：原 loadModels 锁内的构造段原样搬出。 */
+    internal object RealModelFactory : ModelFactory {
+        override suspend fun build(
+            modelDir: File,
+            sharedDataDir: File,
+            language: String?,
+        ): BuiltModels {
+            // 预测模型
             val predictGram = File(modelDir, "predict.marisa")
-            if (predictGram.isFile) {
-                prediction = Prediction(predictGram).apply { load() }
+            val prediction = if (predictGram.isFile) {
+                Prediction(predictGram).apply { load() }
+            } else {
+                null
             }
-            if (!language.isNullOrEmpty()) {
+            val gramDb = if (!language.isNullOrEmpty()) {
                 val gram = File(sharedDataDir, "$language.gram")
                 if (gram.isFile) {
                     // B-S3 跨包补漏：GramDb 构造时校验损坏模型会抛
                     // IllegalArgumentException；此处接住并降级为无语法模型
                     // （gramDb 保持 null，预测继续），不让一次坏模型打断部署。
-                    gramDb = runCatching { GramDb(gram.absolutePath) }
+                    runCatching { GramDb(gram.absolutePath) }
                         .onFailure {
                             Timber.w(it, "corrupted gram model, continuing without it")
                         }
                         .getOrNull()
+                } else {
+                    null
                 }
+            } else {
+                null
             }
-            // 收尾复检（E-L5）：destroy() 可能在本轮加载期间置位（tryLock
-            // 未拿到锁）；已销毁时本轮新赋值的模型须随即销毁，不滞留在
-            // 已销毁的引擎里。destroyLocked 也清 gramDb 字段——GramDb
-            // 本身是内存映射文件、无显式释放接口，由 GC 回收映射，
-            // 故“只置空”即全部可做的释放，无泄漏口可补。
-            if (destroyed) destroyLocked()
+            return BuiltModels(prediction, gramDb)
         }
+    }
+
+    /** 测试用：当前已赋值的预测模型（null＝未加载／已销毁）。 */
+    internal fun predictionForTest(): Prediction? = prediction
+
+    /**
+     * 加载预测模型（P1-1 方向 A：锁不动，建模型移出锁）。
+     *
+     * 慢构造（37MB 模型 mmap＋load、GramDb 构造）在锁外执行、可挂起，
+     * 查询段不再被模型加载堵住；临界区只剩字段交换＋销毁旧模型。
+     * 构造失败（抛错）时字段原封不动、旧模型继续服务——优于旧实现
+     * “先销毁旧模型再构造”的语义（见设计文档 N5）。
+     */
+    suspend fun loadModels(modelDir: File, sharedDataDir: File, language: String?) {
+        if (destroyed) return
+        val built = modelFactory.build(modelDir, sharedDataDir, language)
+        mutex.withLock {
+            if (destroyed) {
+                // E-L5 收尾复检（新位置）：destroy() 可能在本轮构造期间
+                // 置位；已销毁时旧模型与新模型一并销毁，不滞留在已销毁
+                // 的引擎里。destroyLocked 也清 gramDb 字段——GramDb
+                // 本身是内存映射文件、无显式释放接口，由 GC 回收映射，
+                // 故“只置空”即全部可做的释放，无泄漏口可补。
+                destroyLocked()
+                built.prediction?.destroy()
+                return@withLock
+            }
+            destroyLocked()
+            prediction = built.prediction
+            gramDb = built.gramDb
+        }
+    }
 
     fun destroy() {
         // 先置销毁标志、再抢锁（E-L5）：拿不到锁说明正有 loadModels 在跑，
@@ -140,6 +189,16 @@ class PredictionManager(private val context: Context) {
         return merged.take(25).mapIndexed { i, c -> c.copy(index = i) }
     }
 
+    /**
+     * 偏好读口径（P0-1，与重排路径同款）：已加载走只读视图（零拷贝
+     * 活表，调用方只读）；未加载走当前缓存副本（只发生在未加载的
+     * 早期轮次，加载完成后全程零拷贝）。本函数不触发加载——未加载
+     * 时由调用方先调 ensureLoadInBackground。
+     */
+    internal fun prefersView(): Map<String, Int> =
+        if (CandidatePreferCache.isLoaded()) CandidatePreferCache.readOnlyView()
+        else CandidatePreferCache.currentCache()
+
     private suspend fun modelPredictions(inputContext: String): List<Candidate> {
         val pred = prediction ?: return emptyList()
         // gramDb 只快照一次：prepareContext 与逐候选 query 必须落在
@@ -162,7 +221,17 @@ class PredictionManager(private val context: Context) {
             // 查询段持锁：防止与 loadModels/destroy 并发导致 native use-after-free
             val words = mutex.withLock { pred.predictNextWords(contextStr) }
             if (words.isNotEmpty()) {
-                val prefers = CandidatePreferCache.snapshot(context)
+                // 偏好只读视图：已加载时直接读活表（P0-1，与重排路径
+                // 同款，不再每轮 HashMap(cache) 全量拷贝）；未加载时
+                // 不在本 job 里等加载——加载段与点击写事务同在缓存的
+                // 跨挂起互斥内，首轮等它就等于等在途写事务整段。先用
+                // 当前缓存（可能为空）出本轮预测，偏好在下一次按键
+                // 的新批次里自然生效；同时发起后台加载，下批直接走
+                // 只读视图
+                if (!CandidatePreferCache.isLoaded()) {
+                    CandidatePreferCache.ensureLoadInBackground(context)
+                }
+                val prefers = prefersView()
                 val candidates = words.mapIndexed { index, it ->
                     val gramScore = preparedCtx?.let { ctx -> db?.query(ctx, it.word) } ?: 0.0
                     val preferCount = prefers[it.word] ?: 0

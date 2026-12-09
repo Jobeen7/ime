@@ -270,48 +270,64 @@ object GlobalFonts {
 
     // ---- 解析 ----
 
-    private val systemCache = LinkedHashMap<Pair<String, Int>, Typeface>()
+    /**
+     * 缓存上限（P0-4，范式照 KawaiiPanelRenderer 的 LRU 写法）：
+     * 系统字体种类有限，64 恒不触发；文件缓存键含长度＋mtime，
+     * 同名文件被替换即产生新键、旧键必须淘汰，32 够用。
+     * 日志集合只记前 N 个——缺失文件／未知族名是长尾，记满即停，
+     * 不再随不同文件名无界增长。
+     */
+    internal const val SYSTEM_FONT_CACHE_CAP = 64
+    internal const val FILE_FONT_CACHE_CAP = 32
+    internal const val LOG_SET_CAP = 64
+
+    /**
+     * 访问序 LRU 容器（P0-4）：超上限时淘汰最久未用条目。
+     * 与 KawaiiPanelRenderer.textWidthCache 同款写法
+     * （LinkedHashMap(accessOrder = true)＋removeEldestEntry）。
+     */
+    internal fun <K, V> boundedLru(maxSize: Int): LinkedHashMap<K, V> =
+        object : LinkedHashMap<K, V>(maxSize, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>?): Boolean =
+                size > maxSize
+        }
+
+    /**
+     * “只记一次”门（P0-4）：值已记过返回 false；集合已到上限时
+     * 新值不再记入（不增长）、同样返回 false；否则记入返回 true。
+     * 调用方用返回值决定是否写日志，与旧 set.add() 的门语义一致。
+     */
+    internal fun logOnce(set: MutableSet<String>, value: String): Boolean {
+        if (value in set) return false
+        if (set.size >= LOG_SET_CAP) return false
+        return set.add(value)
+    }
+
+    internal val systemCache: MutableMap<Pair<String, Int>, Typeface> =
+        boundedLru(SYSTEM_FONT_CACHE_CAP)
 
     /**
      * 导入字体文件缓存键（第 5 批 §2）：文件 id + 字形 + 文件长度
      * + mtime——同名文件被替换后自动得新键，不再以旧文件 id
      * 命中 stale Typeface（对方 R17：路径 + mtime + 长度同款）。
      */
-    private data class FileFontKey(
+    internal data class FileFontKey(
         val fileId: String,
         val style: Int,
         val lengthBytes: Long,
         val lastModifiedMs: Long,
     )
 
-    private val fileCache = LinkedHashMap<FileFontKey, Typeface>()
-    private val loggedUnknownSkinFamilies = mutableSetOf<String>()
+    internal val fileCache: MutableMap<FileFontKey, Typeface> =
+        boundedLru(FILE_FONT_CACHE_CAP)
     private val loggedMissingFiles = mutableSetOf<String>()
     private var cachedVersion = -1
-
-    /**
-     * 皮肤内嵌字体字节源（审计 C 项）：由快照安装时注入
-     * （内容寻址资产文件，见 SkinSnapshotProvider），快照
-     * 卸载／无内嵌字体时置 null。测试／预览可直接注入。
-     */
-    @Volatile
-    var skinFontBytesProvider: ((String) -> ByteArray?)? = null
-    private val skinFontCache = LinkedHashMap<Pair<String, Int>, Typeface>()
-    private val loggedMissingSkinFonts = mutableSetOf<String>()
 
     @Synchronized
     fun clearCaches() {
         systemCache.clear()
         fileCache.clear()
-        skinFontCache.clear()
         cachedVersion = -1
-    }
-
-    /** 快照切换时清空内嵌字体缓存与缺失日志（新皮肤同名资产可能已补齐）。 */
-    @Synchronized
-    fun clearSkinFontCache() {
-        skinFontCache.clear()
-        loggedMissingSkinFonts.clear()
     }
 
 
@@ -336,7 +352,7 @@ object GlobalFonts {
         val file = File(fontsDir(context), fileId)
         if (!file.isFile) {
             // 备份恢复／用户清理后文件缺失：记一次、回落默认（绝不空白）。
-            if (loggedMissingFiles.add(fileId)) {
+            if (logOnce(loggedMissingFiles, fileId)) {
                 DiagLog.w("font", "font_file_missing", mapOf("fileId" to fileId))
             }
             return null
@@ -383,7 +399,6 @@ object GlobalFonts {
         if (v != cachedVersion) {
             systemCache.clear()
             fileCache.clear()
-            skinFontCache.clear()
             cachedVersion = v
         }
         return when (val choice = getChoice(context, role)) {
