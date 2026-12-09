@@ -891,6 +891,8 @@ class KeyboardWindowView(
         if (lastFrameMs > 0L) {
             com.jobeen.ime.skin.perf.PerfMonitor.noteFrameInterval(ms - lastFrameMs)
         }
+        // 细化探针（2026-12-09）：vsync 迟到（主线程忙），超 16ms 才记。
+        com.jobeen.ime.skin.perf.PerfMonitor.noteFrameLag(ms)
         lastFrameMs = ms
         if (isAttachedToWindow) {
             Choreographer.getInstance().postFrameCallback(frameCallback)
@@ -1534,6 +1536,8 @@ class KeyboardWindowView(
         lastCandidateHighlightedIndex = highlightedIndex
         lastCandidatePageNo = pageNo
         lastCandidateIsLastPage = isLastPage
+        // 细化探针（2026-12-09）：面板刷新起点；丢弃帧不记（门后才计时）。
+        val panelStart = com.jobeen.ime.skin.perf.PerfMonitor.stageStart()
         // 候选恢复 v1.1.20 行为（a408a4d1，tag v1.1.20）：候选恒走
         // 内嵌栏。63a081cd（WO52 1.4）把内嵌开时的候选改道浮动窗并
         // 清空内嵌栏，但浮动窗自引入起就没正常显示过候选（.2 网格
@@ -1555,6 +1559,9 @@ class KeyboardWindowView(
                 preeditPinner.show(context, wm, panel.view, hPad)
             }
         }
+        com.jobeen.ime.skin.perf.PerfMonitor.noteStage(
+            com.jobeen.ime.skin.perf.PerfMonitor.Event.CANDIDATE_PANEL, panelStart,
+        )
     }
 
     /**

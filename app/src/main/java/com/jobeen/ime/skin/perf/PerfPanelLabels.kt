@@ -19,7 +19,7 @@ import com.jobeen.ime.R
  */
 object PerfPanelLabels {
 
-    /** 事件 → strings.xml 串 ID（10 项全覆盖，见 [PerfMonitor.Event]）。 */
+    /** 事件 → strings.xml 串 ID（16 项全覆盖，见 [PerfMonitor.Event]）。 */
     fun labelResId(event: PerfMonitor.Event): Int = when (event) {
         PerfMonitor.Event.COLD_START -> R.string.perf_event_cold_start
         PerfMonitor.Event.KEY_TO_COMMIT -> R.string.perf_event_key_to_commit
@@ -31,6 +31,12 @@ object PerfPanelLabels {
         PerfMonitor.Event.KEY_ENGINE -> R.string.perf_event_key_engine
         PerfMonitor.Event.KEY_COMMIT -> R.string.perf_event_key_commit
         PerfMonitor.Event.MAIN_LAG -> R.string.perf_event_main_lag
+        PerfMonitor.Event.KEY_QUEUE -> R.string.perf_event_key_queue
+        PerfMonitor.Event.KEY_RIME_QUEUE -> R.string.perf_event_key_rime_queue
+        PerfMonitor.Event.CANDIDATE_RESTORE -> R.string.perf_event_candidate_restore
+        PerfMonitor.Event.CANDIDATE_PANEL -> R.string.perf_event_candidate_panel
+        PerfMonitor.Event.FRAME_LAG -> R.string.perf_event_frame_lag
+        PerfMonitor.Event.FRAME_SUSPEND -> R.string.perf_event_frame_suspend
     }
 
     /** 运行时从资源解析全部事件标签（面板显示与报告文本共用同一份）。 */
@@ -59,5 +65,11 @@ object PerfPanelLabels {
         PerfMonitor.Event.KEY_ENGINE to "引擎处理",
         PerfMonitor.Event.KEY_COMMIT to "提交上屏",
         PerfMonitor.Event.MAIN_LAG to "主线程卡顿",
+        PerfMonitor.Event.KEY_QUEUE to "按键排队",
+        PerfMonitor.Event.KEY_RIME_QUEUE to "引擎排队",
+        PerfMonitor.Event.CANDIDATE_RESTORE to "候选恢复",
+        PerfMonitor.Event.CANDIDATE_PANEL to "候选刷新",
+        PerfMonitor.Event.FRAME_LAG to "帧迟到",
+        PerfMonitor.Event.FRAME_SUSPEND to "帧挂起",
     )
 }

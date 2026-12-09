@@ -200,6 +200,8 @@ class ImeInputMethodService : InputMethodService() {
             (it.view.parent as? ViewGroup)?.removeView(it.view)
             return it.view
         }
+        // 细化探针（2026-12-09）：窗口创建子段耗时（冷启动分析取每进程首次记录）。
+        val createStart = android.os.SystemClock.elapsedRealtime()
         val panelListener = PanelActionListener(this)
         val window = KeyboardWindow(
             service = this,
@@ -236,6 +238,11 @@ class ImeInputMethodService : InputMethodService() {
         // KeyboardStateManager 是进程级单例，其键盤注册表可能残留上一实例（旧配色）的键盘；
         // 新建窗口（销毁重建路径）时重建一次，让键盘用本次实例解析出的新配色生成。
         KeyboardStateManager.rebuild()
+        com.jobeen.ime.skin.perf.PerfMonitor.noteStartupStep(
+            "createInputView",
+            android.os.SystemClock.elapsedRealtime() - createStart,
+            true,
+        )
         return window.view
     }
 

@@ -141,7 +141,14 @@ object AppStartup {
             return
         }
         val app = context.applicationContext as ImeApplication
+        // 细化探针（2026-12-09）：引擎切换子段（类加载＋.so 加载）耗时。
+        val switchStart = android.os.SystemClock.elapsedRealtime()
         val engine = EngineFactory.switchTo(context, RimeEngine::class)
+        com.jobeen.ime.skin.perf.PerfMonitor.noteStartupStep(
+            "engineSwitch",
+            android.os.SystemClock.elapsedRealtime() - switchStart,
+            true,
+        )
         // Native 信号取证：switchTo 已触达 Rime 伴生对象、.so 已加载，
         // 此时安装覆盖后续全部 Native 代码（同进程信号全局，含语音 .so）。
         // 安装失败仅丢 Native 取证，不影响引擎启动。

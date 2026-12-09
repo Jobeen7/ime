@@ -22,10 +22,22 @@ import kotlinx.serialization.json.put
  *
  * - 事件（只记元数据与耗时，绝不记输入内容、候选词、剪贴板）：
  *   COLD_START（进程启动→首个键盘窗口挂接）、KEY_TO_COMMIT
- *   （按键分发→引擎提交上屏，近似值：最近一次按键到其后
- *   首次提交的间隔，含引擎异步，仅作趋势参考）、SKIN_APPLY
- *   （皮肤应用事务耗时）、SLOW_FRAME（帧间隔＞100ms 的掉帧）、
+ *   （触发提交的动作→引擎提交上屏，近似值：最近一次按键或候选
+ *   点选到其后首次提交的间隔，含引擎异步，仅作趋势参考；
+ *   2026-12-09 之前只记按键锚点，候选点选错配到末字母、含决策
+ *   时间，现已由 noteCandidateTap 重定锚点）、SKIN_APPLY
+ *   （皮肤应用事务耗时）、SLOW_FRAME（帧间隔＞100ms 的掉帧；
+ *   间隔＞60s 是后台挂起间隙，另记 FRAME_SUSPEND，不污染最大值）、
  *   MEMORY（进程 PSS，value 字段单位 KB，非耗时）。
+ * - 细化探针（2026-12-09，按键全路径分段＋候选刷新＋帧迟到）：
+ *   KEY_QUEUE（分发→reduce 执行，actions 通道等待）、
+ *   KEY_RIME_QUEUE（reduce→rime-main 执行，jobs 通道等待）、
+ *   CANDIDATE_RESTORE（restoreCandidates job 耗时）、
+ *   CANDIDATE_PANEL（setCandidates 同步耗时，面板刷新一次）、
+ *   FRAME_LAG（vsync 到回调执行的迟到，主线程忙的信号）、
+ *   FRAME_SUSPEND（帧间隔＞60s 的挂起间隙计数）。
+ *   排队与候选探针走诊断门控（同 P4）；帧探针与 SLOW_FRAME
+ *   同口径常驻（每帧只做一次减法比较）。
  * - 聚合：进程内计数＋均值＋最大值（开发页直接读）。
  * - 落盘：JSONL 按日分文件写 `Logs/performance/perf-<日期>.jsonl`
  *  （filesDir 下），后台单线程追加，不阻塞主线程；诊断 zip
@@ -40,6 +52,10 @@ object PerfMonitor {
         // P4 分段探针（默认关闭的诊断门控之下才记；聚合按事件 pooled，
         // 逐条明细（含 step/stage 名）在 JSONL 里，见 noteStartupStep/noteStage）：
         STARTUP_STEP, KEY_DISPATCH, KEY_ENGINE, KEY_COMMIT, MAIN_LAG,
+        // 细化探针（2026-12-09）：排队与候选走诊断门控（同 P4）；
+        // 帧探针常驻（与 SLOW_FRAME 同口径，每帧只做减法比较）。
+        KEY_QUEUE, KEY_RIME_QUEUE, CANDIDATE_RESTORE, CANDIDATE_PANEL,
+        FRAME_LAG, FRAME_SUSPEND,
     }
 
     data class Aggregate(val count: Long, val avg: Double, val max: Long)
@@ -47,10 +63,22 @@ object PerfMonitor {
     /** 掉帧阈值：帧间隔超过它记一次 SLOW_FRAME。 */
     const val SLOW_FRAME_THRESHOLD_MS = 100L
 
+    /** 帧回调迟到阈值：vsync 到回调执行的间隔超过它记一次 FRAME_LAG。 */
+    const val FRAME_LAG_THRESHOLD_MS = 16L
+
+    /** 帧间隔挂起阈值：超过它不是掉帧，是后台挂起/恢复间隙，记 FRAME_SUSPEND。 */
+    const val FRAME_SUSPEND_THRESHOLD_MS = 60_000L
+
     /** 按键→提交配对窗口：超过它视为无配对（引擎异步滞后，不记）。 */
     const val KEY_COMMIT_WINDOW_MS = 2000L
 
+    /** 排队配对窗口：与 KEY_COMMIT_WINDOW_MS 同口径，超窗视为无配对。 */
+    const val KEY_QUEUE_WINDOW_MS = 2000L
+
     internal var clockMs: () -> Long = { SystemClock.elapsedRealtime() }
+
+    /** uptime 时钟（Choreographer 的 frameTimeNanos 与它同基；elapsedRealtime 含深睡，不可混用）。 */
+    internal var uptimeMs: () -> Long = { SystemClock.uptimeMillis() }
 
     /**
      * P4 诊断门控（复用 DiagPrefs.diagnostic_mode，默认关）：
@@ -69,6 +97,9 @@ object PerfMonitor {
     private var processStartMs: Long = -1L
     private var coldStartRecorded = false
     private var lastPressMs: Long = 0L
+    /** 排队探针单槽锚点（与 lastPressMs 同口径：最新一次分发，快打下会被覆盖，近似值）。 */
+    private var lastKeyDispatchMs: Long = 0L
+    private var lastRimeDispatchMs: Long = 0L
 
     /** 门控监听强持有（SharedPreferences 弱持有监听，不持有会被 GC 掉）。 */
     private var gateListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
@@ -193,6 +224,18 @@ object PerfMonitor {
         synchronized(lock) { lastPressMs = clockMs() }
     }
 
+    /**
+     * 候选点选起点（RimeEngine.selectCandidate 入口，2026-12-09 根因修测量）：
+     * 候选点选不走 onAction、不调 [noteKeyPress]，不记它，KEY_TO_COMMIT
+     * 会错配到点选前的最后一个按键、把用户选词的决策时间算进提交耗时。
+     * 点选与按键共用同一个单槽锚点 [lastPressMs]——点选覆盖掉陈旧的
+     * 按键锚点，提交配对“点选→上屏”。数字键选词（#2）本身走 onAction，
+     * 已在按键时设过锚点，点选再设一次是同一时刻（微秒级），无影响。
+     */
+    fun noteCandidateTap() {
+        synchronized(lock) { lastPressMs = clockMs() }
+    }
+
     /** 引擎提交终点（MessageHandler 处理 Commit 前）：首个提交配对一次。 */
     fun noteCommit() {
         val now = clockMs()
@@ -207,9 +250,83 @@ object PerfMonitor {
         }
     }
 
-    /** 帧间隔（Choreographer 回调）：超阈值记一次掉帧。 */
+    /** 帧间隔（Choreographer 回调）：超阈值记一次掉帧；超挂起阈值另记 FRAME_SUSPEND。 */
     fun noteFrameInterval(intervalMs: Long) {
-        if (intervalMs > SLOW_FRAME_THRESHOLD_MS) record(Event.SLOW_FRAME, intervalMs)
+        if (intervalMs > FRAME_SUSPEND_THRESHOLD_MS) {
+            // 后台挂起/恢复间隙（实测可达 20 分钟）不是掉帧：另记事件，
+            // 不再污染 SLOW_FRAME 的最大值（2026-12-09 设备报告 722077ms 即此物）。
+            record(Event.FRAME_SUSPEND, intervalMs)
+        } else if (intervalMs > SLOW_FRAME_THRESHOLD_MS) {
+            record(Event.SLOW_FRAME, intervalMs)
+        }
+    }
+
+    /**
+     * 帧回调迟到（Choreographer 回调）：vsync 时刻到回调执行的间隔。
+     * 主线程正忙时回调被推迟，迟到量即主线程忙的信号；超一帧（16ms）才记。
+     * frameTimeMs 与 uptimeMs 同基（elapsedRealtime 含深睡，不可混用）。
+     */
+    fun noteFrameLag(frameTimeMs: Long) {
+        val lag = uptimeMs() - frameTimeMs
+        if (lag > FRAME_LAG_THRESHOLD_MS) record(Event.FRAME_LAG, lag)
+    }
+
+    /**
+     * 按键入队起点（RimeEngine.processKey，dispatchAction 之前，诊断门控）：
+     * 记分发时刻，供 [noteKeyDequeued] 配对 actions 通道等待。
+     */
+    fun noteKeyQueued() {
+        if (!diagnosticEnabled) return
+        synchronized(lock) { lastKeyDispatchMs = clockMs() }
+    }
+
+    /**
+     * 动作队列终点（reduce 的 ProcessKey 分支入口，诊断门控）：
+     * 分发→reduce 执行的等待（actions 通道排队＋reduce 循环忙）。
+     * 单槽近似值（与 KEY_TO_COMMIT 同口径：快打下锚点会被后键覆盖）。
+     */
+    fun noteKeyDequeued() {
+        if (!diagnosticEnabled) return
+        val now = clockMs()
+        val dispatched = synchronized(lock) {
+            val d = lastKeyDispatchMs
+            lastKeyDispatchMs = 0L
+            d
+        }
+        if (dispatched > 0L) {
+            val duration = now - dispatched
+            if (duration in 0..KEY_QUEUE_WINDOW_MS) record(Event.KEY_QUEUE, duration)
+        }
+    }
+
+    /**
+     * rime 作业入队起点（RimeEngine.processKeyInternal 普通键分支，
+     * dispatchAction Behavior 之前，诊断门控）：记 reduce 分发时刻，
+     * 供 [noteRimeDequeued] 配对 jobs 通道等待。空格/退格走 StatefulKey
+     * job，不经此处，不在 KEY_RIME_QUEUE 口径内。
+     */
+    fun noteRimeQueued() {
+        if (!diagnosticEnabled) return
+        synchronized(lock) { lastRimeDispatchMs = clockMs() }
+    }
+
+    /**
+     * rime 作业终点（InputKey 行为的 sendJob 体首行，rime-main 上，诊断门控）：
+     * reduce→rime-main 执行的等待（jobs 通道排队＋rime-main 忙）。
+     * 单槽近似值（与 KEY_TO_COMMIT 同口径）。
+     */
+    fun noteRimeDequeued() {
+        if (!diagnosticEnabled) return
+        val now = clockMs()
+        val dispatched = synchronized(lock) {
+            val d = lastRimeDispatchMs
+            lastRimeDispatchMs = 0L
+            d
+        }
+        if (dispatched > 0L) {
+            val duration = now - dispatched
+            if (duration in 0..KEY_QUEUE_WINDOW_MS) record(Event.KEY_RIME_QUEUE, duration)
+        }
     }
 
     /** 内存采样（进程 PSS，单位 KB；meta 带可用内存 MB）。 */
@@ -273,6 +390,8 @@ object PerfMonitor {
             aggregates.clear()
             coldStartRecorded = false
             lastPressMs = 0L
+            lastKeyDispatchMs = 0L
+            lastRimeDispatchMs = 0L
             processStartMs = -1L
         }
         diagnosticEnabled = false

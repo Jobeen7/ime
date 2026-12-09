@@ -2,6 +2,7 @@ package com.jobeen.ime.skin.perf
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -15,15 +16,14 @@ availMemKb: Long = 3_145_728L,
 cpuPercent: Double? = 12.5,
 viewCount: Int = 120,
 graphicsKb: Long? = 51_200L,
-skinCacheCount: Int = 3,
-skinCacheBytes: Long = 3L * 1024 * 1024,
 nativeHeapKb: Long? = 30_720L,
+javaHeapKb: Long? = 12_800L,
 stackKb: Long? = 1024L,
 codeKb: Long? = 20_480L,
 otherKb: Long? = 10_240L,
 mallocAllocatedKb: Long = 40_960L,
-userdbCount: Int = 2,
-userdbBytes: Long = 5L * 1024 * 1024,
+rimeMappedCount: Int = 2,
+rimeMappedBytes: Long = 5L * 1024 * 1024,
 leveldbNames: List<String> = listOf("wanxiang.userdb", "luna_pinyin.userdb"),
 uptimeMs: Long = 2L * 3600 * 1000 + 15L * 60 * 1000,
 reportPath: String = "/files/Logs/performance/memory-20261106-003000-123-command.log",
@@ -34,15 +34,14 @@ availMemKb = availMemKb,
 cpuPercent = cpuPercent,
 viewCount = viewCount,
 graphicsKb = graphicsKb,
-skinCacheCount = skinCacheCount,
-skinCacheBytes = skinCacheBytes,
 nativeHeapKb = nativeHeapKb,
+javaHeapKb = javaHeapKb,
 stackKb = stackKb,
 codeKb = codeKb,
 otherKb = otherKb,
 mallocAllocatedKb = mallocAllocatedKb,
-userdbCount = userdbCount,
-userdbBytes = userdbBytes,
+rimeMappedCount = rimeMappedCount,
+rimeMappedBytes = rimeMappedBytes,
 leveldbNames = leveldbNames,
 uptimeMs = uptimeMs,
 reportPath = reportPath,
@@ -74,6 +73,19 @@ assertEquals(listOf("暂无数据"), sections[0].rows.map { it.label})
 }
 
 @Test
+fun sections_notesAttachedToFiveSections() {
+val sections = buildPerfSections(snapshot(), null, timingRows)
+val byTitle = sections.associateBy { it.title}
+assertNull(byTitle.getValue("耗时").note)
+assertEquals(PerfReportLabels.DEFAULT.noteOverview, byTitle.getValue("总览").note)
+assertEquals(PerfReportLabels.DEFAULT.noteAttribution, byTitle.getValue("按归属（估算）").note)
+assertEquals(PerfReportLabels.DEFAULT.noteMemtype, byTitle.getValue("按内存类型").note)
+assertEquals(PerfReportLabels.DEFAULT.noteMalloc, byTitle.getValue("malloc").note)
+assertEquals(PerfReportLabels.DEFAULT.noteProcess, byTitle.getValue("进程").note)
+assertNull(byTitle.getValue("存储位置").note)
+}
+
+@Test
 fun deltaFormat_plusAndMinusMb() {
 val prev = snapshot(openedAtMs = 990_000L, totalPssKb = 200_704L, availMemKb = 3_150_000L)
 val cur = snapshot(openedAtMs = 1_000_000L, totalPssKb = 204_800L, availMemKb = 3_145_728L)
@@ -81,9 +93,24 @@ val sections = buildPerfSections(cur, prev, timingRows)
 val overview = sections[1].rows.associateBy { it.label}
 assertEquals("200.0 MB", overview.getValue("总内存").value)
 assertEquals("+4.0 MB", overview.getValue("总内存").delta)
-assertEquals("-4.2 MB", overview.getValue("距上限剩余").delta)
+// 系统可用内存行不带差值（系统级波动是噪声）；CPU 行也不带差值（采样值波动）。
+assertNull(overview.getValue("系统可用内存").delta)
+assertNull(overview.getValue("CPU").delta)
 // 距上次采集 = 两次打开的时间差（10 秒）。
 assertEquals("10.0 秒", overview.getValue("距上次采集").value)
+}
+
+@Test
+fun deltaFormat_exactZeroIsPlusMinusZero() {
+assertEquals("±0", formatDeltaMb(0L))
+assertEquals("+1.0 MB", formatDeltaMb(1024L))
+assertEquals("-1.0 MB", formatDeltaMb(-1024L))
+// 四舍五入到 0.0 的非零差值保留符号与单位，与精确为零区分。
+assertEquals("+0.0 MB", formatDeltaMb(30L))
+assertEquals("-0.0 MB", formatDeltaMb(-30L))
+assertEquals("±0", formatDeltaCount(0))
+assertEquals("+3", formatDeltaCount(3))
+assertEquals("-2", formatDeltaCount(-2))
 }
 
 @Test
@@ -99,22 +126,31 @@ assertFalse(report.contains("（-"))
 
 @Test
 fun attribution_remainderCanBeNegative() {
-// 其余 = 总内存 − 图形 − 皮肤缓存，可为负，照实显示（脚本行已随脚本功能删除）。
-val small = snapshot(totalPssKb = 10_240L, graphicsKb = 51_200L, skinCacheBytes = 0L)
+// 其余 = 总内存 − 图形，可为负，照实显示（皮肤缓存行已删，不再参与减项）。
+val small = snapshot(totalPssKb = 10_240L, graphicsKb = 51_200L)
 val sections = buildPerfSections(small, null, timingRows)
 val attribution = sections[2].rows.associateBy { it.label}
 assertEquals("-40.0 MB", attribution.getValue("其余").value)
-assertTrue(attribution.getValue("键盘界面").value.contains("120 个视图"))
-assertTrue(attribution.getValue("皮肤图片缓存（估算）").value.contains("3 项"))
-assertEquals("120", attribution.getValue("视图数量").value)
+// 键盘界面行值只留 MB；视图数量降为子行，不再塞进主行值里。
+assertEquals("50.0 MB", attribution.getValue("键盘界面").value)
+val viewRow = attribution.getValue("视图数量")
+assertTrue(viewRow.isSubRow)
+assertEquals("120", viewRow.value)
+assertFalse(attribution.keys.any { it.contains("皮肤图片缓存") })
 }
 
 @Test
-fun memoryTypes_noImageIoRow() {
-val sections = buildPerfSections(snapshot(), null, timingRows)
+fun memoryTypes_hasJavaHeapRowAndOtherHasNoDelta() {
+val prev = snapshot(openedAtMs = 990_000L, otherKb = 9_216L)
+val cur = snapshot(openedAtMs = 1_000_000L)
+val sections = buildPerfSections(cur, prev, timingRows)
 val labels = sections[3].rows.map { it.label}
-assertEquals(listOf("malloc 堆", "图形", "栈", "代码与映射文件", "其他"), labels)
+assertEquals(listOf("malloc 堆", "图形", "Java 堆", "栈", "代码与映射文件", "其他"), labels)
 assertFalse(labels.any { it.contains("ImageIO", ignoreCase = true)})
+val byLabel = sections[3].rows.associateBy { it.label}
+assertEquals("12.5 MB", byLabel.getValue("Java 堆").value)
+// 其他行不带差值（残差波动是噪声）。
+assertNull(byLabel.getValue("其他").delta)
 }
 
 @Test
@@ -127,18 +163,20 @@ assertTrue(row.value.contains("40.0 MB"))
 }
 
 @Test
-fun processSection_userdbIsDirectoryStatsAndLeveldbNames() {
+fun processSection_rimeMappedAndLeveldbSubRows() {
 val sections = buildPerfSections(snapshot(), null, timingRows)
-val process = sections[5].rows.associateBy { it.label}
-val rime = process.getValue("RIME 打开的数据文件")
+val process = sections[5].rows
+val byLabel = process.associateBy { it.label}
+val rime = byLabel.getValue("RIME 打开的数据文件")
 assertTrue(rime.value.contains("2 个"))
 assertTrue(rime.value.contains("5.0 MB"))
-assertTrue(rime.value.contains("目录统计口径，非 fd 口径"))
-assertTrue(
-process.getValue("打开的 LevelDB").value
-.contains("2 个：wanxiang.userdb、luna_pinyin.userdb"),
-)
-assertEquals("2小时15分", process.getValue("运行时长").value)
+assertFalse(rime.value.contains("目录统计口径"))
+// LevelDB 主行只留个数，各库名单列为子行。
+assertEquals("2 个", byLabel.getValue("打开的 LevelDB").value)
+val subRows = process.filter { it.isSubRow}
+assertEquals(listOf("wanxiang.userdb", "luna_pinyin.userdb"), subRows.map { it.label})
+assertTrue(subRows.all { it.value.isEmpty() })
+assertEquals("2小时15分", byLabel.getValue("运行时长").value)
 }
 
 @Test
@@ -146,15 +184,16 @@ fun reportText_matchesDisplayedRows() {
 val prev = snapshot(openedAtMs = 990_000L, totalPssKb = 200_704L)
 val cur = snapshot(openedAtMs = 1_000_000L)
 val sections = buildPerfSections(cur, prev, timingRows)
-val report = formatPerfReport(sections, firstSample = false)
-assertTrue(report.startsWith("键盘性能\n"))
+val summary = formatSummaryLine(cur.totalPssKb, cur.cpuPercent)
+val report = formatPerfReport(sections, firstSample = false, summaryLine = summary)
+assertTrue(report.startsWith("MEM: 200.0 MB | CPU: 12.5%\n键盘性能\n"))
 for (section in sections) {
 assertTrue(report.contains(""))
 for (row in section.rows) {
-val expected = if (row.delta!= null) {
-"${row.label} ${row.value}（${row.delta}）"
-} else {
-"${row.label} ${row.value}"
+val expected = when {
+row.value.isEmpty() -> row.label
+row.delta!= null -> "${row.label} ${row.value}（${row.delta}）"
+else -> "${row.label} ${row.value}"
 }
 assertTrue("报告缺行：$expected", report.contains(expected))
 }
@@ -164,16 +203,36 @@ assertTrue(report.contains("/files/Logs/performance/memory-20261106-003000-123-c
 }
 
 @Test
+fun storageRow_isVertical() {
+val sections = buildPerfSections(snapshot(), null, timingRows)
+val storage = sections[6]
+assertEquals(1, storage.rows.size)
+assertTrue(storage.rows[0].isVertical)
+// 只有存储位置的路径行是上下排布，其余行全是横排。
+assertTrue(
+sections.flatMap { it.rows }
+.filter { it.label != "报告文件" }
+.none { it.isVertical },
+)
+}
+
+@Test
+fun reportText_withoutSummaryLineStartsWithTitle() {
+val sections = buildPerfSections(snapshot(), null, timingRows)
+val report = formatPerfReport(sections, firstSample = false)
+assertTrue(report.startsWith("键盘性能\n"))
+}
+
+@Test
+fun formatSummaryLine_cases() {
+assertEquals("MEM: 200.0 MB | CPU: 12.5%", formatSummaryLine(204_800L, 12.5))
+assertEquals("MEM: 200.0 MB | CPU: —", formatSummaryLine(204_800L, null))
+}
+
+@Test
 fun formatDuration_cases() {
 assertEquals("0秒", formatDuration(500L))
 assertEquals("45分32秒", formatDuration((45L * 60 + 32) * 1000))
 assertEquals("2小时15分", formatDuration((2L * 3600 + 15 * 60) * 1000))
-}
-
-@Test
-fun formatDeltaMb_zeroShowsPlus() {
-assertEquals("+0.0 MB", formatDeltaMb(0L))
-assertEquals("+1.0 MB", formatDeltaMb(1024L))
-assertEquals("-1.0 MB", formatDeltaMb(-1024L))
 }
 }

@@ -61,6 +61,169 @@ class PerfMonitorTest {
         assertNull(PerfMonitor.aggregates()[PerfMonitor.Event.KEY_TO_COMMIT])
     }
 
+    // 候选点选重定锚点（2026-12-09 根因：候选点选不走 onAction、不记
+    // 按键时间，KEY_TO_COMMIT 错配到末字母、含用户选词决策时间）：
+    // 点选时刻应成为配对锚点，提交量“点选→上屏”，不含决策时间。
+    @Test
+    fun keyToCommitPairsCandidateTapNotStaleKeyPress() {
+        PerfMonitor.resetForTest()
+        var now = 1000L
+        PerfMonitor.clockMs = { now }
+        PerfMonitor.noteKeyPress() // 末字母按键（t=1000）
+        now = 2000L // 用户看候选、选词 1000ms（决策时间）
+        PerfMonitor.noteCandidateTap() // 候选点选（t=2000）
+        now = 2005L // 提交 5ms 后到
+        PerfMonitor.noteCommit()
+        val agg = PerfMonitor.aggregates()[PerfMonitor.Event.KEY_TO_COMMIT]!!
+        assertEquals(1L, agg.count)
+        assertEquals(5L, agg.max) // 点选→上屏，不是 1005ms
+    }
+
+    @Test
+    fun keyToCommitPairsCandidateTapWithoutPriorKeyPress() {
+        PerfMonitor.resetForTest()
+        var now = 1000L
+        PerfMonitor.clockMs = { now }
+        PerfMonitor.noteCandidateTap()
+        now = 1008L
+        PerfMonitor.noteCommit()
+        val agg = PerfMonitor.aggregates()[PerfMonitor.Event.KEY_TO_COMMIT]!!
+        assertEquals(1L, agg.count)
+        assertEquals(8L, agg.max)
+    }
+
+    // ---- 细化探针（2026-12-09）：按键异步排队、候选刷新、帧迟到/挂起 ----
+
+    @Test
+    fun keyQueueRecordsDispatchToReduce() {
+        PerfMonitor.resetForTest()
+        var now = 1000L
+        PerfMonitor.clockMs = { now }
+        PerfMonitor.setDiagnosticEnabled(true)
+        PerfMonitor.noteKeyQueued()
+        now = 1005L
+        PerfMonitor.noteKeyDequeued()
+        val agg = PerfMonitor.aggregates()[PerfMonitor.Event.KEY_QUEUE]!!
+        assertEquals(1L, agg.count)
+        assertEquals(5L, agg.max)
+        // 单槽已消费：再次出队不记
+        PerfMonitor.noteKeyDequeued()
+        assertEquals(1L, PerfMonitor.aggregates()[PerfMonitor.Event.KEY_QUEUE]!!.count)
+    }
+
+    @Test
+    fun keyQueueWithoutDispatchNotRecorded() {
+        PerfMonitor.resetForTest()
+        PerfMonitor.clockMs = { 1000L }
+        PerfMonitor.setDiagnosticEnabled(true)
+        PerfMonitor.noteKeyDequeued()
+        assertNull(PerfMonitor.aggregates()[PerfMonitor.Event.KEY_QUEUE])
+    }
+
+    @Test
+    fun keyQueueStaleDispatchNotRecorded() {
+        PerfMonitor.resetForTest()
+        var now = 1000L
+        PerfMonitor.clockMs = { now }
+        PerfMonitor.setDiagnosticEnabled(true)
+        PerfMonitor.noteKeyQueued()
+        now = 1000L + PerfMonitor.KEY_QUEUE_WINDOW_MS + 1L
+        PerfMonitor.noteKeyDequeued()
+        assertNull(PerfMonitor.aggregates()[PerfMonitor.Event.KEY_QUEUE])
+    }
+
+    @Test
+    fun rimeQueueRecordsReduceToNative() {
+        PerfMonitor.resetForTest()
+        var now = 2000L
+        PerfMonitor.clockMs = { now }
+        PerfMonitor.setDiagnosticEnabled(true)
+        PerfMonitor.noteRimeQueued()
+        now = 2012L
+        PerfMonitor.noteRimeDequeued()
+        val agg = PerfMonitor.aggregates()[PerfMonitor.Event.KEY_RIME_QUEUE]!!
+        assertEquals(1L, agg.count)
+        assertEquals(12L, agg.max)
+    }
+
+    @Test
+    fun rimeQueueWithoutDispatchNotRecorded() {
+        PerfMonitor.resetForTest()
+        PerfMonitor.clockMs = { 2000L }
+        PerfMonitor.setDiagnosticEnabled(true)
+        PerfMonitor.noteRimeDequeued()
+        assertNull(PerfMonitor.aggregates()[PerfMonitor.Event.KEY_RIME_QUEUE])
+    }
+
+    @Test
+    fun gateOff_queueProbesRecordNothing() {
+        PerfMonitor.resetForTest()
+        var now = 1000L
+        PerfMonitor.clockMs = { now }
+        PerfMonitor.noteKeyQueued()
+        now = 1005L
+        PerfMonitor.noteKeyDequeued()
+        PerfMonitor.noteRimeQueued()
+        now = 1010L
+        PerfMonitor.noteRimeDequeued()
+        assertNull(PerfMonitor.aggregates()[PerfMonitor.Event.KEY_QUEUE])
+        assertNull(PerfMonitor.aggregates()[PerfMonitor.Event.KEY_RIME_QUEUE])
+    }
+
+    @Test
+    fun candidateRestoreStageRecordsWhenGateOn() {
+        PerfMonitor.resetForTest()
+        var now = 3000L
+        PerfMonitor.clockMs = { now }
+        PerfMonitor.setDiagnosticEnabled(true)
+        val start = PerfMonitor.stageStart()
+        now = 3040L
+        PerfMonitor.noteStage(PerfMonitor.Event.CANDIDATE_RESTORE, start)
+        assertEquals(40L, PerfMonitor.aggregates()[PerfMonitor.Event.CANDIDATE_RESTORE]!!.max)
+    }
+
+    @Test
+    fun candidatePanelStageRecordsWhenGateOn() {
+        PerfMonitor.resetForTest()
+        var now = 4000L
+        PerfMonitor.clockMs = { now }
+        PerfMonitor.setDiagnosticEnabled(true)
+        val start = PerfMonitor.stageStart()
+        now = 4007L
+        PerfMonitor.noteStage(PerfMonitor.Event.CANDIDATE_PANEL, start)
+        assertEquals(7L, PerfMonitor.aggregates()[PerfMonitor.Event.CANDIDATE_PANEL]!!.max)
+    }
+
+    @Test
+    fun frameLagRecordsOnlyAboveThreshold() {
+        PerfMonitor.resetForTest()
+        var now = 1000L
+        PerfMonitor.clockMs = { now }
+        PerfMonitor.uptimeMs = { now }
+        // vsync 在 975，主线程 25ms 后才跑回调：超 16ms 阈值，记一次
+        PerfMonitor.noteFrameLag(975L)
+        val agg = PerfMonitor.aggregates()[PerfMonitor.Event.FRAME_LAG]!!
+        assertEquals(1L, agg.count)
+        assertEquals(25L, agg.max)
+        // 迟到 5ms 不记
+        PerfMonitor.noteFrameLag(995L)
+        assertEquals(1L, PerfMonitor.aggregates()[PerfMonitor.Event.FRAME_LAG]!!.count)
+    }
+
+    @Test
+    fun frameIntervalOverSuspendCapGoesToSuspendEvent() {
+        PerfMonitor.resetForTest()
+        // 61 秒间隔是后台挂起/恢复间隙，不是掉帧：不再污染 SLOW_FRAME 最大值
+        PerfMonitor.noteFrameInterval(61_000L)
+        assertNull(PerfMonitor.aggregates()[PerfMonitor.Event.SLOW_FRAME])
+        val susp = PerfMonitor.aggregates()[PerfMonitor.Event.FRAME_SUSPEND]!!
+        assertEquals(1L, susp.count)
+        assertEquals(61_000L, susp.max)
+        // 150ms 仍记 SLOW_FRAME
+        PerfMonitor.noteFrameInterval(150L)
+        assertEquals(1L, PerfMonitor.aggregates()[PerfMonitor.Event.SLOW_FRAME]!!.count)
+    }
+
     @Test
     fun coldStartRecordedOnce() {
         PerfMonitor.resetForTest()
