@@ -42,8 +42,16 @@ class BehaviorHost(val rimeJob: IRimeJob) : IBehaviorHost {
      * 等同于 fcitx5-android SidePanelKeyboard#updateRimeInput。
      * 将 buildRimeInput 构造的输入投递给 Rime 引擎。
      */
-    private fun updateRimeInput(): Boolean {
-        rimeJob.sendJob { pushBuiltInput() }
+    private fun updateRimeInput(recordRimeQueue: Boolean = false): Boolean {
+        rimeJob.sendJob {
+            // KEY_RIME_QUEUE 出队点（2026-12-09）：只在序列键（九宫格数字／26 键字母）
+            // 的投递作业里记出队。Segmentation／Backspace 也走 updateRimeInput 但无入队，
+            // 不记，避免错位记数。入队点在 RimeEngine.processKeyInternal 序列分支。
+            if (recordRimeQueue) {
+                com.jobeen.ime.skin.perf.PerfMonitor.noteRimeDequeued()
+            }
+            pushBuiltInput()
+        }
         return true
     }
 
@@ -195,7 +203,8 @@ class BehaviorHost(val rimeJob: IRimeJob) : IBehaviorHost {
                 return true
             }
         }
-        return updateRimeInput()
+        // 只到这里的是 InputString（序列键）：记 KEY_RIME_QUEUE 出队。
+        return updateRimeInput(recordRimeQueue = true)
     }
 
     /**

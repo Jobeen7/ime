@@ -23,7 +23,7 @@ object KeyboardThemePresets {
             specialKeyBackground = Color.rgb(58, 58, 60),
             specialKeyPressed = Color.rgb(72, 72, 74),
             specialKeyBorderStroke = Color.argb(0, 0, 0, 0),
-            accentKeyBackground = Color.rgb(156, 130, 74),
+            accentKeyBackground = Color.rgb(10, 132, 255), // #0A84FF，与面板活动色同值，皮肤内不留金色（2026-12-09）
             accentKeyPressed = Color.rgb(72, 72, 74),
             // 2026-11-05：内置描边全部去掉，回车强调键描边亦清零。
             accentKeyBorderStroke = Color.argb(0, 0, 0, 0),
@@ -74,8 +74,8 @@ object KeyboardThemePresets {
             specialKeyBackground = Color.rgb(255, 255, 255),
             specialKeyPressed = Color.rgb(230, 230, 230),
             specialKeyBorderStroke = Color.argb(0, 0, 0, 0),
-            accentKeyBackground = Color.rgb(156, 130, 74),
-            accentKeyPressed = Color.rgb(140, 114, 62),
+            accentKeyBackground = Color.rgb(10, 132, 255), // #0A84FF，与面板活动色同值，皮肤内不留金色（2026-12-09）
+            accentKeyPressed = Color.rgb(8, 106, 204), // #0A84FF 按压加深，皮肤内不留金色（2026-12-09）
             accentKeyBorderStroke = Color.argb(0, 0, 0, 0),
             keyText = Color.rgb(0, 0, 0),
             accentKeyText = Color.rgb(255, 255, 255),
