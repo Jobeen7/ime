@@ -893,16 +893,16 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 offset = com.jobeen.ime.ui.theme.prism.topBarMenuOffset(),
                 items = listOf(
                     com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
-                        label = context.getString(R.string.share),
+                        label = stringResource(R.string.share),
                     ) { showShareDialog = true },
                     com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
-                        label = context.getString(R.string.stats_clear_data),
+                        label = stringResource(R.string.stats_clear_data),
                     ) { showClearConfirm = true },
                     com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
-                        label = context.getString(R.string.stats_clear_fastest),
+                        label = stringResource(R.string.stats_clear_fastest),
                     ) { showClearFastestConfirm = true },
                     com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
-                        label = context.getString(R.string.stats_backup_restore),
+                        label = stringResource(R.string.stats_backup_restore),
                     ) { showBackupDialog = true },
                 ),
             )
