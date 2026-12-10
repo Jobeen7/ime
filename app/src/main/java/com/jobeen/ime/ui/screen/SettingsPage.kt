@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import com.kyant.backdrop.backdrops.layerBackdrop
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,6 +45,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -420,7 +424,16 @@ fun SettingsDialog(
       // （见 rememberLifecycleGatedLayerBackdrop）。
       val dialogBackdrop = com.jobeen.ime.ui.theme.prism.rememberLifecycleGatedLayerBackdrop()
       Box(
-          modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+          modifier = androidx.compose.ui.Modifier
+              .fillMaxSize()
+              // 点框外空白区关闭（2026-12-10 施工单 18 第 3 项）：内容根
+              // Box 铺满整个 Dialog 窗口，Dialog 自带的点框外检测永远
+              // 触发不了，须自己在外层接点按；与返回键共用同一
+              // requestDismiss()（150ms 退出状态机）。
+              .clickable(
+                  interactionSource = remember { MutableInteractionSource() },
+                  indication = null,
+              ) { requestDismiss() },
           contentAlignment = androidx.compose.ui.Alignment.Center,
       ) {
         Box(
@@ -465,6 +478,9 @@ fun SettingsDialog(
         GlassSurface(
             modifier = Modifier
                 .widthIn(max = 360.dp)
+                // 卡内点按只消费、不关闭（不冒泡到外层 Box 的关闭点按；
+                // 卡内按钮／输入框仍由各自的点按处理先行消费）。
+                .pointerInput(Unit) { detectTapGestures { } }
                 .graphicsLayer {
                     alpha = enter.value * exit.value
                     // G-RM：减弱动效时不缩放，只留透明度淡入淡出。
