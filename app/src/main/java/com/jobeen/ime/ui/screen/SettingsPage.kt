@@ -433,6 +433,8 @@ fun SettingsDialog(
               .clickable(
                   interactionSource = remember { MutableInteractionSource() },
                   indication = null,
+                  // 无障碍：全屏空白区是可点按的关闭动作，给读屏一个标签。
+                  onClickLabel = stringResource(R.string.close),
               ) { requestDismiss() },
           contentAlignment = androidx.compose.ui.Alignment.Center,
       ) {

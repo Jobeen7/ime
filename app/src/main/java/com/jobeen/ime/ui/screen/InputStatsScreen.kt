@@ -694,7 +694,8 @@ fun InputStatsScreen(onBack: () -> Unit) {
                                 stringResource(R.string.stats_heat_legend_untouched) to
                                     normalFace,
                                 stringResource(R.string.stats_heat_legend_low) to
-                                    heatCellColor(normalFace, 0.25f, primary),
+                                    // 下限：刚有点按时的叠加（0.20＋0.40×0.01≈0.20，与公式下限一致）。
+                                    heatCellColor(normalFace, 0.01f, primary),
                                 stringResource(R.string.stats_heat_legend_high) to
                                     heatCellColor(normalFace, 1f, primary),
                             )) {
@@ -1213,13 +1214,13 @@ private fun ActivityCalendarCard(calendar: List<List<InputStats.ActivityDay>>) {
                         }
                     }
                     Column {
-                        // 月份标签：含当月 1 号的那一周标“M月”。
+                        // 月份标签：含当月 1 号的那一周标“M月”；首周（月中开始）标首日月份。
                         Row(Modifier.height(16.dp)) {
-                            for (week in calendar) {
+                            for ((wi, week) in calendar.withIndex()) {
                                 Box(Modifier.width(pitch)) {
                                     val monthDay = week.firstOrNull {
                                         it.dateKey.substring(6, 8) == "01"
-                                    }
+                                    } ?: if (wi == 0) week.firstOrNull() else null
                                     if (monthDay != null) {
                                         Text(
                                             "${monthDay.dateKey.substring(4, 6).toInt()}月",
@@ -1325,9 +1326,15 @@ private fun SpeedTrendCard(samples: List<InputStats.SpeedSample>) {
                 val chartH = 160.dp
                 val yMax = maxOf(120.0, samples.maxOf { it.speed })
                 Row {
-                    // Y 轴：0／40／80／120，标在格线高度（上下各留半字高）。
+                    // Y 轴：0／40／80／120，标在格线高度（上下各留半字高）；
+                    // yMax＞120 时顶格线（yMax）也标值，否则高于 120 的线无刻度可读。
+                    val yLabels = if (yMax > 120.0) {
+                        listOf(yMax, 120.0, 80.0, 40.0, 0.0)
+                    } else {
+                        listOf(120.0, 80.0, 40.0, 0.0)
+                    }
                     Box(Modifier.width(28.dp).height(chartH)) {
-                        for (v in listOf(120.0, 80.0, 40.0, 0.0)) {
+                        for (v in yLabels) {
                             val yDp = (chartH * (1 - v / yMax).toFloat() - 6.dp)
                                 .coerceIn(0.dp, chartH - 14.dp)
                             Text(
@@ -1374,20 +1381,29 @@ private fun SpeedTrendCard(samples: List<InputStats.SpeedSample>) {
                         }
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 28.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
+                if (samples.size == 1) {
                     Text(
                         formatMonthDay(samples.first().dateKey),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(start = 28.dp),
                     )
-                    Text(
-                        formatMonthDay(samples.last().dateKey),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 28.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            formatMonthDay(samples.first().dateKey),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            formatMonthDay(samples.last().dateKey),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
