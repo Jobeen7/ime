@@ -150,22 +150,6 @@ object ClipboardManager {
         }
     }
 
-    /**
-     * 自动提取验证码（WO52 5.2，默认开）：
-     * 开 = 复制含验证码的文字时只保留验证码（提示条显示验证码并写回
-     * 系统剪贴板，原文不记入剪贴板）。依赖链：监听 → 提示条 → 自动提取。
-     */
-    fun isAutoExtractCodeEnabled(context: Context): Boolean {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean("clipboard.auto_extract_code", true)
-    }
-
-    fun setAutoExtractCodeEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
-            putBoolean("clipboard.auto_extract_code", enabled)
-        }
-    }
-
     // ── 短信验证码自动提取（上游 1.16.8 口径）──
 
     /** 提示条只在短信到达后的 3 分钟内提示验证码（上游 SMS_CODE_SUGGESTION_MS）。 */
@@ -182,7 +166,7 @@ object ClipboardManager {
     fun smsCodeExpiresAt(timestamp: Long): Long = timestamp + SMS_CODE_LIFETIME_MS
 
     /**
-     * 新短信验证码自动复制（默认关，需手动开＋授 RECEIVE_SMS 权限）：
+     * 自动提取验证码（短信路真自动提取，默认关，需手动开＋授 RECEIVE_SMS 权限）：
      * 开 = 新短信到达时接收器自动提取验证码、只把码写进系统剪贴板、
      * 提示条显示码（点一下填入）。只处理新到短信，不读历史短信。
      * 依赖链：监听 → 提示条 → 短信验证码（与自动提取同一链）。
@@ -778,10 +762,10 @@ object ClipboardManager {
         if (ts > 0) lastClipTimestamp = ts
         lastText = text
 
-        // 自家回写抑制（WO52 5.2）：自动提取把验证码写回系统剪贴板会
-        // 再次触发监听回调；命中即消费掉，不当新内容（否则验证码会
-        // 再走一次提取流程）。10 秒内有效，过期自动失效，避免把用户
-        // 之后真复制的同一验证码永久屏蔽。
+        // 自家回写抑制（WO52 8.1 $setClipboard）：脚本把文本写回系统
+        // 剪贴板会再次触发监听回调；命中即消费掉，不当新内容。
+        // 10 秒内有效，过期自动失效，避免把用户之后真复制的同一
+        // 文本永久屏蔽。
         if (consumeSelfWrittenCode(text)) return false
 
         // P-中2：intake 先过遗留超限清理（进程内只跑一次，见
@@ -827,9 +811,9 @@ object ClipboardManager {
 
             val isNew = !exists
             if (isNew) {
-                // WO52 5.2 只留验证码：自动提取开且七门全过时，只存验证码、
-                // 原文不记入历史，并回写系统剪贴板；任一门不过则走原文旧路。
-                val stored = tryAutoExtractCode(context, text) ?: text
+                // 施工单 14：复制路开关已删，复制含验证码的文字不再
+                // 只留验证码，按普通剪贴板条目原文入库。
+                val stored = text
                 lastCopyText = stored
                 lastCopyTimestamp = System.currentTimeMillis()
                 // 提示条状态：新文本即喂提示态（只读抽取，绝不回写历史）；
@@ -897,7 +881,7 @@ object ClipboardManager {
     @Volatile private var lastText: String = ""
     @Volatile private var lastClipTimestamp: Long = -1L
 
-    // 自家回写抑制（WO52 5.2）：自动提取成功后写回系统剪贴板的验证码
+    // 自家回写抑制（WO52 8.1 $setClipboard）：脚本写回系统剪贴板的
     // 文本＋写回时刻；监听回调命中即消费，不当新内容。
     @Volatile private var selfWrittenCode: String? = null
     @Volatile private var selfWrittenAt: Long = 0L
@@ -916,46 +900,13 @@ object ClipboardManager {
 
     /**
      * 自家回写标记（WO52 8.1 $setClipboard）：脚本写系统剪贴板前先
-     * 登记本次写回的文本＋时刻，复用 5.2 的同一抑制槽位——监听回调
+     * 登记本次写回的文本＋时刻，登记到自家回写抑制槽位——监听回调
      * 命中即消费，不当新内容。空串不登记。
      */
     fun markSelfWritten(text: String) {
         if (text.isEmpty()) return
         selfWrittenCode = text
         selfWrittenAt = System.currentTimeMillis()
-    }
-
-    /**
-     * WO52 5.2 自动提取验证码（监听 intake 路径，来源恒为非手动）：
-     * 门禁全为真才回写——监听开（intake 入口已验）＋非手动＋提示条
-     * 开＋文本 ≤300＋当前内容有工具栏＋提取成功＋写系统剪贴板成功。
-     * 成功返回验证码（调用方只存验证码、原文不记入历史）；任一门
-     * 不过返回 null（调用方走原文旧路）。
-     */
-    private fun tryAutoExtractCode(context: Context, text: String): String? {
-        if (!isAutoExtractCodeEnabled(context)) return null
-        val code = VerificationCodeExtractor.extract(text) ?: return null
-        if (!VerificationCodeGate.passesStaticGates(
-                listeningEnabled = true,
-                isManualSource = false,
-                promptEnabled = isPromptEnabled(context),
-                textLength = text.length,
-                hasToolbar = toolbarVisible,
-                extracted = true,
-            )
-        ) return null
-        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE)
-            as? android.content.ClipboardManager ?: return null
-        selfWrittenCode = code
-        selfWrittenAt = System.currentTimeMillis()
-        return try {
-            cm.setPrimaryClip(ClipData.newPlainText("code", code))
-            code
-        } catch (e: Exception) {
-            Timber.e(e, "clipboard auto-extract write-back failed")
-            selfWrittenCode = null
-            null
-        }
     }
 
     @Volatile private var lastSmsClipTimestamp: Long = -1L

@@ -61,9 +61,6 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
     var promptEnabled by remember {
         mutableStateOf(ClipboardManager.isPromptEnabled(context))
     }
-    var autoExtractCode by remember {
-        mutableStateOf(ClipboardManager.isAutoExtractCodeEnabled(context))
-    }
     var dedupEnabled by remember {
         mutableStateOf(ClipboardManager.isDedupEnabled(context))
     }
@@ -71,8 +68,8 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
         mutableStateOf(ClipboardManager.isReturnAfterPasteEnabled(context))
     }
 
-    // 新短信验证码自动复制（上游 1.16.8 权限联动口径）：开关与
-    // RECEIVE_SMS 授权状态双向同步；拒绝后给出去系统设置手动开的指引；
+    // 自动提取验证码（短信路真自动提取，上游 1.16.8 权限联动口径）：
+    // 开关与 RECEIVE_SMS 授权状态双向同步；拒绝后给出去系统设置手动开的指引；
     // 从系统设置回来授权后自动打开（ON_RESUME 回补）。
     fun hasSmsPermission() = ContextCompat.checkSelfPermission(
         context, Manifest.permission.RECEIVE_SMS,
@@ -194,49 +191,12 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                         ClipboardManager.setReturnAfterPasteEnabled(context, it)
                     },
                 )
+                // 自动提取验证码（短信路真自动提取）：新短信到达时接收器
+                // 自动提取验证码、只把码写进系统剪贴板、提示条显示码，
+                // 点一下填入。只处理新到短信，不读历史短信；短信正文不存、
+                // 不记日志、不外发。标题下不写说明（施工单 14）。
                 SwitchRow(
                     title = stringResource(R.string.clipboard_auto_extract_code),
-                    checked = autoExtractCode,
-                    onCheckedChange = {
-                        autoExtractCode = it
-                        ClipboardManager.setAutoExtractCodeEnabled(context, it)
-                    },
-                    // 前置提示（WO52 5.2 依赖链：监听 → 提示条 → 自动提取）：
-                    // 任一前置未开时开关不可用，并显示缺哪一项。
-                    enabled = listeningEnabled && promptEnabled,
-                )
-                if (!listeningEnabled) {
-                    Text(
-                        text = stringResource(R.string.clipboard_banner_requires_listener),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(
-                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                            .listRowHorizontalPadding,
-                    ),
-                    )
-                } else if (!promptEnabled) {
-                    Text(
-                        text = stringResource(R.string.clipboard_auto_extract_code_requires_banner),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(
-                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                            .listRowHorizontalPadding,
-                    ),
-                    )
-                }
-            }
-
-            // 新短信验证码自动复制（上游 1.16.8 口径）：短信一到即提取，
-            // 只把码写进剪贴板、提示条显示码，点一下填入。只处理新到短信，
-            // 不读历史短信；短信正文不存、不记日志、不外发。
-            SettingsGroup(title = stringResource(R.string.clipboard_sms_code_group)) {
-                Spacer(Modifier.height(4.dp))
-                SwitchRow(
-                    title = stringResource(R.string.clipboard_sms_code),
-                    subtitle = stringResource(R.string.clipboard_sms_code_desc),
-                    subtitleMaxLines = 3,
                     checked = smsCodeEnabled,
                     onCheckedChange = { checked ->
                         smsDenied = false

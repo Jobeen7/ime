@@ -70,9 +70,6 @@
     <string name="clipboard_banner_requires_listener">需先开启剪贴板监听。</string>
     <string name="clipboard_auto_extract_code">自动提取验证码</string>
     <string name="clipboard_auto_extract_code_requires_banner">需先开启剪贴板提示条。</string>
-    <string name="clipboard_sms_code_group">验证码</string>
-    <string name="clipboard_sms_code">新短信验证码自动复制</string>
-    <string name="clipboard_sms_code_desc">只复制新短信里的验证码，不读历史短信、不进剪贴板历史，10 分钟后删除</string>
     <string name="clipboard_sms_code_denied">未获得短信权限。请在系统设置 → 应用 → Jime → 权限里允许接收短信，再回到这里。</string>
     <string name="clipboard_full_text">全文</string>
     <string name="clipboard_tap_to_copy">点按条目复制，长按多选。</string>
