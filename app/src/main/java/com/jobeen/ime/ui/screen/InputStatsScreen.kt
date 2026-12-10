@@ -95,11 +95,12 @@ import kotlinx.coroutines.withContext
  *   单字提交数）÷ 输入字数，首选命中率／选重翻页率来自新增
  *   的候选点选／翻页向前采集；理论码长无数据源，显“—”。
  * - 键盘热力：新增按键身份采集（InputStats.heatKeyOf，向前采
- *   集，历史为 0%）；热力为全局量，不受方案过滤影响；网格跟
- *   随当前布局（九宫格画九宫格，26 键画 26 键，见
- *   InputStats.heatGridForLayout；最近主布局记 lastLayout，
- *   过渡盘不带偏）；色块深浅按本键次数占最高键的比例取主题
- *   强调色透明度，未点击的格为浅底（WO16）。
+ *   集，历史为 0%）；热力为全局量，不受方案过滤影响；网格跟当期
+ *   多数布局（九宫格画九宫格，26 键画 26 键，见
+ *   InputStats.dominantLayout：布局按键数多者胜，平票用
+ *   lastLayout；最近主布局记 lastLayout，过渡盘不带偏）；色块
+ *   深浅按本键次数占最高键的比例取主题强调色透明度，未点击的格
+ *   为浅底（WO16）。
  * - 方案行：标准导航行（NavRow），点按开方案选择对话框；
  *   仅 period＝DAY 且当日字数为 0 时追加“ · 🐢 今天刚起步～”。
  * - 速度卡第二行“—”在图示中无法识别为何值，故只渲染值＋单位。
@@ -606,14 +607,17 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 }
             }
             item {
-                // 键盘热力卡：网格跟随当前布局（九宫格／26 键，见
-                // heatGridForLayout）＋每键占比＋按最高键归一化的
-                // 主题强调色深浅（全局量，不受方案过滤影响；历史
-                // 为 0%，向前采集）。色块用 Jime 主题色，不用对端蓝。
+                // 键盘热力卡：网格跟当期多数布局（九宫格／26 键，见
+                // dominantLayout：布局按键数多者胜，平票用 lastLayout，
+                // 切英文打几个字母跳不回 26 键）＋每键占比＋按最高键
+                // 归一化的主题强调色深浅（全局量，不受方案过滤影响；
+                // 历史为 0%，向前采集）。色块用 Jime 主题色，不用对端蓝。
                 val heat = heroStats.heat
                 val heatTotal = heat.values.sum()
                 val heatMax = heat.values.maxOrNull() ?: 0L
-                val heatGrid = InputStats.heatGridForLayout(heroStats.lastLayout)
+                val heatGrid = InputStats.heatGridForLayout(
+                    InputStats.dominantLayout(heroStats.layoutPresses, heroStats.lastLayout),
+                )
                 com.jobeen.ime.ui.theme.prism.PrismCard {
                     Column(
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),

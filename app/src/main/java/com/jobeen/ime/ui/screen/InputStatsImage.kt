@@ -313,8 +313,10 @@ object InputStatsImage {
     ): Float {
         canvas.drawText(context.getString(R.string.stats_keyboard_heat), LEFT, y + 64f, paints.title)
         val heatTotal = stats.heat.values.sum()
-        // 网格跟随当前布局（九宫格／26 键，与屏上热力卡同一口径）。
-        for ((rowIndex, rowKeys) in InputStats.heatGridForLayout(stats.lastLayout).withIndex()) {
+        // 网格跟当期多数布局（与屏上热力卡同一口径，见 dominantLayout）。
+        for ((rowIndex, rowKeys) in InputStats.heatGridForLayout(
+            InputStats.dominantLayout(stats.layoutPresses, stats.lastLayout),
+        ).withIndex()) {
             val rowText = rowKeys.joinToString(" · ") { key ->
                 val n = stats.heat[key] ?: 0L
                 val pct = if (heatTotal > 0L) "%.0f%%".format(n * 100.0 / heatTotal) else "0%"
