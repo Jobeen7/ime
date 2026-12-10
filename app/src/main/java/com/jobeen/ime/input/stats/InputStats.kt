@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.os.SystemClock
 import androidx.core.content.edit
 import com.jobeen.ime.data.manager.KeyboardManager
+import com.jobeen.ime.input.keyboard.key.KeyDef
 import com.jobeen.ime.input.keyboard.key.KeyboardAction
 import com.jobeen.ime.skin.diag.DiagLog
 import com.jobeen.ime.skin.store.AtomicFiles
@@ -53,6 +54,14 @@ import kotlinx.serialization.json.put
  * - 最近一次主布局（lastLayout）：只跟 T9／Qwerty 两个主键盘
  *   的按键，数字／符号等过渡盘不带偏；清统计不清除，随
  *   stats.json 顶层落盘，旧文件缺失按未知读入（默认画 26 键网格）。
+ * - 第 3 项（2026-12-10 施工单 16 第 3 项，对齐对端录屏）：
+ *   近 30 天／累计双卡、个人巅峰纪录、活跃日历（52 周）、
+ *   历史速度趋势（近 50 次）、速度区间分布、底部会话条——
+ *   全部是已存逐日数据的纯函数聚合（summaryLast30Days 等），
+ *   外加最小向前采集：爆发峰值（提交事件 60s 队列，15s／60s
+ *   窗）、最近会话（按键间隔＞30s 关闭，有字才落盘）、逐日
+ *   布局按键数（T9／Qwerty，热力网格跟多数布局走，见
+ *   dominantLayout）。旧文件缺新字段按空／0／无读入，不编历史。
  * - 候选点选／翻页向前采集（noteCandidateSelect／
  *   noteCandidatePageFlip）：只计 Rime 常规候选点选（type 为空），
  *   首选＝点选时 index==0（native 分页模式下当页首项也计首选，
@@ -131,6 +140,8 @@ object InputStats {
         val categories: Map<String, Long> = emptyMap(),
         /** 键盘热力：按键身份 → 次数（仅总量桶，不分方案桶）。 */
         val heat: Map<String, Long> = emptyMap(),
+        /** 逐日主布局按键数：T9／Qwerty → 次数（向前采集，热力网格跟多数布局走）。 */
+        val layoutPresses: Map<String, Long> = emptyMap(),
     )
 
     data class PeriodStats(
@@ -146,6 +157,87 @@ object InputStats {
         val heat: Map<String, Long> = emptyMap(),
         /** 最近一次主布局按键的键盘名（"T9"／"Qwerty"，未知为 null；只作热力网格选择提示）。 */
         val lastLayout: String? = null,
+        /** 主布局按键数聚合（全局量；方案过滤快照返回空表，与热力同口径）。 */
+        val layoutPresses: Map<String, Long> = emptyMap(),
+    )
+
+    /** 近 30 天汇总（对端录屏上卡）：窗口 today-29..today（含两端）。 */
+    data class Summary30d(
+        val chars: Long,
+        val activeDays: Int,
+        val avgCharsPerDay: Double,
+        val typingMs: Long,
+        /** 键准推断值，无数据时为 null。 */
+        val accuracy: Double?,
+        val corrections: Long,
+    )
+
+    /** 累计汇总（对端录屏下卡）：全部逐日记录。 */
+    data class SummaryTotal(
+        val chars: Long,
+        val totalDays: Int,
+        val avgCharsPerDay: Double,
+        val typingMs: Long,
+        /** 最长连续活跃天数（chars>0 的日连续）。 */
+        val longestStreakDays: Int,
+    )
+
+    /** 活跃日历一格：日期（yyyyMMdd）、当日字数、深浅档（0 无，1–4 由浅入深）。 */
+    data class ActivityDay(
+        val dateKey: String,
+        val chars: Long,
+        val level: Int,
+    )
+
+    /** 速度样本：日期（yyyyMMdd）、当日速度（字／分钟）。 */
+    data class SpeedSample(
+        val dateKey: String,
+        val speed: Double,
+    )
+
+    /**
+     * 一次会话（底部会话条）：从首个按键起、按键间隔＞30s 结束；
+     * 有字才落盘。startMs 是墙钟；scheme 是会话开始时的方案。
+     */
+    data class SessionRecord(
+        val startMs: Long,
+        val scheme: String,
+        val chars: Long,
+        val typingMs: Long,
+        val keypresses: Long,
+        val commits: Long,
+        val deletes: Long,
+        val corrections: Long,
+    ) {
+        /** 速度（字／分钟），无打字时长时为 null。 */
+        fun speed(): Double? =
+            if (typingMs > 0L) chars * 60_000.0 / typingMs else null
+
+        /** 击键比＝按键数 ÷ 上屏次数，无上屏时为 null。 */
+        fun keypressesPerCommit(): Double? =
+            if (commits > 0L) keypresses.toDouble() / commits else null
+
+        /** 码长＝按键数 ÷ 字数，无字时为 null。 */
+        fun codeLength(): Double? =
+            if (chars > 0L) keypresses.toDouble() / chars else null
+
+        /** 键准推断值，无字无删时为 null。 */
+        fun accuracy(): Double? =
+            if (chars + deletes > 0L) chars.toDouble() / (chars + deletes) else null
+    }
+
+    /** 第 3 项一次取全（展示层入口，单次加锁内算完）。 */
+    data class GlobalStats(
+        val summary30d: Summary30d,
+        val summaryTotal: SummaryTotal,
+        val peakDay: Pair<String, Long>?,
+        val burstPeak15Chars: Long,
+        val burstPeak15Date: String?,
+        val burstPeak60Chars: Long,
+        val burstPeak60Date: String?,
+        val calendar: List<List<ActivityDay>>,
+        val speedSamples: List<SpeedSample>,
+        val lastSession: SessionRecord?,
     )
 
     /**
@@ -324,6 +416,13 @@ object InputStats {
     /** 最快速度参评门槛：单日字数低于它不参与最快统计。 */
     const val FASTEST_MIN_CHARS = 50L
 
+    /** 会话边界：按键间隔超过它，上一会话关闭（有字才落盘）。 */
+    const val SESSION_GAP_MS = 30_000L
+
+    /** 爆发峰值窗口：15 秒爆发／60 秒持续（左开右闭）。 */
+    const val BURST_WINDOW_15S_MS = 15_000L
+    const val BURST_WINDOW_60S_MS = 60_000L
+
     const val STATS_FILE = "stats.json"
     const val FLUSH_DEBOUNCE_MS = 5000L
 
@@ -393,6 +492,24 @@ object InputStats {
     private var currentScheme: String = ""
     /** 最近一次主布局按键的键盘名（只跟 T9／Qwerty；过渡盘不带偏）。 */
     private var lastLayout: String? = null
+    /** 爆发峰值：提交事件队列（墙钟，字数），只留 60s 窗内。 */
+    private var burstEvents: ArrayDeque<Pair<Long, Long>> = ArrayDeque()
+    private var burstPeak15Chars: Long = 0L
+    private var burstPeak15Date: String? = null
+    private var burstPeak60Chars: Long = 0L
+    private var burstPeak60Date: String? = null
+    /** 最近一次已关闭的会话（有字才落盘；清统计清除）。 */
+    private var lastSession: SessionRecord? = null
+    /** 进行中的会话累计（按键间隔＞30s 时关闭，见 noteKeyPress）。 */
+    private var sessionActive: Boolean = false
+    private var sessionStartWallMs: Long = 0L
+    private var sessionScheme: String = ""
+    private var sessionChars: Long = 0L
+    private var sessionTypingMs: Long = 0L
+    private var sessionKeypresses: Long = 0L
+    private var sessionCommits: Long = 0L
+    private var sessionDeletes: Long = 0L
+    private var sessionCorrections: Long = 0L
     private var lastKeyMs: Long = 0L
 
     /** 未消耗的删除事件时刻（elapsedRealtime 毫秒；0＝无待消耗删除）。 */
@@ -464,6 +581,26 @@ object InputStats {
             if (layout == LAYOUT_T9 || layout == LAYOUT_QWERTY) {
                 lastLayout = layout
             }
+            // 会话：按键间隔＞30s 关闭上一会话（有字才落盘），开启新会话。
+            if (sessionActive && gap > SESSION_GAP_MS) {
+                if (sessionChars > 0L) lastSession = sessionSnapshotLocked()
+                sessionActive = false
+            }
+            if (!sessionActive) {
+                sessionActive = true
+                sessionStartWallMs = wallMs()
+                sessionScheme = currentScheme
+                sessionChars = 0L
+                sessionTypingMs = 0L
+                sessionKeypresses = 0L
+                sessionCommits = 0L
+                sessionDeletes = 0L
+                sessionCorrections = 0L
+            }
+            sessionKeypresses += 1
+            sessionTypingMs += typingAdd
+            sessionDeletes += if (isDelete) 1 else 0
+            sessionCorrections += correctionsAdd
             updateLocked(
                 commitsAdd = 0,
                 charsAdd = 0,
@@ -474,6 +611,7 @@ object InputStats {
                 category = cat,
                 correctionsAdd = correctionsAdd,
                 heatKey = heatKeyOf(action, layout),
+                layoutPress = if (layout == LAYOUT_T9 || layout == LAYOUT_QWERTY) layout else null,
             )
         }
         scheduleFlush()
@@ -598,6 +736,28 @@ object InputStats {
                 category = null,
                 wordLenBucket = wordLenBucket,
             )
+            // 爆发峰值：记提交事件（墙钟，60s 队列），窗内字数刷新峰值。
+            val nowWall = wallMs()
+            burstEvents.addLast(nowWall to text.length.toLong())
+            while (burstEvents.isNotEmpty() &&
+                burstEvents.first().first <= nowWall - BURST_WINDOW_60S_MS
+            ) {
+                burstEvents.removeFirst()
+            }
+            val (w15, w60) = burstWindowSums(burstEvents, nowWall)
+            if (w15 > burstPeak15Chars) {
+                burstPeak15Chars = w15
+                burstPeak15Date = dayKeyOf(nowWall)
+            }
+            if (w60 > burstPeak60Chars) {
+                burstPeak60Chars = w60
+                burstPeak60Date = dayKeyOf(nowWall)
+            }
+            // 会话字数：只计入进行中的会话；无会话的提交（粘贴／语音）不另开会话。
+            if (sessionActive) {
+                sessionChars += text.length
+                sessionCommits += 1
+            }
             lifetimeChars += text.length
         }
         scheduleFlush()
@@ -629,6 +789,7 @@ object InputStats {
         val hours = MutableList(24) { 0L }
         val categories = mutableMapOf<String, Long>()
         val heat = mutableMapOf<String, Long>()
+        val layoutPresses = mutableMapOf<String, Long>()
         var layoutSnapshot: String? = null
         synchronized(lock) {
             layoutSnapshot = lastLayout
@@ -645,6 +806,9 @@ object InputStats {
                     }
                     for ((hk, n) in day.heat) {
                         heat[hk] = (heat[hk] ?: 0L) + n
+                    }
+                    for ((lp, n) in day.layoutPresses) {
+                        layoutPresses[lp] = (layoutPresses[lp] ?: 0L) + n
                     }
                 } else {
                     val c = day.schemes[scheme] ?: continue
@@ -665,6 +829,7 @@ object InputStats {
         }
         return PeriodStats(
             total, schemeTotals, hours, categories, avgSpeed, accuracy, heat, layoutSnapshot,
+            layoutPresses,
         )
     }
 
@@ -695,6 +860,257 @@ object InputStats {
         return best
     }
 
+    // ---- 第 3 项纯函数（days 传入，方便单测手算夹具） ----
+
+    /** 近 30 天汇总：窗口 today-29..today（含两端）；活跃天＝chars>0 的日。 */
+    fun summaryLast30Days(days: Map<String, DayRecord>, todayKey: String): Summary30d {
+        var chars = 0L
+        var typingMs = 0L
+        var deletes = 0L
+        var corrections = 0L
+        var activeDays = 0
+        for (key in lastNDayKeys(todayKey, 30)) {
+            val c = days[key]?.total ?: continue
+            if (c.chars > 0L) activeDays++
+            chars += c.chars
+            typingMs += c.typingMs
+            deletes += c.deletes
+            corrections += c.corrections
+        }
+        return Summary30d(
+            chars = chars,
+            activeDays = activeDays,
+            avgCharsPerDay = if (activeDays > 0) chars.toDouble() / activeDays else 0.0,
+            typingMs = typingMs,
+            accuracy = if (chars + deletes > 0L) chars.toDouble() / (chars + deletes) else null,
+            corrections = corrections,
+        )
+    }
+
+    /** 累计汇总：全部逐日记录；总天数＝活跃天；最长连续按日历相邻算。 */
+    fun summaryTotal(days: Map<String, DayRecord>): SummaryTotal {
+        var chars = 0L
+        var typingMs = 0L
+        val activeKeys = days.entries
+            .filter { it.value.total.chars > 0L }
+            .map { it.key }
+            .sorted()
+        for ((_, day) in days) {
+            chars += day.total.chars
+            typingMs += day.total.typingMs
+        }
+        var longest = 0
+        var run = 0
+        var prev: Calendar? = null
+        for (key in activeKeys) {
+            val cal = parseDateKey(key)
+            run = if (prev != null && isNextDay(prev, cal)) run + 1 else 1
+            longest = maxOf(longest, run)
+            prev = cal
+        }
+        return SummaryTotal(
+            chars = chars,
+            totalDays = activeKeys.size,
+            avgCharsPerDay = if (activeKeys.isNotEmpty()) chars.toDouble() / activeKeys.size else 0.0,
+            typingMs = typingMs,
+            longestStreakDays = longest,
+        )
+    }
+
+    /** 单日最高字数（日期，字数）；平局取最早一日；无字返回 null。 */
+    fun peakDayChars(days: Map<String, DayRecord>): Pair<String, Long>? {
+        var bestKey: String? = null
+        var bestChars = 0L
+        for ((key, day) in days) {
+            val chars = day.total.chars
+            if (chars > bestChars ||
+                (chars == bestChars && chars > 0L && (bestKey == null || key < bestKey))
+            ) {
+                bestKey = key
+                bestChars = chars
+            }
+        }
+        return bestKey?.to(bestChars)
+    }
+
+    /**
+     * 活跃日历：52 周×7 天（周一开头），末周含 today；5 档按窗口内
+     * 日最大字数的四分位（0 无，1–4 由浅入深）。
+     */
+    fun activityCalendar(days: Map<String, DayRecord>, todayKey: String): List<List<ActivityDay>> {
+        val today = parseDateKey(todayKey)
+        val end = today.clone() as Calendar
+        end.add(Calendar.DAY_OF_YEAR, (Calendar.SUNDAY + 7 - end.get(Calendar.DAY_OF_WEEK)) % 7)
+        val start = end.clone() as Calendar
+        start.add(Calendar.DAY_OF_YEAR, -363)
+        val window = mutableListOf<Pair<String, Long>>()
+        var maxChars = 0L
+        val cal = start.clone() as Calendar
+        repeat(364) {
+            val key = formatDateKey(cal)
+            val chars = days[key]?.total?.chars ?: 0L
+            window.add(key to chars)
+            if (chars > maxChars) maxChars = chars
+            cal.add(Calendar.DAY_OF_YEAR, 1)
+        }
+        fun level(chars: Long): Int {
+            if (chars <= 0L || maxChars <= 0L) return 0
+            return when {
+                chars <= maxChars * 0.25 -> 1
+                chars <= maxChars * 0.5 -> 2
+                chars <= maxChars * 0.75 -> 3
+                else -> 4
+            }
+        }
+        return window.chunked(7).map { week ->
+            week.map { (key, chars) -> ActivityDay(key, chars, level(chars)) }
+        }
+    }
+
+    /** 速度样本：chars≥50 且 typingMs>0 的日，按日期升序，取最近 50 个。 */
+    fun speedSamples(days: Map<String, DayRecord>): List<SpeedSample> =
+        days.entries
+            .filter { it.value.total.chars >= FASTEST_MIN_CHARS && it.value.total.typingMs > 0L }
+            .sortedBy { it.key }
+            .takeLast(50)
+            .map { (key, day) ->
+                SpeedSample(key, day.total.chars * 60_000.0 / day.total.typingMs)
+            }
+
+    /** 速度趋势均值：（近 10 次均值，近 50 次均值）；无样本时均为 null。 */
+    fun speedTrendAverages(samples: List<SpeedSample>): Pair<Double?, Double?> {
+        if (samples.isEmpty()) return null to null
+        val last10 = samples.takeLast(10)
+        val avg10 = last10.sumOf { it.speed } / last10.size
+        val avg50 = samples.sumOf { it.speed } / samples.size
+        return avg10 to avg50
+    }
+
+    /** 速度区间分布：9 档计数 [<50, 50, 60, 70, 80, 90, 100, 110, 120+）。 */
+    fun speedDistribution(samples: List<SpeedSample>): List<Int> {
+        val counts = MutableList(9) { 0 }
+        for (s in samples) {
+            val bucket = when {
+                s.speed < 50.0 -> 0
+                s.speed < 60.0 -> 1
+                s.speed < 70.0 -> 2
+                s.speed < 80.0 -> 3
+                s.speed < 90.0 -> 4
+                s.speed < 100.0 -> 5
+                s.speed < 110.0 -> 6
+                s.speed < 120.0 -> 7
+                else -> 8
+            }
+            counts[bucket]++
+        }
+        return counts
+    }
+
+    /** 爆发窗内字数：（15s 窗，60s 窗）；窗口左开右闭。 */
+    fun burstWindowSums(events: List<Pair<Long, Long>>, nowMs: Long): Pair<Long, Long> {
+        var w15 = 0L
+        var w60 = 0L
+        for ((ms, chars) in events) {
+            if (ms > nowMs - BURST_WINDOW_60S_MS && ms <= nowMs) w60 += chars
+            if (ms > nowMs - BURST_WINDOW_15S_MS && ms <= nowMs) w15 += chars
+        }
+        return w15 to w60
+    }
+
+    /**
+     * 当期主布局：布局按键数多者胜；平票用 lastLayout；皆无则 null
+     * （展示层按 26 键网格画，与 heatGridForLayout 的默认一致）。
+     */
+    fun dominantLayout(layoutPresses: Map<String, Long>, lastLayout: String?): String? {
+        val t9 = layoutPresses[LAYOUT_T9] ?: 0L
+        val qwerty = layoutPresses[LAYOUT_QWERTY] ?: 0L
+        if (t9 > qwerty) return LAYOUT_T9
+        if (qwerty > t9) return LAYOUT_QWERTY
+        return if (lastLayout == LAYOUT_T9 || lastLayout == LAYOUT_QWERTY) lastLayout else null
+    }
+
+    /**
+     * 热力格键面变体（皮肤上色用）：按键盘代码里的实际变体定——
+     * 九宫格字母组与分词是 Normal（segmentKey 的 AltText 无 variant
+     * 参数，取默认 Normal），退格／换行／123／。／空格／中英是
+     * Alternative；26 键字母是 Normal，shift（capsLockKey）／退格／
+     * 中文（schemaSwitchKey）／符号／行内标点“，”“.”／空格是
+     * Alternative，“/”是字母键 alt 标点（Normal）；回车跟
+     * returnVariant；布局未知按 26 键。
+     */
+    fun heatKeyVariant(
+        label: String,
+        layout: String?,
+        returnVariant: KeyDef.Appearance.Variant,
+    ): KeyDef.Appearance.Variant {
+        if (label == "回车") return returnVariant
+        if (layout == LAYOUT_T9) {
+            return when (label) {
+                "退格", "换行", "123", "。", "空格", "中/英" ->
+                    KeyDef.Appearance.Variant.Alternative
+                else -> KeyDef.Appearance.Variant.Normal
+            }
+        }
+        return when (label) {
+            "shift", "退格", "中文", "符号", "，", ".", "空格" ->
+                KeyDef.Appearance.Variant.Alternative
+            else -> KeyDef.Appearance.Variant.Normal
+        }
+    }
+
+    /** 15 秒爆发峰值（字数）。 */
+    fun burstPeak15Chars(): Long = synchronized(lock) { burstPeak15Chars }
+
+    /** 15 秒爆发峰值日期（yyyyMMdd）。 */
+    fun burstPeak15Date(): String? = synchronized(lock) { burstPeak15Date }
+
+    /** 60 秒持续峰值（字数）。 */
+    fun burstPeak60Chars(): Long = synchronized(lock) { burstPeak60Chars }
+
+    /** 60 秒持续峰值日期（yyyyMMdd）。 */
+    fun burstPeak60Date(): String? = synchronized(lock) { burstPeak60Date }
+
+    /** 最近一次会话（已关闭的；进行中的会话静止＞30s 时虚关闭返回，见下）。 */
+    fun lastSession(): SessionRecord? = synchronized(lock) { lastSessionLocked() }
+
+    /** 第 3 项一次取全（展示层入口，单次加锁内算完）。 */
+    fun globalStats(): GlobalStats = synchronized(lock) {
+        val todayKey = dayKeyOf(wallMs())
+        GlobalStats(
+            summaryLast30Days(days, todayKey),
+            summaryTotal(days),
+            peakDayChars(days),
+            burstPeak15Chars,
+            burstPeak15Date,
+            burstPeak60Chars,
+            burstPeak60Date,
+            activityCalendar(days, todayKey),
+            speedSamples(days),
+            lastSessionLocked(),
+        )
+    }
+
+    /**
+     * 最近会话（含虚关闭）：进行中的会话已静止＞30s 时，视为已关闭
+     * 返回（不写盘；下次按键真关闭时落盘同一份值），最近会话条
+     * 不需等下次按键才出现；否则返回已落盘的上一会话。
+     */
+    private fun lastSessionLocked(): SessionRecord? {
+        if (sessionActive && sessionChars > 0L && lastKeyMs > 0L &&
+            clockMs() - lastKeyMs > SESSION_GAP_MS
+        ) {
+            return sessionSnapshotLocked()
+        }
+        return lastSession
+    }
+
+    /** 进行中的会话快照（调用方保证在锁内）。 */
+    private fun sessionSnapshotLocked(): SessionRecord =
+        SessionRecord(
+            sessionStartWallMs, sessionScheme, sessionChars, sessionTypingMs,
+            sessionKeypresses, sessionCommits, sessionDeletes, sessionCorrections,
+        )
+
     /** 清除极速记录：仅把基线日推进到当日，其余数据不动。 */
     fun clearFastest() {
         synchronized(lock) {
@@ -724,12 +1140,25 @@ object InputStats {
         return Rank(RANK_TABLE[level].second, level, progress, xp, next)
     }
 
-    /** 清统计：只清周期数据，终身字数与段位保留。 */
+    /** 清统计：只清周期数据，终身字数与段位保留；爆发峰值与会话是活动记录，同清。 */
     fun clearPeriods() {
         synchronized(lock) {
             days.clear()
             lastKeyMs = 0L
             pendingDeleteMs = 0L
+            burstEvents.clear()
+            burstPeak15Chars = 0L
+            burstPeak15Date = null
+            burstPeak60Chars = 0L
+            burstPeak60Date = null
+            lastSession = null
+            sessionActive = false
+            sessionChars = 0L
+            sessionTypingMs = 0L
+            sessionKeypresses = 0L
+            sessionCommits = 0L
+            sessionDeletes = 0L
+            sessionCorrections = 0L
         }
         flush()
     }
@@ -748,6 +1177,14 @@ object InputStats {
             lifetimeChars = parsed.lifetimeChars
             fastestBaseline = parsed.fastestBaseline
             lastLayout = parsed.lastLayout
+            burstPeak15Chars = parsed.burstPeak15Chars
+            burstPeak15Date = parsed.burstPeak15Date
+            burstPeak60Chars = parsed.burstPeak60Chars
+            burstPeak60Date = parsed.burstPeak60Date
+            lastSession = parsed.lastSession
+            // 导入的爆发事件队列不重建（峰值已落盘，队列只作 60s 窗内增量）。
+            burstEvents.clear()
+            sessionActive = false
         }
         flush()
         return true
@@ -766,6 +1203,21 @@ object InputStats {
             pendingFlush?.cancel(false)
             pendingFlush = null
             statsDir = null
+            burstEvents.clear()
+            burstPeak15Chars = 0L
+            burstPeak15Date = null
+            burstPeak60Chars = 0L
+            burstPeak60Date = null
+            lastSession = null
+            sessionActive = false
+            sessionStartWallMs = 0L
+            sessionScheme = ""
+            sessionChars = 0L
+            sessionTypingMs = 0L
+            sessionKeypresses = 0L
+            sessionCommits = 0L
+            sessionDeletes = 0L
+            sessionCorrections = 0L
         }
         statsEnabled = true
     }
@@ -799,6 +1251,34 @@ object InputStats {
 
     private fun dayKeyOf(timeMs: Long): String =
         SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(timeMs))
+
+    private fun parseDateKey(key: String): Calendar {
+        val cal = Calendar.getInstance()
+        cal.time = SimpleDateFormat("yyyyMMdd", Locale.US).parse(key) ?: Date(0L)
+        return cal
+    }
+
+    private fun formatDateKey(cal: Calendar): String =
+        SimpleDateFormat("yyyyMMdd", Locale.US).format(cal.time)
+
+    /** todayKey 往前 n 天（含 todayKey 当天），按日期升序。 */
+    private fun lastNDayKeys(todayKey: String, n: Int): List<String> {
+        val cal = parseDateKey(todayKey)
+        cal.add(Calendar.DAY_OF_YEAR, -(n - 1))
+        return (0 until n).map {
+            val key = formatDateKey(cal)
+            cal.add(Calendar.DAY_OF_YEAR, 1)
+            key
+        }
+    }
+
+    /** next 是否恰为 prev 的下一天（按日历，不按毫秒，防夏令时）。 */
+    private fun isNextDay(prev: Calendar, next: Calendar): Boolean {
+        val c = prev.clone() as Calendar
+        c.add(Calendar.DAY_OF_YEAR, 1)
+        return c.get(Calendar.YEAR) == next.get(Calendar.YEAR) &&
+            c.get(Calendar.DAY_OF_YEAR) == next.get(Calendar.DAY_OF_YEAR)
+    }
 
     private fun periodDayKeys(period: Period): List<String> {
         val now = wallMs()
@@ -843,6 +1323,8 @@ object InputStats {
         candidateSelectsAdd: Long = 0,
         firstChoiceSelectsAdd: Long = 0,
         candidatePageFlipsAdd: Long = 0,
+        /** 主布局按键：只认 T9／Qwerty，入当日布局按键数（不分方案）。 */
+        layoutPress: String? = null,
     ) {
         val key = dayKeyOf(wallMs())
         val day = days[key] ?: DayRecord()
@@ -885,11 +1367,15 @@ object InputStats {
         if (heatKey != null && keypressesAdd > 0L) {
             heat[heatKey] = (heat[heatKey] ?: 0L) + keypressesAdd
         }
+        val layoutPresses = day.layoutPresses.toMutableMap()
+        if (layoutPress != null && keypressesAdd > 0L) {
+            layoutPresses[layoutPress] = (layoutPresses[layoutPress] ?: 0L) + keypressesAdd
+        }
         // 保留最近 365 天，防止文件无限增长
         if (days.size >= 365 && key !in days) {
             days.keys.minOrNull()?.let { days.remove(it) }
         }
-        days[key] = DayRecord(total, schemes, hours, categories, heat)
+        days[key] = DayRecord(total, schemes, hours, categories, heat, layoutPresses)
     }
 
     private fun scheduleFlush() {
@@ -928,6 +1414,13 @@ object InputStats {
         lifetimeChars = parsed.lifetimeChars
         fastestBaseline = parsed.fastestBaseline
         lastLayout = parsed.lastLayout
+        burstPeak15Chars = parsed.burstPeak15Chars
+        burstPeak15Date = parsed.burstPeak15Date
+        burstPeak60Chars = parsed.burstPeak60Chars
+        burstPeak60Date = parsed.burstPeak60Date
+        lastSession = parsed.lastSession
+        burstEvents.clear()
+        sessionActive = false
     }
 
     private fun serializeLocked(): String = buildJsonObject {
@@ -937,6 +1430,25 @@ object InputStats {
         if (baseline != null) put("fastestBaseline", baseline)
         val layout = lastLayout
         if (layout != null) put("lastLayout", layout)
+        put("burstPeak15Chars", burstPeak15Chars)
+        val peak15Date = burstPeak15Date
+        if (peak15Date != null) put("burstPeak15Date", peak15Date)
+        put("burstPeak60Chars", burstPeak60Chars)
+        val peak60Date = burstPeak60Date
+        if (peak60Date != null) put("burstPeak60Date", peak60Date)
+        val session = lastSession
+        if (session != null) {
+            put("lastSession", buildJsonObject {
+                put("startMs", session.startMs)
+                put("scheme", session.scheme)
+                put("chars", session.chars)
+                put("typingMs", session.typingMs)
+                put("keypresses", session.keypresses)
+                put("commits", session.commits)
+                put("deletes", session.deletes)
+                put("corrections", session.corrections)
+            })
+        }
         put("days", buildJsonObject {
             for ((key, day) in days) {
                 put(key, buildJsonObject {
@@ -967,6 +1479,9 @@ object InputStats {
                     put("heat", buildJsonObject {
                         for ((hk, n) in day.heat) put(hk, n)
                     })
+                    put("layoutPresses", buildJsonObject {
+                        for ((lp, n) in day.layoutPresses) put(lp, n)
+                    })
                 })
             }
         })
@@ -988,12 +1503,17 @@ object InputStats {
         put("candidatePageFlips", c.candidatePageFlips)
     }
 
-    /** 解析结果：天数据＋终身字数＋极速基线日＋最近主布局。 */
+    /** 解析结果：天数据＋终身字数＋极速基线日＋最近主布局＋爆发峰值＋最近会话。 */
     private data class ParsedStats(
         val days: MutableMap<String, DayRecord>,
         val lifetimeChars: Long,
         val fastestBaseline: String?,
         val lastLayout: String?,
+        val burstPeak15Chars: Long = 0L,
+        val burstPeak15Date: String? = null,
+        val burstPeak60Chars: Long = 0L,
+        val burstPeak60Date: String? = null,
+        val lastSession: SessionRecord? = null,
     )
 
     private fun parseLocked(
@@ -1011,6 +1531,31 @@ object InputStats {
         val layout = runCatching {
             tree["lastLayout"]?.jsonPrimitive?.content
         }.getOrNull()
+        // 爆发峰值与最近会话为新字段：缺失＝旧文件，按 0／无读入。
+        val burst15 = tree["burstPeak15Chars"]?.jsonPrimitive?.longOrNull ?: 0L
+        val burst15Date = runCatching {
+            tree["burstPeak15Date"]?.jsonPrimitive?.content
+        }.getOrNull()
+        val burst60 = tree["burstPeak60Chars"]?.jsonPrimitive?.longOrNull ?: 0L
+        val burst60Date = runCatching {
+            tree["burstPeak60Date"]?.jsonPrimitive?.content
+        }.getOrNull()
+        val sessionObj = tree["lastSession"]?.jsonObject
+        val session = sessionObj?.let {
+            fun sl(name: String): Long? = it[name]?.jsonPrimitive?.longOrNull
+            val startMs = sl("startMs") ?: return null
+            val scheme = it["scheme"]?.jsonPrimitive?.content ?: return null
+            SessionRecord(
+                startMs = startMs,
+                scheme = scheme,
+                chars = sl("chars") ?: return null,
+                typingMs = sl("typingMs") ?: return null,
+                keypresses = sl("keypresses") ?: return null,
+                commits = sl("commits") ?: return null,
+                deletes = sl("deletes") ?: return null,
+                corrections = sl("corrections") ?: return null,
+            )
+        }
         val daysObj = tree["days"]?.jsonObject ?: return null
         val parsed = mutableMapOf<String, DayRecord>()
         for ((key, dayEl) in daysObj) {
@@ -1073,8 +1618,16 @@ object InputStats {
                     heat[hk] = nEl.jsonPrimitive.longOrNull ?: return null
                 }
             }
-            parsed[key] = DayRecord(total, schemes, hours, categories, heat)
+            // 布局按键数为新字段：缺失＝旧文件，按空读入（向前采集，不编历史）。
+            val layoutPresses = mutableMapOf<String, Long>()
+            val layoutObj = dayObj["layoutPresses"]?.jsonObject
+            if (layoutObj != null) {
+                for ((lp, nEl) in layoutObj) {
+                    layoutPresses[lp] = nEl.jsonPrimitive.longOrNull ?: return null
+                }
+            }
+            parsed[key] = DayRecord(total, schemes, hours, categories, heat, layoutPresses)
         }
-        return ParsedStats(parsed, lifetime, baseline, layout)
+        return ParsedStats(parsed, lifetime, baseline, layout, burst15, burst15Date, burst60, burst60Date, session)
     }
 }
