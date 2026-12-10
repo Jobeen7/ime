@@ -1,9 +1,6 @@
 package com.jobeen.ime.ui.screen
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -93,7 +90,8 @@ fun PrismHubScreen(
         ) {
             // iOS 上游录屏（2026-12-05 基准）页签页顶栏是「居中小标题 17sp 半粗
             // + 右侧圆形 ⋯」，不是安卓式左对齐大标题；左右等宽占位保证标题真正居中。
-            Spacer(Modifier.width(44.dp))
+            // 占位 48dp＝顶栏钮可点区（PrismIconButton 外 48dp），标题才真正居中。
+            Spacer(Modifier.width(48.dp))
             Text(
                 text = title,
                 style = prismType.title2.copy(fontSize = 17.sp),
@@ -103,22 +101,13 @@ fun PrismHubScreen(
                 modifier = Modifier.weight(1f),
             )
             androidx.compose.foundation.layout.Box(
-                modifier = Modifier.width(44.dp),
-                contentAlignment = androidx.compose.ui.Alignment.CenterEnd,
+                modifier = Modifier.width(48.dp),
+                contentAlignment = androidx.compose.ui.Alignment.Center,
             ) {
-                if (headerAction != null) {
-                    // 基准（iOS 上游录屏）右侧是一个「圆形描边按钮」包住三点，
-                    // 不是裸图标；这里给槽位套 34dp 圆环，底色仍是玻璃透出。
-                    androidx.compose.foundation.layout.Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .border(1.dp, colors.label.copy(alpha = 0.18f), CircleShape),
-                        contentAlignment = androidx.compose.ui.Alignment.Center,
-                    ) {
-                        headerAction()
-                    }
-                }
+                // 2026-12-10 顶栏统一：PrismIconButton 本身已是 38dp 玻璃真圆，
+                // 不再另套 34dp 圆环——圆环比钮小、藏在钮后，且 34dp 盒把按钮
+                // max 压到 34 才量出真圆，正是主页与子页大小不一的根子。
+                headerAction?.invoke()
             }
         }
         sections.forEach { section ->

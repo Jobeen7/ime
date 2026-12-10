@@ -20,8 +20,6 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -58,7 +56,7 @@ import com.jobeen.ime.R
 import com.jobeen.ime.ui.theme.prism.GlassStyle
 import com.jobeen.ime.ui.theme.prism.GlassSurface
 import com.jobeen.ime.ui.theme.prism.PrismCorner
-import com.jobeen.ime.ui.theme.prism.PrismIconButton
+import com.jobeen.ime.ui.theme.prism.PrismBackButton
 import com.jobeen.ime.ui.theme.prism.PrismMotion
 import com.jobeen.ime.ui.theme.prism.prismColors
 import com.jobeen.ime.ui.theme.prism.prismType
@@ -145,10 +143,11 @@ fun SettingsPageScaffold(
                         // 12dp + TopAppBar 自带的 4dp = 16dp，与卡片左边框对齐
                         // （原来 8dp → 实际 12dp，与右侧 16dp 不对称）。
                         Box(Modifier.padding(start = 12.dp)) {
-                            // 基准里返回是细箭头「‹」，不是 Material 的完整回退箭头。
+                            // 返回是自绘居中细箭头「‹」（PrismBackButton），不是
+                            // Material 的完整回退箭头（KeyboardArrowLeft 字形重心
+                            // 偏左、ArrowBackIos 天生左偏，见 PrismComponents）。
                             // m8：读屏标签——此前返回钮是无名控件。
-                            PrismIconButton(
-                                icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            PrismBackButton(
                                 contentDescription = stringResource(R.string.back),
                                 onClick = onBack,
                             )
@@ -247,8 +246,7 @@ fun SettingsPageLazyScaffold(
                         // 12dp + TopAppBar 自带的 4dp = 16dp，与卡片左边框对齐
                         // （原来 8dp → 实际 12dp，与右侧 16dp 不对称）。
                         Box(Modifier.padding(start = 12.dp)) {
-                            PrismIconButton(
-                                icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            PrismBackButton(
                                 contentDescription = stringResource(R.string.back),
                                 onClick = onBack,
                                 enabled = backEnabled,

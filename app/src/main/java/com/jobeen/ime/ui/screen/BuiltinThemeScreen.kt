@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -298,7 +298,7 @@ fun BuiltinThemeScreen(
             // 导入皮肤／创建空白皮肤／复制内置主题／批量删除／开发模式
             // 开关是已删的自定义皮肤功能，一律不加。
             com.jobeen.ime.ui.theme.prism.PrismIconButton(
-                icon = Icons.Filled.MoreVert,
+                icon = Icons.Filled.MoreHoriz,
                 contentDescription = stringResource(R.string.more),
                 onClick = { showTopMenu = true },
             )

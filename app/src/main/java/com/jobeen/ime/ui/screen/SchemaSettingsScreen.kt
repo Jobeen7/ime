@@ -39,7 +39,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -945,7 +945,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 // 防流程中途切走状态。
             } else if (!editMode) {
                 com.jobeen.ime.ui.theme.prism.PrismIconButton(
-                    icon = Icons.Filled.MoreVert,
+                    icon = Icons.Filled.MoreHoriz,
                     contentDescription = stringResource(R.string.schema_menu_more),
                     onClick = { menuExpanded = true },
                 )

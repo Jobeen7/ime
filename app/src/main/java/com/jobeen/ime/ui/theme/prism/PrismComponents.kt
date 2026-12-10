@@ -22,6 +22,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -56,10 +57,14 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -409,14 +414,52 @@ fun PrismPillButton(
     }
 }
 
-/** 圆形玻璃图标按钮（顶栏返回、页面动作）。enabled = false 时淡化且不响应点击。 */
+/** 顶栏圆形钮的视觉直径（真圆）与最小可点区（Material 48dp 下限）。 */
+internal val TopBarButtonVisualSize = 38.dp
+internal val TopBarButtonHitSize = 48.dp
+
+/**
+ * 返回箭头自绘几何（dp，相对圆心）：点(-dx, 0)，两端(+dx, ±dy)，线宽 stroke。
+ *
+ * 不用 Material 现成图标的原因（路径实测，2026-12-10）：
+ * - KeyboardArrowLeft 是带杆箭头「←」，不是基准图的「‹」折线；且字形视觉
+ *   重心偏左（箭头在左、细杆在右），放正中看还是偏左——正是他截图里
+ *   “箭头位置不对，不是居中”的样子。
+ * - ArrowBackIos 是 iOS 式折线，但 classic 路径包围盒 x 0..11.67（中心 5.84，
+ *   相对 24 视口偏左 6.16），天生左偏，比 KeyboardArrowLeft 更歪。
+ * 自绘两笔折线：包围盒（含圆头帽）x ±(dx+stroke/2)、y ±(dy+stroke/2)，
+ * 中心恒为圆心（见 [chevronBounds] 单测），不依赖任何字形。
+ */
+internal data class ChevronGeometry(val dx: Float, val dy: Float, val stroke: Float)
+
+/** 返回箭头自绘值：点(-4.5, 0)，端(4.5, ±6.5)，线宽 2dp。 */
+internal val TopBarChevronGeometry = ChevronGeometry(dx = 4.5f, dy = 6.5f, stroke = 2f)
+
+/** 自绘箭头的包围盒（相对圆心，dp）：中心恒为 (0, 0)，即箭头恒居中。 */
+internal fun chevronBounds(g: ChevronGeometry): Rect {
+    val hx = g.dx + g.stroke / 2f
+    val hy = g.dy + g.stroke / 2f
+    return Rect(-hx, -hy, hx, hy)
+}
+
+/**
+ * 顶栏圆形钮共用芯：外层 48dp 可点区（居中）＋内层 38dp 玻璃真圆。
+ *
+ * 旧实现是 GlassSurface 上 `.sizeIn(min 48).size(38)`：Compose 约束取交集后
+ * 实际量出 48×48，圆角 19dp 落在方块上成圆角方块——注释写的“视觉圆仍 38dp”
+ * 是错的，他 2026-12-10 真机截图为证（子页两钮皆为圆角方块，主页因 34dp
+ * 圆环把 max 压到 34 才量出 38dp 真圆，两页大小不一正是“没有统一”的根子）。
+ * 另：旧内层图标盒是 48×38 且贴顶放，图标中心比钮中心高 5dp。
+ * 这里视觉与可点彻底分开：外 Box 定死 48dp 管点击＋按压缩放，内
+ * GlassSurface 定死 38dp（圆角 19dp＝半边，即真圆），图标盒 38×38 正中。
+ */
 @Composable
-fun PrismIconButton(
-    icon: ImageVector,
-    contentDescription: String?,
+private fun PrismCircleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    contentDescription: String? = null,
+    content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = prismColors
     val interaction = remember { MutableInteractionSource() }
@@ -426,12 +469,9 @@ fun PrismIconButton(
         animationSpec = tween(durationMillis = 150, easing = PrismMotion.EaseOutCubic),
         label = "prism-icon-press",
     )
-    GlassSurface(
+    Box(
         modifier = modifier
-            // m9：命中区 48dp 下限——sizeIn(48dp) 必须在
-            // size(38.dp) 之外（先包后量），视觉圆仍 38dp、居中在 48dp 可点区内。
-            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-            .size(38.dp)
+            .size(TopBarButtonHitSize)
             .scale(scale)
             .alpha(if (enabled) 1f else 0.4f)
             .clickable(
@@ -439,19 +479,93 @@ fun PrismIconButton(
                 indication = null,
                 enabled = enabled,
                 onClick = onClick,
+            )
+            .then(
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier
+                },
             ),
-        cornerRadius = 19.dp,
-        style = GlassStyle.pill(colors.isDark),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier.fillMaxWidth().height(38.dp),
-            contentAlignment = Alignment.Center,
+        GlassSurface(
+            modifier = Modifier.size(TopBarButtonVisualSize),
+            cornerRadius = TopBarButtonVisualSize / 2,
+            style = GlassStyle.pill(colors.isDark),
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = colors.label,
-                modifier = Modifier.size(20.dp),
+            Box(
+                Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                content()
+            }
+        }
+    }
+}
+
+/** 圆形玻璃图标按钮（顶栏页面动作）。enabled = false 时淡化且不响应点击。 */
+@Composable
+fun PrismIconButton(
+    icon: ImageVector,
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    PrismCircleButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = prismColors.label,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+/**
+ * 顶栏返回钮：与 [PrismIconButton] 同一 38dp 玻璃真圆，图标是自绘居中 “<”。
+ * 不用 KeyboardArrowLeft／ArrowBackIos（见 [TopBarChevronGeometry] 的
+ * 路径实测，两者都偏）。读屏标签由外层 semantics 给（Canvas 自身无标签）。
+ */
+@Composable
+fun PrismBackButton(
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val label = prismColors.label
+    PrismCircleButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        contentDescription = contentDescription,
+    ) {
+        Canvas(Modifier.size(20.dp)) {
+            val g = TopBarChevronGeometry
+            val stroke = g.stroke.dp.toPx()
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val dx = g.dx.dp.toPx()
+            val dy = g.dy.dp.toPx()
+            drawLine(
+                start = Offset(cx - dx, cy),
+                end = Offset(cx + dx, cy - dy),
+                color = label,
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                start = Offset(cx - dx, cy),
+                end = Offset(cx + dx, cy + dy),
+                color = label,
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
             )
         }
     }

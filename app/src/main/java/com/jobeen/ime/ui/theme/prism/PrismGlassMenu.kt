@@ -1,5 +1,7 @@
 package com.jobeen.ime.ui.theme.prism
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -8,18 +10,29 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 
 /**
  * 玻璃弹层（对齐 上游 的 popup 观感，2026-12-06）。
@@ -41,6 +54,46 @@ data class PrismGlassMenuItem(
     val onClick: () -> Unit,
 )
 
+/** 菜单形变进场时长（上游录屏逐帧：blob 约 400ms 长成整板）。 */
+internal const val MenuMorphEnterMs = 400
+
+/** 菜单形变退场时长（进场的一半，收起要利落）。 */
+internal const val MenuMorphExitMs = 200
+
+/**
+ * 顶栏菜单形变的起点偏移（相对板终位置，dp）：形变开始时 38dp 玻璃圆
+ * 的中心要落在被点的 “···” 钮中心上。
+ * 推导（顶栏几何）：钮中心 y＝状态栏＋32dp（顶栏 64dp 高，钮居中），
+ * 板顶 y＝状态栏＋72dp，故圆顶＝钮中心－19dp＝状态栏＋13dp，
+ * 相对板顶偏移 13－72＝-59dp；钮视觉圆右缘距屏边 21dp（16dp＋(48-38)/2），
+ * 板右缘距屏边 16dp，故横向偏移 16－21＝-5dp。
+ * 锚点菜单（AI 设置页行内菜单）不用此偏移——圆直接从板右上角（锚点处）长出。
+ */
+internal val TopBarMenuMorphStart = DpOffset((-5).dp, (-59).dp)
+
+/** 形变面板尺寸：progress 0＝38dp 玻璃圆，1＝实测板尺寸。 */
+internal fun morphPanelSize(progress: Float, from: Dp, to: Dp): Dp =
+    lerp(from, to, progress.coerceIn(0f, 1f))
+
+/** 形变面板偏移：progress 0＝起点偏移（圆心落在按钮上），1＝终位置（0）。 */
+internal fun morphPanelOffset(progress: Float, start: DpOffset): DpOffset =
+    DpOffset(
+        lerp(start.x, 0.dp, progress.coerceIn(0f, 1f)),
+        lerp(start.y, 0.dp, progress.coerceIn(0f, 1f)),
+    )
+
+/**
+ * 菜单项淡入透明度：板长到 55% 后逐项淡入（每项起点错开，总跨度 30%，
+ * 每项 15% 内淡满；最后一项在 progress＝1 时正好到 1）。
+ */
+internal fun morphItemAlpha(progress: Float, index: Int, count: Int): Float {
+    val start = 0.55f + if (count > 1) index * 0.30f / (count - 1) else 0f
+    return ((progress - start) / 0.15f).coerceIn(0f, 1f)
+}
+
+/** 遮罩透明度：跟形变进度，终值 0.28（与原来一致）。 */
+internal fun morphScrimAlpha(progress: Float): Float = 0.28f * progress.coerceIn(0f, 1f)
+
 @Composable
 fun PrismGlassMenu(
     expanded: Boolean,
@@ -58,7 +111,27 @@ fun PrismGlassMenu(
     /** 锚点那一行的**上沿** y（dp）：下面放不下时，菜单翻到这一行上方。 */
     anchorTopY: androidx.compose.ui.unit.Dp? = null,
 ) {
-    if (!expanded) return
+    // 形变进场／退场（2026-12-10 施工单 13，对齐上游录屏逐帧）：
+    // 点 “···” 圆钮 → 圆钮位置长出半透明磨砂玻璃圆 blob → blob 变形为
+    // 圆角矩形玻璃菜单板 → 菜单项逐项淡入。progress 0→1 用 400ms
+    // EaseOutCubic，退出反向 200ms；visible 让退场播完才从组合里摘掉。
+    var visible by remember { mutableStateOf(false) }
+    val progress = remember { Animatable(0f) }
+    // 板的终尺寸：每次打开先以全尺寸不可见渲染一帧量出（onSizeChanged），
+    // 再播尺寸插值动画；各页菜单项不同，故每次打开都重测，不缓存。
+    var measuredSize by remember { mutableStateOf<IntSize?>(null) }
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            visible = true
+            measuredSize = null
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(MenuMorphEnterMs, easing = PrismMotion.EaseOutCubic))
+        } else if (visible) {
+            progress.animateTo(0f, tween(MenuMorphExitMs, easing = PrismMotion.EaseOutCubic))
+            visible = false
+        }
+    }
+    if (!visible) return
     // BoxWithConstraints 是为了拿容器宽高：
     //   - 宽：面板宽度是内容自适应的，调用方算不出左边缘，
     //     只有这里才知道「右缘要落在 anchor.x」需要左移多少；
@@ -87,68 +160,120 @@ fun PrismGlassMenu(
         } else {
             offset.y.coerceIn(safeTop, (safeBottom - estHeight).coerceAtLeast(safeTop))
         }
+        val p = progress.value
+        val morphStart = if (anchor != null) DpOffset(0.dp, 0.dp) else TopBarMenuMorphStart
+        val morphOff = morphPanelOffset(p, morphStart)
         androidx.compose.foundation.layout.Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.28f))
+                .background(Color.Black.copy(alpha = morphScrimAlpha(p)))
                 .clickable(onClick = onDismiss),
         )
-        GlassSurface(
-            modifier = (if (anchor != null) {
-                Modifier
-                    .align(Alignment.TopEnd)
-                    // 先按 TopEnd 贴到「右缘 4dp」，再整体左移，
-                    // 让右缘正好落在 anchor.x（= 被点那一行的右缘）。
-                    .padding(end = 4.dp)
-                    .offset(x = anchorShiftX, y = yPos)
-            } else {
-                Modifier
-                    .align(alignment)
-                    // 右缘留出 offset.x 的边距：原来写的是 padding(start = offset.x)，
-                    // 而 alignment 是 TopEnd——左内边距推不动右边缘，面板右缘会
-                    // 直接贴到屏幕边上（实测只剩约 2dp），看起来像被裁掉一截。
-                    // 纵向改用 offset：padding 会吃掉可用高度。
-                    .padding(end = offset.x)
-                    .offset(y = yPos)
-            })
-                // 宽度按内容自适应（上游 的 PopupMenu 就是内容宽）。
-                // 之前固定 196dp，短标签（「GLM」「DeepSeek」「浅色」）右边会空出
-                // 140dp 左右的一大片，看着像面板没对齐。
-                // min 112dp = Material 弹出菜单的既有下限（再窄就撑不住两字标签）；
-                // max 280dp = prism_ui/lib/popup.dart:1864 的 `_menuMaxWidth`，
-                // 防止长文案（「重置内置主题」）把面板拉得太宽。
-                .widthIn(min = 112.dp, max = 280.dp)
-                .width(IntrinsicSize.Max),
-            cornerRadius = 18.dp,
-            // 弹层比卡片更透：让下面的页面内容真的透进来（上游 的 popup 观感）。
-            style = GlassStyle.regular(prismColors.isDark).copy(
-                tint = if (prismColors.isDark) {
-                    androidx.compose.ui.graphics.Color(0x731E2226)
-                } else {
-                    androidx.compose.ui.graphics.Color(0x8CFFFFFF)
-                },
-            ),
-        ) {
-            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                items.forEach { item ->
-                    Text(
-                        text = item.label,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(enabled = item.enabled) {
-                                onDismiss()
-                                item.onClick()
-                            }
-                            .padding(horizontal = 18.dp, vertical = 13.dp),
-                        style = prismType.body,
-                        color = when {
-                            !item.enabled -> prismColors.secondaryLabel
-                            item.danger -> androidx.compose.material3.MaterialTheme.colorScheme.error
-                            else -> prismColors.label
-                        },
-                    )
-                }
+        // 面板落点（与原来同一口径）＋形变偏移：右缘始终贴 16dp，
+        // 顶部从按钮中心滑到板顶。
+        val placement = if (anchor != null) {
+            Modifier
+                .align(Alignment.TopEnd)
+                // 先按 TopEnd 贴到「右缘 4dp」，再整体左移，
+                // 让右缘正好落在 anchor.x（= 被点那一行的右缘）。
+                .padding(end = 4.dp)
+                .offset(x = anchorShiftX, y = yPos)
+        } else {
+            Modifier
+                .align(alignment)
+                // 右缘留出 offset.x 的边距：原来写的是 padding(start = offset.x)，
+                // 而 alignment 是 TopEnd——左内边距推不动右边缘，面板右缘会
+                // 直接贴到屏幕边上（实测只剩约 2dp），看起来像被裁掉一截。
+                // 纵向改用 offset：padding 会吃掉可用高度。
+                .padding(end = offset.x)
+                .offset(y = yPos)
+        }
+        val measured = measuredSize
+        if (measured == null) {
+            // 量尺寸帧：全尺寸、不可见，只量不画（播动画前必须先知道终尺寸）。
+            GlassSurface(
+                modifier = placement
+                    .widthIn(min = 112.dp, max = 280.dp)
+                    .width(IntrinsicSize.Max)
+                    .alpha(0f)
+                    .onSizeChanged { measuredSize = it },
+                cornerRadius = 18.dp,
+                // 弹层比卡片更透：让下面的页面内容真的透进来（上游 的 popup 观感）。
+                style = GlassStyle.regular(prismColors.isDark).copy(
+                    tint = if (prismColors.isDark) {
+                        androidx.compose.ui.graphics.Color(0x731E2226)
+                    } else {
+                        androidx.compose.ui.graphics.Color(0x8CFFFFFF)
+                    },
+                ),
+            ) {
+                MenuColumn(items, onDismiss, expanded) { 1f }
             }
+        } else {
+            val targetW = with(density) { measured.width.toDp() }
+            val targetH = with(density) { measured.height.toDp() }
+            GlassSurface(
+                modifier = placement
+                    .offset(x = morphOff.x, y = morphOff.y)
+                    .then(
+                        // progress 到 1 后回到自然尺寸：万一打开期间菜单项变了，
+                        // 动画终尺寸（旧实测）不会把新内容夹住。
+                        if (p >= 1f) {
+                            Modifier
+                                .widthIn(min = 112.dp, max = 280.dp)
+                                .width(IntrinsicSize.Max)
+                        } else {
+                            Modifier.size(
+                                morphPanelSize(p, 38.dp, targetW),
+                                morphPanelSize(p, 38.dp, targetH),
+                            )
+                        },
+                    ),
+                // 圆角 19dp→18dp：起点 38dp 配 19dp 即真圆（blob），终点是板圆角。
+                cornerRadius = lerp(19.dp, 18.dp, p),
+                // 弹层比卡片更透：让下面的页面内容真的透进来（上游 的 popup 观感）。
+                style = GlassStyle.regular(prismColors.isDark).copy(
+                    tint = if (prismColors.isDark) {
+                        androidx.compose.ui.graphics.Color(0x731E2226)
+                    } else {
+                        androidx.compose.ui.graphics.Color(0x8CFFFFFF)
+                    },
+                ),
+            ) {
+                MenuColumn(items, onDismiss, expanded) { index -> morphItemAlpha(p, index, items.size) }
+            }
+        }
+    }
+}
+
+/** 菜单项列（量尺寸帧与动画帧共用）：每项 46dp（13dp 上下内边距＋20dp 行高）。 */
+@Composable
+private fun MenuColumn(
+    items: List<PrismGlassMenuItem>,
+    onDismiss: () -> Unit,
+    /** 退场 200ms 内为 false：菜单收起中不再接受点按，防动作重复触发。 */
+    interactive: Boolean,
+    alphaFor: (Int) -> Float,
+) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        items.forEachIndexed { index, item ->
+            Text(
+                text = item.label,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .alpha(alphaFor(index))
+                    .clickable(enabled = interactive && item.enabled) {
+                        onDismiss()
+                        item.onClick()
+                    }
+                    .padding(horizontal = 18.dp, vertical = 13.dp),
+                style = prismType.body,
+                color = when {
+                    !item.enabled -> prismColors.secondaryLabel
+                    item.danger -> androidx.compose.material3.MaterialTheme.colorScheme.error
+                    else -> prismColors.label
+                },
+            )
         }
     }
 }

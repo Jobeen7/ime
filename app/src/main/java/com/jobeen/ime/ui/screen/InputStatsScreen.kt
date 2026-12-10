@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -224,7 +224,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
         onBack = onBack,
         actions = {
             com.jobeen.ime.ui.theme.prism.PrismIconButton(
-                icon = Icons.Filled.MoreVert,
+                icon = Icons.Filled.MoreHoriz,
                 contentDescription = stringResource(R.string.more),
                 onClick = { showMenu = true },
             )
