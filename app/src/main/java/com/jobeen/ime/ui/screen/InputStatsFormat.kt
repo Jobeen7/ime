@@ -7,6 +7,9 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import androidx.compose.ui.graphics.Color
+import com.jobeen.ime.data.keyboard.theme.KeyboardColors
+import com.jobeen.ime.input.keyboard.key.KeyDef
 
 /**
  * 输入统计屏的纯展示格式化（无 Android 依赖，可单测）。
@@ -86,6 +89,40 @@ fun formatSessionTime(startMs: Long, nowMs: Long): String {
 /** 秒数：1 位小数秒；0 → “—”（会话条“10字·6.5秒”用）。 */
 fun formatSeconds1(typingMs: Long): String =
     if (typingMs <= 0L) "—" else "%.1f秒".format(typingMs / 1000.0)
+
+/** 热力格键面色（皮肤上色用）：按变体取皮肤的键面色／键字色，
+ * 与键盘实取色链同口径（BaseKeyboard 预览弹窗：AltForeground
+ * 同 Normal，None 面透明、字 keyText）。 */
+fun heatKeyFaceColors(
+    variant: KeyDef.Appearance.Variant,
+    skin: KeyboardColors.ColorScheme,
+): Pair<Color, Color> = when (variant) {
+    KeyDef.Appearance.Variant.Normal,
+    KeyDef.Appearance.Variant.AltForeground -> Color(skin.keyBackground) to Color(skin.keyText)
+    KeyDef.Appearance.Variant.Alternative -> Color(skin.specialKeyBackground) to Color(skin.specialKeyText)
+    KeyDef.Appearance.Variant.Accent -> Color(skin.accentKeyBackground) to Color(skin.accentKeyText)
+    KeyDef.Appearance.Variant.None -> Color.Transparent to Color(skin.keyText)
+}
+
+/**
+ * 热力格底色：未点击原样键面色；已点击按次数占最高键的比例把主题
+ * 强调色叠在键面上（0.20＋0.40×比例，下限 0.20 保证低频与未点击
+ * 在肉眼上可区分，另有色相不同）。source-over 手算（本版 Compose
+ * 无 compositeOver）。
+ */
+fun heatCellColor(base: Color, fraction: Float, primary: Color): Color {
+    if (fraction <= 0f) return base
+    val fgA = 0.20f + 0.40f * fraction.coerceIn(0f, 1f)
+    val bgA = base.alpha
+    val outA = fgA + bgA * (1 - fgA)
+    if (outA <= 0f) return Color.Transparent
+    return Color(
+        red = (primary.red * fgA + base.red * bgA * (1 - fgA)) / outA,
+        green = (primary.green * fgA + base.green * bgA * (1 - fgA)) / outA,
+        blue = (primary.blue * fgA + base.blue * bgA * (1 - fgA)) / outA,
+        alpha = outA,
+    )
+}
 
 /**
  * 段位内 EXP 条文案：当前段位已获字数 ／ 到下一段位差距；
