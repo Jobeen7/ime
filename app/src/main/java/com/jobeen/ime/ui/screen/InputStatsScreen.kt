@@ -8,15 +8,18 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -42,7 +45,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -139,6 +150,9 @@ fun InputStatsScreen(onBack: () -> Unit) {
     val yearStats = InputStats.snapshot(InputStats.Period.YEAR, null)
     val rank = InputStats.rank()
     val fastest = InputStats.fastestDaySpeed()
+    // 第 3 项全局量（WO16 对齐对端录屏）：不受周期／方案过滤影响，
+    // 只随 refreshTick 重读。
+    val global = InputStats.globalStats()
     val schemes = InputStats.schemeIds(period)
 
     val importLauncher = rememberLauncherForActivityResult(
@@ -362,6 +376,24 @@ fun InputStatsScreen(onBack: () -> Unit) {
                         )
                     }
                 }
+            }
+            item {
+                Summary30dCard(global.summary30d)
+            }
+            item {
+                SummaryTotalCard(global.summaryTotal)
+            }
+            item {
+                PeakRecordsCard(global)
+            }
+            item {
+                ActivityCalendarCard(global.calendar)
+            }
+            item {
+                SpeedTrendCard(global.speedSamples)
+            }
+            item {
+                SpeedDistributionCard(global.speedSamples)
             }
             item {
                 // 方案行：标准导航行，点按开方案选择对话框。
@@ -681,6 +713,9 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 }
             }
             item {
+                LastSessionCard(global.lastSession, System.currentTimeMillis())
+            }
+            item {
                 Text(
                     stringResource(R.string.stats_privacy_note),
                     fontSize = 12.sp,
@@ -988,6 +1023,499 @@ private fun DistributionBar(fraction: Float, modifier: Modifier = Modifier) {
                         MaterialTheme.shapes.extraSmall,
                     ),
             )
+        }
+    }
+}
+
+// ---- 第 3 项卡片（2026-12-10 施工单 16 第 3 项，对齐对端录屏） ----
+
+@Composable
+private fun Summary30dCard(summary: InputStats.Summary30d) {
+    com.jobeen.ime.ui.theme.prism.PrismCard {
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(stringResource(R.string.stats_summary_30d), fontWeight = FontWeight.Bold)
+            Text(
+                if (summary.chars == 0L) "—" else "${summary.chars}字",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                stringResource(
+                    R.string.stats_summary_active_avg,
+                    summary.activeDays,
+                    summary.avgCharsPerDay,
+                ),
+                fontSize = 13.sp,
+            )
+            Text(
+                stringResource(
+                    R.string.stats_summary_30d_detail,
+                    formatTypingMinutes(summary.typingMs),
+                    formatAccuracy(summary.accuracy),
+                    summary.corrections,
+                ),
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SummaryTotalCard(summary: InputStats.SummaryTotal) {
+    com.jobeen.ime.ui.theme.prism.PrismCard {
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(stringResource(R.string.stats_summary_total), fontWeight = FontWeight.Bold)
+            Text(
+                if (summary.chars == 0L) "—" else "${summary.chars}字",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                stringResource(
+                    R.string.stats_summary_active_avg,
+                    summary.totalDays,
+                    summary.avgCharsPerDay,
+                ),
+                fontSize = 13.sp,
+            )
+            Text(
+                stringResource(
+                    R.string.stats_summary_total_detail,
+                    formatTypingMinutes(summary.typingMs),
+                    summary.longestStreakDays,
+                ),
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PeakRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(label, fontSize = 13.sp)
+        Text(value, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun PeakRecordsCard(global: InputStats.GlobalStats) {
+    com.jobeen.ime.ui.theme.prism.PrismCard {
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(stringResource(R.string.stats_peak_title), fontWeight = FontWeight.Bold)
+            PeakRow(
+                stringResource(R.string.stats_peak_burst15),
+                if (global.burstPeak15Chars > 0L && global.burstPeak15Date != null) {
+                    stringResource(
+                        R.string.stats_peak_with_date,
+                        formatSpeed(global.burstPeak15Chars * 4.0),
+                        formatMonthDay(global.burstPeak15Date),
+                    )
+                } else {
+                    "—"
+                },
+            )
+            PeakRow(
+                stringResource(R.string.stats_peak_burst60),
+                if (global.burstPeak60Chars > 0L && global.burstPeak60Date != null) {
+                    stringResource(
+                        R.string.stats_peak_with_date,
+                        formatSpeed(global.burstPeak60Chars.toDouble()),
+                        formatMonthDay(global.burstPeak60Date),
+                    )
+                } else {
+                    "—"
+                },
+            )
+            PeakRow(
+                stringResource(R.string.stats_peak_day),
+                global.peakDay?.let { (dateKey, chars) ->
+                    stringResource(
+                        R.string.stats_peak_day_value,
+                        chars,
+                        formatMonthDay(dateKey),
+                    )
+                } ?: "—",
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActivityCalendarCard(calendar: List<List<InputStats.ActivityDay>>) {
+    val levelColors = listOf(
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.08f),
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.30f),
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.50f),
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
+        MaterialTheme.colorScheme.primary,
+    )
+    com.jobeen.ime.ui.theme.prism.PrismCard {
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(stringResource(R.string.stats_calendar_title), fontWeight = FontWeight.Bold)
+            Text(
+                stringResource(R.string.stats_calendar_note),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val labelW = 18.dp
+                val pitch = (maxWidth - labelW) / 52
+                val cell = (pitch - 1.dp).coerceAtLeast(2.dp)
+                val gridH = pitch * 7
+                Row {
+                    // 星期标签：一／三／五／日（行 0／2／4／6）。
+                    Column(Modifier.width(labelW).height(gridH)) {
+                        for (i in 0 until 7) {
+                            Box(
+                                Modifier.height(pitch),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                if (i == 0 || i == 2 || i == 4 || i == 6) {
+                                    Text(
+                                        listOf("一", "三", "五", "日")[i / 2],
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Column {
+                        // 月份标签：含当月 1 号的那一周标“M月”。
+                        Row(Modifier.height(16.dp)) {
+                            for (week in calendar) {
+                                Box(Modifier.width(pitch)) {
+                                    val monthDay = week.firstOrNull {
+                                        it.dateKey.substring(6, 8) == "01"
+                                    }
+                                    if (monthDay != null) {
+                                        Text(
+                                            "${monthDay.dateKey.substring(4, 6).toInt()}月",
+                                            fontSize = 10.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Canvas(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(gridH),
+                        ) {
+                            val pitchPx = pitch.toPx()
+                            val cellPx = cell.toPx()
+                            val radius = CornerRadius(1.dp.toPx())
+                            for ((wi, week) in calendar.withIndex()) {
+                                for ((di, day) in week.withIndex()) {
+                                    drawRoundRect(
+                                        color = levelColors[day.level.coerceIn(0, 4)],
+                                        topLeft = Offset(wi * pitchPx, di * pitchPx),
+                                        size = Size(cellPx, cellPx),
+                                        cornerRadius = radius,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            // 图例：少 → 多。
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.stats_calendar_less),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                for (level in 0..4) {
+                    Box(
+                        modifier = Modifier
+                            .width(12.dp)
+                            .height(12.dp)
+                            .background(levelColors[level], MaterialTheme.shapes.extraSmall),
+                    )
+                }
+                Text(
+                    stringResource(R.string.stats_calendar_more),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrendLegendSwatch(color: Color, label: String) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(12.dp)
+                .height(4.dp)
+                .background(color, MaterialTheme.shapes.extraSmall),
+        )
+        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SpeedTrendCard(samples: List<InputStats.SpeedSample>) {
+    com.jobeen.ime.ui.theme.prism.PrismCard {
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(stringResource(R.string.stats_trend_title), fontWeight = FontWeight.Bold)
+            if (samples.isEmpty()) {
+                Text(
+                    stringResource(R.string.stats_no_data),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                val (avg10, avg50) = InputStats.speedTrendAverages(samples)
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    TrendLegendSwatch(
+                        MaterialTheme.colorScheme.tertiary,
+                        stringResource(R.string.stats_trend_avg10, formatSpeed(avg10)),
+                    )
+                    TrendLegendSwatch(
+                        MaterialTheme.colorScheme.primary,
+                        stringResource(R.string.stats_trend_avg50, formatSpeed(avg50)),
+                    )
+                }
+                val chartH = 160.dp
+                val yMax = maxOf(120.0, samples.maxOf { it.speed })
+                Row {
+                    // Y 轴：0／40／80／120，标在格线高度（上下各留半字高）。
+                    Box(Modifier.width(28.dp).height(chartH)) {
+                        for (v in listOf(120.0, 80.0, 40.0, 0.0)) {
+                            val yDp = (chartH * (1 - v / yMax).toFloat() - 6.dp)
+                                .coerceIn(0.dp, chartH - 14.dp)
+                            Text(
+                                "${v.toInt()}",
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.offset(y = yDp),
+                            )
+                        }
+                    }
+                    val gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
+                    val primary = MaterialTheme.colorScheme.primary
+                    val tertiary = MaterialTheme.colorScheme.tertiary
+                    Canvas(Modifier.weight(1f).height(chartH)) {
+                        val w = size.width
+                        val h = size.height
+                        fun yFor(speed: Double): Float = h * (1 - speed / yMax).toFloat()
+                        for (v in listOf(0.0, 40.0, 80.0, 120.0)) {
+                            drawLine(gridColor, Offset(0f, yFor(v)), Offset(w, yFor(v)), strokeWidth = 1.dp.toPx())
+                        }
+                        if (yMax > 120.0) {
+                            drawLine(gridColor, Offset(0f, yFor(yMax)), Offset(w, yFor(yMax)), strokeWidth = 1.dp.toPx())
+                        }
+                        avg10?.let {
+                            drawLine(tertiary, Offset(0f, yFor(it)), Offset(w, yFor(it)), strokeWidth = 1.5.dp.toPx())
+                        }
+                        avg50?.let {
+                            drawLine(primary, Offset(0f, yFor(it)), Offset(w, yFor(it)), strokeWidth = 1.5.dp.toPx())
+                        }
+                        if (samples.size == 1) {
+                            drawCircle(primary, radius = 3.dp.toPx(), center = Offset(w / 2, yFor(samples[0].speed)))
+                        } else {
+                            val path = Path()
+                            samples.forEachIndexed { i, s ->
+                                val x = w * i / (samples.size - 1)
+                                val y = yFor(s.speed)
+                                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                            }
+                            drawPath(
+                                path,
+                                primary,
+                                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 28.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        formatMonthDay(samples.first().dateKey),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        formatMonthDay(samples.last().dateKey),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeedDistributionCard(samples: List<InputStats.SpeedSample>) {
+    val counts = InputStats.speedDistribution(samples)
+    val max = counts.maxOrNull() ?: 0
+    val labels = listOf("<50", "50", "60", "70", "80", "90", "100", "110", "120+")
+    val barMaxH = 120.dp
+    com.jobeen.ime.ui.theme.prism.PrismCard {
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.stats_dist_title), fontWeight = FontWeight.Bold)
+                Box(
+                    modifier = Modifier
+                        .background(
+                            MaterialTheme.colorScheme.primaryContainer,
+                            MaterialTheme.shapes.medium,
+                        )
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.stats_dist_comfort),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+            if (samples.isEmpty()) {
+                Text(
+                    stringResource(R.string.stats_no_data),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    for ((i, count) in counts.withIndex()) {
+                        Column(
+                            Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(
+                                Modifier.height(barMaxH),
+                                contentAlignment = Alignment.BottomCenter,
+                            ) {
+                                if (count > 0) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .height(barMaxH * count / max)
+                                            .background(
+                                                MaterialTheme.colorScheme.primary,
+                                                MaterialTheme.shapes.extraSmall,
+                                            ),
+                                    )
+                                }
+                            }
+                            Text(labels[i], fontSize = 11.sp)
+                            Text(
+                                "$count",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LastSessionCard(session: InputStats.SessionRecord?, nowMs: Long) {
+    com.jobeen.ime.ui.theme.prism.PrismCard {
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(stringResource(R.string.stats_session_title), fontWeight = FontWeight.Bold)
+            if (session == null) {
+                Text(
+                    stringResource(R.string.stats_no_data),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                val schemeLabel = session.scheme.ifBlank {
+                    stringResource(R.string.stats_unknown_scheme)
+                }
+                Text(
+                    "${formatSessionTime(session.startMs, nowMs)} · $schemeLabel",
+                    fontSize = 13.sp,
+                )
+                Text(
+                    stringResource(
+                        R.string.stats_session_chars_time,
+                        session.chars,
+                        formatSeconds1(session.typingMs),
+                    ),
+                    fontSize = 13.sp,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatMetric(
+                        stringResource(R.string.stats_session_speed),
+                        formatSpeed(session.speed()),
+                        Modifier.weight(1f),
+                    )
+                    StatMetric(
+                        stringResource(R.string.stats_session_keypress_ratio),
+                        formatDecimal2(session.keypressesPerCommit()),
+                        Modifier.weight(1f),
+                    )
+                    StatMetric(
+                        stringResource(R.string.stats_session_code_len),
+                        formatDecimal2(session.codeLength()),
+                        Modifier.weight(1f),
+                    )
+                    StatMetric(
+                        stringResource(R.string.stats_session_accuracy),
+                        formatAccuracy(session.accuracy()),
+                        Modifier.weight(1f),
+                    )
+                    StatMetric(
+                        stringResource(R.string.stats_session_corrections),
+                        "${session.corrections}",
+                        Modifier.weight(1f),
+                    )
+                }
+            }
         }
     }
 }

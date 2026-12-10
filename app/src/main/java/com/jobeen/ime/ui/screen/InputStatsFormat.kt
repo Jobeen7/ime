@@ -3,6 +3,10 @@
 package com.jobeen.ime.ui.screen
 
 import com.jobeen.ime.input.stats.InputStats
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 /**
  * 输入统计屏的纯展示格式化（无 Android 依赖，可单测）。
@@ -60,6 +64,28 @@ fun formatPercent1(ratio: Double?): String =
 /** 小数：null → “—”，否则 2 位小数。 */
 fun formatDecimal2(value: Double?): String =
     value?.let { "%.2f".format(it) } ?: "—"
+
+/** 月日：“20261210”→“12/10”（日期键非 8 位时原样返回）。 */
+fun formatMonthDay(dateKey: String): String =
+    if (dateKey.length == 8) "${dateKey.substring(4, 6)}/${dateKey.substring(6, 8)}" else dateKey
+
+/** 会话时间：当日显“今天 HH:mm”，否则“MM/dd HH:mm”。 */
+fun formatSessionTime(startMs: Long, nowMs: Long): String {
+    val start = Calendar.getInstance().apply { timeInMillis = startMs }
+    val now = Calendar.getInstance().apply { timeInMillis = nowMs }
+    val hm = "%02d:%02d".format(start.get(Calendar.HOUR_OF_DAY), start.get(Calendar.MINUTE))
+    val sameDay = start.get(Calendar.YEAR) == now.get(Calendar.YEAR) &&
+        start.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)
+    return if (sameDay) {
+        "今天 $hm"
+    } else {
+        "${SimpleDateFormat("MM/dd", Locale.US).format(Date(startMs))} $hm"
+    }
+}
+
+/** 秒数：1 位小数秒；0 → “—”（会话条“10字·6.5秒”用）。 */
+fun formatSeconds1(typingMs: Long): String =
+    if (typingMs <= 0L) "—" else "%.1f秒".format(typingMs / 1000.0)
 
 /**
  * 段位内 EXP 条文案：当前段位已获字数 ／ 到下一段位差距；
