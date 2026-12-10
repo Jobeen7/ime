@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import com.jobeen.ime.R
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.skin.runtime.EnterKeyVariant
+import com.jobeen.ime.ui.theme.prism.prismType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -674,10 +675,10 @@ fun InputStatsScreen(onBack: () -> Unit) {
                                         Column(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                         ) {
-                                            Text(key, fontSize = 13.sp, color = faceText)
+                                            Text(key, fontSize = prismType.footnote.fontSize, color = faceText)
                                             Text(
                                                 pct,
-                                                fontSize = 12.sp,
+                                                fontSize = prismType.caption1.fontSize,
                                                 color = Color(skinColors.altText),
                                             )
                                         }
@@ -1054,7 +1055,7 @@ private fun Summary30dCard(summary: InputStats.Summary30d) {
             Text(stringResource(R.string.stats_summary_30d), fontWeight = FontWeight.Bold)
             Text(
                 if (summary.chars == 0L) "—" else "${summary.chars}字",
-                fontSize = 20.sp,
+                fontSize = prismType.title3.fontSize,
                 fontWeight = FontWeight.Bold,
             )
             Text(
@@ -1063,7 +1064,7 @@ private fun Summary30dCard(summary: InputStats.Summary30d) {
                     summary.activeDays,
                     summary.avgCharsPerDay,
                 ),
-                fontSize = 13.sp,
+                fontSize = prismType.footnote.fontSize,
             )
             Text(
                 stringResource(
@@ -1072,7 +1073,7 @@ private fun Summary30dCard(summary: InputStats.Summary30d) {
                     formatAccuracy(summary.accuracy),
                     summary.corrections,
                 ),
-                fontSize = 13.sp,
+                fontSize = prismType.footnote.fontSize,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -1089,7 +1090,7 @@ private fun SummaryTotalCard(summary: InputStats.SummaryTotal) {
             Text(stringResource(R.string.stats_summary_total), fontWeight = FontWeight.Bold)
             Text(
                 if (summary.chars == 0L) "—" else "${summary.chars}字",
-                fontSize = 20.sp,
+                fontSize = prismType.title3.fontSize,
                 fontWeight = FontWeight.Bold,
             )
             Text(
@@ -1098,7 +1099,7 @@ private fun SummaryTotalCard(summary: InputStats.SummaryTotal) {
                     summary.totalDays,
                     summary.avgCharsPerDay,
                 ),
-                fontSize = 13.sp,
+                fontSize = prismType.footnote.fontSize,
             )
             Text(
                 stringResource(
@@ -1106,7 +1107,7 @@ private fun SummaryTotalCard(summary: InputStats.SummaryTotal) {
                     formatTypingMinutes(summary.typingMs),
                     summary.longestStreakDays,
                 ),
-                fontSize = 13.sp,
+                fontSize = prismType.footnote.fontSize,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -1119,8 +1120,8 @@ private fun PeakRow(label: String, value: String) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(label, fontSize = 13.sp)
-        Text(value, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(label, fontSize = prismType.footnote.fontSize)
+        Text(value, fontSize = prismType.footnote.fontSize, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -1187,7 +1188,7 @@ private fun ActivityCalendarCard(calendar: List<List<InputStats.ActivityDay>>) {
             Text(stringResource(R.string.stats_calendar_title), fontWeight = FontWeight.Bold)
             Text(
                 stringResource(R.string.stats_calendar_note),
-                fontSize = 12.sp,
+                fontSize = prismType.caption1.fontSize,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -1206,7 +1207,7 @@ private fun ActivityCalendarCard(calendar: List<List<InputStats.ActivityDay>>) {
                                 if (i == 0 || i == 2 || i == 4 || i == 6) {
                                     Text(
                                         listOf("一", "三", "五", "日")[i / 2],
-                                        fontSize = 10.sp,
+                                        fontSize = prismType.caption2.fontSize,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
@@ -1224,7 +1225,7 @@ private fun ActivityCalendarCard(calendar: List<List<InputStats.ActivityDay>>) {
                                     if (monthDay != null) {
                                         Text(
                                             "${monthDay.dateKey.substring(4, 6).toInt()}月",
-                                            fontSize = 10.sp,
+                                            fontSize = prismType.caption2.fontSize,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
@@ -1260,7 +1261,7 @@ private fun ActivityCalendarCard(calendar: List<List<InputStats.ActivityDay>>) {
             ) {
                 Text(
                     stringResource(R.string.stats_calendar_less),
-                    fontSize = 12.sp,
+                    fontSize = prismType.caption1.fontSize,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 for (level in 0..4) {
@@ -1273,7 +1274,7 @@ private fun ActivityCalendarCard(calendar: List<List<InputStats.ActivityDay>>) {
                 }
                 Text(
                     stringResource(R.string.stats_calendar_more),
-                    fontSize = 12.sp,
+                    fontSize = prismType.caption1.fontSize,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -1293,7 +1294,7 @@ private fun TrendLegendSwatch(color: Color, label: String) {
                 .height(4.dp)
                 .background(color, MaterialTheme.shapes.extraSmall),
         )
-        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, fontSize = prismType.caption1.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -1308,7 +1309,7 @@ private fun SpeedTrendCard(samples: List<InputStats.SpeedSample>) {
             if (samples.isEmpty()) {
                 Text(
                     stringResource(R.string.stats_no_data),
-                    fontSize = 13.sp,
+                    fontSize = prismType.footnote.fontSize,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
@@ -1339,7 +1340,7 @@ private fun SpeedTrendCard(samples: List<InputStats.SpeedSample>) {
                                 .coerceIn(0.dp, chartH - 14.dp)
                             Text(
                                 "${v.toInt()}",
-                                fontSize = 10.sp,
+                                fontSize = prismType.caption2.fontSize,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.offset(y = yDp),
                             )
@@ -1384,7 +1385,7 @@ private fun SpeedTrendCard(samples: List<InputStats.SpeedSample>) {
                 if (samples.size == 1) {
                     Text(
                         formatMonthDay(samples.first().dateKey),
-                        fontSize = 12.sp,
+                        fontSize = prismType.caption1.fontSize,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth().padding(start = 28.dp),
                     )
@@ -1395,12 +1396,12 @@ private fun SpeedTrendCard(samples: List<InputStats.SpeedSample>) {
                     ) {
                         Text(
                             formatMonthDay(samples.first().dateKey),
-                            fontSize = 12.sp,
+                            fontSize = prismType.caption1.fontSize,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
                             formatMonthDay(samples.last().dateKey),
-                            fontSize = 12.sp,
+                            fontSize = prismType.caption1.fontSize,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -1437,7 +1438,7 @@ private fun SpeedDistributionCard(samples: List<InputStats.SpeedSample>) {
                 ) {
                     Text(
                         stringResource(R.string.stats_dist_comfort),
-                        fontSize = 12.sp,
+                        fontSize = prismType.caption1.fontSize,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
@@ -1445,7 +1446,7 @@ private fun SpeedDistributionCard(samples: List<InputStats.SpeedSample>) {
             if (samples.isEmpty()) {
                 Text(
                     stringResource(R.string.stats_no_data),
-                    fontSize = 13.sp,
+                    fontSize = prismType.footnote.fontSize,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
@@ -1474,10 +1475,10 @@ private fun SpeedDistributionCard(samples: List<InputStats.SpeedSample>) {
                                     )
                                 }
                             }
-                            Text(labels[i], fontSize = 11.sp)
+                            Text(labels[i], fontSize = prismType.caption2.fontSize)
                             Text(
                                 "$count",
-                                fontSize = 11.sp,
+                                fontSize = prismType.caption2.fontSize,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -1499,7 +1500,7 @@ private fun LastSessionCard(session: InputStats.SessionRecord?, nowMs: Long) {
             if (session == null) {
                 Text(
                     stringResource(R.string.stats_no_data),
-                    fontSize = 13.sp,
+                    fontSize = prismType.footnote.fontSize,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
@@ -1508,7 +1509,7 @@ private fun LastSessionCard(session: InputStats.SessionRecord?, nowMs: Long) {
                 }
                 Text(
                     "${formatSessionTime(session.startMs, nowMs)} · $schemeLabel",
-                    fontSize = 13.sp,
+                    fontSize = prismType.footnote.fontSize,
                 )
                 Text(
                     stringResource(
@@ -1516,7 +1517,7 @@ private fun LastSessionCard(session: InputStats.SessionRecord?, nowMs: Long) {
                         session.chars,
                         formatSeconds1(session.typingMs),
                     ),
-                    fontSize = 13.sp,
+                    fontSize = prismType.footnote.fontSize,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatMetric(
