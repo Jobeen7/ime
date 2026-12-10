@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -224,11 +223,6 @@ fun InputStatsScreen(onBack: () -> Unit) {
         title = stringResource(R.string.input_stats_title),
         onBack = onBack,
         actions = {
-            com.jobeen.ime.ui.theme.prism.PrismIconButton(
-                icon = Icons.Filled.Share,
-                contentDescription = stringResource(R.string.share),
-                onClick = { showShareDialog = true },
-            )
             com.jobeen.ime.ui.theme.prism.PrismIconButton(
                 icon = Icons.Filled.MoreVert,
                 contentDescription = stringResource(R.string.more),
@@ -777,6 +771,9 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 // 右上角对齐到顶栏 ⋯ 按钮的右下角（Material 的标准落点）。
                 offset = com.jobeen.ime.ui.theme.prism.topBarMenuOffset(),
                 items = listOf(
+                    com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
+                        label = context.getString(R.string.share),
+                    ) { showShareDialog = true },
                     com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
                         label = context.getString(R.string.stats_clear_data),
                     ) { showClearConfirm = true },
