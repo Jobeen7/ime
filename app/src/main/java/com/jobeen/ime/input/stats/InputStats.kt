@@ -539,7 +539,7 @@ object InputStats {
             keypresses = total.keypresses,
             effectiveKeypresses = effective,
             keyAccuracy = if (total.keypresses > 0L) {
-                effective.toDouble() / total.keypresses
+                (effective.toDouble() / total.keypresses).coerceIn(0.0, 1.0)
             } else {
                 null
             },
@@ -554,12 +554,14 @@ object InputStats {
                 null
             },
             phraseCharRatio = if (total.chars > 0L) {
-                (total.chars - total.wordLen1).toDouble() / total.chars
+                // 脏数据（如外部导入 wordLen1 > chars）时比值会出 [0,1]，
+                // 钳到 [0,1]，不在界面上显示负百分比。
+                ((total.chars - total.wordLen1).toDouble() / total.chars).coerceIn(0.0, 1.0)
             } else {
                 null
             },
             firstChoiceRate = if (total.candidateSelects > 0L) {
-                total.firstChoiceSelects.toDouble() / total.candidateSelects
+                (total.firstChoiceSelects.toDouble() / total.candidateSelects).coerceIn(0.0, 1.0)
             } else {
                 null
             },

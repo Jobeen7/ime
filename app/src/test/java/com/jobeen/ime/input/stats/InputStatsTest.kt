@@ -661,6 +661,30 @@ class InputStatsTest {
     }
 
     @Test
+    fun diagnosisRatiosClampedToUnitRange() {
+        // 脏数据（如外部导入 wordLen1 > chars、首选数 > 点选数）时，
+        // 有界比率钳到 [0,1]，不显示负百分比或超 100%。
+        val total = InputStats.Counters(
+            commits = 10L,
+            chars = 100L,
+            keypresses = 50L,
+            wordLen1 = 150L,
+            candidateSelects = 10L,
+            firstChoiceSelects = 12L,
+            candidatePageFlips = 3L,
+        )
+        val categories = mapOf(
+            "INPUT" to 40L,
+            "SPACE" to 10L,
+            "CANDIDATE" to 5L,
+        )
+        val d = InputStats.diagnose(total, categories)
+        assertEquals(0.0, d.phraseCharRatio!!, 0.0)
+        assertEquals(1.0, d.firstChoiceRate!!, 0.0)
+        assertEquals(1.0, d.keyAccuracy!!, 0.0)
+    }
+
+    @Test
     fun newCountersAndLastLayoutRoundTripJson() {
         setup(wallMs(2026, 12, 10), 1000L)
         InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("2"), InputStats.LAYOUT_T9)
