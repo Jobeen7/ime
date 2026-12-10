@@ -2,7 +2,6 @@
 
 package com.jobeen.ime.ui.theme.prism
 
-import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -12,8 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -78,14 +75,15 @@ fun rememberLifecycleGatedLayerBackdrop(): LayerBackdrop? {
 }
 
 /**
- * 上游 prism_ui 的玻璃链，全项目唯一实现：
+ * 上游 prism_ui 的玻璃链，全项目唯一实现（2026-12-10 施工单 17：
+ * 白圈全 app 去除，两道白描边 rim／hairline 已删，只留底色／模糊／
+ * 折射／饱和）：
  *
- *   saturation(2.08 / 2.84) → blur → lens（边缘折射） → tint → rim → hairline
+ *   saturation(2.08 / 2.84) → blur → lens（边缘折射） → tint
  *
  * 对应 `prism_ui@cae9a435 lib/liquid_glass.dart` 的
  * `LiquidGlassStyle.regular / pill`，以及 `shaders/liquid_glass.frag` 里
- * `uOptics.y`（饱和）、`uOptics.x`（折射深度）、`uTint`（着色）、
- * rim/hairline 三条边。
+ * `uOptics.y`（饱和）、`uOptics.x`（折射深度）、`uTint`（着色）。
  *
  * 采样的是 `drawBackdrop` 从 [backdrop] 里读到的**真实绘制结果**——
  * 滚动时行文字、图标会从玻璃内部穿过并随滚动位移，不是重画一层渐变。
@@ -97,8 +95,6 @@ fun Modifier.flGlassChain(
     blurDp: Float,
     lensDp: Float,
     saturation: Float,
-    rimAlpha: Float,
-    hairlineAlpha: Float,
 ): Modifier = this
     .drawBackdrop(
         backdrop = backdrop,
@@ -115,26 +111,4 @@ fun Modifier.flGlassChain(
         highlight = { Highlight.Default },
         shadow = { Shadow.Default },
         onDrawSurface = { drawRect(tint) },
-    )
-    // rim：frag 的 uRim（0.28）+ rimFocus 1 / rimTail 0.17——上缘最亮、
-    // 沿两侧衰减、下缘只剩 17%，所以用竖直渐变而不是一圈等亮的硬边。
-    // hairline：uHairline（0.25）+ 0.67dp，压在 rim 内侧。
-    .border(
-        width = 1.dp,
-        brush = Brush.verticalGradient(
-            0.00f to Color.White.copy(alpha = rimAlpha),
-            0.28f to Color.White.copy(alpha = rimAlpha * 0.55f),
-            0.70f to Color.White.copy(alpha = rimAlpha * 0.16f),
-            1.00f to Color.White.copy(alpha = rimAlpha * 0.34f),
-        ),
-        shape = shape,
-    )
-    .border(
-        width = 0.67.dp,
-        brush = Brush.verticalGradient(
-            0.00f to Color.White.copy(alpha = hairlineAlpha),
-            0.55f to Color.White.copy(alpha = hairlineAlpha * 0.30f),
-            1.00f to Color.White.copy(alpha = hairlineAlpha * 0.12f),
-        ),
-        shape = shape,
     )

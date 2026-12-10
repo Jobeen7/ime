@@ -34,7 +34,9 @@ import androidx.compose.ui.unit.dp
  * - `LiquidGlassStyle.menu`（弹窗）：blur 12，浅色 surfaceBright@0.55 / 深色 @0.63。
  *
  * 这里只保留 Compose 侧能等价表达的量：tint / blur / lens（frag 的
- * refraction 60 + bevel 20）/ saturation / rim / hairline。
+ * refraction 60 + bevel 20）/ saturation。rim / hairline（白描边）
+ * 是全 app 白圈的根因，2026-12-10 施工单 17 已删（只留底色／模糊／
+ * 折射／饱和），上面列出的对端 rim／hairline 值只作参照，不再应用。
  * 上游 的 `haze`（72% 份额走 15.6 的二次模糊）用单档 blur 近似，
  * 差异在代码里注明。
  */
@@ -48,10 +50,6 @@ data class GlassStyle(
     val lens: Float = 24f,
     /** 背景饱和度倍数。上游 frag 的 uOptics.y。 */
     val saturation: Float = 1f,
-    /** 边缘亮线强度 0..1。上游 frag 的 uRim。 */
-    val rim: Float = 0f,
-    /** 发丝线强度 0..1。上游 frag 的 uHairline。 */
-    val hairline: Float = 0f,
 ) {
     companion object {
         /** 分组卡／列表卡：上游 regular 档。 */
@@ -62,8 +60,6 @@ data class GlassStyle(
                 blur = 2.5f,
                 lens = 26f,
                 saturation = 2.84f,
-                rim = 0.28f,
-                hairline = 0.28f,
             )
         } else {
             GlassStyle(
@@ -71,20 +67,16 @@ data class GlassStyle(
                 blur = 2.5f,
                 lens = 26f,
                 saturation = 2.08f,
-                rim = 0.28f,
-                hairline = 0.25f,
             )
         }
 
-        /** 胶囊／小按钮：上游 pill 档（更透、几乎不模糊，靠边光立起来）。 */
+        /** 胶囊／小按钮：上游 pill 档（更透、几乎不模糊）。 */
         fun pill(dark: Boolean) = if (dark) {
             GlassStyle(
                 tint = Color(0x7A2E3841),
                 blur = 14f,
                 lens = 0f,
                 saturation = 1.925f,
-                rim = 0.35f,
-                hairline = 0.35f,
             )
         } else {
             GlassStyle(
@@ -92,17 +84,14 @@ data class GlassStyle(
                 blur = 14f,
                 lens = 0f,
                 saturation = 2.1f,
-                rim = 0.28f,
-                hairline = 0.35f,
             )
         }
 
-        /** 底栏／顶栏：上游 的 chrome（pill 的边光 + 更厚的背景）。 */
+        /** 底栏／顶栏：上游 的 chrome（pill + 更厚的背景）。 */
         fun chrome(dark: Boolean) = pill(dark).copy(
             // 底栏要压住从下面滚过去的行文字，模糊比按钮厚一档。
             blur = 18f,
             lens = 18f,
-            rim = if (dark) 0.35f else 0.30f,
         )
 
         /** 对话框／菜单：上游 menu / alert 档。 */
@@ -112,8 +101,6 @@ data class GlassStyle(
                 blur = 16f,
                 lens = 20f,
                 saturation = 1.75f,
-                rim = 0.22f,
-                hairline = 0.22f,
             )
         } else {
             GlassStyle(
@@ -121,8 +108,6 @@ data class GlassStyle(
                 blur = 16f,
                 lens = 20f,
                 saturation = 2.0f,
-                rim = 0.24f,
-                hairline = 0.22f,
             )
         }
 
@@ -132,8 +117,6 @@ data class GlassStyle(
             blur = 8f,
             lens = 14f,
             saturation = 1.2f,
-            rim = if (dark) 0.14f else 0.20f,
-            hairline = if (dark) 0.12f else 0.18f,
         )
     }
 }
@@ -272,7 +255,7 @@ fun GlassSurface(
     // 液态玻璃档位（上游 _LiquidGlassItem 的 无/标准/极致）：
     // 无   → 不采样背景，退回一层等效的实色面板（省电、低端机）；
     // 标准 → regular 档参数；
-    // 极致 → 折射更深、饱和更高、边光更亮。
+    // 极致 → 折射更深、饱和更高、模糊更厚。
     val mode = PrismThemeSettings.liquidGlass
     if (backdrop == null || mode == LiquidGlassMode.NONE) {
         val solid = androidx.compose.ui.graphics.lerp(prismColors.page, style.tint, style.tint.alpha)
@@ -285,8 +268,6 @@ fun GlassSurface(
                 lens = style.lens * 1.6f,
                 saturation = style.saturation * 1.12f,
                 blur = style.blur * 1.5f,
-                rim = (style.rim * 1.35f).coerceAtMost(0.65f),
-                hairline = (style.hairline * 1.2f).coerceAtMost(0.6f),
             )
         } else {
             style
@@ -299,8 +280,6 @@ fun GlassSurface(
                 blurDp = effective.blur,
                 lensDp = effective.lens,
                 saturation = effective.saturation,
-                rimAlpha = effective.rim,
-                hairlineAlpha = effective.hairline,
             ),
         ) {
             content()
