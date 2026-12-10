@@ -37,9 +37,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,7 +60,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -276,15 +278,57 @@ fun PrismRow(
 
 }
 
-/** 尾随箭头：18dp ›，次级文字色，不抢标题。 */
+/** 行尾折线几何：18dp 画布，dx 4、dy 6、线宽 1.8（顶栏 20dp 几何等比缩）。 */
+internal val RowChevronGeometry = ChevronGeometry(dx = 4f, dy = 6f, stroke = 1.8f)
+
+/** 尾随箭头：18dp 自绘 ›（单条圆角折线），次级文字色，不抢标题。 */
 @Composable
-fun PrismChevron(modifier: Modifier = Modifier, tint: Color = prismColors.tertiaryLabel) {
-    Icon(
-        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-        contentDescription = null,
-        tint = tint,
-        modifier = modifier.size(18.dp),
-    )
+fun PrismChevron(
+    modifier: Modifier = Modifier,
+    tint: Color = prismColors.tertiaryLabel,
+    size: Dp = 18.dp,
+) {
+    Canvas(modifier.size(size)) {
+        drawSegments(
+            segments = listOf(
+                chevronPoints(
+                    ChevronDirection.Right,
+                    RowChevronGeometry.dx,
+                    RowChevronGeometry.dy,
+                ),
+            ),
+            strokeDp = RowChevronGeometry.stroke,
+            color = tint,
+        )
+    }
+}
+
+/**
+ * 上下移动箭头：自绘带杆箭头（杆＋左右头，圆端＋圆角），不用 Material
+ * 的 ArrowUpward／ArrowDownward（尖角字形）。20dp 几何，按 size 等比缩放。
+ */
+@Composable
+fun PrismStrokeArrow(
+    direction: ArrowDirection,
+    modifier: Modifier = Modifier,
+    size: Dp = 20.dp,
+    tint: Color = LocalContentColor.current,
+    contentDescription: String? = null,
+) {
+    val semanticsModifier = if (contentDescription != null) {
+        modifier.semantics { this.contentDescription = contentDescription }
+    } else {
+        modifier
+    }
+    Canvas(semanticsModifier.size(size)) {
+        val scale = size.value / 20f
+        drawSegments(
+            segments = strokeArrowSegments(direction),
+            strokeDp = 2f * scale,
+            color = tint,
+            scale = scale,
+        )
+    }
 }
 
 /** iOS 风格开关：51×31 轨道、27 圆角按钮，开＝强调色。 */
@@ -427,8 +471,9 @@ internal val TopBarButtonHitSize = 48.dp
  *   “箭头位置不对，不是居中”的样子。
  * - ArrowBackIos 是 iOS 式折线，但 classic 路径包围盒 x 0..11.67（中心 5.84，
  *   相对 24 视口偏左 6.16），天生左偏，比 KeyboardArrowLeft 更歪。
- * 自绘两笔折线：包围盒（含圆头帽）x ±(dx+stroke/2)、y ±(dy+stroke/2)，
- * 中心恒为圆心（见 [chevronBounds] 单测），不依赖任何字形。
+ * 自绘单条折线（Path＋StrokeJoin.Round，顶点圆润）：包围盒（含圆头帽）
+ * x ±(dx+stroke/2)、y ±(dy+stroke/2)，中心恒为圆心（见 [chevronBounds]
+ * 单测），不依赖任何字形。
  */
 internal data class ChevronGeometry(val dx: Float, val dy: Float, val stroke: Float)
 
@@ -440,6 +485,64 @@ internal fun chevronBounds(g: ChevronGeometry): Rect {
     val hx = g.dx + g.stroke / 2f
     val hy = g.dy + g.stroke / 2f
     return Rect(-hx, -hy, hx, hy)
+}
+
+/** 折线箭头方向：返回“<”向左，设置行“>”向右。 */
+enum class ChevronDirection { Left, Right }
+
+/**
+ * 折线箭头三点（相对圆心，dp）：一条折线，圆端＋圆角一次画完——
+ * 两笔直线只在顶点相接，顶点是尖的；单条 Path 配 StrokeJoin.Round，
+ * 顶点才是圆的。Right：(-dx,-dy)→(dx,0)→(-dx,dy)；
+ * Left：(dx,-dy)→(-dx,0)→(dx,dy)。
+ */
+internal fun chevronPoints(direction: ChevronDirection, dx: Float, dy: Float): List<Offset> =
+    when (direction) {
+        ChevronDirection.Right -> listOf(Offset(-dx, -dy), Offset(dx, 0f), Offset(-dx, dy))
+        ChevronDirection.Left -> listOf(Offset(dx, -dy), Offset(-dx, 0f), Offset(dx, dy))
+    }
+
+/** 上下移动箭头方向。 */
+enum class ArrowDirection { Up, Down }
+
+/**
+ * 带杆箭头两段（相对圆心，dp，20dp 画布）：杆＋左右头共用顶点；
+ * 画成一条 Path 里的两段，StrokeJoin.Round 让杆与头的夹角圆润。
+ * Up：杆 (0,7)→(0,-7)，头 (0,-7)→(±5,-2)；Down 为上下镜像。
+ */
+internal fun strokeArrowSegments(direction: ArrowDirection): List<List<Offset>> {
+    val s = if (direction == ArrowDirection.Up) 1f else -1f
+    return listOf(
+        listOf(Offset(0f, 7f * s), Offset(0f, -7f * s), Offset(-5f, -2f * s)),
+        listOf(Offset(0f, -7f * s), Offset(5f, -2f * s)),
+    )
+}
+
+/**
+ * 在画布中心画折线段（dp 坐标 → px，圆端＋圆角；scale 按画布相对
+ * 20dp 等比缩放点位，线宽由调用方先行缩放）。
+ */
+private fun DrawScope.drawSegments(
+    segments: List<List<Offset>>,
+    strokeDp: Float,
+    color: Color,
+    scale: Float = 1f,
+) {
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+    val unit = scale.dp.toPx()
+    val path = Path()
+    for (segment in segments) {
+        for ((i, p) in segment.withIndex()) {
+            val px = Offset(cx + p.x * unit, cy + p.y * unit)
+            if (i == 0) path.moveTo(px.x, px.y) else path.lineTo(px.x, px.y)
+        }
+    }
+    drawPath(
+        path,
+        color,
+        style = Stroke(width = strokeDp.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+    )
 }
 
 /**
@@ -548,24 +651,12 @@ fun PrismBackButton(
     ) {
         Canvas(Modifier.size(20.dp)) {
             val g = TopBarChevronGeometry
-            val stroke = g.stroke.dp.toPx()
-            val cx = size.width / 2f
-            val cy = size.height / 2f
-            val dx = g.dx.dp.toPx()
-            val dy = g.dy.dp.toPx()
-            drawLine(
-                start = Offset(cx - dx, cy),
-                end = Offset(cx + dx, cy - dy),
+            drawSegments(
+                segments = listOf(
+                    chevronPoints(ChevronDirection.Left, g.dx, g.dy),
+                ),
+                strokeDp = g.stroke,
                 color = label,
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                start = Offset(cx - dx, cy),
-                end = Offset(cx + dx, cy + dy),
-                color = label,
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
             )
         }
     }

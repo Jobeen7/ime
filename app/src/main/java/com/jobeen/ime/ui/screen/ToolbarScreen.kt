@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
@@ -803,11 +801,11 @@ private fun ToolbarEditPage(
                         },
                         enabled = index > 0,
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.ArrowUpward,
-                            contentDescription = stringResource(R.string.toolbar_move_up),
+                        com.jobeen.ime.ui.theme.prism.PrismStrokeArrow(
+                            direction = com.jobeen.ime.ui.theme.prism.ArrowDirection.Up,
+                            size = 22.dp,
                             tint = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
-                            modifier = Modifier.size(22.dp),
+                            contentDescription = stringResource(R.string.toolbar_move_up),
                         )
                     }
                     IconButton(
@@ -820,11 +818,11 @@ private fun ToolbarEditPage(
                         },
                         enabled = index < list.size - 1,
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.ArrowDownward,
-                            contentDescription = stringResource(R.string.toolbar_move_down),
+                        com.jobeen.ime.ui.theme.prism.PrismStrokeArrow(
+                            direction = com.jobeen.ime.ui.theme.prism.ArrowDirection.Down,
+                            size = 22.dp,
                             tint = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
-                            modifier = Modifier.size(22.dp),
+                            contentDescription = stringResource(R.string.toolbar_move_down),
                         )
                     }
                     IconButton(onClick = { deleteIndex = index }) {
@@ -1789,14 +1787,16 @@ private fun ToolbarNamedFunctionActionRow(
         modifier = Modifier.fillMaxWidth(),
     ) {
         IconButton(onClick = onMoveUp, enabled = canMoveUp) {
-            Icon(
-                imageVector = Icons.Filled.ArrowUpward,
+            com.jobeen.ime.ui.theme.prism.PrismStrokeArrow(
+                direction = com.jobeen.ime.ui.theme.prism.ArrowDirection.Up,
+                size = 24.dp,
                 contentDescription = stringResource(R.string.toolbar_move_up),
             )
         }
         IconButton(onClick = onMoveDown, enabled = canMoveDown) {
-            Icon(
-                imageVector = Icons.Filled.ArrowDownward,
+            com.jobeen.ime.ui.theme.prism.PrismStrokeArrow(
+                direction = com.jobeen.ime.ui.theme.prism.ArrowDirection.Down,
+                size = 24.dp,
                 contentDescription = stringResource(R.string.toolbar_move_down),
             )
         }

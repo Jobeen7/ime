@@ -18,8 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -251,13 +249,17 @@ private fun MenuSegmentArrow(up: Boolean, enabled: Boolean, onClick: () -> Unit)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = if (up) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+        com.jobeen.ime.ui.theme.prism.PrismStrokeArrow(
+            direction = if (up) {
+                com.jobeen.ime.ui.theme.prism.ArrowDirection.Up
+            } else {
+                com.jobeen.ime.ui.theme.prism.ArrowDirection.Down
+            },
+            size = 18.dp,
+            tint = if (enabled) colors.secondaryLabel else colors.separator,
             contentDescription = stringResource(
                 if (up) R.string.toolbar_move_up else R.string.toolbar_move_down,
             ),
-            tint = if (enabled) colors.secondaryLabel else colors.separator,
-            modifier = Modifier.size(18.dp),
         )
     }
 }

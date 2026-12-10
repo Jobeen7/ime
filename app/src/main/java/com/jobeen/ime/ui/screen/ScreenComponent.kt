@@ -28,8 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -206,13 +204,9 @@ object ScreenComponent {
                     headerAction
                 } else if (!defaultExpanded) {
                     {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = prismColors.tertiaryLabel,
-                            modifier = Modifier
-                                .size(16.dp)
-                                .rotate(arrow),
+                        PrismChevron(
+                            modifier = Modifier.rotate(arrow),
+                            size = 16.dp,
                         )
                     }
                 } else {
