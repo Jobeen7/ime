@@ -5,8 +5,11 @@ package com.jobeen.ime
 import com.jobeen.ime.input.stats.InputStats
 import com.jobeen.ime.ui.screen.accuracyRating
 import com.jobeen.ime.ui.screen.formatAccuracy
+import com.jobeen.ime.ui.screen.formatDecimal2
 import com.jobeen.ime.ui.screen.formatMistouchRate
+import com.jobeen.ime.ui.screen.formatPercent1
 import com.jobeen.ime.ui.screen.formatSpeed
+import com.jobeen.ime.ui.screen.formatTypingMinutes
 import com.jobeen.ime.ui.screen.longStatsReport
 import com.jobeen.ime.ui.screen.shortStatsReport
 import com.jobeen.ime.ui.screen.speedRating
@@ -106,5 +109,23 @@ class InputStatsFormatTest {
         assertEquals("0.0%", formatMistouchRate(0L, 50L))
         assertEquals("1.0%", formatMistouchRate(1L, 100L))
         assertEquals("33.3%", formatMistouchRate(1L, 3L))
+    }
+
+    @Test
+    fun typingMinutesFormats() {
+        assertEquals("—", formatTypingMinutes(0L))
+        assertEquals("30 秒", formatTypingMinutes(30_000L))
+        assertEquals("9 分", formatTypingMinutes(540_000L))
+        assertEquals("1.5 分", formatTypingMinutes(90_000L))
+        assertEquals("1 小时", formatTypingMinutes(3_600_000L))
+        assertEquals("2.5 小时", formatTypingMinutes(9_000_000L))
+    }
+
+    @Test
+    fun percentAndDecimalFormats() {
+        assertEquals("—", formatPercent1(null))
+        assertEquals("92.8%", formatPercent1(0.928))
+        assertEquals("—", formatDecimal2(null))
+        assertEquals("3.62", formatDecimal2(3.622))
     }
 }

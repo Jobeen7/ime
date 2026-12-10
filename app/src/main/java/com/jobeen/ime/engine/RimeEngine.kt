@@ -1239,6 +1239,11 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
         // 提交会错配到点选前的最后一个按键、把选词决策时间算进耗时。
         // 点选是低频动作，记钟开销可忽略；不走 onAction 的路径都由此覆盖。
         com.jobeen.ime.skin.perf.PerfMonitor.noteCandidateTap()
+        // 输入统计（WO16）：候选点选计数——只计 Rime 常规候选
+        // （type 为空；合成候选不计），首选＝当批 index==0。
+        if (candidate.type.isEmpty()) {
+            com.jobeen.ime.input.stats.InputStats.noteCandidateSelect(candidate.index == 0)
+        }
         dispatchAction(Action.SelectCandidate(candidate))
     }
 
@@ -2618,6 +2623,9 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
      *   页号复位 0，并把高亮移回全局 0 号（首页首候选）。
      */
     override fun pageCandidates(backward: Boolean) {
+        // 输入统计（WO16）：用户翻页记 1 次（滑动模式向前为加载
+        // 更多、native 模式含翻到尽头回第 0 页，均算一次翻页动作）。
+        com.jobeen.ime.input.stats.InputStats.noteCandidatePageFlip()
         if (effectivePagingMode() == CandidatePagingMode.SWIPE && !backward) {
             loadMoreCandidates()
             return

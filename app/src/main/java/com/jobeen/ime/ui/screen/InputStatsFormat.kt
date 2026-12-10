@@ -38,6 +38,30 @@ fun formatMistouchRate(corrections: Long, keypresses: Long): String {
 }
 
 /**
+ * 输入用时：0 → “—”；<1 分钟按秒，<1 小时按分钟（1 位小数，
+ * 整数去尾零），否则按小时。打字时长只累计按键间隔≤5 秒的
+ * 段，0 不等于“0 分钟”。
+ */
+fun formatTypingMinutes(typingMs: Long): String {
+    if (typingMs <= 0L) return "—"
+    if (typingMs < 60_000L) return "${typingMs / 1000} 秒"
+    if (typingMs < 3_600_000L) return "${trimOneDecimal(typingMs / 60_000.0)} 分"
+    return "${trimOneDecimal(typingMs / 3_600_000.0)} 小时"
+}
+
+/** 1 位小数去尾零（9.0 → “9”，1.5 → “1.5”）。 */
+private fun trimOneDecimal(value: Double): String =
+    "%.1f".format(value).trimEnd('0').trimEnd('.')
+
+/** 比率：null → “—”，否则 1 位小数百分比。 */
+fun formatPercent1(ratio: Double?): String =
+    ratio?.let { "%.1f%%".format(it * 100) } ?: "—"
+
+/** 小数：null → “—”，否则 2 位小数。 */
+fun formatDecimal2(value: Double?): String =
+    value?.let { "%.2f".format(it) } ?: "—"
+
+/**
  * 段位内 EXP 条文案：当前段位已获字数 ／ 到下一段位差距；
  * 已满级（化神期顶）显“已满级”。分母取五阶阈值差距（新鲜用户
  * 炼气期为 0 / 2000），不是图示的 0 / 100——图示分母无 Jime

@@ -860,8 +860,9 @@ abstract class BaseKeyboard(
         // MessageHandler 的 Commit 处理（配对窗口 2s，首个提交为准）。
         com.jobeen.ime.skin.perf.PerfMonitor.noteKeyPress()
         // 输入统计（2026-10-29 item-1 C）：按键计数（语音拖动
-        // 探针除外，见 InputStats.noteKeyPress）。
-        com.jobeen.ime.input.stats.InputStats.noteKeyPress(action)
+        // 探针除外，见 InputStats.noteKeyPress）；传键盘名供热力
+        // 按布局归集、lastLayout 跟随主布局（WO16）。
+        com.jobeen.ime.input.stats.InputStats.noteKeyPress(action, name())
         // 回车精简决策：图标不再决定行为（旧的按 returnKeyIcon
         // 换成 MultiReturnAction 的变换已删），长按 force 旁路已删。
         // 这里只把键盘身份（有无专用换行键）填进动作，真正的

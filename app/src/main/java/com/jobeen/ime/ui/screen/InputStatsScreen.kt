@@ -61,8 +61,8 @@ import kotlinx.coroutines.withContext
  * 输入统计仪表盘（2026-10-29 22:04 Lee 口述结构，逐项执行）：
  * 顶栏（分享＋⋮）＋渐变 hero 卡＋方案行＋今日／本周／本月／今年
  * ＋分段四项（上屏次数／输入字数／击键次数／误触率）＋输入速度
- * （极速／均速）＋词长分布（三档）＋码长分布（空态）＋键盘热力
- * ＋本地统计脚注。
+ * （极速／均速）＋效率诊断（12 项）＋词长分布（三档）＋码长分布
+ * （空态）＋键盘热力＋本地统计脚注。
  *
  * 口径说明（数据层与存储语义不动，除新增采集外）：
  * - 段位为五阶（2026-10-29 22:09 Lee 决定，取代图示凡键境／初识
@@ -77,9 +77,18 @@ import kotlinx.coroutines.withContext
  *   求和），存储四计数不动；总量 0 时行显 0% 并追加“暂无数据”。
  * - 码长分布：提交路径只有提交文本，引擎不回传码长／预编辑，
  *   无干净采集源，故只留“暂无数据”空态，不建脏近似采集。
+ * - 效率诊断（WO16 对齐对端录屏 12 项）：本期全局量，不受方案
+ *   过滤影响；有效击键数＝输入＋空格＋选词三类按键数，键准＝
+ *   有效击键数 ÷ 总击键数，实际码长＝总击键数 ÷ 输入字数，
+ *   次均字数＝输入字数 ÷ 上屏次数，词组字占比＝（输入字数－
+ *   单字提交数）÷ 输入字数，首选命中率／选重翻页率来自新增
+ *   的候选点选／翻页向前采集；理论码长无数据源，显“—”。
  * - 键盘热力：新增按键身份采集（InputStats.heatKeyOf，向前采
- *   集，历史为 0%）；热力为全局量，不受方案过滤影响；T9 数字
- *   键与符号键无唯一动作身份，不映射（对应格恒 0%，已报告）。
+ *   集，历史为 0%）；热力为全局量，不受方案过滤影响；网格跟
+ *   随当前布局（九宫格画九宫格，26 键画 26 键，见
+ *   InputStats.heatGridForLayout；最近主布局记 lastLayout，
+ *   过渡盘不带偏）；色块深浅按本键次数占最高键的比例取主题
+ *   强调色透明度，未点击的格为浅底（WO16）。
  * - 方案行：标准导航行（NavRow），点按开方案选择对话框；
  *   仅 period＝DAY 且当日字数为 0 时追加“ · 🐢 今天刚起步～”。
  * - 速度卡第二行“—”在图示中无法识别为何值，故只渲染值＋单位。
@@ -448,6 +457,58 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 }
             }
             item {
+                // 效率诊断卡（WO16 对齐对端录屏 12 项）：本期全局量，与
+                // 速度卡／热力卡同口径，不受方案过滤影响；理论码长无
+                // 数据源，显“—”；0 值显“—”（与分段四项同口径）。
+                val diagnosis = InputStats.diagnose(heroStats.total, heroStats.categories)
+                val dt = heroStats.total
+                val tiles = listOf(
+                    stringResource(R.string.stats_commits) to
+                        if (dt.commits == 0L) "—" else "${dt.commits}",
+                    stringResource(R.string.stats_chars) to
+                        if (dt.chars == 0L) "—" else "${dt.chars}",
+                    stringResource(R.string.stats_typing_time) to
+                        formatTypingMinutes(dt.typingMs),
+                    stringResource(R.string.stats_keypresses) to
+                        if (dt.keypresses == 0L) "—" else "${dt.keypresses}",
+                    stringResource(R.string.stats_effective_keypresses) to
+                        if (diagnosis.effectiveKeypresses == 0L) "—" else "${diagnosis.effectiveKeypresses}",
+                    stringResource(R.string.stats_key_accuracy) to
+                        formatPercent1(diagnosis.keyAccuracy),
+                    stringResource(R.string.stats_actual_code_len) to
+                        formatDecimal2(diagnosis.actualCodeLength),
+                    stringResource(R.string.stats_theoretical_code_len) to "—",
+                    stringResource(R.string.stats_chars_per_commit) to
+                        formatDecimal2(diagnosis.charsPerCommit),
+                    stringResource(R.string.stats_phrase_char_ratio) to
+                        formatPercent1(diagnosis.phraseCharRatio),
+                    stringResource(R.string.stats_first_choice_rate) to
+                        formatPercent1(diagnosis.firstChoiceRate),
+                    stringResource(R.string.stats_page_flip_rate) to
+                        formatPercent1(diagnosis.pageFlipRate),
+                )
+                com.jobeen.ime.ui.theme.prism.PrismCard {
+                    Column(
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(stringResource(R.string.stats_diagnosis_title), fontWeight = FontWeight.Bold)
+                        Text(
+                            stringResource(R.string.stats_diagnosis_global_note),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        for (row in tiles.chunked(4)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                for ((label, value) in row) {
+                                    StatMetric(label, value, Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            item {
                 // 词长分布卡：三档显示（多字词＝三字＋四字以上求和）；
                 // 总量 0 时行显 0% 并追加“暂无数据”。
                 val wl = stats.total
@@ -513,20 +574,34 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 }
             }
             item {
-                // 键盘热力卡：QWERTY 网格＋每键占比（全局量，不受方案
-                // 过滤影响；历史为 0%，向前采集）。
+                // 键盘热力卡：网格跟随当前布局（九宫格／26 键，见
+                // heatGridForLayout）＋每键占比＋按最高键归一化的
+                // 主题强调色深浅（全局量，不受方案过滤影响；历史
+                // 为 0%，向前采集）。色块用 Jime 主题色，不用对端蓝。
                 val heat = heroStats.heat
                 val heatTotal = heat.values.sum()
+                val heatMax = heat.values.maxOrNull() ?: 0L
+                val heatGrid = InputStats.heatGridForLayout(heroStats.lastLayout)
                 com.jobeen.ime.ui.theme.prism.PrismCard {
                     Column(
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(stringResource(R.string.stats_keyboard_heat), fontWeight = FontWeight.Bold)
-                        for (rowKeys in InputStats.HEAT_GRID) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(stringResource(R.string.stats_keyboard_heat), fontWeight = FontWeight.Bold)
+                            Text(
+                                stringResource(R.string.stats_heat_total, heatTotal),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        for (rowKeys in heatGrid) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 for (key in rowKeys) {
                                     val n = heat[key] ?: 0L
@@ -535,17 +610,63 @@ fun InputStatsScreen(onBack: () -> Unit) {
                                     } else {
                                         "0%"
                                     }
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                    ) {
-                                        Text(key, fontSize = 13.sp)
-                                        Text(
-                                            pct,
-                                            fontSize = 12.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
+                                    // 深浅＝本键次数占最高键的比例：未点击浅底，
+                                    // 有点击按比例加深主题强调色（最高键最深）。
+                                    // 下限 0.20f（高于未点击的 0.08f 浅底，低频
+                                    // 与未点击在肉眼上可区分，另有色相不同）。
+                                    val shade = if (n <= 0L || heatMax <= 0L) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.08f)
+                                    } else {
+                                        val f = n.toFloat() / heatMax
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.20f + 0.40f * f)
                                     }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .background(shade, MaterialTheme.shapes.small)
+                                            .padding(vertical = 4.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                        ) {
+                                            Text(key, fontSize = 13.sp)
+                                            Text(
+                                                pct,
+                                                fontSize = 12.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            for ((label, swatch) in listOf(
+                                stringResource(R.string.stats_heat_legend_untouched) to
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.08f),
+                                stringResource(R.string.stats_heat_legend_low) to
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
+                                stringResource(R.string.stats_heat_legend_high) to
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.60f),
+                            )) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(12.dp)
+                                            .height(12.dp)
+                                            .background(swatch, MaterialTheme.shapes.extraSmall),
+                                    )
+                                    Text(
+                                        label,
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
                             }
                         }

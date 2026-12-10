@@ -70,7 +70,8 @@ object InputStatsImage {
     private const val WORD_LEN_HEIGHT = 380f
     private const val CODE_LEN_HEIGHT = 150f
 
-    /** 键盘热力高：标题 80 ＋ 每行 70 ＋ 底边 10（行数跟 HEAT_GRID 走）。 */
+    /** 键盘热力高：标题 80 ＋ 每行 70 ＋ 底边 10（行数跟热力网格走；
+     *  九宫格与 26 键均为 4 行，高不变，见 heatGridForLayout）。 */
     internal val KEYBOARD_HEAT_HEIGHT: Float
         get() = 80f + 70f * InputStats.HEAT_GRID.size + 10f
 
@@ -312,7 +313,8 @@ object InputStatsImage {
     ): Float {
         canvas.drawText(context.getString(R.string.stats_keyboard_heat), LEFT, y + 64f, paints.title)
         val heatTotal = stats.heat.values.sum()
-        for ((rowIndex, rowKeys) in InputStats.HEAT_GRID.withIndex()) {
+        // 网格跟随当前布局（九宫格／26 键，与屏上热力卡同一口径）。
+        for ((rowIndex, rowKeys) in InputStats.heatGridForLayout(stats.lastLayout).withIndex()) {
             val rowText = rowKeys.joinToString(" · ") { key ->
                 val n = stats.heat[key] ?: 0L
                 val pct = if (heatTotal > 0L) "%.0f%%".format(n * 100.0 / heatTotal) else "0%"

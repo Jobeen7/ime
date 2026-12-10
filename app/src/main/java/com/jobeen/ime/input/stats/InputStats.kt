@@ -33,7 +33,8 @@ import kotlinx.serialization.json.put
  *   分档：1字／2字／3字／4字以上）／误触修正（删除后5秒内再
  *   输入记1次）／键盘热力（仅按键身份计数，见 heatKeyOf；
  *   只记网格集内的按键标签，不记提交文本、候选词、剪贴板、
- *   词典内容；非网格键不映射）。
+ *   词典内容；非网格键不映射；网格跟随当前布局：九宫格按键
+ *   按九宫格网格归集，26 键按 QWERTY 网格，见 heatGridForLayout）。
  * - 周期：日（当日）／周（近 7 天滚动）／月（自然月）／年
  *   （自然年），均由按日存储聚合；另按方案分（方案 id 来自
  *   状态管理器的 setScheme，未知方案记 "" 桶）。
@@ -49,6 +50,15 @@ import kotlinx.serialization.json.put
  * - 词长按提交串 String.length 分档（非字素簇；表情等代理对占 2）。
  *   词长与误触均为向前采集：旧 stats.json 缺字段按 0 读入，不编
  *   历史数据。
+ * - 最近一次主布局（lastLayout）：只跟 T9／Qwerty 两个主键盘
+ *   的按键，数字／符号等过渡盘不带偏；清统计不清除，随
+ *   stats.json 顶层落盘，旧文件缺失按未知读入（默认画 26 键网格）。
+ * - 候选点选／翻页向前采集（noteCandidateSelect／
+ *   noteCandidatePageFlip）：只计 Rime 常规候选点选（type 为空），
+ *   首选＝点选时 index==0（native 分页模式下当页首项也计首选，
+ *   因点选入口拿不到可靠页码）；数字键选词走引擎内部，不计。
+ *   效率诊断 diagnose 为纯函数，由本期全局量算出（类别计数
+ *   只存全局桶，故诊断也不分方案；理论码长无数据源，不含）。
  * - 段位来自终身字数（lifetimeChars）：清统计只清周期数据，
  *   终身字数与段位保留。段位为五阶（2026-10-29 Lee 决定）：
  *   炼气期／筑基期／金丹期／元婴期／化神期，阈值取旧七段位
@@ -90,6 +100,12 @@ object InputStats {
         val wordLen4plus: Long = 0,
         /** 误触修正数（删除后 5000ms 内再输入记 1 次，向前采集）。 */
         val corrections: Long = 0,
+        /** 候选点选次数（仅 Rime 常规候选，见 noteCandidateSelect，向前采集）。 */
+        val candidateSelects: Long = 0,
+        /** 首选点选次数（点选时 index==0，向前采集）。 */
+        val firstChoiceSelects: Long = 0,
+        /** 候选翻页次数（pageCandidates 统一入口，向前采集）。 */
+        val candidatePageFlips: Long = 0,
     ) {
         operator fun plus(other: Counters) = Counters(
             commits + other.commits,
@@ -102,6 +118,9 @@ object InputStats {
             wordLen3 + other.wordLen3,
             wordLen4plus + other.wordLen4plus,
             corrections + other.corrections,
+            candidateSelects + other.candidateSelects,
+            firstChoiceSelects + other.firstChoiceSelects,
+            candidatePageFlips + other.candidatePageFlips,
         )
     }
 
@@ -125,6 +144,38 @@ object InputStats {
         val accuracy: Double?,
         /** 键盘热力聚合（全局量；方案过滤快照返回空表，不误归属）。 */
         val heat: Map<String, Long> = emptyMap(),
+        /** 最近一次主布局按键的键盘名（"T9"／"Qwerty"，未知为 null；只作热力网格选择提示）。 */
+        val lastLayout: String? = null,
+    )
+
+    /**
+     * 输入方案效率诊断（WO16 对齐对端录屏 12 项；均为本期全局量，与热力卡同口径，
+     * 不受方案过滤影响——类别计数只存全局桶，见 diagnose）。
+     * - 有效击键数＝输入＋空格＋选词三类按键数（产生输入的按键；删除／回车／
+     *   切换／功能键不算。候选栏点选不走 noteKeyPress，不计入）。
+     * - 键准＝有效击键数 ÷ 总击键数。
+     * - 实际码长＝总击键数 ÷ 输入字数。
+     * - 理论码长：无数据源（需方案侧理论平均码长，统计层拿不到），本类不含
+     *   该项，界面显“—”，见施工单 16 差距。
+     * - 次均字数＝输入字数 ÷ 上屏次数。
+     * - 词组字占比＝（输入字数－单字提交数）÷ 输入字数。
+     * - 首选命中率＝首选点选 ÷ 全部点选（点选时 index==0；native 分页模式
+     *   下当页首项也计为首选，见 noteCandidateSelect）。
+     * - 选重翻页率＝翻页次数 ÷ 全部点选。
+     * 分母为 0 时对应比率为 null（界面显“—”）。
+     */
+    data class Diagnosis(
+        val commits: Long,
+        val chars: Long,
+        val typingMs: Long,
+        val keypresses: Long,
+        val effectiveKeypresses: Long,
+        val keyAccuracy: Double?,
+        val actualCodeLength: Double?,
+        val charsPerCommit: Double?,
+        val phraseCharRatio: Double?,
+        val firstChoiceRate: Double?,
+        val pageFlipRate: Double?,
     )
 
     data class Rank(
@@ -158,7 +209,8 @@ object InputStats {
      * 26 字母（小写归一化）＋中文／符号占位外的功能键标签。
      * 标点折叠：全角“，”→“，”，全角“。”→“.”；“/”本身。
      * 符号键无唯一动作身份（LayoutSwitch 目标不定），不映射；
-     * T9 数字键等非网格键不映射。
+     * T9 数字键等非网格键在 26 键布局下不映射（九宫格布局下
+     * 另按 HEAT_GRID_T9 归集，见 heatKeyOf）。
      */
     val HEAT_GRID: List<List<String>> = listOf(
         listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
@@ -168,8 +220,48 @@ object InputStats {
     )
     private val HEAT_KEYS: Set<String> = HEAT_GRID.flatten().toSet()
 
-    /** 按键动作 → 热力身份（null＝不在网格集内，不记）。 */
-    fun heatKeyOf(action: KeyboardAction): String? {
+    /**
+     * 九宫格热力网格（4 行 × 4 列；按 T9Keyboard 实际排布，侧栏不入格）。
+     * Jime 九宫格没有 1／0 主键：行 0 以“分词”代替对端录屏里的 @/．键，
+     * 行 3 以“123”代替对端录屏里的 123 键（切换数字盘），“。”、“中/英”
+     * 取自对应键的实际标签；“换行”与“回车”是两个键（前者提交换行符，
+     * 后者回车动作）。标签即 heatKeyOf 在九宫格布局下的返回值（大写
+     * 字母组不做小写折叠，与 26 键网格的小写归一化不同）。
+     */
+    val HEAT_GRID_T9: List<List<String>> = listOf(
+        listOf("分词", "ABC", "DEF", "退格"),
+        listOf("GHI", "JKL", "MNO", "换行"),
+        listOf("PQRS", "TUV", "WXYZ", "回车"),
+        listOf("123", "。", "空格", "中/英"),
+    )
+    private val HEAT_KEYS_T9: Set<String> = HEAT_GRID_T9.flatten().toSet()
+
+    /** 九宫格键盘名（T9Keyboard.NAME）。 */
+    const val LAYOUT_T9 = "T9"
+
+    /** 26 键键盘名（QwertyKeyboard.NAME）。 */
+    const val LAYOUT_QWERTY = "Qwerty"
+
+    /**
+     * 按键盘名选热力网格：T9 画九宫格，其余（含 null、T14/T15/T18、
+     * 数字／符号盘等）一律回落 26 键网格。T14/T15/T18 排布与九宫格
+     * 不同，暂无自有网格，故回落（施工单 16 差距）。
+     */
+    fun heatGridForLayout(layout: String?): List<List<String>> =
+        if (layout == LAYOUT_T9) HEAT_GRID_T9 else HEAT_GRID
+
+    /**
+     * 按键动作 → 热力身份（null＝不在网格集内，不记）。
+     * layout 为按键时的键盘名（BaseKeyboard.name()）：T9 时按九宫格
+     * 网格归集，否则按 26 键网格。九宫格分支只认九宫格网格内的标签：
+     * 数字 2–9 归字母组（无 1／0 主键，1 不映射），“.”／“。”归“。”，
+     * 换行键（CommitAction("\n")）归“换行”，分词键（短按发
+     * KEYCODE_APOSTROPHE）归“分词”，?123 键归“123”，方案切换键
+     * （RotateSchema）归“中/英”；其余动作（如符号盘切换、长按 1）
+     * 不映射。26 键分支沿用旧口径（小写归一化；“。”折叠为“.”）。
+     */
+    fun heatKeyOf(action: KeyboardAction, layout: String? = null): String? {
+        if (layout == LAYOUT_T9) return heatKeyOfT9(action)
         val raw: String = when (action) {
             is KeyboardAction.KeySequenceAction -> action.sequence
             is KeyboardAction.SpaceAction -> "空格"
@@ -188,6 +280,42 @@ object InputStats {
             else -> raw.lowercase()
         }
         return folded.takeIf { it in HEAT_KEYS }
+    }
+
+    /** 九宫格布局的按键动作 → 热力身份（只认九宫格网格内的标签）。 */
+    private fun heatKeyOfT9(action: KeyboardAction): String? {
+        val key: String = when (action) {
+            is KeyboardAction.KeySequenceAction -> when (action.sequence) {
+                "2" -> "ABC"
+                "3" -> "DEF"
+                "4" -> "GHI"
+                "5" -> "JKL"
+                "6" -> "MNO"
+                "7" -> "PQRS"
+                "8" -> "TUV"
+                "9" -> "WXYZ"
+                ".", "。" -> "。"
+                else -> return null
+            }
+            is KeyboardAction.SpaceAction -> "空格"
+            is KeyboardAction.BackspaceAction,
+            is KeyboardAction.DeleteForwardAction -> "退格"
+            is KeyboardAction.ReturnAction,
+            is KeyboardAction.MultiReturnAction -> "回车"
+            is KeyboardAction.CommitAction ->
+                if (action.text == "\n") "换行" else return null
+            is KeyboardAction.KeyCodeAction ->
+                if (action.keyCode == android.view.KeyEvent.KEYCODE_APOSTROPHE) {
+                    "分词"
+                } else {
+                    return null
+                }
+            is KeyboardAction.LayoutSwitchAction ->
+                if (action.target == "Number") "123" else return null
+            is KeyboardAction.RotateSchema -> "中/英"
+            else -> return null
+        }
+        return key.takeIf { it in HEAT_KEYS_T9 }
     }
 
     /** 打字时长累计：单次按键间隔超过它视为空闲，不计入。 */
@@ -263,6 +391,8 @@ object InputStats {
     /** 清除极速记录的基线日（yyyyMMdd，可空＝无基线）；该日及之前不参评。 */
     private var fastestBaseline: String? = null
     private var currentScheme: String = ""
+    /** 最近一次主布局按键的键盘名（只跟 T9／Qwerty；过渡盘不带偏）。 */
+    private var lastLayout: String? = null
     private var lastKeyMs: Long = 0L
 
     /** 未消耗的删除事件时刻（elapsedRealtime 毫秒；0＝无待消耗删除）。 */
@@ -296,8 +426,11 @@ object InputStats {
     /**
      * 按键计数（BaseKeyboard.onAction 入口）：每次分发记 1 次
      * 按键；语音拖动探针不算按键；删除类动作另记删除数。
+     * layout 为按键时的键盘名（BaseKeyboard.name()）：T9／Qwerty
+     * 时更新 lastLayout（热力网格选择提示），数字／符号等过渡盘
+     * 不带偏；热力按该布局的网格归集（见 heatKeyOf）。
      */
-    fun noteKeyPress(action: KeyboardAction) {
+    fun noteKeyPress(action: KeyboardAction, layout: String? = null) {
         if (!statsEnabled) return
         if (action is KeyboardAction.VoiceDragPosition ||
             action is KeyboardAction.VoiceDragUp
@@ -328,6 +461,9 @@ object InputStats {
                     pendingDeleteMs = 0L
                 }
             }
+            if (layout == LAYOUT_T9 || layout == LAYOUT_QWERTY) {
+                lastLayout = layout
+            }
             updateLocked(
                 commitsAdd = 0,
                 charsAdd = 0,
@@ -337,10 +473,102 @@ object InputStats {
                 hour = hour,
                 category = cat,
                 correctionsAdd = correctionsAdd,
-                heatKey = heatKeyOf(action),
+                heatKey = heatKeyOf(action, layout),
             )
         }
         scheduleFlush()
+    }
+
+    /**
+     * 候选点选计数（RimeEngine.selectCandidate 入口）：只计 Rime 常规
+     * 候选（type 为空；imePrediction 等合成候选不计）；isFirstChoice
+     * 为点选时 index==0。native 分页模式下 index 是当页内的序号，
+     * 当页首项也会被计为首选（点选入口拿不到可靠页码，见施工单 16
+     * 差距）；数字键选词走引擎内部，不经此入口，不计。
+     */
+    fun noteCandidateSelect(isFirstChoice: Boolean) {
+        if (!statsEnabled) return
+        synchronized(lock) {
+            updateLocked(
+                commitsAdd = 0,
+                charsAdd = 0,
+                keypressesAdd = 0,
+                deletesAdd = 0,
+                typingAdd = 0,
+                hour = hourOfDay(),
+                category = null,
+                candidateSelectsAdd = 1,
+                firstChoiceSelectsAdd = if (isFirstChoice) 1 else 0,
+            )
+        }
+        scheduleFlush()
+    }
+
+    /** 候选翻页计数（RimeEngine.pageCandidates 统一入口，用户翻页记 1 次）。 */
+    fun noteCandidatePageFlip() {
+        if (!statsEnabled) return
+        synchronized(lock) {
+            updateLocked(
+                commitsAdd = 0,
+                charsAdd = 0,
+                keypressesAdd = 0,
+                deletesAdd = 0,
+                typingAdd = 0,
+                hour = hourOfDay(),
+                category = null,
+                candidatePageFlipsAdd = 1,
+            )
+        }
+        scheduleFlush()
+    }
+
+    /**
+     * 输入方案效率诊断（纯函数；WO16 对齐对端录屏 12 项，见 Diagnosis）。
+     * 入参为本期全局量：total 为周期总计数，categories 为周期类别
+     * 计数（键名为 Category.name）。理论码长无数据源，本函数不算，
+     * 界面显“—”。
+     */
+    fun diagnose(total: Counters, categories: Map<String, Long>): Diagnosis {
+        val effective = (categories[Category.INPUT.name] ?: 0L) +
+            (categories[Category.SPACE.name] ?: 0L) +
+            (categories[Category.CANDIDATE.name] ?: 0L)
+        return Diagnosis(
+            commits = total.commits,
+            chars = total.chars,
+            typingMs = total.typingMs,
+            keypresses = total.keypresses,
+            effectiveKeypresses = effective,
+            keyAccuracy = if (total.keypresses > 0L) {
+                effective.toDouble() / total.keypresses
+            } else {
+                null
+            },
+            actualCodeLength = if (total.chars > 0L) {
+                total.keypresses.toDouble() / total.chars
+            } else {
+                null
+            },
+            charsPerCommit = if (total.commits > 0L) {
+                total.chars.toDouble() / total.commits
+            } else {
+                null
+            },
+            phraseCharRatio = if (total.chars > 0L) {
+                (total.chars - total.wordLen1).toDouble() / total.chars
+            } else {
+                null
+            },
+            firstChoiceRate = if (total.candidateSelects > 0L) {
+                total.firstChoiceSelects.toDouble() / total.candidateSelects
+            } else {
+                null
+            },
+            pageFlipRate = if (total.candidateSelects > 0L) {
+                total.candidatePageFlips.toDouble() / total.candidateSelects
+            } else {
+                null
+            },
+        )
     }
 
     /**
@@ -399,7 +627,9 @@ object InputStats {
         val hours = MutableList(24) { 0L }
         val categories = mutableMapOf<String, Long>()
         val heat = mutableMapOf<String, Long>()
+        var layoutSnapshot: String? = null
         synchronized(lock) {
+            layoutSnapshot = lastLayout
             for (key in keys) {
                 val day = days[key] ?: continue
                 if (scheme == null) {
@@ -431,7 +661,9 @@ object InputStats {
         } else {
             null
         }
-        return PeriodStats(total, schemeTotals, hours, categories, avgSpeed, accuracy, heat)
+        return PeriodStats(
+            total, schemeTotals, hours, categories, avgSpeed, accuracy, heat, layoutSnapshot,
+        )
     }
 
     /** 本周期内各方案 id（仪表盘方案筛选器用）。 */
@@ -510,9 +742,10 @@ object InputStats {
     fun importJson(text: String): Boolean {
         val parsed = parseLocked(text) ?: return false
         synchronized(lock) {
-            days = parsed.first
-            lifetimeChars = parsed.second
-            fastestBaseline = parsed.third
+            days = parsed.days
+            lifetimeChars = parsed.lifetimeChars
+            fastestBaseline = parsed.fastestBaseline
+            lastLayout = parsed.lastLayout
         }
         flush()
         return true
@@ -524,6 +757,7 @@ object InputStats {
             days.clear()
             lifetimeChars = 0L
             fastestBaseline = null
+            lastLayout = null
             currentScheme = ""
             lastKeyMs = 0L
             pendingDeleteMs = 0L
@@ -603,6 +837,10 @@ object InputStats {
         wordLenBucket: Int = -1,
         correctionsAdd: Long = 0,
         heatKey: String? = null,
+        /** 候选点选／翻页增量：只入总量桶（与类别／热力同口径，不分方案）。 */
+        candidateSelectsAdd: Long = 0,
+        firstChoiceSelectsAdd: Long = 0,
+        candidatePageFlipsAdd: Long = 0,
     ) {
         val key = dayKeyOf(wallMs())
         val day = days[key] ?: DayRecord()
@@ -617,6 +855,9 @@ object InputStats {
             wordLen3 = day.total.wordLen3 + if (wordLenBucket == 2) 1 else 0,
             wordLen4plus = day.total.wordLen4plus + if (wordLenBucket == 3) 1 else 0,
             corrections = day.total.corrections + correctionsAdd,
+            candidateSelects = day.total.candidateSelects + candidateSelectsAdd,
+            firstChoiceSelects = day.total.firstChoiceSelects + firstChoiceSelectsAdd,
+            candidatePageFlips = day.total.candidatePageFlips + candidatePageFlipsAdd,
         )
         val schemes = day.schemes.toMutableMap()
         val prev = schemes[currentScheme] ?: Counters()
@@ -681,9 +922,10 @@ object InputStats {
             )
             return
         }
-        days = parsed.first
-        lifetimeChars = parsed.second
-        fastestBaseline = parsed.third
+        days = parsed.days
+        lifetimeChars = parsed.lifetimeChars
+        fastestBaseline = parsed.fastestBaseline
+        lastLayout = parsed.lastLayout
     }
 
     private fun serializeLocked(): String = buildJsonObject {
@@ -691,6 +933,8 @@ object InputStats {
         put("lifetimeChars", lifetimeChars)
         val baseline = fastestBaseline
         if (baseline != null) put("fastestBaseline", baseline)
+        val layout = lastLayout
+        if (layout != null) put("lastLayout", layout)
         put("days", buildJsonObject {
             for ((key, day) in days) {
                 put(key, buildJsonObject {
@@ -704,6 +948,9 @@ object InputStats {
                     put("wordLen3", day.total.wordLen3)
                     put("wordLen4plus", day.total.wordLen4plus)
                     put("corrections", day.total.corrections)
+                    put("candidateSelects", day.total.candidateSelects)
+                    put("firstChoiceSelects", day.total.firstChoiceSelects)
+                    put("candidatePageFlips", day.total.candidatePageFlips)
                     put("schemes", buildJsonObject {
                         for ((id, c) in day.schemes) {
                             put(id, countersJson(c))
@@ -734,11 +981,22 @@ object InputStats {
         put("wordLen3", c.wordLen3)
         put("wordLen4plus", c.wordLen4plus)
         put("corrections", c.corrections)
+        put("candidateSelects", c.candidateSelects)
+        put("firstChoiceSelects", c.firstChoiceSelects)
+        put("candidatePageFlips", c.candidatePageFlips)
     }
+
+    /** 解析结果：天数据＋终身字数＋极速基线日＋最近主布局。 */
+    private data class ParsedStats(
+        val days: MutableMap<String, DayRecord>,
+        val lifetimeChars: Long,
+        val fastestBaseline: String?,
+        val lastLayout: String?,
+    )
 
     private fun parseLocked(
         text: String,
-    ): Triple<MutableMap<String, DayRecord>, Long, String?>? {
+    ): ParsedStats? {
         val tree = runCatching {
             kotlinx.serialization.json.Json.parseToJsonElement(text).jsonObject
         }.getOrNull() ?: return null
@@ -746,6 +1004,10 @@ object InputStats {
         val lifetime = tree["lifetimeChars"]?.jsonPrimitive?.longOrNull ?: return null
         val baseline = runCatching {
             tree["fastestBaseline"]?.jsonPrimitive?.content
+        }.getOrNull()
+        // 最近主布局为新字段：缺失＝旧文件，按未知读入。
+        val layout = runCatching {
+            tree["lastLayout"]?.jsonPrimitive?.content
         }.getOrNull()
         val daysObj = tree["days"]?.jsonObject ?: return null
         val parsed = mutableMapOf<String, DayRecord>()
@@ -767,6 +1029,9 @@ object InputStats {
                 wordLen3 = longField("wordLen3") ?: 0L,
                 wordLen4plus = longField("wordLen4plus") ?: 0L,
                 corrections = longField("corrections") ?: 0L,
+                candidateSelects = longField("candidateSelects") ?: 0L,
+                firstChoiceSelects = longField("firstChoiceSelects") ?: 0L,
+                candidatePageFlips = longField("candidatePageFlips") ?: 0L,
             )
             val schemes = mutableMapOf<String, Counters>()
             val schemesObj = dayObj["schemes"]?.jsonObject ?: return null
@@ -784,6 +1049,9 @@ object InputStats {
                     wordLen3 = cf("wordLen3") ?: 0L,
                     wordLen4plus = cf("wordLen4plus") ?: 0L,
                     corrections = cf("corrections") ?: 0L,
+                    candidateSelects = cf("candidateSelects") ?: 0L,
+                    firstChoiceSelects = cf("firstChoiceSelects") ?: 0L,
+                    candidatePageFlips = cf("candidatePageFlips") ?: 0L,
                 )
             }
             val hoursObj = dayObj["hours"]?.jsonObject ?: return null
@@ -805,6 +1073,6 @@ object InputStats {
             }
             parsed[key] = DayRecord(total, schemes, hours, categories, heat)
         }
-        return Triple(parsed, lifetime, baseline)
+        return ParsedStats(parsed, lifetime, baseline, layout)
     }
 }

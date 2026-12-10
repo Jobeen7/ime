@@ -516,4 +516,176 @@ class InputStatsTest {
         )
         assertTrue(height in 2100f..10000f)
     }
+
+    // ---- WO16：九宫格热力＋效率诊断 ----
+
+    @Test
+    fun t9HeatDigitsMapToLetterGroupsOnlyOnT9Layout() {
+        setup(wallMs(2026, 12, 10), 1000L)
+        val t9 = InputStats.LAYOUT_T9
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("2"), t9)
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("3"), t9)
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("4"), t9)
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("5"), t9)
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("6"), t9)
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("7"), t9)
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("8"), t9)
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("9"), t9)
+        // 无布局／26 键布局下数字键不进九宫格热力（26 键数字行无网格位）。
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("2"))
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("2"), InputStats.LAYOUT_QWERTY)
+        // 九宫格主键盘无 1 键。
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("1"), t9)
+        val heat = InputStats.snapshot(InputStats.Period.DAY).heat
+        assertEquals(1L, heat["ABC"])
+        assertEquals(1L, heat["DEF"])
+        assertEquals(1L, heat["GHI"])
+        assertEquals(1L, heat["JKL"])
+        assertEquals(1L, heat["MNO"])
+        assertEquals(1L, heat["PQRS"])
+        assertEquals(1L, heat["TUV"])
+        assertEquals(1L, heat["WXYZ"])
+        assertNull(heat["2"])
+        assertNull(heat["1"])
+        assertEquals(11L, InputStats.snapshot(InputStats.Period.DAY).total.keypresses)
+    }
+
+    @Test
+    fun t9FunctionKeysMapToT9GridLabels() {
+        setup(wallMs(2026, 12, 10), 1000L)
+        val t9 = InputStats.LAYOUT_T9
+        InputStats.noteKeyPress(KeyboardAction.BackspaceAction, t9)
+        InputStats.noteKeyPress(KeyboardAction.SpaceAction, t9)
+        InputStats.noteKeyPress(KeyboardAction.ReturnAction(), t9)
+        InputStats.noteKeyPress(KeyboardAction.CommitAction("\n"), t9)
+        InputStats.noteKeyPress(
+            KeyboardAction.KeyCodeAction(android.view.KeyEvent.KEYCODE_APOSTROPHE), t9,
+        )
+        InputStats.noteKeyPress(KeyboardAction.LayoutSwitchAction("Number"), t9)
+        InputStats.noteKeyPress(KeyboardAction.LayoutSwitchAction("symbol"), t9)
+        InputStats.noteKeyPress(KeyboardAction.RotateSchema, t9)
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("."), t9)
+        // 无布局时句号仍按 26 键网格走。
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("."))
+        val heat = InputStats.snapshot(InputStats.Period.DAY).heat
+        assertEquals(1L, heat["退格"])
+        assertEquals(1L, heat["空格"])
+        assertEquals(1L, heat["回车"])
+        assertEquals(1L, heat["换行"])
+        assertEquals(1L, heat["分词"])
+        assertEquals(1L, heat["123"])
+        assertEquals(1L, heat["中/英"])
+        assertEquals(1L, heat["。"])
+        assertEquals(1L, heat["."])
+        assertNull(heat["符号"])
+    }
+
+    @Test
+    fun lastLayoutFollowsMainKeyboardsOnly() {
+        setup(wallMs(2026, 12, 10), 1000L)
+        assertNull(InputStats.snapshot(InputStats.Period.DAY).lastLayout)
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("a"), InputStats.LAYOUT_T9)
+        assertEquals(InputStats.LAYOUT_T9, InputStats.snapshot(InputStats.Period.DAY).lastLayout)
+        // 数字／符号等过渡键盘不带偏上次主布局。
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("a"), "Number")
+        assertEquals(InputStats.LAYOUT_T9, InputStats.snapshot(InputStats.Period.DAY).lastLayout)
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("a"), InputStats.LAYOUT_QWERTY)
+        assertEquals(InputStats.LAYOUT_QWERTY, InputStats.snapshot(InputStats.Period.DAY).lastLayout)
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("a"), "Symbol")
+        assertEquals(InputStats.LAYOUT_QWERTY, InputStats.snapshot(InputStats.Period.DAY).lastLayout)
+        // 网格选择：九宫格→九宫格，其余→26 键。
+        assertEquals(
+            listOf("分词", "ABC", "DEF", "退格"),
+            InputStats.heatGridForLayout(InputStats.LAYOUT_T9)[0],
+        )
+        assertEquals(4, InputStats.heatGridForLayout(InputStats.LAYOUT_T9).size)
+        assertEquals(InputStats.HEAT_GRID, InputStats.heatGridForLayout(null))
+        assertEquals(InputStats.HEAT_GRID, InputStats.heatGridForLayout(InputStats.LAYOUT_QWERTY))
+    }
+
+    @Test
+    fun candidateSelectAndPageFlipCounters() {
+        setup(wallMs(2026, 12, 10), 1000L)
+        InputStats.noteCandidateSelect(true)
+        InputStats.noteCandidateSelect(true)
+        InputStats.noteCandidateSelect(false)
+        InputStats.noteCandidatePageFlip()
+        InputStats.noteCandidatePageFlip()
+        val total = InputStats.snapshot(InputStats.Period.DAY).total
+        assertEquals(3L, total.candidateSelects)
+        assertEquals(2L, total.firstChoiceSelects)
+        assertEquals(2L, total.candidatePageFlips)
+    }
+
+    @Test
+    fun diagnosisMatchesYuanshuWorkedExample() {
+        // 对端录屏数（2026-12-10）：上屏 255、字数 492、击键 1782、
+        // 有效击键 1654、键准 92.8%、实际码长 3.62、次均字数 1.93。
+        val total = InputStats.Counters(
+            commits = 255L,
+            chars = 492L,
+            keypresses = 1782L,
+            wordLen1 = 69L,
+            candidateSelects = 500L,
+            firstChoiceSelects = 441L,
+            candidatePageFlips = 6L,
+        )
+        val categories = mapOf(
+            "INPUT" to 1500L,
+            "SPACE" to 100L,
+            "CANDIDATE" to 54L,
+            "DELETE" to 100L,
+            "ENTER" to 20L,
+            "SWITCH" to 8L,
+        )
+        val d = InputStats.diagnose(total, categories)
+        assertEquals(1654L, d.effectiveKeypresses)
+        assertEquals(0.928, d.keyAccuracy!!, 0.001)
+        assertEquals(3.62, d.actualCodeLength!!, 0.01)
+        assertEquals(1.93, d.charsPerCommit!!, 0.01)
+        assertEquals(0.860, d.phraseCharRatio!!, 0.001)
+        assertEquals(0.882, d.firstChoiceRate!!, 0.001)
+        assertEquals(0.012, d.pageFlipRate!!, 0.001)
+    }
+
+    @Test
+    fun diagnosisEmptyHasNoRates() {
+        val d = InputStats.diagnose(InputStats.Counters(), emptyMap())
+        assertEquals(0L, d.effectiveKeypresses)
+        assertNull(d.keyAccuracy)
+        assertNull(d.actualCodeLength)
+        assertNull(d.charsPerCommit)
+        assertNull(d.phraseCharRatio)
+        assertNull(d.firstChoiceRate)
+        assertNull(d.pageFlipRate)
+    }
+
+    @Test
+    fun newCountersAndLastLayoutRoundTripJson() {
+        setup(wallMs(2026, 12, 10), 1000L)
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("2"), InputStats.LAYOUT_T9)
+        InputStats.noteCandidateSelect(true)
+        InputStats.noteCandidateSelect(false)
+        InputStats.noteCandidatePageFlip()
+        val json = InputStats.exportJson()
+        InputStats.resetForTest()
+        assertTrue(InputStats.importJson(json))
+        val stats = InputStats.snapshot(InputStats.Period.DAY)
+        assertEquals(2L, stats.total.candidateSelects)
+        assertEquals(1L, stats.total.firstChoiceSelects)
+        assertEquals(1L, stats.total.candidatePageFlips)
+        assertEquals(1L, stats.heat["ABC"])
+        assertEquals(InputStats.LAYOUT_T9, stats.lastLayout)
+        // 旧文件无新字段，按 0／未知读入。
+        val hours = (0 until 24).joinToString(",") { "\"$it\":0" }
+        val oldDay = """{"commits":1,"chars":2,"keypresses":3,"deletes":1,"typingMs":1000,"schemes":{"":{"commits":1,"chars":2,"keypresses":3,"deletes":1,"typingMs":1000}},"hours":{$hours},"categories":{}}"""
+        val oldJson = """{"version":1,"lifetimeChars":2,"days":{"20261210":$oldDay}}"""
+        InputStats.resetForTest()
+        assertTrue(InputStats.importJson(oldJson))
+        val old = InputStats.snapshot(InputStats.Period.DAY)
+        assertEquals(0L, old.total.candidateSelects)
+        assertEquals(0L, old.total.firstChoiceSelects)
+        assertEquals(0L, old.total.candidatePageFlips)
+        assertNull(old.lastLayout)
+    }
 }
