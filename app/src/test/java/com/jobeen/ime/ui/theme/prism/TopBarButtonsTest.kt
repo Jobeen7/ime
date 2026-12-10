@@ -5,7 +5,9 @@ package com.jobeen.ime.ui.theme.prism
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -14,11 +16,15 @@ import org.junit.Test
  *
  * - 返回箭头自绘几何：包围盒中心恒为圆心（箭头居中，口径第 2 条）。
  * - 菜单形变数学：progress 0＝38dp 玻璃圆（位于按钮中心），1＝整板；
- *   菜单项在板长到 55% 后逐项淡入，最后一项在 progress＝1 时正好到 1。
+ *   菜单项不淡入（对端录屏逐帧：卡片长出时文字已在里面，见
+ *   PrismGlassMenu 注释；逐项淡入是 .17 错加的，已删）。
+ * - 圆角：blob 态是半宽圆角（穹顶），长满后收成 18dp 板圆角。
+ * - 进场 250ms（对端录屏逐帧：f045 首变→f051 长满，6 帧≈200ms，
+ *   取 250ms；400ms 是 .17 按错的值）。
  *
  * 覆盖缺口（需 Compose UI 测试，主机测不了）：
  * - 38dp 视觉圆实际渲染成圆（PrismCircleButton 的布局）；
- * - 形变动画在真机上的观感与上游录屏的逐帧对照。
+ * - 形变动画在真机上的观感与对端录屏的逐帧对照。
  */
 class TopBarButtonsTest {
 
@@ -72,20 +78,22 @@ class TopBarButtonsTest {
     }
 
     @Test
-    fun morphItemAlpha_fadesInAfterPanelForms() {
-        // 7 项：板长到 55% 前全是 0；第 1 项在 70% 时淡满；
-        // 最后 1 项在 progress＝1 时正好到 1（不是 0.3 之类的小数）。
-        assertEquals(0f, morphItemAlpha(0.5f, 0, 7), 0.001f)
-        assertEquals(0f, morphItemAlpha(0.55f, 0, 7), 0.001f)
-        assertEquals(1f, morphItemAlpha(0.7f, 0, 7), 0.001f)
-        assertEquals(1f, morphItemAlpha(1f, 6, 7), 0.001f)
-        assertEquals(0.333f, morphItemAlpha(0.9f, 6, 7), 0.001f)
+    fun morphCornerRadius_blobIsHalfWidthSettlingToFinal() {
+        // progress 0：38dp 圆，圆角 19dp＝半宽（真圆）。
+        assertEquals(19.dp, morphCornerRadius(0f, 38.dp))
+        // progress 1：长满，圆角收成 18dp 板圆角。
+        assertEquals(18.dp, morphCornerRadius(1f, 200.dp))
+        // progress 0.5：宽 119dp，半宽 59.5dp 与 18dp 的中点 38.75dp。
+        assertEquals(38.75.dp, morphCornerRadius(0.5f, 119.dp))
     }
 
     @Test
-    fun morphItemAlpha_singleItem() {
-        assertEquals(0f, morphItemAlpha(0.5f, 0, 1), 0.001f)
-        assertEquals(1f, morphItemAlpha(0.7f, 0, 1), 0.001f)
+    fun menuItems_doNotFadeIn_sourceGuard() {
+        // 对端录屏逐帧：卡片长出时文字已在里面（f047 首项已见、模糊），
+        // 文字不淡入；.17 的逐项淡入已删，源码里不许再出现。
+        val text = sourceText("app/src/main/java/com/jobeen/ime/ui/theme/prism/PrismGlassMenu.kt")
+        assertFalse(text.contains("morphItemAlpha"))
+        assertFalse(text.contains("alphaFor"))
     }
 
     @Test
@@ -97,8 +105,19 @@ class TopBarButtonsTest {
 
     @Test
     fun menuMorphDurations_enterSlowerThanExit() {
-        assertEquals(400, MenuMorphEnterMs)
+        assertEquals(250, MenuMorphEnterMs)
         assertEquals(200, MenuMorphExitMs)
         assertTrue(MenuMorphExitMs < MenuMorphEnterMs)
+    }
+
+    private fun sourceText(relative: String): String {
+        var dir: File? = File(System.getProperty("user.dir") ?: ".")
+        repeat(6) {
+            val current = dir ?: return@repeat
+            val candidate = File(current, relative)
+            if (candidate.isFile) return candidate.readText()
+            dir = current.parentFile
+        }
+        throw AssertionError("找不到 $relative（user.dir=${System.getProperty("user.dir")}）")
     }
 }

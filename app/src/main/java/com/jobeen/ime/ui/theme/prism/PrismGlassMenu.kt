@@ -54,10 +54,11 @@ data class PrismGlassMenuItem(
     val onClick: () -> Unit,
 )
 
-/** 菜单形变进场时长（上游录屏逐帧：blob 约 400ms 长成整板）。 */
-internal const val MenuMorphEnterMs = 400
+/** 菜单形变进场时长（对端录屏逐帧：f045 首变→f051 长满、文字已清晰，
+ * 6 帧≈200ms，取 250ms；400ms 是 .17 按错的值）。 */
+internal const val MenuMorphEnterMs = 250
 
-/** 菜单形变退场时长（进场的一半，收起要利落）。 */
+/** 菜单形变退场时长（对端录屏逐帧：f081 首变→f087 收净，约 200ms）。 */
 internal const val MenuMorphExitMs = 200
 
 /**
@@ -83,13 +84,11 @@ internal fun morphPanelOffset(progress: Float, start: DpOffset): DpOffset =
     )
 
 /**
- * 菜单项淡入透明度：板长到 55% 后逐项淡入（每项起点错开，总跨度 30%，
- * 每项 15% 内淡满；最后一项在 progress＝1 时正好到 1）。
+ * 形变面板圆角：blob 态是半宽圆角（穹顶，f047 顶呈半圆），长满后收成
+ * 18dp 板圆角。progress 0 时宽 38dp、半宽 19dp＝真圆。
  */
-internal fun morphItemAlpha(progress: Float, index: Int, count: Int): Float {
-    val start = 0.55f + if (count > 1) index * 0.30f / (count - 1) else 0f
-    return ((progress - start) / 0.15f).coerceIn(0f, 1f)
-}
+internal fun morphCornerRadius(progress: Float, currentWidth: Dp, finalRadius: Dp = 18.dp): Dp =
+    lerp(currentWidth / 2, finalRadius, progress.coerceIn(0f, 1f))
 
 /** 遮罩透明度：跟形变进度，终值 0.28（与原来一致）。 */
 internal fun morphScrimAlpha(progress: Float): Float = 0.28f * progress.coerceIn(0f, 1f)
@@ -111,10 +110,12 @@ fun PrismGlassMenu(
     /** 锚点那一行的**上沿** y（dp）：下面放不下时，菜单翻到这一行上方。 */
     anchorTopY: androidx.compose.ui.unit.Dp? = null,
 ) {
-    // 形变进场／退场（2026-12-10 施工单 13，对齐上游录屏逐帧）：
+    // 形变进场／退场（2026-12-10 施工单 13，对齐对端录屏逐帧）：
     // 点 “···” 圆钮 → 圆钮位置长出半透明磨砂玻璃圆 blob → blob 变形为
-    // 圆角矩形玻璃菜单板 → 菜单项逐项淡入。progress 0→1 用 400ms
-    // EaseOutCubic，退出反向 200ms；visible 让退场播完才从组合里摘掉。
+    // 圆角矩形玻璃菜单板。progress 0→1 用 250ms EaseOutCubic，退出反向
+    // 200ms；visible 让退场播完才从组合里摘掉。
+    // 文字不淡入：对端录屏逐帧，卡片长出时文字已在里面（f047 首项已见，
+    // 模糊是玻璃采样＋压缩，透明度始终 1）；.17 的逐项淡入是错加的，已删。
     var visible by remember { mutableStateOf(false) }
     val progress = remember { Animatable(0f) }
     // 板的终尺寸：每次打开先以全尺寸不可见渲染一帧量出（onSizeChanged），
@@ -207,7 +208,7 @@ fun PrismGlassMenu(
                     },
                 ),
             ) {
-                MenuColumn(items, onDismiss, expanded) { 1f }
+                MenuColumn(items, onDismiss, expanded)
             }
         } else {
             val targetW = with(density) { measured.width.toDp() }
@@ -229,8 +230,8 @@ fun PrismGlassMenu(
                             )
                         },
                     ),
-                // 圆角 19dp→18dp：起点 38dp 配 19dp 即真圆（blob），终点是板圆角。
-                cornerRadius = lerp(19.dp, 18.dp, p),
+                // 圆角：blob 态半宽圆角（穹顶），长满收成 18dp 板圆角。
+                cornerRadius = morphCornerRadius(p, morphPanelSize(p, 38.dp, targetW)),
                 // 弹层比卡片更透：让下面的页面内容真的透进来（上游 的 popup 观感）。
                 style = GlassStyle.regular(prismColors.isDark).copy(
                     tint = if (prismColors.isDark) {
@@ -240,20 +241,20 @@ fun PrismGlassMenu(
                     },
                 ),
             ) {
-                MenuColumn(items, onDismiss, expanded) { index -> morphItemAlpha(p, index, items.size) }
+                MenuColumn(items, onDismiss, expanded)
             }
         }
     }
 }
 
-/** 菜单项列（量尺寸帧与动画帧共用）：每项 46dp（13dp 上下内边距＋20dp 行高）。 */
+/** 菜单项列（量尺寸帧与动画帧共用）：每项 46dp（13dp 上下内边距＋20dp 行高）。
+ * 文字不淡入（见上）：透明度始终 1，板长到哪、文字露到哪。 */
 @Composable
 private fun MenuColumn(
     items: List<PrismGlassMenuItem>,
     onDismiss: () -> Unit,
     /** 退场 200ms 内为 false：菜单收起中不再接受点按，防动作重复触发。 */
     interactive: Boolean,
-    alphaFor: (Int) -> Float,
 ) {
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         items.forEachIndexed { index, item ->
@@ -261,7 +262,6 @@ private fun MenuColumn(
                 text = item.label,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .alpha(alphaFor(index))
                     .clickable(enabled = interactive && item.enabled) {
                         onDismiss()
                         item.onClick()
