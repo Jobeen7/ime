@@ -97,6 +97,51 @@ class TopBarButtonsTest {
     }
 
     @Test
+    fun moreDotsBounds_isCenteredOnOrigin() {
+        // 三圆心 (-6,0)/(0,0)/(6,0)、半径 2dp：包围盒 x ±8、y ±2，
+        // 中心 (0,0)——横三点恒居中，与返回箭头同一口径。
+        val bounds = moreDotsBounds()
+        assertEquals(Offset.Zero, bounds.center)
+        assertEquals(16f, bounds.width, 0.001f)
+        assertEquals(4f, bounds.height, 0.001f)
+        assertEquals(
+            listOf(Offset(-6f, 0f), Offset(0f, 0f), Offset(6f, 0f)),
+            moreDotsCenters(),
+        )
+    }
+
+    @Test
+    fun morphContentOffset_pinsTextToFinalPosition() {
+        // 顶栏菜单：终宽 200dp。progress 0 时板是 38dp 圆、偏移 (-5,-59)，
+        // 内容补偿 = (38-200+5, 59) = (-157, 59)：文字钉在终位置，
+        // 只被形变中的卡片裁剪露出，不随板宽重排。
+        val start = DpOffset((-5).dp, (-59).dp)
+        assertEquals(
+            DpOffset((-157).dp, 59.dp),
+            morphContentOffset(0f, start, morphPanelSize(0f, 38.dp, 200.dp), 200.dp),
+        )
+        assertEquals(
+            DpOffset(0.dp, 0.dp),
+            morphContentOffset(1f, start, morphPanelSize(1f, 38.dp, 200.dp), 200.dp),
+        )
+        // 锚点菜单（起点偏移为零）：内容右缘钉齐，补偿只剩宽差。
+        assertEquals(
+            DpOffset((-162).dp, 0.dp),
+            morphContentOffset(0f, DpOffset(0.dp, 0.dp), 38.dp, 200.dp),
+        )
+    }
+
+    @Test
+    fun menuContent_fixedLayoutAndClip_sourceGuard() {
+        // 固定排版＋裁剪：形变中内容必须 requiredSize 终尺寸并被卡片
+        // clip 裁掉，退回「内容装进动画尺寸面板」即文字挤压重排复发。
+        val text = sourceText("app/src/main/java/com/jobeen/ime/ui/theme/prism/PrismGlassMenu.kt")
+        assertTrue(text.contains("requiredSize(targetW, targetH)"))
+        assertTrue(text.contains(".clip(RoundedCornerShape(corner))"))
+        assertTrue(text.contains("morphContentOffset(p, morphStart, currentW, targetW)"))
+    }
+
+    @Test
     fun morphScrimAlpha_followsProgress() {
         assertEquals(0f, morphScrimAlpha(0f), 0.001f)
         assertEquals(0.14f, morphScrimAlpha(0.5f), 0.001f)

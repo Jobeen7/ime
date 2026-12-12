@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -252,8 +251,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
         title = stringResource(R.string.input_stats_title),
         onBack = onBack,
         actions = {
-            com.jobeen.ime.ui.theme.prism.PrismIconButton(
-                icon = Icons.Filled.MoreHoriz,
+            com.jobeen.ime.ui.theme.prism.PrismMoreButton(
                 contentDescription = stringResource(R.string.more),
                 onClick = { showMenu = true },
             )

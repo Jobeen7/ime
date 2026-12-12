@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -82,6 +85,30 @@ internal fun morphPanelOffset(progress: Float, start: DpOffset): DpOffset =
         lerp(start.x, 0.dp, progress.coerceIn(0f, 1f)),
         lerp(start.y, 0.dp, progress.coerceIn(0f, 1f)),
     )
+
+/**
+ * 形变期间菜单内容的补偿偏移（相对面板左上角，dp）。
+ *
+ * 根因修复：旧版内容直接装在尺寸动画中的面板里，Column/Text 每帧按
+ * 当前板宽重新测量——文字被挤压重排，看着像淡入。修法是内容按终尺寸
+ * 固定排版（requiredSize），再用本偏移把内容钉在终位置的屏幕坐标上：
+ * 面板右缘贴齐、顶部随形变偏移，故内容左缘相对面板左上角为
+ * 当前宽－终宽－形变横偏移，上缘为形变纵偏移的相反数。面板只做
+ * 形变＋裁剪（clip），文字不移位、不重排、不淡入，板长到哪露到哪。
+ */
+internal fun morphContentOffset(
+    progress: Float,
+    start: DpOffset,
+    currentWidth: Dp,
+    targetWidth: Dp,
+): DpOffset {
+    val morphOff = morphPanelOffset(progress, start)
+    // +0.dp 归一化负零：-0.dp 与 0.dp 的打包位不同，DpOffset 相等判定会判不等。
+    return DpOffset(
+        x = currentWidth - targetWidth - morphOff.x + 0.dp,
+        y = -morphOff.y + 0.dp,
+    )
+}
 
 /**
  * 形变面板圆角：blob 态是半宽圆角（穹顶，f047 顶呈半圆），长满后收成
@@ -213,6 +240,8 @@ fun PrismGlassMenu(
         } else {
             val targetW = with(density) { measured.width.toDp() }
             val targetH = with(density) { measured.height.toDp() }
+            val currentW = morphPanelSize(p, 38.dp, targetW)
+            val corner = morphCornerRadius(p, currentW)
             GlassSurface(
                 modifier = placement
                     .offset(x = morphOff.x, y = morphOff.y)
@@ -224,14 +253,18 @@ fun PrismGlassMenu(
                                 .widthIn(min = 112.dp, max = 280.dp)
                                 .width(IntrinsicSize.Max)
                         } else {
-                            Modifier.size(
-                                morphPanelSize(p, 38.dp, targetW),
-                                morphPanelSize(p, 38.dp, targetH),
-                            )
+                            Modifier
+                                .size(
+                                    currentW,
+                                    morphPanelSize(p, 38.dp, targetH),
+                                )
+                                // 裁剪到形变中的卡片形状：内容固定排版在
+                                // 终位置，只被卡片窗口逐步露出。
+                                .clip(RoundedCornerShape(corner))
                         },
                     ),
                 // 圆角：blob 态半宽圆角（穹顶），长满收成 18dp 板圆角。
-                cornerRadius = morphCornerRadius(p, morphPanelSize(p, 38.dp, targetW)),
+                cornerRadius = corner,
                 // 弹层比卡片更透：让下面的页面内容真的透进来（上游 的 popup 观感）。
                 style = GlassStyle.regular(prismColors.isDark).copy(
                     tint = if (prismColors.isDark) {
@@ -241,7 +274,21 @@ fun PrismGlassMenu(
                     },
                 ),
             ) {
-                MenuColumn(items, onDismiss, expanded)
+                if (p >= 1f) {
+                    MenuColumn(items, onDismiss, expanded)
+                } else {
+                    // 固定排版：内容恒按终尺寸测量（requiredSize 不受面板
+                    // 当前尺寸约束），偏移补偿把文字钉在终位置；形变中
+                    // 不接受点按，防点到被裁掉的不可见项。
+                    val contentOff = morphContentOffset(p, morphStart, currentW, targetW)
+                    androidx.compose.foundation.layout.Box(
+                        Modifier
+                            .offset(x = contentOff.x, y = contentOff.y)
+                            .requiredSize(targetW, targetH),
+                    ) {
+                        MenuColumn(items, onDismiss, interactive = false)
+                    }
+                }
             }
         }
     }

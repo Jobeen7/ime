@@ -54,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -556,15 +557,29 @@ private fun PrismCircleButton(
     val colors = prismColors
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    // 按压形变：横向压得比纵向多（果冻式挤压），松手弹簧回弹带轻微过冲；
+    // 旧版是 150ms 线性缩放 0.96，只有大小变化、没有液态形变感。
+    val pressSpring = spring<Float>(
+        dampingRatio = 0.55f,
+        stiffness = Spring.StiffnessMedium,
+    )
+    val scaleX by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.92f else 1f,
+        animationSpec = pressSpring,
+        label = "prism-icon-press-x",
+    )
+    val scaleY by animateFloatAsState(
         targetValue = if (pressed && enabled) 0.96f else 1f,
-        animationSpec = tween(durationMillis = 150, easing = PrismMotion.EaseOutCubic),
-        label = "prism-icon-press",
+        animationSpec = pressSpring,
+        label = "prism-icon-press-y",
     )
     Box(
         modifier = modifier
             .size(TopBarButtonHitSize)
-            .scale(scale)
+            .graphicsLayer {
+                this.scaleX = scaleX
+                this.scaleY = scaleY
+            }
             .alpha(if (enabled) 1f else 0.4f)
             .clickable(
                 interactionSource = interaction,
@@ -584,7 +599,10 @@ private fun PrismCircleButton(
         GlassSurface(
             modifier = Modifier.size(TopBarButtonVisualSize),
             cornerRadius = TopBarButtonVisualSize / 2,
-            style = GlassStyle.pill(colors.isDark),
+            // chrome 档＝pill tint＋边缘折射（lens 18）：pill 档 lens 为 0，
+            // 圆钮只有模糊没有折射，看着是磨砂圆片不是液态玻璃。tint 不变，
+            // 仍是 Jime 自有配色（prismColors 推导），不引入外来色。
+            style = GlassStyle.chrome(colors.isDark),
         ) {
             Box(
                 Modifier.fillMaxSize(),
@@ -647,6 +665,58 @@ fun PrismBackButton(
                 strokeDp = g.stroke,
                 color = label,
             )
+        }
+    }
+}
+
+/**
+ * 横三点自绘几何（dp，相对圆心）：三圆心等距排布、半径一致，
+ * 包围盒中心恒为圆心（见 [moreDotsBounds] 单测）。
+ * 不用 Material MoreHoriz：filled／outlined 两版在各页混用（主页 outlined、
+ * 子页 filled），粗细不一；自绘与返回箭头同一口径，全 app 一套。
+ */
+internal val MoreDotsSpacing = 6f
+internal val MoreDotsRadius = 2f
+
+internal fun moreDotsCenters(): List<Offset> =
+    listOf(Offset(-MoreDotsSpacing, 0f), Offset(0f, 0f), Offset(MoreDotsSpacing, 0f))
+
+/** 横三点包围盒（相对圆心，dp）：中心恒为 (0, 0)，即三点恒居中。 */
+internal fun moreDotsBounds(): Rect {
+    val hx = MoreDotsSpacing + MoreDotsRadius
+    return Rect(-hx, -MoreDotsRadius, hx, MoreDotsRadius)
+}
+
+/**
+ * 顶栏右上「…」钮：与 [PrismBackButton] 同一 38dp 玻璃真圆，
+ * 图标是自绘居中横三点，色取 prismColors.label（Jime 自有配色）。
+ * 点按后菜单从此圆位置形变长出（见 PrismGlassMenu 的形变偏移）。
+ */
+@Composable
+fun PrismMoreButton(
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val label = prismColors.label
+    PrismCircleButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        contentDescription = contentDescription,
+    ) {
+        Canvas(Modifier.size(20.dp)) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val unit = 1.dp.toPx()
+            moreDotsCenters().forEach { center ->
+                drawCircle(
+                    color = label,
+                    radius = MoreDotsRadius * unit,
+                    center = Offset(cx + center.x * unit, cy + center.y * unit),
+                )
+            }
         }
     }
 }

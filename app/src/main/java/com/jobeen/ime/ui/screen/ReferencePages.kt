@@ -18,7 +18,6 @@ import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -88,8 +87,7 @@ fun ReferenceSettingsScreen(
                 onOpen(key)
             },
             headerAction = {
-                com.jobeen.ime.ui.theme.prism.PrismIconButton(
-                    icon = Icons.Outlined.MoreHoriz,
+                com.jobeen.ime.ui.theme.prism.PrismMoreButton(
                     contentDescription = "更多",
                     onClick = { menuOpen = true },
                 )
