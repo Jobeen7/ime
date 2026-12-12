@@ -30,7 +30,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -54,6 +53,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import com.jobeen.ime.ui.theme.prism.prismType
 
 sealed interface DownloadUiState {
     data object Idle : DownloadUiState
@@ -510,7 +510,7 @@ fun VoiceSettingsScreen(
                             if (onlineProviderRows.isNotEmpty()) {
                                 Text(
                                     text = stringResource(R.string.voice_tag_online),
-                                    fontSize = 14.sp,
+                                    fontSize = prismType.bodySmall.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
@@ -520,7 +520,7 @@ fun VoiceSettingsScreen(
                             if (localProviderRows.isNotEmpty()) {
                                 Text(
                                     text = stringResource(R.string.voice_dialog_group_local),
-                                    fontSize = 14.sp,
+                                    fontSize = prismType.bodySmall.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),

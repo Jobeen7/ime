@@ -139,7 +139,7 @@ object ScreenComponent {
                 Text(
                     text = "${(fraction * 100).toInt()}%",
                     color = Color.White,
-                    fontSize = 13.sp,
+                    fontSize = prismType.footnote.fontSize,
                     fontWeight = FontWeight.SemiBold,
                 )
             }

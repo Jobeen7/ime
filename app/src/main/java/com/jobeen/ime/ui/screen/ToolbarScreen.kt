@@ -43,7 +43,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
 import com.jobeen.ime.input.panel.toolbar.CustomButtonSlot
 import com.jobeen.ime.input.panel.toolbar.CustomDisplayKind
@@ -68,6 +67,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.SliderRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
 import java.io.File
 import java.util.UUID
+import com.jobeen.ime.ui.theme.prism.prismType
 
 /**
  * App 内工具栏编辑页（2026-10-29 工具栏编辑轮）。
@@ -1010,7 +1010,7 @@ private fun ToolbarIconPickerDialog(
 private fun ToolbarIconSectionHeader(text: String) {
     Text(
         text = text,
-        fontSize = 14.sp,
+        fontSize = prismType.bodySmall.fontSize,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 6.dp),

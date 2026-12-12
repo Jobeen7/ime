@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.jobeen.ime.ui.theme.prism.PrismCard
 import com.jobeen.ime.ui.theme.prism.PrismRow
 import com.jobeen.ime.ui.theme.prism.prismColors
@@ -94,7 +93,7 @@ fun PrismHubScreen(
             Spacer(Modifier.width(48.dp))
             Text(
                 text = title,
-                style = prismType.title2.copy(fontSize = 17.sp),
+                style = prismType.title2.copy(fontSize = prismType.headline.fontSize),
                 fontWeight = FontWeight.SemiBold,
                 color = colors.label,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -116,7 +115,7 @@ fun PrismHubScreen(
             if (section.title.isNotEmpty()) {
                 Text(
                     text = section.title,
-                    style = prismType.subheadline.copy(fontSize = 13.sp),
+                    style = prismType.subheadline.copy(fontSize = prismType.footnote.fontSize),
                     color = colors.secondaryLabel,
                     modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 6.dp),
                 )

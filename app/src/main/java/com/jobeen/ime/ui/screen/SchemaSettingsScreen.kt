@@ -1,6 +1,7 @@
 package com.jobeen.ime.ui.screen
 
 import com.jobeen.ime.ui.theme.prism.GlassListCard
+import com.jobeen.ime.ui.theme.prism.prismType
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
@@ -1012,7 +1013,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 stringResource(R.string.schema_download_header),
-                                fontSize = 14.sp,
+                                fontSize = prismType.bodySmall.fontSize,
                                 lineHeight = 20.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -1299,7 +1300,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Text(
                             stringResource(R.string.schema_dir_migration_failed),
-                            fontSize = 14.sp,
+                            fontSize = prismType.bodySmall.fontSize,
                             lineHeight = 20.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onErrorContainer,
@@ -1484,7 +1485,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     stringResource(R.string.schema_enabled_only_footnote),
-                    fontSize = 12.sp,
+                    fontSize = prismType.caption1.fontSize,
                     lineHeight = 17.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1580,7 +1581,7 @@ private fun InCardTextField(
     Column {
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = prismType.caption1.fontSize,
             lineHeight = 17.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1591,7 +1592,7 @@ private fun InCardTextField(
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             textStyle = TextStyle(
-                fontSize = 16.sp,
+                fontSize = prismType.callout.fontSize,
                 lineHeight = 21.sp,
                 color = MaterialTheme.colorScheme.onSurface,
             ),
@@ -1699,7 +1700,7 @@ private fun SchemaManageContent(
         Spacer(Modifier.height(8.dp))
         Text(
             text = stringResource(R.string.schema_manage_footnote),
-            fontSize = 12.sp,
+            fontSize = prismType.caption1.fontSize,
             lineHeight = 17.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

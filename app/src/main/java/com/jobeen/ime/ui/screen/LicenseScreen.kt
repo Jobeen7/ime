@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
 import com.jobeen.ime.ui.theme.prism.PrismRow
 import com.jobeen.ime.ui.theme.prism.PrismRowDivider
+import com.jobeen.ime.ui.theme.prism.prismType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -97,7 +98,7 @@ fun LicenseScreen(onBack: () -> Unit) {
                 Text(
                     text = detailText,
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 12.sp,
+                    fontSize = prismType.caption1.fontSize,
                     lineHeight = 17.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                 )

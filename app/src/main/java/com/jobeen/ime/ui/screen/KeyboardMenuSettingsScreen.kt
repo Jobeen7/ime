@@ -34,7 +34,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
 import com.jobeen.ime.input.panel.menu.KeyboardMenuConfigOps
 import com.jobeen.ime.input.panel.menu.KeyboardMenuEntries
@@ -44,6 +43,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.GroupDivider
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.theme.prism.prismColors
 import com.jobeen.ime.ui.theme.prism.prismType
+import com.jobeen.ime.ui.theme.prism.PrismCorner
 
 /**
  * 键盘菜单管理页（2026-12-06 重做版）。
@@ -82,7 +82,7 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
             if (ids.isEmpty()) {
                 Text(
                     text = stringResource(R.string.keyboard_menu_empty),
-                    fontSize = 14.sp,
+                    fontSize = prismType.bodySmall.fontSize,
                     color = colors.secondaryLabel,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
                 )
@@ -172,7 +172,7 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
 
         Text(
             text = stringResource(R.string.keyboard_menu_note),
-            fontSize = 12.sp,
+            fontSize = prismType.caption1.fontSize,
             color = colors.tertiaryLabel,
             modifier = Modifier.padding(start = 12.dp, top = 4.dp),
         )
@@ -225,7 +225,7 @@ private fun MenuMoveSegment(
     Row(
         modifier = Modifier
             .height(30.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(PrismCorner.sm))
             .background(colors.fill),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -62,7 +62,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.jobeen.ime.input.stats.InputStats
 import java.io.File
@@ -313,14 +312,14 @@ fun InputStatsScreen(onBack: () -> Unit) {
                             ) {
                                 Text(
                                     rank.name,
-                                    fontSize = 14.sp,
+                                    fontSize = prismType.bodySmall.fontSize,
                                     fontWeight = FontWeight.Bold,
                                     color = onHero,
                                 )
                             }
                             Text(
                                 "Lv.${rank.level + 1}",
-                                fontSize = 18.sp,
+                                fontSize = prismType.title4.fontSize,
                                 fontWeight = FontWeight.Bold,
                                 color = onHero,
                             )
@@ -333,7 +332,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                         )
                         Text(
                             stageExpText(rank),
-                            fontSize = 13.sp,
+                            fontSize = prismType.footnote.fontSize,
                             color = onHero,
                         )
                         Row(
@@ -346,7 +345,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                                     fontWeight = FontWeight.Bold,
                                     color = onHero,
                                 )
-                                Text(stringResource(R.string.stats_total_input), fontSize = 12.sp, color = onHero)
+                                Text(stringResource(R.string.stats_total_input), fontSize = prismType.caption1.fontSize, color = onHero)
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
@@ -356,7 +355,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                                 )
                                 Text(
                                     formatSpeed(fastest),
-                                    fontSize = 12.sp,
+                                    fontSize = prismType.caption1.fontSize,
                                     color = onHero,
                                 )
                             }
@@ -368,14 +367,14 @@ fun InputStatsScreen(onBack: () -> Unit) {
                                 )
                                 Text(
                                     formatAccuracy(yearStats.accuracy),
-                                    fontSize = 12.sp,
+                                    fontSize = prismType.caption1.fontSize,
                                     color = onHero,
                                 )
                             }
                         }
                         Text(
                             stringResource(R.string.stats_accuracy_note),
-                            fontSize = 12.sp,
+                            fontSize = prismType.caption1.fontSize,
                             color = onHero.copy(alpha = 0.8f),
                         )
                     }
@@ -531,7 +530,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                         Text(stringResource(R.string.stats_diagnosis_title), fontWeight = FontWeight.Bold)
                         Text(
                             stringResource(R.string.stats_diagnosis_global_note),
-                            fontSize = 12.sp,
+                            fontSize = prismType.caption1.fontSize,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         for (row in tiles.chunked(4)) {
@@ -569,7 +568,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Text(label, fontSize = 13.sp, modifier = Modifier.width(76.dp))
+                                Text(label, fontSize = prismType.footnote.fontSize, modifier = Modifier.width(76.dp))
                                 DistributionBar(fraction, Modifier.weight(1f))
                                 Text(
                                     if (wlTotal > 0L) {
@@ -577,7 +576,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                                     } else {
                                         "0%"
                                     },
-                                    fontSize = 13.sp,
+                                    fontSize = prismType.footnote.fontSize,
                                     modifier = Modifier.width(40.dp),
                                     textAlign = TextAlign.End,
                                 )
@@ -586,7 +585,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                         if (wlTotal <= 0L) {
                             Text(
                                 stringResource(R.string.stats_no_data),
-                                fontSize = 13.sp,
+                                fontSize = prismType.footnote.fontSize,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -603,7 +602,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                         Text(stringResource(R.string.stats_code_len_dist), fontWeight = FontWeight.Bold)
                         Text(
                             stringResource(R.string.stats_no_data),
-                            fontSize = 13.sp,
+                            fontSize = prismType.footnote.fontSize,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -639,7 +638,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                             Text(stringResource(R.string.stats_keyboard_heat), fontWeight = FontWeight.Bold)
                             Text(
                                 stringResource(R.string.stats_heat_total, heatTotal),
-                                fontSize = 12.sp,
+                                fontSize = prismType.caption1.fontSize,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -710,7 +709,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                                     )
                                     Text(
                                         label,
-                                        fontSize = 12.sp,
+                                        fontSize = prismType.caption1.fontSize,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
@@ -719,7 +718,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                         if (heatTotal <= 0L) {
                             Text(
                                 stringResource(R.string.stats_no_data),
-                                fontSize = 13.sp,
+                                fontSize = prismType.footnote.fontSize,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -732,7 +731,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
             item {
                 Text(
                     stringResource(R.string.stats_privacy_note),
-                    fontSize = 12.sp,
+                    fontSize = prismType.caption1.fontSize,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -1008,10 +1007,10 @@ private fun StatMetric(label: String, value: String, modifier: Modifier = Modifi
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(value, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Text(value, fontWeight = FontWeight.Bold, fontSize = prismType.callout.fontSize)
         Text(
             label,
-            fontSize = 12.sp,
+            fontSize = prismType.caption1.fontSize,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

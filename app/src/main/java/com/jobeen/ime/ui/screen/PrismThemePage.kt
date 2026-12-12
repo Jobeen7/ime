@@ -52,6 +52,8 @@ import com.jobeen.ime.ui.theme.prism.PrismThemeSettings
 import com.jobeen.ime.ui.theme.prism.TabAnimation
 import com.jobeen.ime.ui.theme.prism.prismColors
 import com.jobeen.ime.ui.theme.prism.prismType
+import com.jobeen.ime.ui.theme.prism.PrismCorner
+import com.jobeen.ime.ui.theme.prism.PrismFixedColors
 
 /**
  * 上游 `lib/views/theme.dart` 的 ThemeView，逐项移植到 jime 的外观页。
@@ -385,7 +387,7 @@ fun MiniScreenThumb(
     tabAnimation: TabAnimation = TabAnimation.SLIDE,
     selectedIndex: Int = 1,
 ) {
-    Box(modifier.aspectRatio(3f / 4f).clip(RoundedCornerShape(7.dp))) {
+    Box(modifier.aspectRatio(3f / 4f).clip(RoundedCornerShape(PrismCorner.thumb))) {
         Canvas(Modifier.fillMaxSize()) {
             drawMiniScreen(
                 dark = dark, accent = accent, pureBlack = pureBlack,
@@ -450,14 +452,14 @@ private fun DrawScope.drawScreenBody(
     floatingBar: Boolean,
 ) {
     val baseTop = when {
-        dark && pureBlack -> Color(0xFF000000)
-        dark -> lerp(Color(0xFF0D1319), accent, if (ultra) 0.26f else 0.16f)
-        else -> lerp(Color(0xFFFFFFFF), accent, if (ultra) 0.20f else 0.12f)
+        dark && pureBlack -> Color.Black
+        dark -> lerp(PrismFixedColors.thumbDarkTop, accent, if (ultra) 0.26f else 0.16f)
+        else -> lerp(Color.White, accent, if (ultra) 0.20f else 0.12f)
     }
     val baseBottom = when {
-        dark && pureBlack -> Color(0xFF000000)
-        dark -> lerp(Color(0xFF141B22), accent, 0.06f)
-        else -> lerp(Color(0xFFE7EEF6), accent, if (ultra) 0.30f else 0.20f)
+        dark && pureBlack -> Color.Black
+        dark -> lerp(PrismFixedColors.thumbDarkBottom, accent, 0.06f)
+        else -> lerp(PrismFixedColors.thumbLightBottom, accent, if (ultra) 0.30f else 0.20f)
     }
     drawRect(
         brush = Brush.verticalGradient(listOf(baseTop, baseBottom)),

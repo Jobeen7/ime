@@ -29,7 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jobeen.ime.ui.theme.prism.PrismCorner
-import androidx.compose.ui.unit.sp
+import com.jobeen.ime.ui.theme.prism.prismType
 import com.jobeen.ime.BuildConfig
 import com.jobeen.ime.R
 import com.jobeen.ime.base.log.AppLogBuffer
@@ -360,7 +360,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                     Text(
                         text = stringResource(R.string.hero_app_name),
                         style = MaterialTheme.typography.titleLarge,
-                        fontSize = 20.sp,
+                        fontSize = prismType.title3.fontSize,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -379,7 +379,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                                 versionName,
                                 versionCode,
                             ),
-                            fontSize = 14.sp,
+                            fontSize = prismType.bodySmall.fontSize,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

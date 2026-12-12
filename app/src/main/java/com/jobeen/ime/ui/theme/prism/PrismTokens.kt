@@ -23,7 +23,8 @@ import androidx.compose.ui.unit.sp
  *   行首字形槽 24、行内文字起点 40、分组间距 35、组标题下间距 6、页面左右边距 16/20；
  * - `plugins/prism_ui/lib/typography.dart`：AppTextStyle（iOS Dynamic Type）
  *   display40 / largeTitle34 / title1 28 / pageTitle24·600 / title2 22 / title3 20 /
- *   headline17·600 / body17 / callout16 / subheadline15 / footnote13 / caption1 12 / caption2 11；
+ *   headline17·600 / body17 / callout16 / subheadline15 / footnote13 / caption1 12 / caption2 11
+ *   （title4 18 / bodySmall 14 为阶梯外补位，收编现存字号，值不变）；
  * - `plugins/prism_ui/lib/surface.dart`：page / card / block / inset 四级表面；
  * - `plugins/prism_ui/lib/liquid_glass.dart`：LiquidGlassStyle 预设（见 LiquidGlass.kt）。
  *
@@ -31,7 +32,13 @@ import androidx.compose.ui.unit.sp
  */
 object PrismCorner {
     val xs = 4.dp
+
+    /** 主题页迷你屏缩略图的裁剪圆角。 */
+    val thumb = 7.dp
     val sm = 8.dp
+
+    /** 胶囊按钮圆角（34dp 高按钮的半高）。 */
+    val capsule = 17.dp
     val md = 16.dp
     val lg = 20.dp
     val xl = 24.dp
@@ -85,11 +92,17 @@ data class PrismType(
     val title1: TextStyle,
     val title2: TextStyle,
     val title3: TextStyle,
+
+    /** 18：介于 title3（20）与 headline（17）之间，阶梯外补位，值不变。 */
+    val title4: TextStyle,
     val pageTitle: TextStyle,
     val headline: TextStyle,
     val body: TextStyle,
     val callout: TextStyle,
     val subheadline: TextStyle,
+
+    /** 14：介于 subheadline（15）与 footnote（13）之间，阶梯外补位，值不变。 */
+    val bodySmall: TextStyle,
     val footnote: TextStyle,
     val caption1: TextStyle,
     val caption2: TextStyle,
@@ -110,11 +123,13 @@ data class PrismType(
             title1 = style(28, 34, FontWeight.Bold),
             title2 = style(22, 28, FontWeight.Bold),
             title3 = style(20, 25, FontWeight.Normal),
+            title4 = style(18, 23, FontWeight.Normal),
             pageTitle = style(24, 30, FontWeight.SemiBold),
             headline = style(17, 22, FontWeight.SemiBold),
             body = style(17, 22, FontWeight.Normal),
             callout = style(16, 21, FontWeight.Normal),
             subheadline = style(15, 20, FontWeight.Normal),
+            bodySmall = style(14, 19, FontWeight.Normal),
             footnote = style(13, 18, FontWeight.Normal),
             caption1 = style(12, 16, FontWeight.Normal),
             caption2 = style(11, 13, FontWeight.Bold),
@@ -139,6 +154,26 @@ data class PrismColors(
     val fill: Color,
     val isDark: Boolean,
 )
+
+/**
+ * 不随主题变的固定色：悬浮钮的定稿蓝绿／米白，以及主题页迷你屏缩略图
+ * 预览渐变的底色（预览画的是「选下去长什么样」，不跟当前主题走）。
+ * 纯黑／纯白直接用 Color.Black / Color.White，不在此重复登记。
+ */
+object PrismFixedColors {
+    /** 悬浮主钮／动作钮的实心蓝绿（定稿值，不随强调色变）。 */
+    val fabBlue = Color(0xFF54A0B8)
+
+    /** 悬浮钮上星芒／箭头的米白。 */
+    val fabCream = Color(0xFFDBD9C5)
+
+    /** 迷你屏缩略图：深色预览渐变上／下底色（再向强调色 lerp）。 */
+    val thumbDarkTop = Color(0xFF0D1319)
+    val thumbDarkBottom = Color(0xFF141B22)
+
+    /** 迷你屏缩略图：浅色预览渐变下底色（上底色为纯白）。 */
+    val thumbLightBottom = Color(0xFFE7EEF6)
+}
 
 /** 页面背景「极光场」：玻璃面板折射的底图。纯数据，可单测。 */
 @Immutable

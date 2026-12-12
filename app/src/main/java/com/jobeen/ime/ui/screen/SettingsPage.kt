@@ -54,7 +54,6 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.jobeen.ime.R
 import com.jobeen.ime.ui.theme.prism.GlassStyle
@@ -137,7 +136,7 @@ fun SettingsPageScaffold(
                     // 不是安卓常见的大标题；照基准把 pageTitle 收成 subheadline 尺寸。
                     Text(
                         text = title,
-                        style = prismType.pageTitle.copy(fontSize = 17.sp),
+                        style = prismType.pageTitle.copy(fontSize = prismType.headline.fontSize),
                         fontWeight = FontWeight.SemiBold,
                         color = prismColors.label,
                     )
@@ -240,7 +239,7 @@ fun SettingsPageLazyScaffold(
                 title = {
                     Text(
                         text = title,
-                        style = prismType.pageTitle.copy(fontSize = 17.sp),
+                        style = prismType.pageTitle.copy(fontSize = prismType.headline.fontSize),
                         fontWeight = FontWeight.SemiBold,
                         color = prismColors.label,
                     )

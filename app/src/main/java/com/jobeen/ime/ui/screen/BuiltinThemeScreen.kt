@@ -51,7 +51,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
@@ -78,6 +77,7 @@ import com.jobeen.ime.skin.library.SkinLibraryPrefs
 import com.jobeen.ime.skin.library.SkinMiniPreview
 import com.jobeen.ime.skin.library.genericPreviewRows
 import com.jobeen.ime.skin.library.miniPreviewPalette
+import com.jobeen.ime.ui.theme.prism.prismType
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.delay
@@ -437,7 +437,7 @@ fun BuiltinThemeScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = stringResource(R.string.keyboard_theme_share_subtitle),
-                        fontSize = 13.sp,
+                        fontSize = prismType.footnote.fontSize,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
@@ -679,7 +679,7 @@ private fun BuiltinThemeCard(
             Text(
                 label ?: theme.name,
                 fontWeight = FontWeight.Medium,
-                fontSize = 14.sp,
+                fontSize = prismType.bodySmall.fontSize,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

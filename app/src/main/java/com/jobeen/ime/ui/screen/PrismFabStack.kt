@@ -57,10 +57,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
 import com.jobeen.ime.ui.theme.prism.PrismMotion
 import com.jobeen.ime.ui.theme.prism.prismColors
+import com.jobeen.ime.ui.theme.prism.prismType
+import com.jobeen.ime.ui.theme.prism.PrismFixedColors
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -85,8 +86,8 @@ import kotlin.math.roundToInt
  * 躲底栏玻璃（21dp 外边距＋62dp 栏高＋8dp 顶部投影 = 91dp，取 100dp 留余量）。
  * 拖动范围就是这两道让位之间，钮不会钻到状态栏或底栏玻璃底下。
  */
-private val FabBlue = Color(0xFF54A0B8)
-private val FabCream = Color(0xFFDBD9C5)
+private val FabBlue = PrismFixedColors.fabBlue
+private val FabCream = PrismFixedColors.fabCream
 
 /** 顶部让位：躲开状态栏（本机状态栏 24dp，留 4dp 余量）。 */
 private val FabTopInset = 28.dp
@@ -488,7 +489,7 @@ private fun FabAction(
         Spacer(Modifier.height(2.dp))
         Text(
             text = label,
-            fontSize = 11.sp,
+            fontSize = prismType.caption2.fontSize,
             color = prismColors.secondaryLabel,
         )
     }

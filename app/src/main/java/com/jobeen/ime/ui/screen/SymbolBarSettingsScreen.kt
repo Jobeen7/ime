@@ -40,7 +40,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.jobeen.ime.R
 import com.jobeen.ime.skin.symbol.SharedPrefsUserSymbolBarStore
 import com.jobeen.ime.skin.symbol.UserSymbolBarConfig
@@ -48,6 +47,8 @@ import com.jobeen.ime.skin.symbol.UserSymbolBarOps
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupDivider
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.theme.prism.prismColors
+import com.jobeen.ime.ui.theme.prism.prismType
+import com.jobeen.ime.ui.theme.prism.PrismCorner
 
 /**
  * 自定义符号栏设置页（2026-12-06 按录屏基准重做）。
@@ -151,7 +152,7 @@ fun SymbolBarSettingsScreen(onBack: () -> Unit) {
             if (draft.isEmpty()) {
                 Text(
                     text = stringResource(R.string.symbol_bar_empty),
-                    fontSize = 14.sp,
+                    fontSize = prismType.bodySmall.fontSize,
                     color = colors.secondaryLabel,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
                 )
@@ -169,7 +170,7 @@ fun SymbolBarSettingsScreen(onBack: () -> Unit) {
 
         Text(
             text = stringResource(R.string.symbol_bar_count_hint, draft.size, UserSymbolBarOps.MAX_SYMBOLS),
-            fontSize = 12.sp,
+            fontSize = prismType.caption1.fontSize,
             color = colors.tertiaryLabel,
             modifier = Modifier.padding(start = 12.dp, top = 2.dp),
         )
@@ -199,7 +200,7 @@ fun SymbolBarSettingsScreen(onBack: () -> Unit) {
 
         Text(
             text = stringResource(R.string.symbol_bar_note),
-            fontSize = 12.sp,
+            fontSize = prismType.caption1.fontSize,
             color = colors.tertiaryLabel,
             modifier = Modifier.padding(start = 12.dp, top = 10.dp),
         )
@@ -237,7 +238,7 @@ private fun EditableSymbolRow(
             placeholder = {
                 Text(
                     text = stringResource(R.string.symbol_bar_row_hint),
-                    fontSize = 15.sp,
+                    fontSize = prismType.subheadline.fontSize,
                     color = colors.tertiaryLabel,
                 )
             },
@@ -286,7 +287,7 @@ private fun PillButton(
     Row(
         modifier = Modifier
             .height(34.dp)
-            .clip(RoundedCornerShape(17.dp))
+            .clip(RoundedCornerShape(PrismCorner.capsule))
             .background(bg)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp),
@@ -301,7 +302,7 @@ private fun PillButton(
         Spacer(Modifier.width(6.dp))
         Text(
             text = text,
-            fontSize = 15.sp,
+            fontSize = prismType.subheadline.fontSize,
             fontWeight = FontWeight.SemiBold,
             color = fg,
         )
