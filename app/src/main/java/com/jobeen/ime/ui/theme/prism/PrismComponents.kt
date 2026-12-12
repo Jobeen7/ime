@@ -54,10 +54,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -381,15 +379,6 @@ fun PrismSwitch(
             ) { onCheckedChange(!checked) },
         contentAlignment = Alignment.CenterStart,
     ) {
-        Canvas(Modifier.size(trackWidth, trackHeight)) {
-            drawRoundRect(
-                color = Color.White.copy(alpha = if (colors.isDark) 0.10f else 0.55f),
-                topLeft = Offset(0.5f, 0.5f),
-                size = Size(size.width - 1f, size.height - 1f),
-                cornerRadius = CornerRadius(size.height / 2f),
-                style = Stroke(width = 1f),
-            )
-        }
         Box(
             modifier = Modifier
                 .padding(start = offset)

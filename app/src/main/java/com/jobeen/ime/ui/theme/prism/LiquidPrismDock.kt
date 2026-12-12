@@ -377,7 +377,7 @@ fun LiquidPrismDock(
                     shape = { dockShape },
                     effects = {
                         // 底栏 = `LiquidGlassStyle.pill`。
-                        // 关键：tint 0.48、brightness 1.0、rim 0.35、haze 0.72。
+                        // 关键：tint 0.48、brightness 1.0、haze 0.72；rim 白边已归零。
                         // 这三项任一抄错（比如抄成 menu 的 0.63/1.8/0）都会让底栏发亮发灰。
                         if (barShader != null && canShader) {
                             drawFlGlass(
@@ -390,7 +390,7 @@ fun LiquidPrismDock(
                                 saturation = 1.925f,
                                 brightness = 1f,
                                 tint = containerColor,
-                                rim = 0.35f,
+                                rim = 0f,
                                 rimWidthDp = 1.3f,
                                 endShade = 0f,
                                 hairline = 0f,
@@ -420,9 +420,8 @@ fun LiquidPrismDock(
                     onDrawSurface = {
                         if (barShader == null || !canShader) drawRect(containerColor)
                     },
-                    // drawBackdrop 的 highlight / shadow **有默认值**（Highlight.Default /
-                    // Shadow.Default），不传也会画。底栏的亮边已经完全由 shader 的
-                    // rim 0.35 负责，再叠一层默认高光会让峰值从 118 冲到 165（实测）。
+                    // drawBackdrop 的 highlight / shadow **有默认值**，不传也会画；
+                    // 底栏白边已归零（shader rim = 0），默认高光也须关掉。
                     highlight = { Highlight(alpha = 0f) },
                     shadow = { Shadow(alpha = 0f) },
                         )
@@ -470,7 +469,7 @@ fun LiquidPrismDock(
                         shape = { Capsule() },
                         effects = {
                             // `LiquidGlassStyle.lens`：refraction -4.3（负值＝凸起镜头，
-                            // 向外镜像）、bevel 5.5、brightness 1.33、rim 0.3、
+                            // 向外镜像）、bevel 5.5、brightness 1.33、rim 已归零、
                             // endShade 0.045、dispersion 6.5、hairline 0.42、tint 透明。
                             if (lensShader != null && canShader) {
                                 drawFlGlass(
@@ -483,7 +482,7 @@ fun LiquidPrismDock(
                                     saturation = 1f,
                                     brightness = if (colors.isDark) 1.33f else 1f,
                                     tint = Color.Transparent,
-                                    rim = if (colors.isDark) 0.3f else 0.6f,
+                                    rim = 0f,
                                     rimWidthDp = 1.1f,
                                     endShade = 0.045f,
                                     hairline = 0.42f,
@@ -501,7 +500,7 @@ fun LiquidPrismDock(
                                 )
                             }
                         },
-                        // 镜头 rim 0.3 已经在 shader 里，不要再叠默认高光。
+                        // 镜头 rim 已归零，不要再叠默认高光。
                         highlight = { Highlight(alpha = 0f) },
                         // navigation_dock.dart `_lensShadows`：
                         // BoxShadow(shadow @ 0.055×3 = 0.165, blur 5, offset (0, 8))

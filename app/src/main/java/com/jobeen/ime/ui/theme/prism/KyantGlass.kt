@@ -108,7 +108,7 @@ fun Modifier.flGlassChain(
             // 边缘折射（frag 里的 refraction 60 / bevel 20）：玻璃最像玻璃的那一层。
             if (lensDp > 0f) lens(lensDp.dp.toPx(), lensDp.dp.toPx())
         },
-        highlight = { Highlight.Default },
+        highlight = { Highlight(alpha = 0f) },
         shadow = { Shadow.Default },
         onDrawSurface = { drawRect(tint) },
     )
