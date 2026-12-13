@@ -18,7 +18,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -115,6 +117,8 @@ object InputStats {
         val firstChoiceSelects: Long = 0,
         /** 候选翻页次数（pageCandidates 统一入口，向前采集）。 */
         val candidatePageFlips: Long = 0,
+        /** 码长分布：每次上屏前有效击键数分档 1..9／10+（下标 0..9，向前采集）。 */
+        val codeLen: List<Long> = List(CODE_LEN_BUCKETS) { 0L },
     ) {
         operator fun plus(other: Counters) = Counters(
             commits + other.commits,
@@ -130,6 +134,9 @@ object InputStats {
             candidateSelects + other.candidateSelects,
             firstChoiceSelects + other.firstChoiceSelects,
             candidatePageFlips + other.candidatePageFlips,
+            List(CODE_LEN_BUCKETS) { i ->
+                (codeLen.getOrNull(i) ?: 0L) + (other.codeLen.getOrNull(i) ?: 0L)
+            },
         )
     }
 
@@ -238,6 +245,20 @@ object InputStats {
         val calendar: List<List<ActivityDay>>,
         val speedSamples: List<SpeedSample>,
         val lastSession: SessionRecord?,
+        /** 累计诊断总量（全部逐日聚合，对端录屏「累计」口径）。 */
+        val cumulativeTotal: Counters = Counters(),
+        /** 累计类别计数（有效击键数来源，与 cumulativeTotal 同窗）。 */
+        val cumulativeCategories: Map<String, Long> = emptyMap(),
+        /** 累计字数最多的方案 id（诊断卡标题「累计·方案」；无数据为空串）。 */
+        val cumulativeScheme: String = "",
+        /** 全量热力（全部逐日聚合，布局切换两套网格共用）。 */
+        val heat: Map<String, Long> = emptyMap(),
+        /** 全量布局按键数（T9／Qwerty，热力选择器标注各自累计）。 */
+        val layoutPresses: Map<String, Long> = emptyMap(),
+        /** 最近输入会话（新→旧，含虚关闭的进行中会话；上限见 SESSION_HISTORY_CAP）。 */
+        val sessions: List<SessionRecord> = emptyList(),
+        /** 会话总次数（含已被上限截掉的旧会话）。 */
+        val sessionTotalCount: Long = 0L,
     )
 
     /**
@@ -419,6 +440,12 @@ object InputStats {
     /** 会话边界：按键间隔超过它，上一会话关闭（有字才落盘）。 */
     const val SESSION_GAP_MS = 30_000L
 
+    /** 码长分布档数：1..9 码与 10 码以上。 */
+    const val CODE_LEN_BUCKETS = 10
+
+    /** 会话历史落盘上限（只留最近这么多条，总次数另计）。 */
+    const val SESSION_HISTORY_CAP = 200
+
     /** 爆发峰值窗口：15 秒爆发／60 秒持续（左开右闭）。 */
     const val BURST_WINDOW_15S_MS = 15_000L
     const val BURST_WINDOW_60S_MS = 60_000L
@@ -498,8 +525,12 @@ object InputStats {
     private var burstPeak15Date: String? = null
     private var burstPeak60Chars: Long = 0L
     private var burstPeak60Date: String? = null
-    /** 最近一次已关闭的会话（有字才落盘；清统计清除）。 */
-    private var lastSession: SessionRecord? = null
+    /** 已关闭会话历史（旧→新，有字才落盘；清统计清除）。 */
+    private var sessions: MutableList<SessionRecord> = mutableListOf()
+    /** 会话总次数（含被上限截掉的）。 */
+    private var sessionTotalCount: Long = 0L
+    /** 本次上屏前已敲的有效击键数（码长分布采集，上屏后清零）。 */
+    private var keysSinceCommit: Long = 0L
     /** 进行中的会话累计（按键间隔＞30s 时关闭，见 noteKeyPress）。 */
     private var sessionActive: Boolean = false
     private var sessionStartWallMs: Long = 0L
@@ -583,9 +614,11 @@ object InputStats {
             }
             // 会话：按键间隔＞30s 关闭上一会话（有字才落盘），开启新会话。
             if (sessionActive && gap > SESSION_GAP_MS) {
-                if (sessionChars > 0L) lastSession = sessionSnapshotLocked()
+                if (sessionChars > 0L) closeSessionLocked()
                 sessionActive = false
+                keysSinceCommit = 0L
             }
+            if (cat in INPUT_TEXT_CATEGORIES) keysSinceCommit += 1
             if (!sessionActive) {
                 sessionActive = true
                 sessionStartWallMs = wallMs()
@@ -627,6 +660,7 @@ object InputStats {
     fun noteCandidateSelect(isFirstChoice: Boolean) {
         if (!statsEnabled) return
         synchronized(lock) {
+            keysSinceCommit += 1
             updateLocked(
                 commitsAdd = 0,
                 charsAdd = 0,
@@ -726,7 +760,14 @@ object InputStats {
             else -> 3
         }
         synchronized(lock) {
+            val codeLenBucket = if (keysSinceCommit > 0L) {
+                (keysSinceCommit - 1).coerceAtMost((CODE_LEN_BUCKETS - 1).toLong()).toInt()
+            } else {
+                -1
+            }
+            keysSinceCommit = 0L
             updateLocked(
+                codeLenBucket = codeLenBucket,
                 commitsAdd = 1,
                 charsAdd = text.length.toLong(),
                 keypressesAdd = 0,
@@ -1076,6 +1117,24 @@ object InputStats {
     /** 第 3 项一次取全（展示层入口，单次加锁内算完）。 */
     fun globalStats(): GlobalStats = synchronized(lock) {
         val todayKey = dayKeyOf(wallMs())
+        var cumulative = Counters()
+        val cumulativeCategories = mutableMapOf<String, Long>()
+        val schemeChars = mutableMapOf<String, Long>()
+        val heatAll = mutableMapOf<String, Long>()
+        val layoutAll = mutableMapOf<String, Long>()
+        for (day in days.values) {
+            cumulative += day.total
+            for ((cat, n) in day.categories) {
+                cumulativeCategories[cat] = (cumulativeCategories[cat] ?: 0L) + n
+            }
+            for ((id, c) in day.schemes) {
+                schemeChars[id] = (schemeChars[id] ?: 0L) + c.chars
+            }
+            for ((k, n) in day.heat) heatAll[k] = (heatAll[k] ?: 0L) + n
+            for ((k, n) in day.layoutPresses) layoutAll[k] = (layoutAll[k] ?: 0L) + n
+        }
+        val virtual = virtualSessionLocked()
+        val sessionList = (sessions + listOfNotNull(virtual)).asReversed()
         GlobalStats(
             summaryLast30Days(days, todayKey),
             summaryTotal(days),
@@ -1087,21 +1146,46 @@ object InputStats {
             activityCalendar(days, todayKey),
             speedSamples(days),
             lastSessionLocked(),
+            cumulativeTotal = cumulative,
+            cumulativeCategories = cumulativeCategories,
+            cumulativeScheme = schemeChars.maxByOrNull { it.value }?.key ?: "",
+            heat = heatAll,
+            layoutPresses = layoutAll,
+            sessions = sessionList,
+            sessionTotalCount = sessionTotalCount + if (virtual != null) 1 else 0,
         )
     }
+
+    /** 趋势双曲线：近 [window] 次滚动均值序列（不足窗时用已有样本均值）。 */
+    fun speedRollingAverages(samples: List<SpeedSample>, window: Int): List<Double> =
+        samples.indices.map { i ->
+            val from = maxOf(0, i - window + 1)
+            val slice = samples.subList(from, i + 1)
+            slice.sumOf { it.speed } / slice.size
+        }
 
     /**
      * 最近会话（含虚关闭）：进行中的会话已静止＞30s 时，视为已关闭
      * 返回（不写盘；下次按键真关闭时落盘同一份值），最近会话条
      * 不需等下次按键才出现；否则返回已落盘的上一会话。
      */
-    private fun lastSessionLocked(): SessionRecord? {
+    private fun virtualSessionLocked(): SessionRecord? =
         if (sessionActive && sessionChars > 0L && lastKeyMs > 0L &&
             clockMs() - lastKeyMs > SESSION_GAP_MS
         ) {
-            return sessionSnapshotLocked()
+            sessionSnapshotLocked()
+        } else {
+            null
         }
-        return lastSession
+
+    private fun lastSessionLocked(): SessionRecord? =
+        virtualSessionLocked() ?: sessions.lastOrNull()
+
+    /** 关闭进行中会话入历史（调用方保证 sessionChars＞0）。 */
+    private fun closeSessionLocked() {
+        sessions.add(sessionSnapshotLocked())
+        sessionTotalCount += 1
+        while (sessions.size > SESSION_HISTORY_CAP) sessions.removeAt(0)
     }
 
     /** 进行中的会话快照（调用方保证在锁内）。 */
@@ -1151,7 +1235,9 @@ object InputStats {
             burstPeak15Date = null
             burstPeak60Chars = 0L
             burstPeak60Date = null
-            lastSession = null
+            sessions.clear()
+            sessionTotalCount = 0L
+            keysSinceCommit = 0L
             sessionActive = false
             sessionChars = 0L
             sessionTypingMs = 0L
@@ -1161,6 +1247,12 @@ object InputStats {
             sessionCorrections = 0L
         }
         flush()
+    }
+
+    /** 统计信息校验：现状态序列化后回读解析，结构合法且终身字数一致为 true。 */
+    fun verifyIntegrity(): Boolean = synchronized(lock) {
+        val parsed = parseLocked(serializeLocked()) ?: return@synchronized false
+        parsed.lifetimeChars == lifetimeChars && parsed.days.size == days.size
     }
 
     /** 导出整份状态 JSON（分享／备份用，不含任何输入内容）。 */
@@ -1181,7 +1273,9 @@ object InputStats {
             burstPeak15Date = parsed.burstPeak15Date
             burstPeak60Chars = parsed.burstPeak60Chars
             burstPeak60Date = parsed.burstPeak60Date
-            lastSession = parsed.lastSession
+            sessions = parsed.sessions.toMutableList()
+            sessionTotalCount = parsed.sessionTotalCount
+            keysSinceCommit = 0L
             // 导入的爆发事件队列不重建（峰值已落盘，队列只作 60s 窗内增量）。
             burstEvents.clear()
             sessionActive = false
@@ -1208,7 +1302,9 @@ object InputStats {
             burstPeak15Date = null
             burstPeak60Chars = 0L
             burstPeak60Date = null
-            lastSession = null
+            sessions.clear()
+            sessionTotalCount = 0L
+            keysSinceCommit = 0L
             sessionActive = false
             sessionStartWallMs = 0L
             sessionScheme = ""
@@ -1325,6 +1421,8 @@ object InputStats {
         candidatePageFlipsAdd: Long = 0,
         /** 主布局按键：只认 T9／Qwerty，入当日布局按键数（不分方案）。 */
         layoutPress: String? = null,
+        /** 码长分档：-1＝不记，0..9＝1..9 码／10 码以上。 */
+        codeLenBucket: Int = -1,
     ) {
         val key = dayKeyOf(wallMs())
         val day = days[key] ?: DayRecord()
@@ -1342,6 +1440,9 @@ object InputStats {
             candidateSelects = day.total.candidateSelects + candidateSelectsAdd,
             firstChoiceSelects = day.total.firstChoiceSelects + firstChoiceSelectsAdd,
             candidatePageFlips = day.total.candidatePageFlips + candidatePageFlipsAdd,
+            codeLen = List(CODE_LEN_BUCKETS) { i ->
+                (day.total.codeLen.getOrNull(i) ?: 0L) + if (codeLenBucket == i) 1 else 0
+            },
         )
         val schemes = day.schemes.toMutableMap()
         val prev = schemes[currentScheme] ?: Counters()
@@ -1356,6 +1457,9 @@ object InputStats {
             wordLen3 = prev.wordLen3 + if (wordLenBucket == 2) 1 else 0,
             wordLen4plus = prev.wordLen4plus + if (wordLenBucket == 3) 1 else 0,
             corrections = prev.corrections + correctionsAdd,
+            codeLen = List(CODE_LEN_BUCKETS) { i ->
+                (prev.codeLen.getOrNull(i) ?: 0L) + if (codeLenBucket == i) 1 else 0
+            },
         )
         val hours = day.hours.toMutableList()
         if (commitsAdd > 0 && hour in 0 until 24) hours[hour] += commitsAdd
@@ -1418,7 +1522,9 @@ object InputStats {
         burstPeak15Date = parsed.burstPeak15Date
         burstPeak60Chars = parsed.burstPeak60Chars
         burstPeak60Date = parsed.burstPeak60Date
-        lastSession = parsed.lastSession
+        sessions = parsed.sessions.toMutableList()
+        sessionTotalCount = parsed.sessionTotalCount
+        keysSinceCommit = 0L
         burstEvents.clear()
         sessionActive = false
     }
@@ -1436,19 +1542,13 @@ object InputStats {
         put("burstPeak60Chars", burstPeak60Chars)
         val peak60Date = burstPeak60Date
         if (peak60Date != null) put("burstPeak60Date", peak60Date)
-        val session = lastSession
-        if (session != null) {
-            put("lastSession", buildJsonObject {
-                put("startMs", session.startMs)
-                put("scheme", session.scheme)
-                put("chars", session.chars)
-                put("typingMs", session.typingMs)
-                put("keypresses", session.keypresses)
-                put("commits", session.commits)
-                put("deletes", session.deletes)
-                put("corrections", session.corrections)
-            })
-        }
+        put("sessionTotalCount", sessionTotalCount)
+        put("sessions", buildJsonArray {
+            for (session in sessions) add(sessionJson(session))
+        })
+        // lastSession 保留写出，旧版本读回不丢最近会话。
+        val session = sessions.lastOrNull()
+        if (session != null) put("lastSession", sessionJson(session))
         put("days", buildJsonObject {
             for ((key, day) in days) {
                 put(key, buildJsonObject {
@@ -1465,6 +1565,11 @@ object InputStats {
                     put("candidateSelects", day.total.candidateSelects)
                     put("firstChoiceSelects", day.total.firstChoiceSelects)
                     put("candidatePageFlips", day.total.candidatePageFlips)
+                    put("codeLen", buildJsonArray {
+                        for (i in 0 until CODE_LEN_BUCKETS) {
+                            add(kotlinx.serialization.json.JsonPrimitive(day.total.codeLen.getOrNull(i) ?: 0L))
+                        }
+                    })
                     put("schemes", buildJsonObject {
                         for ((id, c) in day.schemes) {
                             put(id, countersJson(c))
@@ -1501,6 +1606,22 @@ object InputStats {
         put("candidateSelects", c.candidateSelects)
         put("firstChoiceSelects", c.firstChoiceSelects)
         put("candidatePageFlips", c.candidatePageFlips)
+        put("codeLen", buildJsonArray {
+            for (i in 0 until CODE_LEN_BUCKETS) {
+                add(kotlinx.serialization.json.JsonPrimitive(c.codeLen.getOrNull(i) ?: 0L))
+            }
+        })
+    }
+
+    private fun sessionJson(session: SessionRecord): JsonObject = buildJsonObject {
+        put("startMs", session.startMs)
+        put("scheme", session.scheme)
+        put("chars", session.chars)
+        put("typingMs", session.typingMs)
+        put("keypresses", session.keypresses)
+        put("commits", session.commits)
+        put("deletes", session.deletes)
+        put("corrections", session.corrections)
     }
 
     /** 解析结果：天数据＋终身字数＋极速基线日＋最近主布局＋爆发峰值＋最近会话。 */
@@ -1513,8 +1634,18 @@ object InputStats {
         val burstPeak15Date: String? = null,
         val burstPeak60Chars: Long = 0L,
         val burstPeak60Date: String? = null,
-        val lastSession: SessionRecord? = null,
+        val sessions: List<SessionRecord> = emptyList(),
+        val sessionTotalCount: Long = 0L,
     )
+
+    /** 码长分布解析：缺失／非法＝旧文件，全 0 读入。 */
+    private fun parseCodeLen(el: kotlinx.serialization.json.JsonElement?): List<Long> {
+        val arr = runCatching { el?.jsonArray }.getOrNull()
+            ?: return List(CODE_LEN_BUCKETS) { 0L }
+        return List(CODE_LEN_BUCKETS) { i ->
+            arr.getOrNull(i)?.jsonPrimitive?.longOrNull ?: 0L
+        }
+    }
 
     private fun parseLocked(
         text: String,
@@ -1540,14 +1671,12 @@ object InputStats {
         val burst60Date = runCatching {
             tree["burstPeak60Date"]?.jsonPrimitive?.content
         }.getOrNull()
-        val sessionObj = tree["lastSession"]?.jsonObject
-        val session = sessionObj?.let {
-            fun sl(name: String): Long? = it[name]?.jsonPrimitive?.longOrNull
-            val startMs = sl("startMs") ?: return null
-            val scheme = it["scheme"]?.jsonPrimitive?.content ?: return null
-            SessionRecord(
-                startMs = startMs,
-                scheme = scheme,
+        fun parseSession(obj: JsonObject?): SessionRecord? {
+            if (obj == null) return null
+            fun sl(name: String): Long? = obj[name]?.jsonPrimitive?.longOrNull
+            return SessionRecord(
+                startMs = sl("startMs") ?: return null,
+                scheme = obj["scheme"]?.jsonPrimitive?.content ?: return null,
                 chars = sl("chars") ?: return null,
                 typingMs = sl("typingMs") ?: return null,
                 keypresses = sl("keypresses") ?: return null,
@@ -1556,6 +1685,16 @@ object InputStats {
                 corrections = sl("corrections") ?: return null,
             )
         }
+        // 会话历史为新字段：缺失＝旧文件，用 lastSession 单条迁移。
+        val sessionsArr = runCatching { tree["sessions"]?.jsonArray }.getOrNull()
+        val parsedSessions: List<SessionRecord> = if (sessionsArr != null) {
+            sessionsArr.map { parseSession(it.jsonObject) ?: return null }
+                .takeLast(SESSION_HISTORY_CAP)
+        } else {
+            listOfNotNull(parseSession(tree["lastSession"]?.jsonObject))
+        }
+        val parsedSessionTotal = tree["sessionTotalCount"]?.jsonPrimitive?.longOrNull
+            ?: parsedSessions.size.toLong()
         val daysObj = tree["days"]?.jsonObject ?: return null
         val parsed = mutableMapOf<String, DayRecord>()
         for ((key, dayEl) in daysObj) {
@@ -1579,6 +1718,7 @@ object InputStats {
                 candidateSelects = longField("candidateSelects") ?: 0L,
                 firstChoiceSelects = longField("firstChoiceSelects") ?: 0L,
                 candidatePageFlips = longField("candidatePageFlips") ?: 0L,
+                codeLen = parseCodeLen(dayObj["codeLen"]),
             )
             val schemes = mutableMapOf<String, Counters>()
             val schemesObj = dayObj["schemes"]?.jsonObject ?: return null
@@ -1599,6 +1739,7 @@ object InputStats {
                     candidateSelects = cf("candidateSelects") ?: 0L,
                     firstChoiceSelects = cf("firstChoiceSelects") ?: 0L,
                     candidatePageFlips = cf("candidatePageFlips") ?: 0L,
+                    codeLen = parseCodeLen(cObj["codeLen"]),
                 )
             }
             val hoursObj = dayObj["hours"]?.jsonObject ?: return null
@@ -1628,6 +1769,6 @@ object InputStats {
             }
             parsed[key] = DayRecord(total, schemes, hours, categories, heat, layoutPresses)
         }
-        return ParsedStats(parsed, lifetime, baseline, layout, burst15, burst15Date, burst60, burst60Date, session)
+        return ParsedStats(parsed, lifetime, baseline, layout, burst15, burst15Date, burst60, burst60Date, parsedSessions, parsedSessionTotal)
     }
 }

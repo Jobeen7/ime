@@ -262,6 +262,23 @@ fun InputStatsScreen(onBack: () -> Unit) {
         ) {
 
             item {
+                // 双卡并排（对端图顶部／录屏 0s）：近30天与累计各半宽。
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Summary30dCard(global.summary30d, Modifier.weight(1f))
+                    SummaryTotalCard(global.summaryTotal, Modifier.weight(1f))
+                }
+            }
+            item { PeakRecordsCard(global) }
+            item { ActivityCalendarCard(global.calendar) }
+            item { SpeedTrendCard(global.speedSamples) }
+            item { SpeedDistributionCard(global.speedSamples) }
+            item { DiagnosisCard(global) }
+            item { HeatCard(global) }
+            item { SessionsCard(global, System.currentTimeMillis()) }
+            item {
                 // M3：总开关行（标题＋一行说明＋右侧 Switch，与设置页
                 // 开关行同一口径），包进分组卡。
                 ScreenComponent.GroupCard {
@@ -381,24 +398,6 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 }
             }
             item {
-                Summary30dCard(global.summary30d)
-            }
-            item {
-                SummaryTotalCard(global.summaryTotal)
-            }
-            item {
-                PeakRecordsCard(global)
-            }
-            item {
-                ActivityCalendarCard(global.calendar)
-            }
-            item {
-                SpeedTrendCard(global.speedSamples)
-            }
-            item {
-                SpeedDistributionCard(global.speedSamples)
-            }
-            item {
                 // 方案行：标准导航行，点按开方案选择对话框。
                 ScreenComponent.NavRow(
                     title = stringResource(
@@ -492,243 +491,6 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 }
             }
             item {
-                // 效率诊断卡（WO16 对齐对端录屏 12 项）：本期全局量，与
-                // 速度卡／热力卡同口径，不受方案过滤影响；理论码长无
-                // 数据源，显“—”；0 值显“—”（与分段四项同口径）。
-                val diagnosis = InputStats.diagnose(heroStats.total, heroStats.categories)
-                val dt = heroStats.total
-                val tiles = listOf(
-                    stringResource(R.string.stats_commits) to
-                        if (dt.commits == 0L) "—" else "${dt.commits}",
-                    stringResource(R.string.stats_chars) to
-                        if (dt.chars == 0L) "—" else "${dt.chars}",
-                    stringResource(R.string.stats_typing_time) to
-                        formatTypingMinutes(dt.typingMs),
-                    stringResource(R.string.stats_keypresses) to
-                        if (dt.keypresses == 0L) "—" else "${dt.keypresses}",
-                    stringResource(R.string.stats_effective_keypresses) to
-                        if (diagnosis.effectiveKeypresses == 0L) "—" else "${diagnosis.effectiveKeypresses}",
-                    stringResource(R.string.stats_key_accuracy) to
-                        formatPercent1(diagnosis.keyAccuracy),
-                    stringResource(R.string.stats_actual_code_len) to
-                        formatDecimal2(diagnosis.actualCodeLength),
-                    stringResource(R.string.stats_theoretical_code_len) to "—",
-                    stringResource(R.string.stats_chars_per_commit) to
-                        formatDecimal2(diagnosis.charsPerCommit),
-                    stringResource(R.string.stats_phrase_char_ratio) to
-                        formatPercent1(diagnosis.phraseCharRatio),
-                    stringResource(R.string.stats_first_choice_rate) to
-                        formatPercent1(diagnosis.firstChoiceRate),
-                    stringResource(R.string.stats_page_flip_rate) to
-                        formatPercent1(diagnosis.pageFlipRate),
-                )
-                com.jobeen.ime.ui.theme.prism.PrismCard {
-                    Column(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(stringResource(R.string.stats_diagnosis_title), fontWeight = FontWeight.Bold)
-                        Text(
-                            stringResource(R.string.stats_diagnosis_global_note),
-                            fontSize = prismType.caption1.fontSize,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        for (row in tiles.chunked(4)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                for ((label, value) in row) {
-                                    StatMetric(label, value, Modifier.weight(1f))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            item {
-                // 词长分布卡：三档显示（多字词＝三字＋四字以上求和）；
-                // 总量 0 时行显 0% 并追加“暂无数据”。
-                val wl = stats.total
-                val single = wl.wordLen1
-                val double = wl.wordLen2
-                val multi = wl.wordLen3 + wl.wordLen4plus
-                val wlTotal = single + double + multi
-                com.jobeen.ime.ui.theme.prism.PrismCard {
-                    Column(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(stringResource(R.string.stats_word_len_dist), fontWeight = FontWeight.Bold)
-                        for ((label, count) in listOf(
-                            stringResource(R.string.stats_word_len_1) to single,
-                            stringResource(R.string.stats_word_len_2) to double,
-                            stringResource(R.string.stats_word_len_multi) to multi,
-                        )) {
-                            val fraction =
-                                if (wlTotal > 0L) count.toFloat() / wlTotal else 0f
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(label, fontSize = prismType.footnote.fontSize, modifier = Modifier.width(76.dp))
-                                DistributionBar(fraction, Modifier.weight(1f))
-                                Text(
-                                    if (wlTotal > 0L) {
-                                        "%.0f%%".format(fraction * 100)
-                                    } else {
-                                        "0%"
-                                    },
-                                    fontSize = prismType.footnote.fontSize,
-                                    modifier = Modifier.width(40.dp),
-                                    textAlign = TextAlign.End,
-                                )
-                            }
-                        }
-                        if (wlTotal <= 0L) {
-                            Text(
-                                stringResource(R.string.stats_no_data),
-                                fontSize = prismType.footnote.fontSize,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-            item {
-                // 码长分布卡：无干净采集源，只留空态（不建脏近似采集）。
-                com.jobeen.ime.ui.theme.prism.PrismCard {
-                    Column(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(stringResource(R.string.stats_code_len_dist), fontWeight = FontWeight.Bold)
-                        Text(
-                            stringResource(R.string.stats_no_data),
-                            fontSize = prismType.footnote.fontSize,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-            item {
-                // 键盘热力卡：按键盘皮肤做（2026-12-10 施工单 18 第 4 项）——
-                // 网格跟当期多数布局（九宫格／26 键，见 dominantLayout：
-                // 布局按键数多者胜，平票用 lastLayout，切英文打几个字母
-                // 跳不回 26 键）；每格＝皮肤键面色（按变体取键面／键字
-                // 色，见 heatKeyVariant／heatKeyFaceColors），热度作主题
-                // 强调色叠加（heatCellColor）；角半径＝皮肤 cornerRadius，
-                // 行列间距＝皮肤 keyHMargin／keyVMargin（全局量，不受
-                // 方案过滤影响；历史为 0%，向前采集）。
-                val heat = heroStats.heat
-                val heatTotal = heat.values.sum()
-                val heatMax = heat.values.maxOrNull() ?: 0L
-                val heatLayout = InputStats.dominantLayout(heroStats.layoutPresses, heroStats.lastLayout)
-                val heatGrid = InputStats.heatGridForLayout(heatLayout)
-                val skinColors = KeyboardColors.resolve(context)
-                val returnVariant = EnterKeyVariant.resolve(context)
-                val primary = MaterialTheme.colorScheme.primary
-                val cellShape = RoundedCornerShape(skinColors.cornerRadius.dp)
-                com.jobeen.ime.ui.theme.prism.PrismCard {
-                    Column(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(stringResource(R.string.stats_keyboard_heat), fontWeight = FontWeight.Bold)
-                            Text(
-                                stringResource(R.string.stats_heat_total, heatTotal),
-                                fontSize = prismType.caption1.fontSize,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(skinColors.keyVMargin.dp)) {
-                        for (rowKeys in heatGrid) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(skinColors.keyHMargin.dp),
-                            ) {
-                                for (key in rowKeys) {
-                                    val n = heat[key] ?: 0L
-                                    val pct = if (heatTotal > 0L) {
-                                        "%.0f%%".format(n * 100.0 / heatTotal)
-                                    } else {
-                                        "0%"
-                                    }
-                                    val variant = InputStats.heatKeyVariant(key, heatLayout, returnVariant)
-                                    val (face, faceText) = heatKeyFaceColors(variant, skinColors)
-                                    val fraction = if (n <= 0L || heatMax <= 0L) {
-                                        0f
-                                    } else {
-                                        n.toFloat() / heatMax
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .background(heatCellColor(face, fraction, primary), cellShape)
-                                            .padding(vertical = 4.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                        ) {
-                                            Text(key, fontSize = prismType.footnote.fontSize, color = faceText)
-                                            Text(
-                                                pct,
-                                                fontSize = prismType.caption1.fontSize,
-                                                color = Color(skinColors.altText),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            val normalFace = Color(skinColors.keyBackground)
-                            for ((label, swatch) in listOf(
-                                stringResource(R.string.stats_heat_legend_untouched) to
-                                    normalFace,
-                                stringResource(R.string.stats_heat_legend_low) to
-                                    // 下限：刚有点按时的叠加（0.20＋0.40×0.01≈0.20，与公式下限一致）。
-                                    heatCellColor(normalFace, 0.01f, primary),
-                                stringResource(R.string.stats_heat_legend_high) to
-                                    heatCellColor(normalFace, 1f, primary),
-                            )) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(12.dp)
-                                            .height(12.dp)
-                                            .background(swatch, MaterialTheme.shapes.extraSmall),
-                                    )
-                                    Text(
-                                        label,
-                                        fontSize = prismType.caption1.fontSize,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-                        if (heatTotal <= 0L) {
-                            Text(
-                                stringResource(R.string.stats_no_data),
-                                fontSize = prismType.footnote.fontSize,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-            item {
-                LastSessionCard(global.lastSession, System.currentTimeMillis())
-            }
-            item {
                 Text(
                     stringResource(R.string.stats_privacy_note),
                     fontSize = prismType.caption1.fontSize,
@@ -739,18 +501,39 @@ fun InputStatsScreen(onBack: () -> Unit) {
     }
 
     if (showClearConfirm) {
-        SettingsConfirmDialog(
+        // 重置确认：清除极速记录入口保留在此（菜单七项外不另占位）。
+        SettingsDialog(
             onDismissRequest = { showClearConfirm = false },
-            title = stringResource(R.string.stats_clear_title),
-            text = stringResource(R.string.stats_clear_message),
-            confirmText = stringResource(R.string.stats_clear_confirm),
-            onConfirm = {
-                InputStats.clearPeriods()
-                showClearConfirm = false
-                refreshTick++
-                toast(context.getString(R.string.stats_cleared))
+            title = stringResource(R.string.stats_reset_data),
+            body = {
+                Text(
+                    stringResource(R.string.stats_clear_message),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             },
-            dismissText = stringResource(R.string.cancel),
+            actions = listOf(
+                SettingsDialogAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = { showClearConfirm = false },
+                ),
+                SettingsDialogAction(
+                    text = stringResource(R.string.stats_clear_fastest),
+                    onClick = {
+                        showClearConfirm = false
+                        showClearFastestConfirm = true
+                    },
+                ),
+                SettingsDialogAction(
+                    text = stringResource(R.string.stats_clear_confirm),
+                    onClick = {
+                        InputStats.clearPeriods()
+                        showClearConfirm = false
+                        refreshTick++
+                        toast(context.getString(R.string.stats_cleared))
+                    },
+                ),
+            ),
         )
     }
 
@@ -939,19 +722,48 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 onDismiss = { showMenu = false },
                 // 右上角对齐到顶栏 ⋯ 按钮的右下角（Material 的标准落点）。
                 offset = com.jobeen.ime.ui.theme.prism.topBarMenuOffset(),
+                // 右上菜单七项（对端录屏 2s）：分享卡片／校验／过滤／
+                // 关闭统计／导入／导出／重置（红）。
                 items = listOf(
                     com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
-                        label = stringResource(R.string.share),
+                        label = stringResource(R.string.stats_share_card),
                     ) { showShareDialog = true },
                     com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
-                        label = stringResource(R.string.stats_clear_data),
+                        label = stringResource(R.string.stats_verify),
+                    ) {
+                        toast(
+                            context.getString(
+                                if (InputStats.verifyIntegrity()) {
+                                    R.string.stats_verify_ok
+                                } else {
+                                    R.string.stats_verify_fail
+                                },
+                            ),
+                        )
+                    },
+                    com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
+                        label = stringResource(R.string.stats_filter_settings),
+                    ) { showSchemeDialog = true },
+                    com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
+                        label = stringResource(
+                            if (statsEnabledUi) R.string.stats_close_stats
+                            else R.string.stats_open_stats,
+                        ),
+                    ) {
+                        val next = !statsEnabledUi
+                        InputStats.setStatsEnabled(context, next)
+                        statsEnabledUi = next
+                    },
+                    com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
+                        label = stringResource(R.string.stats_import_data),
+                    ) { importLauncher.launch("*/*") },
+                    com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
+                        label = stringResource(R.string.stats_export_data),
+                    ) { shareJson() },
+                    com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
+                        label = stringResource(R.string.stats_reset_data),
+                        danger = true,
                     ) { showClearConfirm = true },
-                    com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
-                        label = stringResource(R.string.stats_clear_fastest),
-                    ) { showClearFastestConfirm = true },
-                    com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem(
-                        label = stringResource(R.string.stats_backup_restore),
-                    ) { showBackupDialog = true },
                 ),
             )
 }
@@ -1016,43 +828,44 @@ private fun StatMetric(label: String, value: String, modifier: Modifier = Modifi
     }
 }
 
+// ---- 输入统计卡片组（2026-12-13 按对端图＋录屏逐项对照重做） ----
+// 出处：双卡/巅峰/日历/趋势＝对端图顶部至中部；分布/诊断/热力/会话＝
+// 录屏 5.5s/6.5s/8.5s/9.5s 起。配色全用 Jime 主题色，不用对端蓝绿。
+
+/** 胶囊小标题（双卡/趋势/热力标题同款）。 */
 @Composable
-private fun DistributionBar(fraction: Float, modifier: Modifier = Modifier) {
+private fun CapsuleLabel(text: String, onClick: (() -> Unit)? = null) {
     Box(
-        modifier = modifier
-            .height(8.dp)
+        modifier = Modifier
             .background(
-                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
-                MaterialTheme.shapes.extraSmall,
-            ),
-    ) {
-        if (fraction > 0f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                    .height(8.dp)
-                    .background(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.shapes.extraSmall,
-                    ),
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                RoundedCornerShape(50),
             )
-        }
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .padding(horizontal = 10.dp, vertical = 3.dp),
+    ) {
+        Text(
+            text,
+            fontSize = prismType.caption1.fontSize,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+        )
     }
 }
 
-// ---- 第 3 项卡片（2026-12-10 施工单 16 第 3 项，对齐对端录屏） ----
+private fun formatThousands(n: Long): String = "%,d".format(n)
 
 @Composable
-private fun Summary30dCard(summary: InputStats.Summary30d) {
-    com.jobeen.ime.ui.theme.prism.PrismCard {
+private fun Summary30dCard(summary: InputStats.Summary30d, modifier: Modifier = Modifier) {
+    com.jobeen.ime.ui.theme.prism.PrismCard(modifier = modifier) {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(stringResource(R.string.stats_summary_30d), fontWeight = FontWeight.Bold)
+            CapsuleLabel(stringResource(R.string.stats_summary_30d))
             Text(
-                if (summary.chars == 0L) "—" else "${summary.chars}字",
-                fontSize = prismType.title3.fontSize,
+                if (summary.chars == 0L) "—" else "${formatThousands(summary.chars)} 字",
+                fontSize = prismType.title2.fontSize,
                 fontWeight = FontWeight.Bold,
             )
             Text(
@@ -1063,6 +876,10 @@ private fun Summary30dCard(summary: InputStats.Summary30d) {
                 ),
                 fontSize = prismType.footnote.fontSize,
             )
+            Box(
+                Modifier.fillMaxWidth().height(1.dp)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f)),
+            )
             Text(
                 stringResource(
                     R.string.stats_summary_30d_detail,
@@ -1070,7 +887,7 @@ private fun Summary30dCard(summary: InputStats.Summary30d) {
                     formatAccuracy(summary.accuracy),
                     summary.corrections,
                 ),
-                fontSize = prismType.footnote.fontSize,
+                fontSize = prismType.caption1.fontSize,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -1078,25 +895,29 @@ private fun Summary30dCard(summary: InputStats.Summary30d) {
 }
 
 @Composable
-private fun SummaryTotalCard(summary: InputStats.SummaryTotal) {
-    com.jobeen.ime.ui.theme.prism.PrismCard {
+private fun SummaryTotalCard(summary: InputStats.SummaryTotal, modifier: Modifier = Modifier) {
+    com.jobeen.ime.ui.theme.prism.PrismCard(modifier = modifier) {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(stringResource(R.string.stats_summary_total), fontWeight = FontWeight.Bold)
+            CapsuleLabel(stringResource(R.string.stats_summary_total))
             Text(
-                if (summary.chars == 0L) "—" else "${summary.chars}字",
-                fontSize = prismType.title3.fontSize,
+                if (summary.chars == 0L) "—" else "${formatThousands(summary.chars)} 字",
+                fontSize = prismType.title2.fontSize,
                 fontWeight = FontWeight.Bold,
             )
             Text(
                 stringResource(
-                    R.string.stats_summary_active_avg,
+                    R.string.stats_summary_total_active,
                     summary.totalDays,
                     summary.avgCharsPerDay,
                 ),
                 fontSize = prismType.footnote.fontSize,
+            )
+            Box(
+                Modifier.fillMaxWidth().height(1.dp)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f)),
             )
             Text(
                 stringResource(
@@ -1104,74 +925,92 @@ private fun SummaryTotalCard(summary: InputStats.SummaryTotal) {
                     formatTypingMinutes(summary.typingMs),
                     summary.longestStreakDays,
                 ),
-                fontSize = prismType.footnote.fontSize,
+                fontSize = prismType.caption1.fontSize,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
 }
 
-@Composable
-private fun PeakRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(label, fontSize = prismType.footnote.fontSize)
-        Text(value, fontSize = prismType.footnote.fontSize, fontWeight = FontWeight.Bold)
-    }
-}
-
+/** 巅峰三格（对端图：奖杯标题＋三格内嵌小卡，标签/值/日期分行）。 */
 @Composable
 private fun PeakRecordsCard(global: InputStats.GlobalStats) {
     com.jobeen.ime.ui.theme.prism.PrismCard {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(stringResource(R.string.stats_peak_title), fontWeight = FontWeight.Bold)
-            PeakRow(
-                stringResource(R.string.stats_peak_burst15),
-                if (global.burstPeak15Chars > 0L && global.burstPeak15Date != null) {
-                    stringResource(
-                        R.string.stats_peak_with_date,
-                        formatSpeed(global.burstPeak15Chars * 4.0),
-                        formatMonthDay(global.burstPeak15Date),
-                    )
-                } else {
-                    "—"
-                },
+            Text(
+                "🏆 " + stringResource(R.string.stats_peak_title),
+                fontWeight = FontWeight.Bold,
             )
-            PeakRow(
-                stringResource(R.string.stats_peak_burst60),
-                if (global.burstPeak60Chars > 0L && global.burstPeak60Date != null) {
-                    stringResource(
-                        R.string.stats_peak_with_date,
-                        formatSpeed(global.burstPeak60Chars.toDouble()),
-                        formatMonthDay(global.burstPeak60Date),
-                    )
-                } else {
-                    "—"
-                },
-            )
-            PeakRow(
-                stringResource(R.string.stats_peak_day),
-                global.peakDay?.let { (dateKey, chars) ->
-                    stringResource(
-                        R.string.stats_peak_day_value,
-                        chars,
-                        formatMonthDay(dateKey),
-                    )
-                } ?: "—",
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PeakCell(
+                    label = stringResource(R.string.stats_peak_burst15),
+                    value = if (global.burstPeak15Chars > 0L) {
+                        stringResource(R.string.stats_chars_per_min, global.burstPeak15Chars * 4)
+                    } else {
+                        "—"
+                    },
+                    date = global.burstPeak15Date?.let { formatMonthDay(it) } ?: "—",
+                    modifier = Modifier.weight(1f),
+                )
+                PeakCell(
+                    label = stringResource(R.string.stats_peak_burst60),
+                    value = if (global.burstPeak60Chars > 0L) {
+                        stringResource(R.string.stats_chars_per_min, global.burstPeak60Chars)
+                    } else {
+                        "—"
+                    },
+                    date = global.burstPeak60Date?.let { formatMonthDay(it) } ?: "—",
+                    modifier = Modifier.weight(1f),
+                )
+                PeakCell(
+                    label = stringResource(R.string.stats_peak_day),
+                    value = global.peakDay?.let { "${it.second} 字" } ?: "—",
+                    date = global.peakDay?.let { formatMonthDay(it.first) } ?: "—",
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }
 
 @Composable
+private fun PeakCell(label: String, value: String, date: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .background(
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.10f),
+                MaterialTheme.shapes.medium,
+            )
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            label,
+            fontSize = prismType.caption1.fontSize,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            value,
+            fontSize = prismType.callout.fontSize,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            date,
+            fontSize = prismType.caption1.fontSize,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** 活跃日历（对端图：图例在标题行右，月份标在格子上方，左一/三/五/日）。 */
+@Composable
 private fun ActivityCalendarCard(calendar: List<List<InputStats.ActivityDay>>) {
     val levelColors = listOf(
-        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.08f),
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.10f),
         MaterialTheme.colorScheme.primary.copy(alpha = 0.30f),
         MaterialTheme.colorScheme.primary.copy(alpha = 0.50f),
         MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
@@ -1179,10 +1018,37 @@ private fun ActivityCalendarCard(calendar: List<List<InputStats.ActivityDay>>) {
     )
     com.jobeen.ime.ui.theme.prism.PrismCard {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(R.string.stats_calendar_title), fontWeight = FontWeight.Bold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.stats_calendar_title), fontWeight = FontWeight.Bold)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.stats_calendar_less),
+                        fontSize = prismType.caption1.fontSize,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    for (level in 0..4) {
+                        Box(
+                            modifier = Modifier.width(10.dp).height(10.dp)
+                                .background(levelColors[level], MaterialTheme.shapes.extraSmall),
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.stats_calendar_more),
+                        fontSize = prismType.caption1.fontSize,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             Text(
                 stringResource(R.string.stats_calendar_note),
                 fontSize = prismType.caption1.fontSize,
@@ -1194,13 +1060,9 @@ private fun ActivityCalendarCard(calendar: List<List<InputStats.ActivityDay>>) {
                 val cell = (pitch - 1.dp).coerceAtLeast(2.dp)
                 val gridH = pitch * 7
                 Row {
-                    // 星期标签：一／三／五／日（行 0／2／4／6）。
                     Column(Modifier.width(labelW).height(gridH)) {
                         for (i in 0 until 7) {
-                            Box(
-                                Modifier.height(pitch),
-                                contentAlignment = Alignment.CenterStart,
-                            ) {
+                            Box(Modifier.height(pitch), contentAlignment = Alignment.CenterStart) {
                                 if (i == 0 || i == 2 || i == 4 || i == 6) {
                                     Text(
                                         listOf("一", "三", "五", "日")[i / 2],
@@ -1212,31 +1074,31 @@ private fun ActivityCalendarCard(calendar: List<List<InputStats.ActivityDay>>) {
                         }
                     }
                     Column {
-                        // 月份标签：含当月 1 号的那一周标“M月”；首周（月中开始）标首日月份。
+                        // 月份标签：含当月 1 号的那一周标「M月」，与上一标签
+                        // 间隔不足 4 周时跳过，防挤成数字串。
                         Row(Modifier.height(16.dp)) {
+                            var lastLabelWeek = -10
                             for ((wi, week) in calendar.withIndex()) {
                                 Box(Modifier.width(pitch)) {
                                     val monthDay = week.firstOrNull {
                                         it.dateKey.substring(6, 8) == "01"
                                     } ?: if (wi == 0) week.firstOrNull() else null
-                                    if (monthDay != null) {
+                                    if (monthDay != null && wi - lastLabelWeek >= 4) {
+                                        lastLabelWeek = wi
                                         Text(
                                             "${monthDay.dateKey.substring(4, 6).toInt()}月",
                                             fontSize = prismType.caption2.fontSize,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
                                         )
                                     }
                                 }
                             }
                         }
-                        Canvas(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(gridH),
-                        ) {
+                        Canvas(Modifier.fillMaxWidth().height(gridH)) {
                             val pitchPx = pitch.toPx()
                             val cellPx = cell.toPx()
-                            val radius = CornerRadius(1.dp.toPx())
+                            val radius = CornerRadius(1.5.dp.toPx())
                             for ((wi, week) in calendar.withIndex()) {
                                 for ((di, day) in week.withIndex()) {
                                     drawRoundRect(
@@ -1251,30 +1113,6 @@ private fun ActivityCalendarCard(calendar: List<List<InputStats.ActivityDay>>) {
                     }
                 }
             }
-            // 图例：少 → 多。
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.stats_calendar_less),
-                    fontSize = prismType.caption1.fontSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                for (level in 0..4) {
-                    Box(
-                        modifier = Modifier
-                            .width(12.dp)
-                            .height(12.dp)
-                            .background(levelColors[level], MaterialTheme.shapes.extraSmall),
-                    )
-                }
-                Text(
-                    stringResource(R.string.stats_calendar_more),
-                    fontSize = prismType.caption1.fontSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
     }
 }
@@ -1286,23 +1124,40 @@ private fun TrendLegendSwatch(color: Color, label: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier
-                .width(12.dp)
-                .height(4.dp)
-                .background(color, MaterialTheme.shapes.extraSmall),
+            modifier = Modifier.width(14.dp).height(3.dp)
+                .background(color, RoundedCornerShape(50)),
         )
-        Text(label, fontSize = prismType.caption1.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            label,
+            fontSize = prismType.caption1.fontSize,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
+/**
+ * 历史速度趋势（对端图：胶囊标题＋单位，近10/近50 双滚动均值平滑曲线，
+ * Y 轴 40/80/120 虚线）。Y 上限钳制：异常峰不压扁主体（现状 716 峰问题）。
+ */
 @Composable
 private fun SpeedTrendCard(samples: List<InputStats.SpeedSample>) {
     com.jobeen.ime.ui.theme.prism.PrismCard {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(stringResource(R.string.stats_trend_title), fontWeight = FontWeight.Bold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CapsuleLabel(stringResource(R.string.stats_trend_title))
+                Text(
+                    stringResource(R.string.stats_trend_unit),
+                    fontSize = prismType.caption1.fontSize,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (samples.isEmpty()) {
                 Text(
                     stringResource(R.string.stats_no_data),
@@ -1311,28 +1166,32 @@ private fun SpeedTrendCard(samples: List<InputStats.SpeedSample>) {
                 )
             } else {
                 val (avg10, avg50) = InputStats.speedTrendAverages(samples)
+                val line10 = InputStats.speedRollingAverages(samples, 10)
+                val line50 = InputStats.speedRollingAverages(samples, 50)
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     TrendLegendSwatch(
                         MaterialTheme.colorScheme.tertiary,
-                        stringResource(R.string.stats_trend_avg10, formatSpeed(avg10)),
+                        stringResource(
+                            R.string.stats_trend_avg10,
+                            avg10?.let { "%.0f".format(it) } ?: "—",
+                        ),
                     )
                     TrendLegendSwatch(
                         MaterialTheme.colorScheme.primary,
-                        stringResource(R.string.stats_trend_avg50, formatSpeed(avg50)),
+                        stringResource(
+                            R.string.stats_trend_avg50,
+                            avg50?.let { "%.0f".format(it) } ?: "—",
+                        ),
                     )
                 }
-                val chartH = 160.dp
-                val yMax = maxOf(120.0, samples.maxOf { it.speed })
+                val chartH = 150.dp
+                // Y 上限：以滚动均值峰值为准向上取整到 40 的倍数，至少 120。
+                val peak = (line10 + line50).maxOrNull() ?: 0.0
+                val yMax = maxOf(120.0, kotlin.math.ceil(peak / 40.0) * 40.0)
                 Row {
-                    // Y 轴：0／40／80／120，标在格线高度（上下各留半字高）；
-                    // yMax＞120 时顶格线（yMax）也标值，否则高于 120 的线无刻度可读。
-                    val yLabels = if (yMax > 120.0) {
-                        listOf(yMax, 120.0, 80.0, 40.0, 0.0)
-                    } else {
-                        listOf(120.0, 80.0, 40.0, 0.0)
-                    }
-                    Box(Modifier.width(28.dp).height(chartH)) {
-                        for (v in yLabels) {
+                    Box(Modifier.width(30.dp).height(chartH)) {
+                        var v = 40.0
+                        while (v <= yMax) {
                             val yDp = (chartH * (1 - v / yMax).toFloat() - 6.dp)
                                 .coerceIn(0.dp, chartH - 14.dp)
                             Text(
@@ -1341,73 +1200,105 @@ private fun SpeedTrendCard(samples: List<InputStats.SpeedSample>) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.offset(y = yDp),
                             )
+                            v += 40.0
                         }
                     }
-                    val gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
+                    val gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
                     val primary = MaterialTheme.colorScheme.primary
                     val tertiary = MaterialTheme.colorScheme.tertiary
                     Canvas(Modifier.weight(1f).height(chartH)) {
                         val w = size.width
                         val h = size.height
-                        fun yFor(speed: Double): Float = h * (1 - speed / yMax).toFloat()
-                        for (v in listOf(0.0, 40.0, 80.0, 120.0)) {
-                            drawLine(gridColor, Offset(0f, yFor(v)), Offset(w, yFor(v)), strokeWidth = 1.dp.toPx())
+                        fun yFor(speed: Double): Float =
+                            h * (1 - (speed / yMax).coerceIn(0.0, 1.0)).toFloat()
+                        var gv = 40.0
+                        while (gv <= yMax) {
+                            val y = yFor(gv)
+                            var x = 0f
+                            while (x < w) {
+                                drawLine(
+                                    gridColor,
+                                    Offset(x, y),
+                                    Offset(minOf(x + 4.dp.toPx(), w), y),
+                                    strokeWidth = 1.dp.toPx(),
+                                )
+                                x += 8.dp.toPx()
+                            }
+                            gv += 40.0
                         }
-                        if (yMax > 120.0) {
-                            drawLine(gridColor, Offset(0f, yFor(yMax)), Offset(w, yFor(yMax)), strokeWidth = 1.dp.toPx())
-                        }
-                        avg10?.let {
-                            drawLine(tertiary, Offset(0f, yFor(it)), Offset(w, yFor(it)), strokeWidth = 1.5.dp.toPx())
-                        }
-                        avg50?.let {
-                            drawLine(primary, Offset(0f, yFor(it)), Offset(w, yFor(it)), strokeWidth = 1.5.dp.toPx())
-                        }
-                        if (samples.size == 1) {
-                            drawCircle(primary, radius = 3.dp.toPx(), center = Offset(w / 2, yFor(samples[0].speed)))
-                        } else {
+                        fun drawCurve(values: List<Double>, color: Color) {
+                            if (values.size == 1) {
+                                drawCircle(
+                                    color,
+                                    radius = 3.dp.toPx(),
+                                    center = Offset(w / 2, yFor(values[0])),
+                                )
+                                return
+                            }
                             val path = Path()
-                            samples.forEachIndexed { i, s ->
-                                val x = w * i / (samples.size - 1)
-                                val y = yFor(s.speed)
-                                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                            values.forEachIndexed { i, value ->
+                                val x = w * i / (values.size - 1)
+                                val y = yFor(value)
+                                if (i == 0) {
+                                    path.moveTo(x, y)
+                                } else {
+                                    // 中点二次贝塞尔平滑（对端曲线形态）。
+                                    val prevX = w * (i - 1) / (values.size - 1)
+                                    val prevY = yFor(values[i - 1])
+                                    path.quadraticTo(
+                                        prevX, prevY,
+                                        (prevX + x) / 2, (prevY + y) / 2,
+                                    )
+                                    if (i == values.lastIndex) path.lineTo(x, y)
+                                }
                             }
                             drawPath(
                                 path,
-                                primary,
-                                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                                color,
+                                style = Stroke(
+                                    width = 2.dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round,
+                                ),
+                            )
+                            drawCircle(
+                                color,
+                                radius = 3.dp.toPx(),
+                                center = Offset(w, yFor(values.last())),
                             )
                         }
+                        drawCurve(line50, primary)
+                        drawCurve(line10, tertiary)
                     }
                 }
-                if (samples.size == 1) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 30.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Text(
                         formatMonthDay(samples.first().dateKey),
                         fontSize = prismType.caption1.fontSize,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(start = 28.dp),
                     )
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 28.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            formatMonthDay(samples.first().dateKey),
-                            fontSize = prismType.caption1.fontSize,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            formatMonthDay(samples.last().dateKey),
-                            fontSize = prismType.caption1.fontSize,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    Text(
+                        if (samples.last().dateKey ==
+                            java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US)
+                                .format(java.util.Date())
+                        ) {
+                            stringResource(R.string.stats_today)
+                        } else {
+                            formatMonthDay(samples.last().dateKey)
+                        },
+                        fontSize = prismType.caption1.fontSize,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
     }
 }
 
+/** 速度区间分布（录屏 5.5s：舒适区胶囊，9 柱，柱下只标区间）。 */
 @Composable
 private fun SpeedDistributionCard(samples: List<InputStats.SpeedSample>) {
     val counts = InputStats.speedDistribution(samples)
@@ -1416,7 +1307,7 @@ private fun SpeedDistributionCard(samples: List<InputStats.SpeedSample>) {
     val barMaxH = 120.dp
     com.jobeen.ime.ui.theme.prism.PrismCard {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
@@ -1425,22 +1316,9 @@ private fun SpeedDistributionCard(samples: List<InputStats.SpeedSample>) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(stringResource(R.string.stats_dist_title), fontWeight = FontWeight.Bold)
-                Box(
-                    modifier = Modifier
-                        .background(
-                            MaterialTheme.colorScheme.primaryContainer,
-                            MaterialTheme.shapes.medium,
-                        )
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.stats_dist_comfort),
-                        fontSize = prismType.caption1.fontSize,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
+                CapsuleLabel(stringResource(R.string.stats_dist_comfort))
             }
-            if (samples.isEmpty()) {
+            if (samples.isEmpty() || max == 0) {
                 Text(
                     stringResource(R.string.stats_no_data),
                     fontSize = prismType.footnote.fontSize,
@@ -1449,35 +1327,26 @@ private fun SpeedDistributionCard(samples: List<InputStats.SpeedSample>) {
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     for ((i, count) in counts.withIndex()) {
                         Column(
                             Modifier.weight(1f),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Box(
-                                Modifier.height(barMaxH),
-                                contentAlignment = Alignment.BottomCenter,
-                            ) {
+                            Box(Modifier.height(barMaxH), contentAlignment = Alignment.BottomCenter) {
                                 if (count > 0) {
                                     Box(
-                                        Modifier
-                                            .fillMaxWidth()
+                                        Modifier.fillMaxWidth()
                                             .height(barMaxH * count / max)
                                             .background(
                                                 MaterialTheme.colorScheme.primary,
-                                                MaterialTheme.shapes.extraSmall,
+                                                RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp),
                                             ),
                                     )
                                 }
                             }
                             Text(labels[i], fontSize = prismType.caption2.fontSize)
-                            Text(
-                                "$count",
-                                fontSize = prismType.caption2.fontSize,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                         }
                     }
                 }
@@ -1486,62 +1355,445 @@ private fun SpeedDistributionCard(samples: List<InputStats.SpeedSample>) {
     }
 }
 
+/**
+ * 输入方案效率诊断（录屏 6.5s：累计口径，12 格小卡，单次字数/码长
+ * 堆叠条同卡，码长可展开十码）。理论码长无数据源显「—」。
+ */
 @Composable
-private fun LastSessionCard(session: InputStats.SessionRecord?, nowMs: Long) {
+private fun DiagnosisCard(global: InputStats.GlobalStats) {
+    val total = global.cumulativeTotal
+    val diagnosis = InputStats.diagnose(total, global.cumulativeCategories)
+    var expandCode by remember { mutableStateOf(false) }
+    val tiles = listOf(
+        stringResource(R.string.stats_commits) to
+            if (total.commits == 0L) "—" else formatThousands(total.commits),
+        stringResource(R.string.stats_chars) to
+            if (total.chars == 0L) "—" else formatThousands(total.chars),
+        stringResource(R.string.stats_typing_time) to formatTypingMinutes(total.typingMs),
+        stringResource(R.string.stats_keypresses) to
+            if (total.keypresses == 0L) "—" else formatThousands(total.keypresses),
+        stringResource(R.string.stats_effective_keypresses) to
+            if (diagnosis.effectiveKeypresses == 0L) {
+                "—"
+            } else {
+                formatThousands(diagnosis.effectiveKeypresses)
+            },
+        stringResource(R.string.stats_key_accuracy) to formatPercent1(diagnosis.keyAccuracy),
+        stringResource(R.string.stats_actual_code_len) to
+            formatDecimal2(diagnosis.actualCodeLength),
+        stringResource(R.string.stats_theoretical_code_len) to "—",
+        stringResource(R.string.stats_chars_per_commit) to
+            formatDecimal2(diagnosis.charsPerCommit),
+        stringResource(R.string.stats_phrase_char_ratio) to
+            formatPercent1(diagnosis.phraseCharRatio),
+        stringResource(R.string.stats_first_choice_rate) to
+            formatPercent1(diagnosis.firstChoiceRate),
+        stringResource(R.string.stats_page_flip_rate) to
+            formatPercent1(diagnosis.pageFlipRate),
+    )
     com.jobeen.ime.ui.theme.prism.PrismCard {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(stringResource(R.string.stats_session_title), fontWeight = FontWeight.Bold)
-            if (session == null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.stats_diagnosis_title), fontWeight = FontWeight.Bold)
+                Text(
+                    stringResource(
+                        R.string.stats_diagnosis_cumulative,
+                        global.cumulativeScheme.ifBlank {
+                            stringResource(R.string.stats_unknown_scheme)
+                        },
+                    ),
+                    fontSize = prismType.caption1.fontSize,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            for (row in tiles.chunked(4)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((label, value) in row) {
+                        Column(
+                            modifier = Modifier.weight(1f)
+                                .background(
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.10f),
+                                    MaterialTheme.shapes.medium,
+                                )
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                label,
+                                fontSize = prismType.caption2.fontSize,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                            Text(
+                                value,
+                                fontSize = prismType.callout.fontSize,
+                                fontWeight = FontWeight.Bold,
+                                color = if (value.endsWith("%")) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+            // 单次字数分布：一/二/三/四字+（录屏 9s）。
+            DistributionStack(
+                title = stringResource(R.string.stats_single_char_dist),
+                segments = listOf(
+                    stringResource(R.string.stats_word_len_1c) to total.wordLen1,
+                    stringResource(R.string.stats_word_len_2c) to total.wordLen2,
+                    stringResource(R.string.stats_word_len_3c) to total.wordLen3,
+                    stringResource(R.string.stats_word_len_4c) to total.wordLen4plus,
+                ),
+            )
+            // 码长分布：一~四码/五码+，展开十码（录屏 9s；向前采集）。
+            val code = total.codeLen
+            val codeSegments = if (expandCode) {
+                (0 until 9).map { i -> stringResource(R.string.stats_code_len_n, i + 1) to (code.getOrNull(i) ?: 0L) } +
+                    (stringResource(R.string.stats_code_len_10plus) to (code.getOrNull(9) ?: 0L))
+            } else {
+                listOf(
+                    stringResource(R.string.stats_code_len_1) to (code.getOrNull(0) ?: 0L),
+                    stringResource(R.string.stats_code_len_2) to (code.getOrNull(1) ?: 0L),
+                    stringResource(R.string.stats_code_len_3) to (code.getOrNull(2) ?: 0L),
+                    stringResource(R.string.stats_code_len_4) to (code.getOrNull(3) ?: 0L),
+                    stringResource(R.string.stats_code_len_5plus) to code.drop(4).sum(),
+                )
+            }
+            DistributionStack(
+                title = stringResource(R.string.stats_code_len_dist),
+                segments = codeSegments,
+                actionLabel = stringResource(
+                    if (expandCode) R.string.stats_collapse else R.string.stats_expand_ten,
+                ),
+                onAction = { expandCode = !expandCode },
+            )
+        }
+    }
+}
+
+/** 百分比堆叠条：标题行（左标题右展开）＋分段条＋图例行。 */
+@Composable
+private fun DistributionStack(
+    title: String,
+    segments: List<Pair<String, Long>>,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    val totalCount = segments.sumOf { it.second }
+    val shades = listOf(0.35f, 0.55f, 0.75f, 1f, 0.45f, 0.65f, 0.85f, 0.5f, 0.7f, 0.9f)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, fontSize = prismType.footnote.fontSize, fontWeight = FontWeight.Bold)
+            if (actionLabel != null && onAction != null) {
+                Text(
+                    actionLabel,
+                    fontSize = prismType.caption1.fontSize,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable { onAction() }
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                )
+            }
+        }
+        if (totalCount <= 0L) {
+            Text(
+                stringResource(R.string.stats_no_data),
+                fontSize = prismType.footnote.fontSize,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                segments.forEachIndexed { i, (_, count) ->
+                    if (count > 0L) {
+                        Box(
+                            Modifier.weight(count.toFloat()).height(8.dp)
+                                .background(
+                                    MaterialTheme.colorScheme.primary
+                                        .copy(alpha = shades[i % shades.size]),
+                                    RoundedCornerShape(50),
+                                ),
+                        )
+                    }
+                }
+            }
+            Text(
+                segments.joinToString(" · ") { (label, count) ->
+                    "$label ${"%.0f%%".format(count * 100.0 / totalCount)}"
+                },
+                fontSize = prismType.caption1.fontSize,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * 键位热力图（录屏 8.5–18.5s：胶囊标题点开选布局，右上累计+空格，
+ * 键盘形网格无百分比，底部图例）。键面取皮肤色，热度叠 Jime 主题色。
+ */
+@Composable
+private fun HeatCard(global: InputStats.GlobalStats) {
+    val context = LocalContext.current
+    var layout by remember {
+        mutableStateOf(
+            InputStats.dominantLayout(global.layoutPresses, null) ?: InputStats.LAYOUT_T9,
+        )
+    }
+    var showLayoutDialog by remember { mutableStateOf(false) }
+    val heat = global.heat
+    val grid = InputStats.heatGridForLayout(layout)
+    val gridKeys = grid.flatten()
+    val heatTotal = gridKeys.sumOf { heat[it] ?: 0L }
+    val heatMax = gridKeys.maxOfOrNull { heat[it] ?: 0L } ?: 0L
+    val skinColors = KeyboardColors.resolve(context)
+    val returnVariant = EnterKeyVariant.resolve(context)
+    val primary = MaterialTheme.colorScheme.primary
+    val cellShape = RoundedCornerShape(skinColors.cornerRadius.dp)
+    com.jobeen.ime.ui.theme.prism.PrismCard {
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CapsuleLabel(
+                    stringResource(R.string.stats_heat_title) + " ▾",
+                    onClick = { showLayoutDialog = true },
+                )
+                Text(
+                    stringResource(
+                        R.string.stats_heat_total_space,
+                        heatTotal,
+                        heat["空格"] ?: 0L,
+                    ),
+                    fontSize = prismType.caption1.fontSize,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .background(
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                        MaterialTheme.shapes.large,
+                    )
+                    .padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(skinColors.keyVMargin.dp),
+            ) {
+                for ((rowIndex, rowKeys) in grid.withIndex()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            // 26 键第二行错行缩进（键盘形态，录屏 10s）。
+                            .padding(
+                                horizontal = if (layout != InputStats.LAYOUT_T9 && rowIndex == 1) {
+                                    14.dp
+                                } else {
+                                    0.dp
+                                },
+                            ),
+                        horizontalArrangement = Arrangement.spacedBy(skinColors.keyHMargin.dp),
+                    ) {
+                        for (key in rowKeys) {
+                            val n = heat[key] ?: 0L
+                            val variant = InputStats.heatKeyVariant(key, layout, returnVariant)
+                            val (face, faceText) = heatKeyFaceColors(variant, skinColors)
+                            val fraction = if (n <= 0L || heatMax <= 0L) {
+                                0f
+                            } else {
+                                n.toFloat() / heatMax
+                            }
+                            Box(
+                                modifier = Modifier.weight(1f)
+                                    .background(heatCellColor(face, fraction, primary), cellShape)
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    key,
+                                    fontSize = prismType.footnote.fontSize,
+                                    color = if (fraction > 0.5f) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        faceText
+                                    },
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                val normalFace = Color(skinColors.keyBackground)
+                for ((label, swatch) in listOf(
+                    stringResource(R.string.stats_heat_legend_untouched) to normalFace,
+                    stringResource(R.string.stats_heat_legend_low) to
+                        heatCellColor(normalFace, 0.01f, primary),
+                    stringResource(R.string.stats_heat_legend_high) to
+                        heatCellColor(normalFace, 1f, primary),
+                )) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier.width(12.dp).height(12.dp)
+                                .background(swatch, MaterialTheme.shapes.extraSmall),
+                        )
+                        Text(
+                            label,
+                            fontSize = prismType.caption1.fontSize,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            if (heatTotal <= 0L) {
+                Text(
+                    stringResource(R.string.stats_no_data),
+                    fontSize = prismType.footnote.fontSize,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+    if (showLayoutDialog) {
+        SettingsDialog(
+            onDismissRequest = { showLayoutDialog = false },
+            title = stringResource(R.string.stats_heat_title),
+            body = {
+                Column {
+                    CheckRow(
+                        label = stringResource(
+                            R.string.stats_heat_layout_qwerty,
+                            global.layoutPresses[InputStats.LAYOUT_QWERTY] ?: 0L,
+                        ),
+                        selected = layout == InputStats.LAYOUT_QWERTY,
+                        onClick = {
+                            layout = InputStats.LAYOUT_QWERTY
+                            showLayoutDialog = false
+                        },
+                    )
+                    CheckRow(
+                        label = stringResource(
+                            R.string.stats_heat_layout_t9,
+                            global.layoutPresses[InputStats.LAYOUT_T9] ?: 0L,
+                        ),
+                        selected = layout == InputStats.LAYOUT_T9,
+                        onClick = {
+                            layout = InputStats.LAYOUT_T9
+                            showLayoutDialog = false
+                        },
+                    )
+                }
+            },
+            actions = listOf(
+                SettingsDialogAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = { showLayoutDialog = false },
+                ),
+            ),
+        )
+    }
+}
+
+/**
+ * 最近输入会话（录屏 9.5s：标题+共 N 次，多条行式会话，
+ * 次行速度/击键比/码长/键准/回改）。展示最近 5 条。
+ */
+@Composable
+private fun SessionsCard(global: InputStats.GlobalStats, nowMs: Long) {
+    com.jobeen.ime.ui.theme.prism.PrismCard {
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.stats_sessions_title),
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    stringResource(R.string.stats_sessions_total, global.sessionTotalCount),
+                    fontSize = prismType.caption1.fontSize,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (global.sessions.isEmpty()) {
                 Text(
                     stringResource(R.string.stats_no_data),
                     fontSize = prismType.footnote.fontSize,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                val schemeLabel = session.scheme.ifBlank {
-                    stringResource(R.string.stats_unknown_scheme)
-                }
-                Text(
-                    "${formatSessionTime(session.startMs, nowMs)} · $schemeLabel",
-                    fontSize = prismType.footnote.fontSize,
-                )
-                Text(
-                    stringResource(
-                        R.string.stats_session_chars_time,
-                        session.chars,
-                        formatSeconds1(session.typingMs),
-                    ),
-                    fontSize = prismType.footnote.fontSize,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatMetric(
-                        stringResource(R.string.stats_session_speed),
-                        formatSpeed(session.speed()),
-                        Modifier.weight(1f),
-                    )
-                    StatMetric(
-                        stringResource(R.string.stats_session_keypress_ratio),
-                        formatDecimal2(session.keypressesPerCommit()),
-                        Modifier.weight(1f),
-                    )
-                    StatMetric(
-                        stringResource(R.string.stats_session_code_len),
-                        formatDecimal2(session.codeLength()),
-                        Modifier.weight(1f),
-                    )
-                    StatMetric(
-                        stringResource(R.string.stats_session_accuracy),
-                        formatAccuracy(session.accuracy()),
-                        Modifier.weight(1f),
-                    )
-                    StatMetric(
-                        stringResource(R.string.stats_session_corrections),
-                        "${session.corrections}",
-                        Modifier.weight(1f),
-                    )
+                for (session in global.sessions.take(5)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.10f),
+                                MaterialTheme.shapes.medium,
+                            )
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                "${formatSessionTime(session.startMs, nowMs)} · " +
+                                    session.scheme.ifBlank {
+                                        stringResource(R.string.stats_unknown_scheme)
+                                    },
+                                fontSize = prismType.footnote.fontSize,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                stringResource(
+                                    R.string.stats_session_chars_time,
+                                    session.chars,
+                                    formatSeconds1(session.typingMs),
+                                ),
+                                fontSize = prismType.footnote.fontSize,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Text(
+                            stringResource(
+                                R.string.stats_session_detail,
+                                session.speed()?.let { "%.0f".format(it) } ?: "—",
+                                formatDecimal2(session.keypressesPerCommit()),
+                                formatDecimal2(session.codeLength()),
+                                formatAccuracy(session.accuracy()),
+                                session.corrections,
+                            ),
+                            fontSize = prismType.caption1.fontSize,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

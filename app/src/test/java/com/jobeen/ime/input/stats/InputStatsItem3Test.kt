@@ -300,4 +300,76 @@ class InputStatsItem3Test {
         assertEquals(0L, InputStats.burstPeak60Chars())
         assertEquals("T9", InputStats.snapshot(InputStats.Period.DAY).lastLayout)
     }
+
+    @Test
+    fun codeLenDistribution_bucketsByEffectiveKeysBeforeCommit() {
+        setup(wallMs(2026, 12, 13, 12), 1000L)
+        InputStats.setScheme("wanxiang_lite")
+        // 2 键上屏 -> 二码档；候选点选算 1 有效键。
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("2"), "T9")
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("3"), "T9")
+        InputStats.noteCommit("你好")
+        // 1 键 + 点选 -> 二码档再加一。
+        clock = 2000L
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("4"), "T9")
+        InputStats.noteCandidateSelect(true)
+        InputStats.noteCommit("他")
+        // 无按键提交（粘贴）不入档。
+        InputStats.noteCommit("粘贴文本")
+        val code = InputStats.globalStats().cumulativeTotal.codeLen
+        assertEquals(2L, code[1])
+        assertEquals(2L, code.sum())
+        // 累计诊断：方案名与总量同窗。
+        val g = InputStats.globalStats()
+        assertEquals("wanxiang_lite", g.cumulativeScheme)
+        assertEquals(7L, g.cumulativeTotal.chars)
+        assertTrue(InputStats.verifyIntegrity())
+    }
+
+    @Test
+    fun sessionHistory_keepsMultipleNewestFirstWithTotalCount() {
+        setup(wallMs(2026, 12, 13, 12), 1000L)
+        InputStats.setScheme("wanxiang_lite")
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("2"), "T9")
+        InputStats.noteCommit("你好")
+        clock = 40000L
+        wall = wallMs(2026, 12, 13, 13)
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("3"), "T9")
+        InputStats.noteCommit("他")
+        clock = 80000L
+        wall = wallMs(2026, 12, 13, 14)
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("4"), "T9")
+        val g = InputStats.globalStats()
+        assertEquals(2, g.sessions.size)
+        assertEquals(2L, g.sessionTotalCount)
+        assertEquals(1L, g.sessions[0].chars)
+        assertEquals(2L, g.sessions[1].chars)
+        // 导出导入后历史保留。
+        assertTrue(InputStats.importJson(InputStats.exportJson()))
+        assertEquals(2, InputStats.globalStats().sessions.size)
+    }
+
+    @Test
+    fun speedRollingAverages_windowMeans() {
+        val samples = (1..12).map {
+            InputStats.SpeedSample("202612%02d".format(it), it * 10.0)
+        }
+        val line10 = InputStats.speedRollingAverages(samples, 10)
+        assertEquals(10.0, line10[0], 0.001)
+        assertEquals(55.0, line10[9], 0.001)
+        assertEquals(75.0, line10[11], 0.001)
+    }
+
+    @Test
+    fun oldJsonWithoutCodeLenAndSessions_migratesLastSession() {
+        setup(wallMs(2026, 12, 13, 12), 1000L)
+        val hours = (0 until 24).joinToString(",") { "\"$it\":0" }
+        val day = """{"commits":1,"chars":2,"keypresses":3,"deletes":0,"typingMs":1000,"schemes":{},"hours":{$hours},"categories":{}}"""
+        val json = """{"version":1,"lifetimeChars":2,"lastSession":{"startMs":1000,"scheme":"wanxiang_lite","chars":2,"typingMs":1000,"keypresses":3,"commits":1,"deletes":0,"corrections":0},"days":{"20261213":$day}}"""
+        assertTrue(InputStats.importJson(json))
+        val g = InputStats.globalStats()
+        assertEquals(1, g.sessions.size)
+        assertEquals(1L, g.sessionTotalCount)
+        assertEquals(0L, g.cumulativeTotal.codeLen.sum())
+    }
 }
