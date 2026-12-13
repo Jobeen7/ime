@@ -52,8 +52,8 @@ switches:
   - name: charset_filter
     states: [大字集, 小字集]
     reset: 0
-  - name: context_reorder
-    states: [上下文关, 上下文开]
+  - options: [user_predict_off, user_predict_reorder, user_predict_post]
+    states: [关闭预测, 上下文调频, 弹出预测]
   - name: full_pinyin  # T9/T9i：原编码 / 转全拼
     states: [原编码, 转全拼]
     reset: 1
@@ -71,7 +71,7 @@ switches:
 # 输入引擎
 engine:
   processors:
-    - lua_processor@*wanxiang.context_reorder*P  #靠自己养的专属上下文调频工具
+    - lua_processor@*wanxiang.user_predict*P  # 上下文学习与预测开关
     - lua_processor@*wanxiang.super_processor  #KP小键盘、字母选词、符号快打、超强分词、重复限制、退格限制、声调回退、以词定字
     - lua_processor@*wanxiang.super_tips  #超级提示模块：表情、简码、翻译、化学式、等等靠你想象
     - ascii_composer  #处理英文模式及中英文切换
@@ -91,6 +91,7 @@ engine:
     - punct_segmentor  #标识符号段落〔键入标点符号用〕加上 punct 这个 tag
     - fallback_segmentor  #标识其他未标识段落，必须放在最后帮助tag模式切换后回退重新处理
   translators:
+    - lua_translator@*wanxiang.user_predict*T  # 上屏后的联想候选
     - punct_translator  #配合 punct_segmentor 转换标点符号
     - script_translator  #脚本翻译器，用于拼音、粤拼等基于音节表的输入方案
     - lua_translator@*wanxiang.version_display  #输入'/wx'，显示万象项目网址和当前版本号
@@ -102,7 +103,7 @@ engine:
   filters:
     - lua_filter@*wanxiang.super_lookup  #字词输入中反查辅助筛选
     - lua_filter@*wanxiang.custom_phrase  #用户自定义置顶词与简码前置
-    - lua_filter@*wanxiang.context_reorder*F  #用于输入编码后的上下文调频
+    - lua_filter@*wanxiang.user_predict*F  #用于输入编码后的上下文调频
     - lua_filter@*wanxiang.super_comment_preedit  #超级注释模块、超级preedit，支持错词提示、辅助码显示，部件组字读音注释，有声调、无声调全拼编码的转换，支持个性化配置和关闭相应的功能，详情搜索super_comment_preedit进行详细配置
     - simplifier@s2t  #简转繁
     - simplifier@s2hk  #简转港
@@ -280,18 +281,18 @@ super_processor:
   enable_backspace_limit: false  # 开启/关闭退格限制，九键莫动
   enable_seg_loop: false  # 开启/关闭分词符（'）循环，九键莫动
   enable_tone_fallback: false  # 启用声调回退，九键莫动
-  enable_predict_space: true  # 启用联想空格打断，直接上屏空格并清空联想，对齐大厂
+  enable_predict_space: true  # 手机联想栏按空格输入空格，设为 false 可选词；桌面空格始终选词
   kp_number_mode: auto  # 小键盘模式 (auto / compose / select)，九键莫动
   limit_repeated: "8,40"  #格式："最大重复声母数,最大候选字数"
-  select_character: "[,]"  # 开启以词定字，自动拆解第一位上屏首字，第二位上屏尾字
-  # 下面这些写法都支持：
-  # select_character: "[,]"                      # [ 上屏首字，] 上屏尾字（推荐）
-  # select_character: "bracketleft, bracketright"  # [ 上屏首字，] 上屏尾字（英文全拼）
 
-context_reorder:
-  db_name: context_reorder
+
+user_predict:
+  db_name: predict  # 自动学习与手工联想共用的用户库
+  max_candidates: 5  # 弹出预测每轮最多显示几项
+  max_predictions: 3  # 最多连续预测几轮
   enable_fallback_reorder: false
   context_timeout: 5000
+  max_context_length: 8  # 自动学习的上文最多几个汉字
   custom_classifiers:
     - 个只名位口人头匹条群批伙多
     - 张把件台部块根颗粒滴片朵面扇顶栋座所辆艘架盏支枝杆

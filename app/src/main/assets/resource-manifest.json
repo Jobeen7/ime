@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "zipSha256": "19d5f73d156b1e07dd4557bd152e86a1a2327d379fd228a824744e830eab4898",
+  "zipSha256": "d3bd5bde1bcc1b98185dfc116cb5b187932b9676a352e26bd54fb4aacb5492e8",
   "preserve": [
     "shared/opencc/wanxiang/Custom_"
   ],
@@ -62,8 +62,8 @@
     },
     {
       "path": "shared/default.yaml",
-      "size": 6448,
-      "crc": "e718933b"
+      "size": 6477,
+      "crc": "226e5fb5"
     },
     {
       "path": "shared/dicts/abbrev.dict.yaml",
@@ -252,8 +252,8 @@
     },
     {
       "path": "shared/lua/wanxiang/user_predict.lua",
-      "size": 25227,
-      "crc": "8105680f"
+      "size": 30794,
+      "crc": "34534856"
     },
     {
       "path": "shared/lua/wanxiang/userdb.lua",
@@ -268,7 +268,7 @@
     {
       "path": "shared/lua/wanxiang/wanxiang.lua",
       "size": 16746,
-      "crc": "ab0e022a"
+      "crc": "952f936d"
     },
     {
       "path": "shared/opencc/wanxiang/Custom_Emoji.txt",
@@ -328,7 +328,7 @@
     {
       "path": "shared/version.txt",
       "size": 7,
-      "crc": "ea7e8675"
+      "crc": "77a9becc"
     },
     {
       "path": "shared/wanxiang_abbrev.dict.yaml",
@@ -362,8 +362,8 @@
     },
     {
       "path": "shared/wanxiang_english.schema.yaml",
-      "size": 5569,
-      "crc": "eaab63c2"
+      "size": 5915,
+      "crc": "a26d8cd2"
     },
     {
       "path": "shared/wanxiang_lite.dict.yaml",
@@ -372,8 +372,8 @@
     },
     {
       "path": "shared/wanxiang_lite.schema.yaml",
-      "size": 32290,
-      "crc": "499c0939"
+      "size": 32610,
+      "crc": "ddb10333"
     },
     {
       "path": "shared/wanxiang_mixedcode.dict.yaml",
@@ -382,8 +382,8 @@
     },
     {
       "path": "shared/wanxiang_mixedcode.schema.yaml",
-      "size": 1008,
-      "crc": "8cf6abb2"
+      "size": 1411,
+      "crc": "c86eb3eb"
     },
     {
       "path": "shared/wanxiang_phrase.schema.yaml",
@@ -412,13 +412,13 @@
     },
     {
       "path": "shared/wanxiang_t9.schema.yaml",
-      "size": 20770,
-      "crc": "6611639c"
+      "size": 21244,
+      "crc": "045b30aa"
     },
     {
       "path": "shared/wanxiang_t9i.schema.yaml",
-      "size": 20830,
-      "crc": "bf5b3b03"
+      "size": 20897,
+      "crc": "1bd22329"
     },
     {
       "path": "shared/weasel.yaml",
