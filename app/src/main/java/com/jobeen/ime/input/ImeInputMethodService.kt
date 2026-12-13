@@ -385,6 +385,13 @@ class ImeInputMethodService : InputMethodService() {
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        // 密码框统计门＋内联自动填充作废（安全审计）：新字段一到，
+        // 统计门按新字段重定；旧字段在途的自动填充膨胀结果作废，
+        // 不许在新字段上屏（代次推进，见 onInlineSuggestionsResponse）。
+        com.jobeen.ime.input.stats.InputStats.setPasswordFieldActive(
+            com.jobeen.ime.base.util.InputFieldPolicy.isPasswordField(attribute),
+        )
+        inlineAutofillGeneration++
         // 输入框获焦比输入视图弹出更早一步：语音预热/存活预检抢在这里
         // 发起，等用户点开键盘、长按语音时冷加载多半已经完成（函数内
         // 部按连接状态与节流自判，重复调用无副作用）
@@ -419,6 +426,13 @@ class ImeInputMethodService : InputMethodService() {
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
+        // 同 onStartInput：视图弹出这一路也重定密码框统计门（同框
+        // 收起再打开不经 onStartInput）；自动填充代次不在此推进——
+        // 同框重开时在途建议仍属本框，换框已由 onStartInput／
+        // onFinishInput 作废。
+        com.jobeen.ime.input.stats.InputStats.setPasswordFieldActive(
+            com.jobeen.ime.base.util.InputFieldPolicy.isPasswordField(info),
+        )
         // 语音的输入结束作废（纠错沉淀观察/待就绪整句/撤销账本/
         // 输入框纪元）的 FINISH 口径不在此投递（S1，判定见
         // advancesEditorEpoch：START_INPUT_VIEW 恒不推进）：同框
@@ -469,6 +483,8 @@ class ImeInputMethodService : InputMethodService() {
     }
 
     override fun onFinishInput() {
+        // 内联自动填充作废：会话结束，在途膨胀结果不许迟到上屏。
+        inlineAutofillGeneration++
         // 输入会话结束：待投递的复位标志同步清零（WO32）——
         // onStartInput 置位后若视图未弹出，会话结束时 pending 残留，
         // 下一会话同框重启会在 onStartInputView 误消费、误触发新窗
@@ -527,6 +543,9 @@ class ImeInputMethodService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        // 真结束输入才作废内联自动填充；仅收起键盘（false）同框
+        // 在途建议仍有效，不推进代次。
+        if (finishingInput) inlineAutofillGeneration++
         showingDialog?.dismiss()
         // 录音中切换输入框：立即丢弃本次录音。否则识别结果会经
         // activeInputConnection() 写进新输入框，且待定文字会残留在旧框。
@@ -594,6 +613,8 @@ class ImeInputMethodService : InputMethodService() {
         val view = keyboardWindow?.view ?: return true
         val suggestions = response.inlineSuggestions
         if (suggestions.isEmpty()) {
+            // 空响应同样作废在途的非空膨胀，免得已撤回的建议迟到上屏。
+            inlineAutofillGeneration++
             // R-2 边角：空响应也走 showInlineAutofill（空到达 → HIDE 分支先清
             // 待重放缓存再隐藏），不直接 hide——组字中缓存的建议若不
             // 在此清掉，组字结束时会重放一次服务已撤回的过期建议。
@@ -601,6 +622,9 @@ class ImeInputMethodService : InputMethodService() {
             return true
         }
         val generation = ++inlineAutofillGeneration
+        // 绑定请求字段身份：膨胀完成时字段已换（代次未被推进的
+        // 边角）也丢弃，凭据胶囊不许落到别的字段。
+        val requestedField = InputFieldKey.of(currentInputEditorInfo)
         val pinnedViews =
             java.util.Collections.synchronizedList(mutableListOf<android.view.View>())
         val scrollViews =
@@ -618,7 +642,13 @@ class ImeInputMethodService : InputMethodService() {
                 }
                 if (remaining.decrementAndGet() == 0) {
                     mainHandler.post {
-                        if (generation == inlineAutofillGeneration) {
+                        if (inlineAutofillCompletionValid(
+                                generation,
+                                inlineAutofillGeneration,
+                                requestedField,
+                                InputFieldKey.of(currentInputEditorInfo),
+                            )
+                        ) {
                             view.showInlineAutofill(pinnedViews.toList(), scrollViews.toList())
                         }
                     }
@@ -966,3 +996,18 @@ internal fun liveSelectionOrFallback(
     }.getOrNull() ?: return fallback
     return selectionFromExtracted(extracted.selectionStart, extracted.selectionEnd) ?: fallback
 }
+
+/**
+ * 内联自动填充膨胀完成是否仍可上屏（纯函数，可单测；安全审计
+ * F-561d4b9705）：代次须未被新响应／换框／结束输入推进，且当前
+ * 字段身份与请求时一致；请求时读不到字段身份一律不上屏（fail-closed）。
+ */
+internal fun inlineAutofillCompletionValid(
+    generation: Int,
+    currentGeneration: Int,
+    requestedField: InputFieldKey?,
+    currentField: InputFieldKey?,
+): Boolean =
+    generation == currentGeneration &&
+        requestedField != null &&
+        requestedField == currentField

@@ -81,6 +81,17 @@ object PluginContract {
     /** 脚本文件上限 1MB（设计值）。 */
     const val MAX_SCRIPT_BYTES = 1024 * 1024
 
+    /**
+     * 元数据数组上限：校验与提取共用同一组数——提取侧在迭代前
+     * 先按此预检长度，超限直接拒，不让超大数组先跑完提取循环
+     * 才被校验拦下（F-525db3e196）。
+     */
+    const val MAX_HOSTS = 32
+    const val MAX_FEATURES = 32
+    const val MAX_SETTINGS = 32
+    const val MAX_SETTING_OPTIONS = 32
+    const val MAX_AUTH_HEADERS = 8
+
     /** 插件 id：首字符字母数字，后续字母数字／点／下划线／横线，总长 ≤64。 */
     private val ID_REGEX = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
@@ -118,10 +129,13 @@ object PluginContract {
             return PluginImportError.INVALID_ID
         }
         if (meta.hosts.isEmpty()) return PluginImportError.NO_HOSTS
-        if (meta.hosts.size > 32) return PluginImportError.INVALID_HOSTS
+        if (meta.hosts.size > MAX_HOSTS) return PluginImportError.INVALID_HOSTS
         val normalized = meta.hosts.map { it.lowercase() }
         if (normalized.toSet().size != normalized.size) return PluginImportError.INVALID_HOSTS
         if (normalized.any { !DOMAIN_REGEX.matches(it) }) return PluginImportError.INVALID_HOSTS
+        if (meta.capabilities.size > MAX_FEATURES) {
+            return PluginImportError.NO_VOICE_FEATURE
+        }
         if (!meta.capabilities.contains(CAPABILITY_VOICE_ASR)) {
             return PluginImportError.NO_VOICE_FEATURE
         }
@@ -139,7 +153,7 @@ object PluginContract {
     }
 
     private fun validateSettings(settings: List<PluginSettingDecl>): PluginImportError? {
-        if (settings.size > 32) return PluginImportError.INVALID_SETTINGS
+        if (settings.size > MAX_SETTINGS) return PluginImportError.INVALID_SETTINGS
         val keys = settings.map { it.key }
         if (keys.toSet().size != keys.size) return PluginImportError.INVALID_SETTINGS
         for (decl in settings) {
@@ -148,7 +162,7 @@ object PluginContract {
                 return PluginImportError.INVALID_SETTINGS
             }
             if (decl.type == SettingType.SELECT) {
-                if (decl.options.isEmpty() || decl.options.size > 32 ||
+                if (decl.options.isEmpty() || decl.options.size > MAX_SETTING_OPTIONS ||
                     decl.options.any { it.isBlank() || it.length > 64 }
                 ) {
                     return PluginImportError.INVALID_SETTINGS
@@ -163,7 +177,7 @@ object PluginContract {
         authHeaders: List<AuthHeaderDecl>,
         settings: List<PluginSettingDecl>,
     ): PluginImportError? {
-        if (authHeaders.size > 8) return PluginImportError.INVALID_AUTH
+        if (authHeaders.size > MAX_AUTH_HEADERS) return PluginImportError.INVALID_AUTH
         val secretKeys = settings.filter { it.type == SettingType.SECRET }.map { it.key }.toSet()
         val seenHeaders = mutableSetOf<String>()
         for (decl in authHeaders) {

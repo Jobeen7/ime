@@ -66,18 +66,23 @@ interface AiChatClient {
 data class BuiltChatRequest(val url: String, val authorization: String, val bodyJson: String)
 
 /**
- * C-L-15：baseURL 准入——https 一律放行；http 只放行局域网
+ * C-L-15：baseURL 准入——https 放行；http 只放行局域网
  * （A-29 口径：localhost／127.0.0.1／::1、10.*、192.168.*、
  * 172.16–31.*），其余 scheme／无 scheme／公网 http 一律拒绝。
- * 保存时（AiSettingsScreen）与拼 URL 前（[buildChatRequest]）
- * 各校验一次。
+ * 两种 scheme 都须有主机，且不许带 userinfo／query／fragment、
+ * 端口须在 1–65535：`https://期望主机@攻击主机` 这类写法会把
+ * Bearer token 发去与表面不同的主机。保存时
+ * （AiSettingsScreen）与拼 URL 前（[buildChatRequest]）各校验一次。
  */
 fun isAllowedBaseUrl(raw: String): Boolean {
     val uri = runCatching { java.net.URI(raw.trim()) }.getOrNull() ?: return false
     val scheme = uri.scheme?.lowercase() ?: return false
+    if (scheme != "https" && scheme != "http") return false
+    if (uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null) return false
+    if (uri.port != -1 && uri.port !in 1..65535) return false
+    val host = uri.host?.lowercase()?.removeSurrounding("[", "]")
+        ?.takeIf { it.isNotEmpty() } ?: return false
     if (scheme == "https") return true
-    if (scheme != "http") return false
-    val host = uri.host?.lowercase() ?: return false
     if (host == "localhost" || host == "127.0.0.1" || host == "::1") return true
     val parts = host.split('.')
     if (parts.size != 4) return false
@@ -95,7 +100,16 @@ fun isAllowedBaseUrl(raw: String): Boolean {
 fun buildChatRequest(provider: AIProvider, modelId: String, messages: List<AiChatMessage>): BuiltChatRequest {
     // C-L-15：拼 URL 前同样校验（备份还原的老配置也可能带公网 http）。
     require(isAllowedBaseUrl(provider.baseURL)) { "仅支持 https 或局域网 http" }
-    val base = provider.baseURL.trimEnd('/')
+    // URL 从解析后的组件拼（scheme／主机归一小写、IPv6 主机补
+    // 方括号、显式端口与路径保留），不拿原始字符串拼接——
+    // 原始串里的伪装成分已在校验段拒绝，这里再保证发出的
+    // 主机就是校验过的主机。
+    val uri = java.net.URI(provider.baseURL.trim())
+    val host = uri.host.lowercase()
+    val hostPart = if (':' in host && !host.startsWith("[")) "[$host]" else host
+    val portPart = if (uri.port == -1) "" else ":${uri.port}"
+    val basePath = uri.rawPath.orEmpty().trimEnd('/')
+    val base = "${uri.scheme.lowercase()}://$hostPart$portPart$basePath"
     val path = provider.apiPath.trim('/').let { if (it.isEmpty()) "" else "/$it" }
     val url = "$base$path/chat/completions"
     val body = buildJsonObject {
@@ -149,6 +163,54 @@ class SseParser {
             ?.jsonObject?.get("delta")?.jsonObject?.get("content")
             ?.jsonPrimitive?.contentOrNull
         return delta?.takeIf { it.isNotEmpty() }?.let { AiStreamEvent.Delta(it) }
+    }
+}
+
+/** SSE 单行字节上限：一条 delta 的 JSON 远小于此，超限即停（防无换行长行无界读入）。 */
+internal const val MAX_SSE_LINE_BYTES = 1024L * 1024
+
+/** SSE 全流字节上限：正常回复远小于此，超限即停（防慢速无限流耗内存／流量／计费）。 */
+internal const val MAX_SSE_TOTAL_BYTES = 16L * 1024 * 1024
+
+/**
+ * SSE 绝对时限（秒，纯函数，可单测）：requestTimeout 是单次
+ * 操作（连接／读／写）的不活动上限，慢速滴流能一直续命；
+ * 另给整次调用一个绝对上限——至少 10 分钟（正常长生成不
+ * 受影响），用户把 requestTimeout 设得更大时随之放大。
+ */
+internal fun sseCallTimeoutSeconds(requestTimeout: Double): Long =
+    maxOf(requestTimeout.takeIf { it > 0 }?.toLong() ?: 60L, 600L)
+
+/**
+ * 有界 SSE 行读取器（可单测）：逐行返回行文本（去行尾 \r\n）
+ * 与该行原始字节数；流末尾无数据返回 null，无尾换行的最后
+ * 一行照常返回。行长超过 [maxLineBytes] 抛 IOException，绝不
+ * 无界读入一整行。每次只向底层读一小块（不等缓冲填满），
+ * 含换行的块一到就交付该行，不拖慢流式显示；块里多出的
+ * 下一行开头留在累积缓冲里。
+ */
+internal class BoundedSseLineReader(
+    private val source: okio.BufferedSource,
+    private val maxLineBytes: Long,
+) {
+    private val buffer = okio.Buffer()
+
+    fun readLine(): Pair<String, Long>? {
+        while (true) {
+            val newline = buffer.indexOf('\n'.code.toByte())
+            if (newline != -1L) {
+                if (newline > maxLineBytes) throw IOException("SSE line too large")
+                val raw = buffer.readUtf8(newline + 1)
+                return raw.trimEnd('\n', '\r') to (newline + 1)
+            }
+            if (buffer.size > maxLineBytes) throw IOException("SSE line too large")
+            if (source.read(buffer, 8192) == -1L) {
+                // EOF：缓冲里剩下的是无尾换行的最后一行（已在上限内）。
+                if (buffer.size == 0L) return null
+                val size = buffer.size
+                return buffer.readUtf8(size).trimEnd('\r') to size
+            }
+        }
     }
 }
 
@@ -206,6 +268,8 @@ class OkHttpAiChatClient(
             // 且能把 https 请求降级到 http；要换站由用户改 baseURL。
             .followRedirects(false)
             .followSslRedirects(false)
+            // 绝对时限：慢速滴流也不能把一次调用无限拖住。
+            .callTimeout(sseCallTimeoutSeconds(provider.requestTimeout), TimeUnit.SECONDS)
             .build()
         val request = Request.Builder()
             .url(built.url)
@@ -259,11 +323,23 @@ class OkHttpAiChatClient(
                 val parser = SseParser()
                 val source = resp.body?.source() ?: return@flow
                 // 首包已出：流内再失败不重试（已发出的 Delta 无法重放）。
+                // 行长与全流总量都有上限，超限停流报错，不无界读入。
+                var totalBytes = 0L
+                val lineReader = BoundedSseLineReader(source, MAX_SSE_LINE_BYTES)
                 while (currentCoroutineContext().isActive) {
-                    val line = try {
-                        source.readUtf8Line() ?: break
+                    val (line, lineBytes) = try {
+                        lineReader.readLine() ?: break
                     } catch (e: IOException) {
-                        emit(AiStreamEvent.Error(e.message ?: "network error", "network"))
+                        if (e.message == "SSE line too large") {
+                            emit(AiStreamEvent.Error("", "response_too_large", com.jobeen.ime.R.string.ai_response_too_large))
+                        } else {
+                            emit(AiStreamEvent.Error(e.message ?: "network error", "network"))
+                        }
+                        return@flow
+                    }
+                    totalBytes += lineBytes
+                    if (totalBytes > MAX_SSE_TOTAL_BYTES) {
+                        emit(AiStreamEvent.Error("", "response_too_large", com.jobeen.ime.R.string.ai_response_too_large))
                         return@flow
                     }
                     parser.feed(line)?.let { emit(it) }

@@ -159,6 +159,9 @@ class OkHttpNetworkTransport(
     companion object {
         /**
          * 默认客户端：无 CookieJar（绝不持久化 Cookie）、无缓存、
+         * 不跟随重定向（目标未经声明主机白名单校验，跟随即把代附
+         * 密钥与请求体送去未声明主机／降级 http／私网地址，
+         * F-6858d7bf09；3xx 原样返回，垫片按非 2xx 拒绝）、
          * 连接 15s／读取 30s（与导入 URL 限时同口径）、连接时 SSRF
          * 守卫（见 [SsrfGuardDns]，HTTP 与 WebSocket 共用此客户端，
          * 故两路同受守卫）。
@@ -166,6 +169,8 @@ class OkHttpNetworkTransport(
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .cookieJar(okhttp3.CookieJar.NO_COOKIES)
             .cache(null)
+            .followRedirects(false)
+            .followSslRedirects(false)
             .dns(SsrfGuardDns())
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -179,18 +184,18 @@ class OkHttpNetworkTransport(
  * 连接前、解析结果直接用于连接，堵住“先验主机名、后解析 IP”的
  * DNS 重绑定时间差（垫片的白名单只验主机名字符串，见 [NetworkShim]）。
  *
- * 规则：主机本身就是私网 IP 字面量时放行——它已通过垫片白名单
- * （声明＋用户确认），放行即用户本意；否则（DNS 名）过滤掉解析
- * 结果里的私网／回环／链路本地地址，滤完没有就拒（抛
- * UnknownHostException，调用方按网络失败处理）。公网地址原样放行，
- * 混合解析只留公网部分。HTTP 与 WebSocket 共用默认客户端，故两路同受守卫。
+ * 规则：过滤掉解析结果里的私网／回环／链路本地地址，滤完没有
+ * 就拒（抛 UnknownHostException，调用方按网络失败处理）。公网
+ * 地址原样放行，混合解析只留公网部分。私网 IP 字面量不例外：
+ * 声明主机必须是域名（PluginContract 拒 IP 字面量），私网字面量
+ * 只可能来自未声明路径（F-6858d7bf09）。HTTP 与 WebSocket 共用
+ * 默认客户端，故两路同受守卫。
  */
 class SsrfGuardDns(
     private val delegate: Dns = Dns.SYSTEM,
 ) : Dns {
     override fun lookup(hostname: String): List<InetAddress> {
         val addresses = delegate.lookup(hostname)
-        if (isPrivateIpLiteral(hostname)) return addresses
         val public = addresses.filterNot { isPrivateOrReservedAddress(it) }
         if (public.isEmpty()) {
             Timber.w("cloudVoice ssrf blocked host=%s", hostname)
@@ -198,29 +203,6 @@ class SsrfGuardDns(
         }
         return public
     }
-}
-
-/** 主机串本身就是私网 IP 字面量（已声明＋已确认，放行即用户本意）。 */
-private fun isPrivateIpLiteral(host: String): Boolean {
-    val v4 = host.split(".")
-    if (v4.size == 4) {
-        val bytes = IntArray(4)
-        for (i in 0..3) {
-            val part = v4[i]
-            if (part.isEmpty() || part.length > 3 || !part.all { it.isDigit() }) return false
-            val value = part.toIntOrNull() ?: return false
-            if (value > 255) return false
-            bytes[i] = value
-        }
-        return isPrivateIpv4(bytes[0], bytes[1], bytes[2], bytes[3])
-    }
-    // 冒号只可能来自 IPv6 字面量（DNS 名不可能含冒号），解析后判定；
-    // 解析失败按名字处理，后续过滤仍会拦住私网解析结果（失败关闭）。
-    if (':' in host) {
-        val addr = runCatching { InetAddress.getByName(host) }.getOrNull() ?: return false
-        return isPrivateOrReservedAddress(addr)
-    }
-    return false
 }
 
 /** 解析出的地址是否属于私网／回环／链路本地／保留段（应被过滤）。 */

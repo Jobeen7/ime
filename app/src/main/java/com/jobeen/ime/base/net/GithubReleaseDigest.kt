@@ -6,6 +6,9 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import timber.log.Timber
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
 
 /**
  * GitHub Release 资产取数（检查更新/模型下载共用）。
@@ -19,6 +22,29 @@ import timber.log.Timber
 
 /** 资产列表函数的页数上限（每页 100 个；asr-models 约 500 个，12 页足够且防失控） */
 private const val MAX_LIST_PAGES = 12
+
+/** 单次 API 响应体上限（与 HttpUtil 同档 8 MiB）：内嵌 500 个资产的 Release 对象远小于此。 */
+internal const val MAX_GITHUB_RESPONSE_BYTES = 8L * 1024 * 1024
+
+/** 带上限读响应体：超 [maxBytes] 抛错，调用方按查不到降级，不整包入内存。 */
+internal fun readBoundedGithubBody(
+    input: InputStream,
+    maxBytes: Long = MAX_GITHUB_RESPONSE_BYTES,
+): String {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(16 * 1024)
+    var total = 0L
+    input.use {
+        while (true) {
+            val read = it.read(buffer)
+            if (read < 0) break
+            total += read
+            if (total > maxBytes) throw IOException("GitHub API response too large")
+            out.write(buffer, 0, read)
+        }
+    }
+    return out.toString(Charsets.UTF_8.name())
+}
 
 /**
  * 拉取某个 Release 的全部资产（名 → 登记 SHA-256，已归一化；资产无
@@ -102,7 +128,14 @@ private fun githubGet(client: OkHttpClient, url: String): String? {
         .header("Accept", "application/vnd.github+json")
         .build()
     return client.newCall(request).execute().use { response ->
-        if (response.isSuccessful) response.body?.string() else null
+        if (!response.isSuccessful) return@use null
+        val body = response.body ?: return@use null
+        // 声明长度已超上限就不开读；流式上限兜底无声明/谎报长度。
+        if (body.contentLength() > MAX_GITHUB_RESPONSE_BYTES) {
+            Timber.w("GitHub API response too large: %d", body.contentLength())
+            return@use null
+        }
+        readBoundedGithubBody(body.byteStream())
     }
 }
 

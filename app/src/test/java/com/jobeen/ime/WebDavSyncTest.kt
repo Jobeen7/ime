@@ -97,6 +97,54 @@ class WebDavSyncTest {
     }
 
     @Test
+    fun safeEntryName_rejectsDotDotEscape() {
+        assertTrue(WebDavSync.isSafeEntryName("wanxiang_lite.userdict.txt"))
+        assertTrue(WebDavSync.isSafeEntryName("sub/file.txt"))
+        // '..' 进删除 URL 会被归一化到父目录，必须拦在列表与拼 URL 两处。
+        assertFalse(WebDavSync.isSafeEntryName(".."))
+        assertFalse(WebDavSync.isSafeEntryName("."))
+        assertFalse(WebDavSync.isSafeEntryName(""))
+        assertFalse(WebDavSync.isSafeEntryName("a/../b.txt"))
+        assertFalse(WebDavSync.isSafeEntryName("a//b.txt"))
+        assertFalse(WebDavSync.isSafeEntryName("a\u0001b.txt"))
+    }
+
+    @Test
+    fun propfindBody_cappedWhileReading() {
+        val xml = "<d:multistatus>ok</d:multistatus>"
+        assertEquals(
+            xml,
+            WebDavSync.readPropfindBody(xml.byteInputStream(), maxBytes = 1024L),
+        )
+        // 恰好等于上限放行，超一字节即抛错（不解析半截列表）。
+        assertEquals(
+            "abcd",
+            WebDavSync.readPropfindBody("abcd".byteInputStream(), maxBytes = 4L),
+        )
+        assertThrows(IllegalStateException::class.java) {
+            WebDavSync.readPropfindBody("abcde".byteInputStream(), maxBytes = 4L)
+        }
+    }
+
+    @Test
+    fun schemeDownloadLimit_shrinksWithQuotaRemaining() {
+        // 本轮总配额 100：已下 60 后单文件限额只剩 40，耗尽为 0。
+        val quota = WebDavSync.SyncQuota(100L)
+        assertEquals(100L, WebDavSync.schemeDownloadFileLimit(quota))
+        assertTrue(quota.tryAdd(60L))
+        assertEquals(40L, quota.remainingBytes)
+        assertEquals(40L, WebDavSync.schemeDownloadFileLimit(quota))
+        assertTrue(quota.tryAdd(40L))
+        assertEquals(0L, WebDavSync.schemeDownloadFileLimit(quota))
+        // 配额比单文件档大时以单文件档为准。
+        val big = WebDavSync.SyncQuota(WebDavSync.SYNC_RUN_MAX_BYTES)
+        assertEquals(
+            WebDavSync.MAX_SYNC_FILE_BYTES,
+            WebDavSync.schemeDownloadFileLimit(big),
+        )
+    }
+
+    @Test
     fun throttleWaitMs_math() {
         // 8MB/s：已读 8MB、耗时 500ms → 还需等 500ms。
         assertEquals(500L, WebDavSync.throttleWaitMs(8L * 1024 * 1024, 500L, 8L * 1024 * 1024))

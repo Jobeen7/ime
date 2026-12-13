@@ -10,18 +10,34 @@ import com.jobeen.ime.data.database.AIUserPrompt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
-/** 模板占位替换（纯函数，可单测）：`{{input}}`→输入文本；`{{pasteboardContent}}`→剪贴板；`{{selectedText}}`→选中文本；`{{memoryContext}}`→军师记忆背景（无命中时为空串，见 JevMemoryRepository.buildMemoryContext）。缺省的上下文一律替换成空串，不留占位原样。 */
+private val TEMPLATE_PLACEHOLDER =
+    Regex("""\{\{(input|pasteboardContent|selectedText|memoryContext)\}\}""")
+
+/**
+ * 模板占位替换（纯函数，可单测）：`{{input}}`→输入文本；
+ * `{{pasteboardContent}}`→剪贴板；`{{selectedText}}`→选中文本；
+ * `{{memoryContext}}`→军师记忆背景（无命中时为空串，见
+ * JevMemoryRepository.buildMemoryContext）。缺省的上下文一律
+ * 替换成空串，不留占位原样。
+ *
+ * 单趟替换：只扫模板本身，插入的值不再重扫——输入文本里字面的
+ * `{{pasteboardContent}}` 不会展开成剪贴板内容（模板没引用
+ * 剪贴板时，待处理文本拉不进剪贴板／选中／记忆）。
+ */
 fun renderUserPromptTemplate(
     template: String,
     input: String,
     pasteboardContent: String = "",
     selectedText: String = "",
     memoryContext: String = "",
-): String = template
-    .replace("{{input}}", input)
-    .replace("{{pasteboardContent}}", pasteboardContent)
-    .replace("{{selectedText}}", selectedText)
-    .replace("{{memoryContext}}", memoryContext)
+): String = TEMPLATE_PLACEHOLDER.replace(template) { match ->
+    when (match.groupValues[1]) {
+        "input" -> input
+        "pasteboardContent" -> pasteboardContent
+        "selectedText" -> selectedText
+        else -> memoryContext
+    }
+}
 
 /**
  * 去首尾空行（纯函数，可单测）：模板空变量会在渲染结果首尾留下空行
@@ -135,6 +151,28 @@ fun dedupInstructionContext(
     pasteboardContent = pasteboardContent.takeIf { it.isNotEmpty() && it.trim() != input.trim() }.orEmpty(),
     selectedText = selectedText.takeIf { it.isNotEmpty() && it.trim() != input.trim() }.orEmpty(),
 )
+
+/**
+ * 确认框须另行展示的额外载荷（纯函数，可单测）：输入之外、模板
+ * 实际会发往服务商的那部分（去重后仍不同于输入、且模板引用了
+ * 对应占位符的剪贴板／选中文本）。确认框只展示输入时，剪贴板
+ * 内容会被悄悄一并发送；调用方据此在确认文案里另行列出，
+ * 模板不引用的不展示（也不会发送）。
+ */
+fun extraPayloadForConfirmation(
+    template: String,
+    input: String,
+    pasteboardContent: String = "",
+    selectedText: String = "",
+): AiInstructionContext {
+    val deduped = dedupInstructionContext(input, pasteboardContent, selectedText)
+    return AiInstructionContext(
+        pasteboardContent = deduped.pasteboardContent
+            .takeIf { template.contains("{{pasteboardContent}}") }.orEmpty(),
+        selectedText = deduped.selectedText
+            .takeIf { template.contains("{{selectedText}}") }.orEmpty(),
+    )
+}
 
 /** 指令执行结果：流式事件原样透传；`resolved` 记录实际用到的三方行（供调用方存对话快照）；`truncatedInputChars`＝输入超上下文窗口被截掉的字符数（0＝没截，调用方据此提示用户）。 */
 data class AiInstructionRun(

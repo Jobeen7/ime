@@ -49,6 +49,29 @@ class AiBackupCodecTest {
     }
 
     @Test
+    fun retainedToken_sameEndpointOnly() {
+        val local = AIProvider(
+            id = "seed-deepseek", name = "DeepSeek",
+            baseURL = "https://api.deepseek.com", apiPath = "v1",
+            apiToken = "sk-local",
+        )
+        fun restored(baseURL: String, apiPath: String = "v1") = AIProvider(
+            id = "seed-deepseek", name = "DeepSeek",
+            baseURL = baseURL, apiPath = apiPath, apiToken = "",
+        )
+        // 同一 endpoint（尾斜杠／主机大小写／默认端口／apiPath 斜杠差异）保留本机 token。
+        assertEquals("sk-local", AiBackupCodec.withRetainedToken(restored("https://api.deepseek.com/"), local).apiToken)
+        assertEquals("sk-local", AiBackupCodec.withRetainedToken(restored("https://API.DeepSeek.com:443", "/v1/"), local).apiToken)
+        // endpoint 任一处不同（主机／路径／apiPath／scheme／端口）不保留：备份不能把本机 token 改绑到别处。
+        assertEquals("", AiBackupCodec.withRetainedToken(restored("https://attacker.example"), local).apiToken)
+        assertEquals("", AiBackupCodec.withRetainedToken(restored("https://api.deepseek.com/evil"), local).apiToken)
+        assertEquals("", AiBackupCodec.withRetainedToken(restored("https://api.deepseek.com", "v2"), local).apiToken)
+        assertEquals("", AiBackupCodec.withRetainedToken(restored("http://api.deepseek.com"), local).apiToken)
+        assertEquals("", AiBackupCodec.withRetainedToken(restored("https://api.deepseek.com:8443"), local).apiToken)
+        assertEquals("", AiBackupCodec.withRetainedToken(restored("https://api.deepseek.com"), null).apiToken)
+    }
+
+    @Test
     fun restoreStripsForeignToken() {
         val foreign = AIProvider(
             id = "x",

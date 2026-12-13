@@ -28,6 +28,24 @@ class AppUpdateManagerTest {
     }
 
     @Test
+    fun streamingLimit_expectedSizeOrHardCap() {
+        // 大小已知：流式上限就是它，多传一字节即中止。
+        assertEquals(76L * 1024 * 1024, AppUpdateManager.streamingLimitBytes(76L * 1024 * 1024))
+        // 大小未知/为 0/负数：硬上限兜底。
+        assertEquals(AppUpdateManager.MAX_APK_BYTES, AppUpdateManager.streamingLimitBytes(0L))
+        assertEquals(AppUpdateManager.MAX_APK_BYTES, AppUpdateManager.streamingLimitBytes(-1L))
+        // 元数据本身超硬上限：仍以硬上限为准。
+        assertEquals(
+            AppUpdateManager.MAX_APK_BYTES,
+            AppUpdateManager.streamingLimitBytes(AppUpdateManager.MAX_APK_BYTES + 1),
+        )
+        assertEquals(
+            AppUpdateManager.MAX_APK_BYTES,
+            AppUpdateManager.streamingLimitBytes(AppUpdateManager.MAX_APK_BYTES),
+        )
+    }
+
+    @Test
     fun callTimeout_isBounded() {
         // B-L10：APK 下载 client 须有总时长上限（30 分钟）
         assertEquals(30L * 60 * 1000, AppUpdateManager.clientCallTimeoutMs)

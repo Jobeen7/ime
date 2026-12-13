@@ -14,6 +14,7 @@ import com.jobeen.ime.data.ai.JevMemoryRepository
 import com.jobeen.ime.data.ai.MemoryMatch
 import com.jobeen.ime.data.ai.buildMemoryContext
 import com.jobeen.ime.data.ai.dedupInstructionContext
+import com.jobeen.ime.data.ai.extraPayloadForConfirmation
 import com.jobeen.ime.data.ai.parseScenarioReply
 import com.jobeen.ime.data.database.AIInstruction
 import com.jobeen.ime.data.database.AiSeeds
@@ -1534,7 +1535,8 @@ class KawaiiPanel(
     /**
      * 点某条指令：快照输入（选中优先、没选中取剪贴板），空输入
      * 只提示不跑；否则按设置页 C-L-17 同款确认（服务商名＋指令
-     * 名＋将发送的文字前 200 字），确认才跑。
+     * 名＋将发送的文字前 200 字；模板还会带上的剪贴板／选中
+     * 文字另行列出），确认才跑。
      */
     private fun onCommandInstructionClick(instruction: AIInstruction) {
         // 场景回复走单独分支：输入只取剪贴板（对方的消息），不用选文字。
@@ -1551,20 +1553,48 @@ class KawaiiPanel(
             return
         }
         appScope.launch {
-            val providerName = withContext(Dispatchers.IO) {
+            val (providerName, template) = withContext(Dispatchers.IO) {
                 val provider = instruction.providerID?.let { aiRepository.getProviderById(it) }
                     ?: aiRepository.getDefaultProvider()
-                provider?.name.orEmpty()
+                // 模板决定输入之外还发什么：确认文案须与实际载荷一致。
+                val userPrompt = instruction.userPromptID
+                    ?.let { aiRepository.getUserPromptById(it) }
+                provider?.name.orEmpty() to (userPrompt?.templateBody ?: "{{input}}")
             }
             // 查服务商期间用户已离开面板：确认框不再弹出。
             if (state != State.CommandPanel) return@launch
+            // 输入之外模板还会带上的剪贴板／选中文字，确认框里
+            // 另行列出（字数＋前 200 字），不悄悄一并发送。
+            val extra = extraPayloadForConfirmation(template, input, clipboard, selected)
+            val extraNote = buildString {
+                if (extra.pasteboardContent.isNotEmpty()) {
+                    append("\n\n")
+                    append(
+                        context.getString(
+                            R.string.ai_run_confirm_clipboard_note,
+                            extra.pasteboardContent.length,
+                            extra.pasteboardContent.take(200),
+                        ),
+                    )
+                }
+                if (extra.selectedText.isNotEmpty()) {
+                    append("\n\n")
+                    append(
+                        context.getString(
+                            R.string.ai_run_confirm_selected_note,
+                            extra.selectedText.length,
+                            extra.selectedText.take(200),
+                        ),
+                    )
+                }
+            }
             confirmOverlay.confirm(
                 message = context.getString(
                     R.string.ai_run_confirm,
                     providerName,
                     instruction.name,
                     input.take(200),
-                ),
+                ) + extraNote,
                 onConfirm = { runCommandInstruction(instruction, input, selected, clipboard) },
             )
         }

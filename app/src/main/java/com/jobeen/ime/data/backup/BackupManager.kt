@@ -1525,6 +1525,36 @@ object BackupManager {
         name in DEVICE_LOCAL_PREFS || name == "scheme_dirs"
 
     /**
+     * 云端语音同意键（cloud_voice 的 opt_in／preferred_plugin，
+     * 见 PluginStore）：同意状态不是可还原数据——备份不得静默
+     * 打开云端语音或指定首选插件，激活必须经使用者本人同意。
+     */
+    internal fun isCloudVoiceConsentPref(prefsName: String, key: String): Boolean =
+        prefsName == "cloud_voice" && (key == "opt_in" || key == "preferred_plugin")
+
+    /**
+     * 还原实际写回的 prefs 条目（纯函数，可单测）：云端语音同意
+     * 键一律取本机现值（本机没有就不写，落到默认关／无首选），
+     * 备份里的同意键丢弃；其余条目原样写回。回滚重放走同一
+     * 口径：本机同意状态在还原全程不被改动，回滚也不丢。
+     */
+    internal fun restoredPrefsEntries(
+        prefsName: String,
+        entries: Map<String, Any>,
+        localEntries: Map<String, Any>,
+    ): Map<String, Any> {
+        if (prefsName != "cloud_voice") return entries
+        val out = LinkedHashMap<String, Any>()
+        for ((key, value) in entries) {
+            if (!isCloudVoiceConsentPref(prefsName, key)) out[key] = value
+        }
+        for ((key, value) in localEntries) {
+            if (isCloudVoiceConsentPref(prefsName, key)) out[key] = value
+        }
+        return out
+    }
+
+    /**
      * 还原合并语义（D31）：四表“当前优先、备份补缺”取并集。冲突键
      * 以当前行为准（备份后新学／新改的内容不被备份时点的旧行覆盖）；
      * 只在备份里有的行补进来（备份后删掉的内容还原时回来）。prefs、
@@ -1733,12 +1763,12 @@ object BackupManager {
             // 旧备份无段时 parsed.ai 为 null，不碰现 AI 表）。同一事务
             // 内先清后写；provider↔model 外键为 DEFERRABLE，提交时才
             // 校验，清／写顺序不限。服务商 token 在解析段已强制清空，
-            // 还原无 token 时保留本机 token（L-31：导出文件永不含
-            // token，实际效果恒为保留本机；回滚快照经内存补丁带真
+            // 还原时只在 endpoint 与本机一致时保留本机 token
+            // （导出文件永不含 token；回滚快照经内存补丁带真
             // token 时同样不被空 token 盖回）。
             parsed.ai?.let { ai ->
-                val localTokens = db.aiProviderDao().getAll()
-                    .associate { it.id to it.apiToken }
+                val localProviders = db.aiProviderDao().getAll()
+                    .associateBy { it.id }
                 db.aiProviderModelDao().deleteAll()
                 db.aiProviderDao().deleteAll()
                 db.aiSystemPromptDao().deleteAll()
@@ -1749,9 +1779,13 @@ object BackupManager {
                 if (ai.providers.isNotEmpty()) {
                     db.aiProviderDao().insertAll(
                         ai.providers.map { provider ->
-                            provider.copy(
-                                apiToken = provider.apiToken
-                                    .ifEmpty { localTokens[provider.id] ?: "" },
+                            // 本机 token 只在 endpoint 未被备份改动时
+                            // 保留（见 AiBackupCodec.withRetainedToken）：
+                            // id 沿用种子服务商、baseURL 换成别家时
+                            // 不保留，防 token 被改绑到备份指定地址。
+                            AiBackupCodec.withRetainedToken(
+                                provider,
+                                localProviders[provider.id],
                             )
                         },
                     )
@@ -1783,9 +1817,17 @@ object BackupManager {
             // 同样救不回来；与 DEVICE_LOCAL_PREFS 的“整表跳过
             // 不碰”口径一致。
             if (isSkippedPrefsFile(name)) continue
-            val editor = appContext.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
+            val prefs = appContext.getSharedPreferences(name, Context.MODE_PRIVATE)
+            // 云端语音同意键取本机现值、不随备份走（见
+            // restoredPrefsEntries）：先在 clear 前取本机条目。
+            val entriesToWrite = restoredPrefsEntries(
+                name,
+                entries,
+                prefs.all.entries.mapNotNull { (k, v) -> v?.let { k to it } }.toMap(),
+            )
+            val editor = prefs.edit()
             editor.clear()
-            for ((key, value) in entries) {
+            for ((key, value) in entriesToWrite) {
                 // 旧多目录状态文件条目不还原（见 isLegacyMultiDirPref；
                 // scheme_dirs 整表已在循环开头跳过，此处是第二道 guard）。
                 // schema_settings 的分目录键是现行模型，必须写回，

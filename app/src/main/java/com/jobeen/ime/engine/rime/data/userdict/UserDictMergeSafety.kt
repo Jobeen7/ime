@@ -47,7 +47,8 @@ import timber.log.Timber
  * - 单文件三档：手动导入／单词典下载 64 MiB（UserDictManager.MAX_DICT_FILE_BYTES）；
  *   目录同步单文件 256 MiB（WebDavSync.MAX_SYNC_FILE_BYTES）；整轮上传总量
  *   512 MiB（WebDavSync.SYNC_RUN_MAX_BYTES，一次同步入口内所有 PUT 共享，
- *   超限即中止该次上传、不覆盖远端）。下载不计入整轮上传配额，只受单文件上限约束。
+ *   超限即中止该次上传、不覆盖远端；方案下载单独建同档配额、本轮全部
+ *   下载共享，超限整轮失败弃暂存）。其余下载只受单文件上限约束。
  * - 单批三上限（validateBatch 强制执行）：单行 ≤ MAX_LINE_CHARS 字、
  *   检查行数 ≤ MAX_CHECKED_ROWS 行、合格词条 ≤ MAX_TOTAL_ENTRIES 条；
  *   超行数／超词条数整批拒绝并说明原因（未读完无法确认余下行），超长行是行级问题、

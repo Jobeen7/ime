@@ -113,6 +113,15 @@ object AppUpdateManager {
                 val body = response.body ?: return@withContext null
                 val contentLength = body.contentLength()
                 val total = contentLength.takeIf { it > 0 } ?: expectedSize
+                // 流式上限：声明长度已超限就不开读。
+                val streamLimit = streamingLimitBytes(expectedSize)
+                if (contentLength > streamLimit) {
+                    Timber.w(
+                        "App update too large: contentLength=%d limit=%d",
+                        contentLength, streamLimit,
+                    )
+                    return@withContext null
+                }
                 var downloaded = 0L
                 val digest = if (expectedSha256.isNotBlank()) {
                     DigestUtil.newSha256Digest()
@@ -126,6 +135,13 @@ object AppUpdateManager {
                             currentCoroutineContext().ensureActive()
                             val read = input.read(buffer)
                             if (read < 0) break
+                            // 超限在写盘前中止：不把无界字节落进 cache
+                            // 再等下载完才验大小（半成品由 catch 清理）。
+                            if (downloaded + read > streamLimit) {
+                                throw IllegalStateException(
+                                    "App update exceeds streaming limit $streamLimit",
+                                )
+                            }
                             out.write(buffer, 0, read)
                             digest?.update(buffer, 0, read)
                             downloaded += read
@@ -183,6 +199,17 @@ object AppUpdateManager {
             if (locked) downloadMutex.unlock()
         }
     }
+
+    /** APK 硬上限：现行包几十 MB，512 MiB 已是数量级冗余，只拦失控流。 */
+    internal const val MAX_APK_BYTES = 512L * 1024 * 1024
+
+    /**
+     * 流式下载上限（纯函数，供单测）：资产大小已知时以它为准
+     * （多传一字节即中止，不等下完才验）；未知或本身超硬上限时
+     * 以硬上限为准。
+     */
+    internal fun streamingLimitBytes(expectedSize: Long): Long =
+        if (expectedSize in 1..MAX_APK_BYTES) expectedSize else MAX_APK_BYTES
 
     /**
      * 下载大小校验（纯函数，供单测）：实收字节必须同时对上服务端

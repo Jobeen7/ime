@@ -144,7 +144,11 @@ class PluginHost(
                 session = created
                 installBridges(created)
                 created.eval(source, "plugin", BACKGROUND_BUDGET_MS)
-                val audioFn = created.getFunction("audio")
+                // 取函数进预算：顶层名可能是脚本 getter，预算外读
+                // 会挂死工作线程（F-525db3e196 同类模式）。
+                val audioFn = created.withBudget(BACKGROUND_BUDGET_MS) {
+                    created.getFunction("audio")
+                }
                 if (audioFn == null) {
                     failSession("audio_missing")
                     return@post
@@ -526,7 +530,9 @@ class PluginHost(
         ctx.put("isBinary", ctx, text == null)
         ctx.put("settings", ctx, settingsObject())
         try {
-            val fn = current.getFunction("onMessage")
+            val fn = current.withBudget(EVENT_BUDGET_MS) {
+                current.getFunction("onMessage")
+            }
             if (fn == null) {
                 if (!wsNoHandlerLogged) {
                     wsNoHandlerLogged = true

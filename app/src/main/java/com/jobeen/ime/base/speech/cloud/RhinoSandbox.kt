@@ -112,11 +112,16 @@ class RhinoSession private constructor(
         return value as? Function
     }
 
-    /** 以 budgetMs 预算调用顶层函数；函数缺失返回 null（调用方判缺失）。 */
-    fun callFunction(name: String, args: Array<Any?>, budgetMs: Long): Any? {
-        val fn = getFunction(name) ?: return null
-        return callFunction(fn, args, budgetMs)
-    }
+    /**
+     * 以 budgetMs 预算调用顶层函数；函数缺失返回 null（调用方判缺失）。
+     * 取函数与调用同在一个预算内：顶层名可能是脚本定义的 getter，
+     * 预算外读取会让无限循环 getter 挂死宿主线程（F-525db3e196）。
+     */
+    fun callFunction(name: String, args: Array<Any?>, budgetMs: Long): Any? =
+        withBudget(budgetMs) {
+            val fn = getFunction(name) ?: return@withBudget null
+            callFunction(fn, args, budgetMs)
+        }
 
     fun callFunction(fn: Function, args: Array<Any?>, budgetMs: Long): Any? {
         checkThread()
@@ -137,13 +142,33 @@ class RhinoSession private constructor(
         }
     }
 
+    /**
+     * 在 budgetMs 墙钟预算内执行宿主侧代码块：块内凡触发脚本执行
+     * 之处（求值、调用、读脚本对象属性触发的 getter）同受截止
+     * 时刻约束。宿主读脚本对象必须走此口——预算外 getProperty
+     * 会调用脚本定义的 getter，无限循环即挂死宿主线程
+     * （F-525db3e196）。可重入：嵌套预算取两者较早的截止时刻，
+     * 内层绝不延长外层，退出时恢复外层截止时刻。
+     */
+    fun <T> withBudget(budgetMs: Long, block: () -> T): T {
+        checkThread()
+        check(!closed) { "session closed" }
+        return runBudgeted(budgetMs, block)
+    }
+
     private fun <T> runBudgeted(budgetMs: Long, block: () -> T): T {
-        val deadlineNanos = System.nanoTime() + budgetMs * 1_000_000L
+        val previous = cx.getThreadLocal(DEADLINE_KEY) as? Long
+        val own = System.nanoTime() + budgetMs * 1_000_000L
+        val deadlineNanos = if (previous != null) minOf(previous, own) else own
         cx.putThreadLocal(DEADLINE_KEY, deadlineNanos)
         try {
             return block()
         } finally {
-            cx.removeThreadLocal(DEADLINE_KEY)
+            if (previous != null) {
+                cx.putThreadLocal(DEADLINE_KEY, previous)
+            } else {
+                cx.removeThreadLocal(DEADLINE_KEY)
+            }
         }
     }
 

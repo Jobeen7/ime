@@ -28,6 +28,15 @@ import java.util.concurrent.TimeUnit
 object ModelDownloader {
     private const val STAGE_DIR = ".extract-stage"
     private const val BUFFER_SIZE = 32768
+
+    /**
+     * 模型包硬上限（F-dbff18802b）：与语法模型下载同口径
+     * （GramModelDownloader 600MB）——int8 包远小于此，留足
+     * 上游增长余量；分块传输（无 Content-Length）也靠流式
+     * 累计拦截，超限中止并删 .part，不等 SHA 校验才发现，
+     * 更不让镜像／代理把磁盘写满。
+     */
+    internal const val MAX_ARCHIVE_BYTES = 600L * 1024 * 1024
     private const val REPORT_STEP = 256 * 1024L
     private const val CONNECT_TIMEOUT_SECONDS = 30L
     private const val READ_TIMEOUT_SECONDS = 60L
@@ -723,6 +732,18 @@ object ModelDownloader {
                 }
                 val startAt = if (append) resumeFrom else 0L
                 val total = if (append) startAt + body.contentLength() else body.contentLength()
+                // 包大小硬上限（F-dbff18802b）：已知总量超限在落
+                // 第一个字节前就拒并删 .part 回收空间；总量未知
+                // （分块传输）由流式累计在 streamWithCap 内拦截。
+                if (total > MAX_ARCHIVE_BYTES) {
+                    Timber.w(
+                        "Speech model download refused: archive too large (total=%d cap=%d)",
+                        total, MAX_ARCHIVE_BYTES,
+                    )
+                    part.delete()
+                    HttpUtil.showToast(appContext.getString(R.string.voice_model_download_failed_detail, "模型包过大"))
+                    return false
+                }
                 // 存储守卫（E2）：落第一个字节前核对目标目录余量。
                 // 预算＝剩余待下体积＋等体积预留（解压＋换装 staging
                 // 各需一份整包量级的空间）；总量未知（分块传输）或余
@@ -738,32 +759,33 @@ object ModelDownloader {
                     HttpUtil.showToast(appContext.getString(R.string.voice_model_download_failed_detail, "存储空间不足"))
                     return false
                 }
+                val coroutineContext = currentCoroutineContext()
+                var withinCap = false
                 java.io.FileOutputStream(part, append).use { output ->
                     body.byteStream().use { input ->
-                        val buffer = ByteArray(BUFFER_SIZE)
-                        var downloaded = startAt
-                        var lastReported = 0L
-                        while (true) {
+                        withinCap = streamWithCap(
+                            input, output, startAt, total, MAX_ARCHIVE_BYTES, onRead,
+                        ) {
                             // 取消抛 CancellationException 穿透（B-S2），
                             // 不再 return false 把取消写成失败。
-                            currentCoroutineContext().ensureActive()
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            output.write(buffer, 0, count)
-                            downloaded += count
-                            val finished = total > 0 && downloaded >= total
-                            if (downloaded - lastReported >= REPORT_STEP || finished) {
-                                onRead(downloaded, total)
-                                lastReported = downloaded
-                            }
-                            if (finished) break
+                            coroutineContext.ensureActive()
                         }
                     }
-                    // 写完先 fsync 文件本体再 rename：只靠 close 落盘，
-                    // 断电时 .part 内容可能还没真正上盘，rename 后的
-                    // 归档会是残缺的（后续 SHA 校验能拦住安装，但会
-                    // 白下一整包）
-                    output.fd.sync()
+                    if (withinCap) {
+                        // 写完先 fsync 文件本体再 rename：只靠 close 落盘，
+                        // 断电时 .part 内容可能还没真正上盘，rename 后的
+                        // 归档会是残缺的（后续 SHA 校验能拦住安装，但会
+                        // 白下一整包）
+                        output.fd.sync()
+                    }
+                }
+                if (!withinCap) {
+                    // 流式累计超硬上限：中止已发生，删 .part 回收
+                    // 空间（超限包不可能是合法模型，续传无意义）。
+                    Timber.w("Speech model download aborted: archive exceeds size cap")
+                    part.delete()
+                    HttpUtil.showToast(appContext.getString(R.string.voice_model_download_failed_detail, "模型包过大"))
+                    return false
                 }
                 if (!part.renameTo(target)) {
                     Timber.w("Model download: rename .part failed")
@@ -779,6 +801,42 @@ object ModelDownloader {
         }
     }
 
+    /**
+     * 流式拷贝并强制累计上限：已下（含续传起点 [startAt]）加
+     * 本块超过 [maxBytes] 时在写该块前中止、返回 false；正常
+     * 读完（EOF 或达到已知 [total]）返回 true。进度上报口径
+     * 与原内联循环一致。总量未知（分块传输 total=-1）同样受
+     * 上限约束（F-dbff18802b）。
+     */
+    internal fun streamWithCap(
+        input: java.io.InputStream,
+        output: java.io.OutputStream,
+        startAt: Long,
+        total: Long,
+        maxBytes: Long,
+        onRead: (Long, Long) -> Unit,
+        checkActive: () -> Unit,
+    ): Boolean {
+        if (startAt > maxBytes) return false
+        val buffer = ByteArray(BUFFER_SIZE)
+        var downloaded = startAt
+        var lastReported = 0L
+        while (true) {
+            checkActive()
+            val count = input.read(buffer)
+            if (count < 0) break
+            if (downloaded + count > maxBytes) return false
+            output.write(buffer, 0, count)
+            downloaded += count
+            val finished = total > 0 && downloaded >= total
+            if (downloaded - lastReported >= REPORT_STEP || finished) {
+                onRead(downloaded, total)
+                lastReported = downloaded
+            }
+            if (finished) break
+        }
+        return true
+    }
 }
 
 /** 语音模型资产家族前缀：流式 Zipformer 中英带标点、int8 量化版（fp32 同家族不带 -int8-，不匹配） */

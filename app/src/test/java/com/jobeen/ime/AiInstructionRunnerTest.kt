@@ -9,6 +9,7 @@ import com.jobeen.ime.data.ai.AiInstructionContext
 import com.jobeen.ime.data.ai.AiInstructionRunner
 import com.jobeen.ime.data.ai.AiStreamEvent
 import com.jobeen.ime.data.ai.dedupInstructionContext
+import com.jobeen.ime.data.ai.extraPayloadForConfirmation
 import com.jobeen.ime.data.ai.estimateTokenCount
 import com.jobeen.ime.data.ai.estimateTokenQuarters
 import com.jobeen.ime.data.ai.renderUserPromptTemplate
@@ -90,6 +91,49 @@ class AiInstructionRunnerTest {
         assertEquals(
             "x\n\ny",
             renderUserPromptTemplate("{{input}}\n\n{{selectedText}}", "x", selectedText = "y"),
+        )
+    }
+
+    @Test
+    fun templateRender_insertedValuesNotRescanned() {
+        // 输入里字面的占位符不展开：模板没引用剪贴板时，输入文本拉不进剪贴板内容。
+        assertEquals(
+            "{{pasteboardContent}}",
+            renderUserPromptTemplate("{{input}}", "{{pasteboardContent}}", pasteboardContent = "secret"),
+        )
+        assertEquals(
+            "{{selectedText}}{{memoryContext}}",
+            renderUserPromptTemplate(
+                "{{pasteboardContent}}", "x",
+                pasteboardContent = "{{selectedText}}{{memoryContext}}",
+                selectedText = "sel", memoryContext = "mem",
+            ),
+        )
+        // 模板自身的占位符照常替换；未知占位符与 $、反斜杠原样保留。
+        assertEquals(
+            "a $1 \\ {{unknown}} b",
+            renderUserPromptTemplate("{{input}} {{unknown}} {{pasteboardContent}}", "a $1 \\", pasteboardContent = "b"),
+        )
+    }
+
+    @Test
+    fun extraPayloadForConfirmation_onlyWhatTemplateSends() {
+        // 选中文字是输入、剪贴板不同且模板引用剪贴板：确认框须另行展示剪贴板。
+        val extra = extraPayloadForConfirmation(
+            template = "{{input}}\n\n{{pasteboardContent}}",
+            input = "selected", pasteboardContent = "clip-secret", selectedText = "selected",
+        )
+        assertEquals("clip-secret", extra.pasteboardContent)
+        assertEquals("", extra.selectedText)
+        // 模板不引用剪贴板：剪贴板不发送，确认框也不展示。
+        assertEquals(
+            "",
+            extraPayloadForConfirmation("{{input}}", "selected", "clip-secret", "selected").pasteboardContent,
+        )
+        // 剪贴板就是输入本身：不重复展示。
+        assertEquals(
+            "",
+            extraPayloadForConfirmation("{{input}}\n\n{{pasteboardContent}}", "clip", "clip", "").pasteboardContent,
         )
     }
 

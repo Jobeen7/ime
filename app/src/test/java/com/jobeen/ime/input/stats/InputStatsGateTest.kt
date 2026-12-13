@@ -170,6 +170,33 @@ class InputStatsGateTest {
     }
 
     @Test
+    fun passwordField_blocksKeyHeatCommitAndCandidateStats() {
+        // 安全审计 F-6b6a1305f8／F-3e2ee319e7：密码框内按键热力
+        // （字母多重集）与提交计数（密码长度）一律不记；离开密码框
+        // （下一字段 start 覆盖门值）后恢复记录。
+        InputStats.setPasswordFieldActive(true)
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("q"), "Qwerty")
+        InputStats.noteKeyPress(KeyboardAction.BackspaceAction, "Qwerty")
+        InputStats.noteCommit("hunter2")
+        InputStats.noteCandidateSelect(true)
+        InputStats.noteCandidatePageFlip()
+        val during = InputStats.snapshot(InputStats.Period.DAY)
+        assertEquals(0L, during.total.keypresses)
+        assertEquals(0L, during.total.commits)
+        assertEquals(0L, during.total.chars)
+        assertEquals(0L, during.total.candidateSelects)
+        assertTrue(during.heat.isEmpty())
+
+        InputStats.setPasswordFieldActive(false)
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("q"), "Qwerty")
+        InputStats.noteCommit("你好")
+        val after = InputStats.snapshot(InputStats.Period.DAY)
+        assertEquals(1L, after.total.keypresses)
+        assertEquals(1L, after.total.commits)
+        assertEquals(1L, after.heat["q"])
+    }
+
+    @Test
     fun bindStatsGate_externalEditFlipsCacheThroughListener() {
         // 绑定后，任何一方改偏好（开关写、备份恢复写）都经监听刷新缓存。
         val prefs = FakePrefs()

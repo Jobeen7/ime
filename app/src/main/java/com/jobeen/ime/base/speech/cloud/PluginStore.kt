@@ -260,15 +260,23 @@ class PluginStore(
     /**
      * 仅读元数据运行：只给 register 捕获，不给任何桥接（net／cb／files
      * 一律不存在），预算 1000ms。脚本在此阶段做不了任何事，
-     * 只能声明元数据。
+     * 只能声明元数据。求值与元数据提取同在一个预算内：提取读
+     * 脚本对象属性会触发脚本定义的 getter，预算外读即挂死导入
+     * 线程（F-525db3e196）。
      */
     private fun runMetadataOnly(source: String): MetaRunResult {
         return try {
             RhinoSession.create().use { session ->
-                session.eval(source, "plugin-meta", METADATA_BUDGET_MS)
-                val arg = session.readRegisterArg() ?: return MetaRunResult.NoRegister
-                val meta = metaFromRegisterArg(arg) ?: return MetaRunResult.Malformed
-                MetaRunResult.Ok(meta)
+                session.withBudget(METADATA_BUDGET_MS) {
+                    session.eval(source, "plugin-meta", METADATA_BUDGET_MS)
+                    val arg = session.readRegisterArg()
+                    when {
+                        arg == null -> MetaRunResult.NoRegister
+                        else -> metaFromRegisterArg(arg)
+                            ?.let { MetaRunResult.Ok(it) }
+                            ?: MetaRunResult.Malformed
+                    }
+                }
             }
         } catch (e: Exception) {
             // 只记异常类名，绝不记脚本源码与原始报错文本。
@@ -303,10 +311,13 @@ class PluginStore(
             val obj = arg as? NativeObject ?: return null
             val id = asJsString(ScriptableObject.getProperty(obj, "id")) ?: return null
             val version = asJsString(ScriptableObject.getProperty(obj, "version")) ?: return null
+            // 数组长度先按契约上限预检再迭代：超大数组不进提取
+            // 循环（F-525db3e196）。超限与形态错误同判 Malformed。
             val hostsRaw = ScriptableObject.getProperty(obj, "hosts") as? NativeArray ?: return null
-            val hosts = arrayToStrings(hostsRaw) ?: return null
+            val hosts = arrayToStrings(hostsRaw, PluginContract.MAX_HOSTS) ?: return null
             val featuresRaw = ScriptableObject.getProperty(obj, "features") as? NativeArray
                 ?: return null
+            if (featuresRaw.length > PluginContract.MAX_FEATURES) return null
             val capabilities = mutableListOf<String>()
             var sampleRate = SUPPORTED_SAMPLE_RATE
             for (i in 0 until featuresRaw.size) {
@@ -321,6 +332,7 @@ class PluginStore(
             val settings = mutableListOf<PluginSettingDecl>()
             val settingsRaw = ScriptableObject.getProperty(obj, "settings")
             if (settingsRaw is NativeArray) {
+                if (settingsRaw.length > PluginContract.MAX_SETTINGS) return null
                 for (i in 0 until settingsRaw.size) {
                     val decl = settingsRaw[i] as? NativeObject ?: return null
                     val key = asJsString(ScriptableObject.getProperty(decl, "key")) ?: return null
@@ -332,7 +344,8 @@ class PluginStore(
                         ?: return null
                     val optionsRaw = ScriptableObject.getProperty(decl, "options")
                     val options = if (optionsRaw is NativeArray) {
-                        arrayToStrings(optionsRaw) ?: return null
+                        arrayToStrings(optionsRaw, PluginContract.MAX_SETTING_OPTIONS)
+                            ?: return null
                     } else {
                         emptyList()
                     }
@@ -344,6 +357,7 @@ class PluginStore(
             val auth = mutableListOf<AuthHeaderDecl>()
             val authRaw = ScriptableObject.getProperty(obj, "auth")
             if (authRaw is NativeArray) {
+                if (authRaw.length > PluginContract.MAX_AUTH_HEADERS) return null
                 for (i in 0 until authRaw.size) {
                     val decl = authRaw[i] as? NativeObject ?: return null
                     val header = asJsString(ScriptableObject.getProperty(decl, "header"))
@@ -365,7 +379,8 @@ class PluginStore(
             )
         }
 
-        private fun arrayToStrings(array: NativeArray): List<String>? {
+        private fun arrayToStrings(array: NativeArray, maxSize: Int): List<String>? {
+            if (array.length > maxSize) return null
             val out = ArrayList<String>()
             for (i in 0 until array.size) {
                 val item = asJsString(array[i]) ?: return null
@@ -378,7 +393,14 @@ class PluginStore(
          * 脚本字符串读取：拼接结果是 ConsString（CharSequence，非 String），
          * 一律按 CharSequence 取（见 PluginHost.asJsString 同款说明）。
          */
-        private fun asJsString(value: Any?): String? =
-            (value as? CharSequence)?.toString()
+        private fun asJsString(value: Any?): String? {
+            val text = value as? CharSequence ?: return null
+            // 元数据字符串最长合法值是 defaultValue（契约 ≤512）；
+            // 超长直接拒，不把脚本生成的巨串整份复制进宿主。
+            if (text.length > MAX_META_STRING_LENGTH) return null
+            return text.toString()
+        }
+
+        private const val MAX_META_STRING_LENGTH = 1024
     }
 }

@@ -1,6 +1,8 @@
 package com.jobeen.ime.engine.rime.data.userdict
 
 import com.jobeen.ime.base.util.appContext
+import com.jobeen.ime.base.util.availableBytes
+import com.jobeen.ime.base.util.hasEnoughSpace
 import com.jobeen.ime.data.manager.RimeSyncPrefs
 import com.jobeen.ime.engine.rime.daemon.RimeSession
 import com.jobeen.ime.engine.rime.data.DataManager
@@ -158,10 +160,12 @@ object WebDavSync {
      * - 64 MiB：单词典文件（手动导入落盘、单词典下载），
      *   UserDictManager.MAX_DICT_FILE_BYTES；
      * - 256 MiB：目录同步单文件（下载／复读哈希），MAX_SYNC_FILE_BYTES；
-     * - 512 MiB：本轮上传总量——一次同步入口内所有 PUT 共享（方案上传、
+     * - 512 MiB：本轮总量——一次同步入口内所有 PUT 共享（方案上传、
      *   目录同步词典上传、单本上传各是独立的一“轮”，各建一个 SyncQuota；
      *   轮内每次 PUT 前 tryAdd，超限即中止该次上传、不覆盖远端）。
-     *   下载不计入本轮上传配额，只受单文件上限约束。
+     *   方案下载同理单独建一个 SyncQuota：本轮全部下载文件共享
+     *   512 MiB，单文件上限取单文件档与配额余量的较小者，超限即
+     *   整轮失败、弃暂存（活目录不动）；其余下载只受单文件上限约束。
      */
     internal const val SYNC_RUN_MAX_BYTES = 512L * 1024 * 1024
 
@@ -197,10 +201,50 @@ object WebDavSync {
         return true
     }
 
-    /** 本轮上传总量账本（纯状态，可单测）：超预算时 tryAdd 返回 false。 */
+    /**
+     * 远端条目名黑名单（纯函数）：按 / 分段逐段校验——空段、.、..、
+     * 含控制字符一律拒绝。PROPFIND 列表给出的名字与拼删除 URL 的
+     * 名字都过此门：'..' 段不编码时会被 OkHttp 归一化掉，DELETE
+     * 就落到父目录上。反斜杠不在此拦（编码后是 %5C，URL 路径里
+     * 不是分隔符），与 [isSafeRemoteFile] 的落盘口径分开。
+     */
+    internal fun isSafeEntryName(name: String): Boolean {
+        if (name.isBlank()) return false
+        for (segment in name.split("/")) {
+            if (segment.isEmpty() || segment == "." || segment == "..") return false
+            if (segment.any { it.code < 0x20 }) return false
+        }
+        return true
+    }
+
+    /** PROPFIND 响应体上限：Depth 1 列表正常远小于此，超限即拒读（防整包入内存）。 */
+    internal const val MAX_PROPFIND_BYTES = 16L * 1024 * 1024
+
+    /** 带上限读 PROPFIND 正文：超 [maxBytes] 抛错，调用方按失败处理、不解析半截列表。 */
+    internal fun readPropfindBody(
+        input: InputStream,
+        charset: java.nio.charset.Charset = Charsets.UTF_8,
+        maxBytes: Long = MAX_PROPFIND_BYTES,
+    ): String {
+        val out = ByteArrayOutputStream()
+        input.use { it.copyToWithLimit(out, maxBytes) }
+        return String(out.toByteArray(), charset)
+    }
+
+    private fun readPropfindBody(response: Response): String =
+        response.body?.let {
+            readPropfindBody(
+                it.byteStream(),
+                it.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8,
+            )
+        }.orEmpty()
+
+    /** 本轮总量账本（纯状态，可单测）：超预算时 tryAdd 返回 false。 */
     internal class SyncQuota(private val maxBytes: Long) {
         var usedBytes: Long = 0L
             private set
+
+        val remainingBytes: Long get() = (maxBytes - usedBytes).coerceAtLeast(0L)
 
         fun tryAdd(bytes: Long): Boolean {
             if (bytes < 0) return false
@@ -209,6 +253,10 @@ object WebDavSync {
             return true
         }
     }
+
+    /** 方案下载单文件限额（纯函数）：单文件档与本轮配额余量取小，余量耗尽为 0。 */
+    internal fun schemeDownloadFileLimit(quota: SyncQuota): Long =
+        minOf(MAX_SYNC_FILE_BYTES, quota.remainingBytes)
 
     /**
      * 限速等待量（纯函数，可单测）：按恒定速率预算，已读字节超出
@@ -555,7 +603,7 @@ object WebDavSync {
             .build()
         client.newCall(request).execute().use { response ->
             when {
-                response.isSuccessful -> response.body?.string().orEmpty()
+                response.isSuccessful -> readPropfindBody(response)
                 response.code == 404 ->
                     throw WebDavHttpException(404, "同步目录不存在，请检查同步路径是否填写正确")
                 response.code == 403 ->
@@ -1240,7 +1288,7 @@ object WebDavSync {
                 .build()
             val xml = client.newCall(request).execute().use { response ->
                 when {
-                    response.isSuccessful -> response.body?.string().orEmpty()
+                    response.isSuccessful -> readPropfindBody(response)
                     // UUID 文件夹尚不存在 = 首次同步，视为空远端（后续 MKCOL/PUT 会建）
                     response.code == 404 -> return@withContext emptyList()
                     else -> throw httpError("列出远端目录", response.code, errorDetail(response))
@@ -1255,7 +1303,9 @@ object WebDavSync {
                 val path = hrefPath(decodeHref(unescapeXmlEntities(href))).trimEnd('/')
                 if (path.isEmpty() || path == dirPath) return@mapNotNull null
                 val name = path.substringAfterLast("/")
-                if (name.isEmpty()) return@mapNotNull null
+                // '.'/'..'/空/控制字符名不进列表：'..' 进了清理列表会被
+                // 拼成父目录的 DELETE（见 isSafeEntryName）。
+                if (!isSafeEntryName(name)) return@mapNotNull null
                 val isCollection = collectionRegex.containsMatchIn(content)
                 val mtime = parseLastModified(
                     lastModifiedRegex.find(content)?.groupValues?.get(1),
@@ -1377,7 +1427,11 @@ object WebDavSync {
      * 失败路径只删 tmp、旧目标原样保留。真失败返回 FAILED（不抛错，
      * 调用方按三态记账），404 返回 NOT_FOUND。
      */
-    private fun httpGetToFile(url: String, target: File): HttpGetResult {
+    private fun httpGetToFile(
+        url: String,
+        target: File,
+        maxBytes: Long = MAX_SYNC_FILE_BYTES,
+    ): HttpGetResult {
         val request = Request.Builder()
             .url(url)
             .header("Authorization", authHeader())
@@ -1395,12 +1449,16 @@ object WebDavSync {
                             ?: throw IllegalStateException("下载内容为空")
                         val parent = target.parentFile
                             ?: throw IllegalStateException("下载目标无父目录")
+                        // 声明长度已超上限就不开读：流式上限仍兜底无声明/谎报长度。
+                        if (body.contentLength() > maxBytes) {
+                            throw IllegalStateException("下载文件超过大小上限")
+                        }
                         val tmp = File(parent, "${target.name}.tmp-${System.nanoTime()}")
                         try {
                             val written = tmp.outputStream().use { out ->
                                 ThrottledInputStream(
                                     body.byteStream(), SYNC_DOWNLOAD_BYTES_PER_SECOND,
-                                ).copyToWithLimit(out, MAX_SYNC_FILE_BYTES)
+                                ).copyToWithLimit(out, maxBytes)
                             }
                             val declared = body.contentLength()
                             if (written == 0L) {
@@ -1713,9 +1771,19 @@ object WebDavSync {
                         ?.filter { it.isDirectory && it.name.startsWith(SCHEME_STAGING_PREFIX) }
                         ?.forEach { it.deleteRecursively() }
                 }
+                // 暂存先整份复制本地树：可用空间连底本都放不下就先失败，
+                // 不复制一半再撑爆磁盘（可用空间未知时不拦，见 hasEnoughSpace）。
+                val stagingBytes = collectUploadFiles(root)
+                    .sumOf { File(root, it).length() }
+                if (!hasEnoughSpace(availableBytes(stagingParent), stagingBytes, 0L)) {
+                    throw IllegalStateException("可用空间不足，无法暂存方案下载")
+                }
                 val staging = File(stagingParent, "$SCHEME_STAGING_PREFIX${System.nanoTime()}")
                 try {
                     buildSchemeStagingTree(root, staging)
+                    // 本轮下载总量配额（512 MiB，与上传同档）：全部目标
+                    // 共享，单文件限额随余量收紧，超限整轮失败弃暂存。
+                    val quota = SyncQuota(SYNC_RUN_MAX_BYTES)
                     var count = 0
                     val failed = mutableListOf<String>()
                     val skippedEmpty = mutableListOf<String>()
@@ -1735,11 +1803,24 @@ object WebDavSync {
                         if (!shouldDownloadSchemeFile(target.remoteLastModifiedMs, live)) continue
                         val staged = File(staging, rel)
                         staged.parentFile?.mkdirs()
-                        when (schemeDownloadAction(httpGetToFile(remoteUrl("schemes/$rel"), staged))) {
+                        val fileLimit = schemeDownloadFileLimit(quota)
+                        if (fileLimit <= 0L) {
+                            Timber.w("Scheme download quota exceeded: used=${quota.usedBytes}")
+                            failed += rel
+                            continue
+                        }
+                        when (schemeDownloadAction(
+                            httpGetToFile(remoteUrl("schemes/$rel"), staged, fileLimit)
+                        )) {
                             SchemeDownloadAction.COUNT -> {
-                                count++
-                                downloaded += rel
-                                remoteMtimes[rel] = target.remoteLastModifiedMs
+                                // 下载已按余量限流落盘，记账必成；不成按失败计。
+                                if (!quota.tryAdd(staged.length())) {
+                                    failed += rel
+                                } else {
+                                    count++
+                                    downloaded += rel
+                                    remoteMtimes[rel] = target.remoteLastModifiedMs
+                                }
                             }
                             SchemeDownloadAction.IGNORE -> Unit // 远端已删：暂存底本保留，换位后仍在；不计、不失败
                             SchemeDownloadAction.SKIP_EMPTY -> {
@@ -1799,9 +1880,18 @@ object WebDavSync {
         }.getOrDefault(false)
     }
 
-    /** UUID 根下某文件的远端 URL（按段编码，与下载路径同口径）。 */
-    fun uuidFileUrl(uuid: String, name: String): String =
-        dirUrl("${UserDictPrefs.syncDirUrl()}/$uuid", name)
+    /**
+     * UUID 根下某文件的远端 URL（按段编码，与下载路径同口径）。
+     * uuid 与 name 任一段是 '.'/'..'/空/控制字符即拒绝拼 URL：
+     * '..' 不编码会被 OkHttp 归一化掉，DELETE 会落到同步根目录。
+     * 列表侧（propfindDirEntries）已滤掉这类名字，这里是第二道门。
+     */
+    fun uuidFileUrl(uuid: String, name: String): String {
+        require(isSafeEntryName(uuid) && isSafeEntryName(name)) {
+            "远端条目名非法，拒绝拼删除 URL"
+        }
+        return dirUrl("${UserDictPrefs.syncDirUrl()}/$uuid", name)
+    }
 
     /**
      * 词典全量同步（自旧 syncSchemeDir 第 3 步抽出，口径原样保留）：

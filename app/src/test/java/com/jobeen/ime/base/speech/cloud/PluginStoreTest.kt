@@ -134,6 +134,75 @@ class PluginStoreTest {
     }
 
     @Test
+    fun import_infiniteLoopGetter_failsWithinBudget() {
+        // 元数据提取读 id 触发脚本 getter：必须在元数据预算内
+        // 被打断并判导入失败，不得挂死导入线程（F-525db3e196）。
+        val store = PluginStore(tempDir(), MapPrefsStore())
+        val evil = """
+            register({
+              get id() { while (true) {} },
+              version: '1.0',
+              hosts: ['asr.example.com'],
+              features: [{ type: 'voice.asr', sampleRate: 16000 }]
+            });
+        """.trimIndent().toByteArray(Charsets.UTF_8)
+        val started = System.nanoTime()
+        val result = store.importScript(evil)
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000
+        assertEquals(
+            PluginStore.ImportResult.Failed(PluginImportError.LOAD_FAILED),
+            result,
+        )
+        assertTrue("getter must abort near budget, took ${elapsedMs}ms", elapsedMs < 10_000)
+    }
+
+    @Test
+    fun import_oversizeMetadataArrays_rejectedBeforeExtraction() {
+        // 超契约上限的数组在提取迭代前即拒（F-525db3e196）：
+        // hosts／settings／auth 任一超限都判导入失败，不挂、不装。
+        val store = PluginStore(tempDir(), MapPrefsStore())
+        fun metaScript(extra: String): ByteArray = """
+            register({
+              id: 'example.asr',
+              version: '1.0',
+              hosts: ['asr.example.com'],
+              features: [{ type: 'voice.asr', sampleRate: 16000 }],
+              $extra
+            });
+        """.trimIndent().toByteArray(Charsets.UTF_8)
+        val cases = listOf(
+            // hosts 超限（33 > 32，填满的数组而非稀疏数组）
+            """
+            register({
+              id: 'example.asr', version: '1.0',
+              hosts: Array(100000).fill('asr.example.com'),
+              features: [{ type: 'voice.asr', sampleRate: 16000 }]
+            });
+            """.trimIndent().toByteArray(Charsets.UTF_8),
+            metaScript(
+                "settings: Array(100000).fill(" +
+                    "{ key: 'api_key', type: 'secret', label: 'x' })",
+            ),
+            metaScript(
+                "settings: [{ key: 'api_key', type: 'secret', label: 'x' }]," +
+                    "auth: Array(1000).fill(" +
+                    "{ header: 'Authorization', field: 'api_key' })",
+            ),
+            metaScript(
+                "features: Array(1000).fill({ type: 'voice.asr', sampleRate: 16000 })",
+            ),
+        )
+        for ((index, bytes) in cases.withIndex()) {
+            val result = store.importScript(bytes)
+            assertTrue(
+                "case $index must fail import, got $result",
+                result is PluginStore.ImportResult.Failed,
+            )
+        }
+        assertTrue(store.list().isEmpty())
+    }
+
+    @Test
     fun secretClear_removesOnlyThatField() {
         val secrets = MapSecretStore()
         secrets.put("example.asr", "api_key", "fixture-secret")

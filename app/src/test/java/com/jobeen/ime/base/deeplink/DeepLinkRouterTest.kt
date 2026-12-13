@@ -54,7 +54,7 @@ class DeepLinkRouterTest {
 
     @Test
     fun `query key and value are both decoded`() {
-        val target = resolve("jime://com.jobeen.ime/phrase?id=42&name=a+b&x=%26")!!
+        val target = resolve("jime://com.jobeen.ime/rime?id=42&name=a+b&x=%26")!!
         assertEquals("42", target.params["id"])
         // 值与键同口径解码（2026-11-16 N9）：+ 先换 %2B 再解码，
         // 故值里的 + 仍是字面加号；%26 解成 &。
@@ -62,7 +62,7 @@ class DeepLinkRouterTest {
         assertEquals("&", target.params["x"])
         // 值里的 %20 解成空格、中文 %XX 解成原文。
         val target2 = resolve(
-            "jime://com.jobeen.ime/phrase?title=%E4%B8%AD%E6%96%87%20a",
+            "jime://com.jobeen.ime/rime?title=%E4%B8%AD%E6%96%87%20a",
         )!!
         assertEquals("中文 a", target2.params["title"])
     }
@@ -71,11 +71,11 @@ class DeepLinkRouterTest {
     fun `query key plus stays plus per spec`() {
         // 单子口径：键 URLDecoder.decode 前 + 先换成 %2B，
         // 故键里的 + 解出来仍是 +，不是空格。
-        val target = resolve("jime://com.jobeen.ime/phrase?my+key=v")!!
+        val target = resolve("jime://com.jobeen.ime/rime?my+key=v")!!
         assertEquals("v", target.params["my+key"])
         assertNull(target.params["my key"])
         // %20 照常解成空格。
-        val target2 = resolve("jime://com.jobeen.ime/phrase?my%20key=v")!!
+        val target2 = resolve("jime://com.jobeen.ime/rime?my%20key=v")!!
         assertEquals("v", target2.params["my key"])
     }
 
@@ -103,28 +103,27 @@ class DeepLinkRouterTest {
         )
     }
 
+    // 敏感页深链禁达（安全审计 F-41a9932cc1／F-5ccb7e0765）：
+    // BROWSABLE 深链任何应用／网页都能发，剪贴板／常用语（含带 id
+    // 直达条目、clipboard?action=phrase 特例）一律不路由。
     @Test
-    fun `clipboard with phrase action goes to phrase page`() {
-        assertEquals(
-            "phrase",
-            pageOf("jime://com.jobeen.ime/clipboard?action=phrase"),
-        )
-    }
-
-    @Test
-    fun `clipboard without phrase action stays on clipboard page`() {
-        assertEquals("clipboard", pageOf("jime://com.jobeen.ime/clipboard"))
-        assertEquals(
-            "clipboard",
-            pageOf("jime://com.jobeen.ime/clipboard?action=clipboard&id=7"),
-        )
-    }
-
-    @Test
-    fun `clipboard id param is passed through for the entry landing`() {
-        val target = resolve("jime://com.jobeen.ime/clipboard?id=7")
-        assertEquals("clipboard", target?.pageKey)
-        assertEquals("7", target?.params?.get("id"))
+    fun `sensitive pages do not navigate from deep links`() {
+        for (uri in listOf(
+            "jime://com.jobeen.ime/clipboard",
+            "jime://com.jobeen.ime/clipboard?id=7",
+            "jime://com.jobeen.ime/clipboard?action=phrase",
+            "jime://com.jobeen.ime/clipboard?action=clipboard&id=7",
+            "jime://com.jobeen.ime/phrase",
+            "jime://com.jobeen.ime/phrase?id=123",
+            "jime://com.jobeen.ime/backup",
+            "jime://com.jobeen.ime/files",
+            "jime://com.jobeen.ime/finder",
+            "jime://com.jobeen.ime/userdict",
+            "jime://com.jobeen.ime/remoteStorage",
+            "jime://com.jobeen.ime/ai",
+        )) {
+            assertNull(uri, pageOf(uri))
+        }
     }
 
     // ---- 16 别名 ----
@@ -133,7 +132,6 @@ class DeepLinkRouterTest {
     fun `sixteen aliases map to pages`() {
         val expected = mapOf(
             "inputSchema" to "schema",
-            "finder" to "files",
             "keyboardSettings" to "keyboard",
             // M1：子页别名不再抹到父页——inputBehavior 指键盘设置
             // BEHAVIOR 分类、feedback 指 SOUND 分类（按键反馈在
@@ -146,14 +144,10 @@ class DeepLinkRouterTest {
             "keyboardSkins" to "skin",
             "toolbar" to "toolbar",
             "symbolBar" to "symbol_bar",
-            "phrase" to "phrase",
-            "clipboard" to "clipboard",
             "rime" to "rime",
-            "backup" to "backup",
-            "remoteStorage" to "userdict",
             "appearance" to "app_appearance",
         )
-        assertEquals(15, expected.size)
+        assertEquals(10, expected.size)
         for ((alias, page) in expected) {
             assertEquals(
                 "alias $alias",
@@ -169,11 +163,10 @@ class DeepLinkRouterTest {
 
     @Test
     fun `fallback bx0 ids map to pages`() {
+        // files／ai 是敏感页，深链禁达（见上），不在此列。
         val expected = mapOf(
             "skins" to "skin",
             "keyboardMenu" to "keyboardMenu",
-            "files" to "files",
-            "ai" to "ai",
         )
         for ((id, page) in expected) {
             assertEquals("fallback $id", page, pageOf("jime://com.jobeen.ime/$id"))
@@ -186,8 +179,14 @@ class DeepLinkRouterTest {
         // 已删的 scripts／skin_editor 两键不再路由（见下）。
         val keys = catalogPages().map { it.key }
         assertEquals(19, keys.size)
+        // 目录直配同样过敏感页门：六个敏感键不路由，其余直达自身。
+        val sensitive = setOf("clipboard", "phrase", "backup", "files", "userdict", "ai")
         for (key in keys) {
-            assertEquals(key, pageOf("jime://com.jobeen.ime/$key"))
+            if (key in sensitive) {
+                assertNull(key, pageOf("jime://com.jobeen.ime/$key"))
+            } else {
+                assertEquals(key, pageOf("jime://com.jobeen.ime/$key"))
+            }
         }
     }
 
@@ -207,13 +206,6 @@ class DeepLinkRouterTest {
     @Test
     fun `unknown path does not navigate`() {
         assertNull(pageOf("jime://com.jobeen.ime/noSuchPage"))
-    }
-
-    @Test
-    fun `phrase id param is carried`() {
-        val target = resolve("jime://com.jobeen.ime/phrase?id=123")!!
-        assertEquals("phrase", target.pageKey)
-        assertEquals("123", target.params["id"])
     }
 
     // ---- 页签／工具键（m1＋B2 回归） ----

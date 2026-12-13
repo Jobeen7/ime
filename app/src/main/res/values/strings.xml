@@ -456,6 +456,9 @@
     <string name="ai_missing_token">请先在服务商设置里填写 API Token</string>
     <string name="ai_no_provider">未配置 AI 服务商</string>
     <string name="ai_no_model">服务商未配置模型</string>
+    <string name="ai_response_too_large">AI 返回内容过大，已停止接收</string>
+    <string name="ai_run_confirm_clipboard_note">另含剪贴板内容（%1$d 字），将一并发送：\n%2$s</string>
+    <string name="ai_run_confirm_selected_note">另含选中文字（%1$d 字），将一并发送：\n%2$s</string>
     <string name="ai_no_input">没有可发送的文字</string>
     <string name="ai_no_instructions">暂无指令</string>
     <string name="ai_empty_result">没有生成结果</string>

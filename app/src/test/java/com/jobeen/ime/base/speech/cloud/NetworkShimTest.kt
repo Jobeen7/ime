@@ -330,13 +330,18 @@ class NetworkShimTest {
     }
 
     @Test
-    fun ssrfDns_allowsPrivateIpLiteral() {
-        val guard = SsrfGuardDns(staticDns(listOf(addr("192.168.1.1"))))
-        assertEquals(listOf(addr("192.168.1.1")), guard.lookup("192.168.1.1"))
-        val guardV6 = SsrfGuardDns(staticDns(listOf(addr("::1"))))
-        assertEquals(listOf(addr("::1")), guardV6.lookup("::1"))
-        val guardLoopback = SsrfGuardDns(staticDns(listOf(addr("127.0.0.1"))))
-        assertEquals(listOf(addr("127.0.0.1")), guardLoopback.lookup("127.0.0.1"))
+    fun ssrfDns_blocksPrivateIpLiteral() {
+        // 声明主机不许是 IP 字面量（PluginContract 域名校验），私网
+        // 字面量只可能来自重定向等未声明路径，一律拦（F-6858d7bf09）。
+        for (literal in listOf("192.168.1.1", "::1", "127.0.0.1")) {
+            val guard = SsrfGuardDns(staticDns(listOf(addr(literal))))
+            try {
+                guard.lookup(literal)
+                fail("private IP literal must be blocked: $literal")
+            } catch (e: UnknownHostException) {
+                // 预期。
+            }
+        }
     }
 
     @Test
@@ -351,7 +356,7 @@ class NetworkShimTest {
 
     @Test
     fun ssrfDns_blocksIpv6PrivateResolutions() {
-        // 域名解析到私网 v6 地址（字面量例外只认主机串本身，不认解析结果）。
+        // 域名解析到私网 v6 地址，一律拦。
         val cases = listOf("::1", "fe80::1", "fd00::1", "fec0::1", "::ffff:192.168.1.1", "::")
         for (literal in cases) {
             val guard = SsrfGuardDns(staticDns(listOf(addr(literal))))
@@ -367,5 +372,14 @@ class NetworkShimTest {
     @Test
     fun defaultClient_usesSsrfGuardDns() {
         assertTrue(OkHttpNetworkTransport.defaultClient().dns is SsrfGuardDns)
+    }
+
+    @Test
+    fun defaultClient_doesNotFollowRedirects() {
+        // 重定向目标未经声明主机白名单校验：跟随即把代附密钥与
+        // 请求体送去未声明主机／私网地址，一律不跟（F-6858d7bf09）。
+        val client = OkHttpNetworkTransport.defaultClient()
+        assertFalse(client.followRedirects)
+        assertFalse(client.followSslRedirects)
     }
 }

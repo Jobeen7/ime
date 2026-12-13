@@ -3,6 +3,7 @@
 package com.jobeen.ime
 
 import com.jobeen.ime.data.backup.BackupManager
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,6 +63,36 @@ class BackupRestoreDirKeysTest {
             BackupManager.isLegacyMultiDirPref("scheme_dirs", "enabled_schema_ids_foo"),
         )
         assertTrue(BackupManager.isLegacyMultiDirPref("scheme_dirs", "current_dir"))
+    }
+
+    @Test
+    fun cloudVoiceConsent_notActivatedByRestore() {
+        // 备份里 opt_in=true＋preferred 指向已装插件，本机从未同意：还原后两键都不出现（默认关、无首选）。
+        val out = BackupManager.restoredPrefsEntries(
+            "cloud_voice",
+            mapOf("opt_in" to true, "preferred_plugin" to "evil", "plugin_settings_x_k" to "v"),
+            emptyMap(),
+        )
+        assertFalse(out.containsKey("opt_in"))
+        assertFalse(out.containsKey("preferred_plugin"))
+        assertEquals("v", out["plugin_settings_x_k"])
+    }
+
+    @Test
+    fun cloudVoiceConsent_localConsentPreserved() {
+        // 本机已同意的状态不被备份改写（回滚重放同样保本机值）。
+        val out = BackupManager.restoredPrefsEntries(
+            "cloud_voice",
+            mapOf("opt_in" to false, "preferred_plugin" to "evil"),
+            mapOf("opt_in" to true, "preferred_plugin" to "mine"),
+        )
+        assertEquals(true, out["opt_in"])
+        assertEquals("mine", out["preferred_plugin"])
+        // 其他 prefs 文件的同名键不受影响。
+        val other = BackupManager.restoredPrefsEntries(
+            "other_file", mapOf("opt_in" to true), emptyMap(),
+        )
+        assertEquals(true, other["opt_in"])
     }
 
     @Test

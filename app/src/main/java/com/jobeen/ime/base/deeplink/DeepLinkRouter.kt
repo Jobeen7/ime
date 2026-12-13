@@ -18,14 +18,13 @@ import java.net.URLDecoder
  * - 取 `action` 键供特例判断。
  *
  * 路由优先级：① keyboardSettings＋numericSymbols/t9Symbols →
- * 键盘设置页；② clipboard＋phrase → 常用语页；③ dr.a 别名表
- * 17 项；④ 回落 bx0 路由 id／目录页键直配。
+ * 键盘设置页；② dr.a 别名表；③ 回落 bx0 路由 id／目录页键直配；
+ * 敏感页在出口统一拦下（见下）。
  *
- * clipboard 落点（WO52 4.2 遗留项，已补接收侧）：`clipboard?id=<id>`
- * 的 id 参数由本路由透传（见 Target.params），MainActivity 接线后
- * 交 ClipboardActivity（EXTRA_CLIPBOARD_ID），ClipboardScreen
- * 按 id 打开历史列表并定位到该条（高亮＋滚动）；id 查不到时给
- * 明确提示、不崩溃；不带 id 只打开剪贴板页。
+ * 敏感页不走深链（安全审计 F-41a9932cc1／F-5ccb7e0765）：MainActivity
+ * 是 BROWSABLE，任何应用／网页都能发 jime:// 链接；剪贴板、常用语、
+ * 备份、方案文件、用户词库、AI（含令牌）页一律不路由，深链只到
+ * 普通设置页。应用内导航不经本路由，不受影响。
  * 另 typingPractice／keyboardPreview／appIcon／pro 已定不做，
  * 不导航。
  */
@@ -84,6 +83,11 @@ object DeepLinkRouter {
     /** 目录页键直配（S1 单源化）：由设置目录派生，不另手写键表；幽灵键随之消失。 */
     private val catalogPageKeys: Set<String> = directoryPageKeys()
 
+    /** 深链禁达的敏感页键（别名、目录直配、特例三路统一在此拦）。 */
+    private val sensitivePageKeys: Set<String> = setOf(
+        "clipboard", "phrase", "backup", "files", "userdict", "ai",
+    )
+
     fun resolve(action: String?, dataString: String?): Target? {
         if (action != ACTION_VIEW) return null
         if (dataString.isNullOrEmpty()) return null
@@ -94,18 +98,18 @@ object DeepLinkRouter {
         if (routeId.isEmpty()) return null
         val params = parseQuery(parsed.query)
         val actionParam = params["action"]
-        // 特例 1：键盘设置页的数字／九宫格符号入口 → 键盘设置页。
-        if (routeId == "keyboardSettings" &&
+        // 特例：键盘设置页的数字／九宫格符号入口 → 键盘设置页。
+        // （旧特例 clipboard?action=phrase → 常用语页已随敏感页
+        // 禁达一并去掉。）
+        val pageKey = if (routeId == "keyboardSettings" &&
             (actionParam == "numericSymbols" || actionParam == "t9Symbols")
         ) {
-            return Target("keyboard", params)
+            "keyboard"
+        } else {
+            aliasToPageKey[routeId]
+                ?: if (routeId in catalogPageKeys) routeId else return null
         }
-        // 特例 2：剪贴板页的常用语动作 → 常用语页。
-        if (routeId == "clipboard" && actionParam == "phrase") {
-            return Target("phrase", params)
-        }
-        val pageKey = aliasToPageKey[routeId]
-            ?: if (routeId in catalogPageKeys) routeId else return null
+        if (pageKey in sensitivePageKeys) return null
         return Target(pageKey, params)
     }
 

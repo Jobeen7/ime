@@ -421,6 +421,20 @@ object InputStats {
     @Volatile
     internal var statsEnabled = true
 
+    /**
+     * 密码框门（安全审计 F-6b6a1305f8／F-3e2ee319e7）：当前字段为
+     * 密码框时一切统计入口直接返回——按键热力会留下密码字母多重集，
+     * 提交计数会留下密码长度。由服务在 onStartInput／onStartInputView
+     * 按 InputFieldPolicy 喂入；结束输入时不清零，只由下一字段的
+     * start 覆盖，免得排队中的密码提交在清零后被记上。
+     */
+    @Volatile
+    internal var passwordFieldActive = false
+
+    fun setPasswordFieldActive(active: Boolean) {
+        passwordFieldActive = active
+    }
+
     /** 门控监听强持有（SharedPreferences 弱持有监听，不持有会被 GC 掉）。 */
     private var gateListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
@@ -523,7 +537,7 @@ object InputStats {
      * 不带偏；热力按该布局的网格归集（见 heatKeyOf）。
      */
     fun noteKeyPress(action: KeyboardAction, layout: String? = null) {
-        if (!statsEnabled) return
+        if (!statsEnabled || passwordFieldActive) return
         if (action is KeyboardAction.VoiceDragPosition ||
             action is KeyboardAction.VoiceDragUp
         ) {
@@ -582,7 +596,7 @@ object InputStats {
      * 差距）；数字键选词走引擎内部，不经此入口，不计。
      */
     fun noteCandidateSelect(isFirstChoice: Boolean) {
-        if (!statsEnabled) return
+        if (!statsEnabled || passwordFieldActive) return
         synchronized(lock) {
             keysSinceCommit += 1
             updateLocked(
@@ -602,7 +616,7 @@ object InputStats {
 
     /** 候选翻页计数（RimeEngine.pageCandidates 统一入口，用户翻页记 1 次）。 */
     fun noteCandidatePageFlip() {
-        if (!statsEnabled) return
+        if (!statsEnabled || passwordFieldActive) return
         synchronized(lock) {
             updateLocked(
                 commitsAdd = 0,
@@ -674,7 +688,7 @@ object InputStats {
      * 词长分档（提交串长度：1／2／3／4以上；空串不记）。
      */
     fun noteCommit(text: String) {
-        if (!statsEnabled) return
+        if (!statsEnabled || passwordFieldActive) return
         if (text.isEmpty()) return
         val hour = hourOfDay()
         val wordLenBucket = when (text.length) {
@@ -1180,6 +1194,7 @@ object InputStats {
             keysSinceCommit = 0L
         }
         statsEnabled = true
+        passwordFieldActive = false
     }
 
     // ---- 内部 ----

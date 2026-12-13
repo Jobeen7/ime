@@ -8,6 +8,8 @@ import com.jobeen.ime.data.ai.OkHttpAiChatClient
 import com.jobeen.ime.data.ai.SseParser
 import com.jobeen.ime.data.ai.buildChatRequest
 import com.jobeen.ime.data.ai.isAllowedBaseUrl
+import com.jobeen.ime.data.ai.BoundedSseLineReader
+import com.jobeen.ime.data.ai.sseCallTimeoutSeconds
 import com.jobeen.ime.data.database.AIProvider
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
@@ -92,6 +94,114 @@ class AiChatClientTest {
         // 局域网 http 照常拼 URL。
         val built = buildChatRequest(provider(baseURL = "http://192.168.1.10:8080"), "m", emptyList())
         assertTrue(built.url.startsWith("http://192.168.1.10:8080/"))
+    }
+
+    @Test
+    fun baseUrl_rejectsUserinfoFragmentQueryAndMissingHost() {
+        // userinfo 伪装主机、fragment/query、无主机、越界端口一律拒绝。
+        assertFalse(isAllowedBaseUrl("https://api.deepseek.com@attacker.example"))
+        assertFalse(isAllowedBaseUrl("https://user:pass@api.deepseek.com"))
+        assertFalse(isAllowedBaseUrl("https://api.deepseek.com#frag"))
+        assertFalse(isAllowedBaseUrl("https://api.deepseek.com?x=1"))
+        assertFalse(isAllowedBaseUrl("https:///v1"))
+        assertFalse(isAllowedBaseUrl("https://"))
+        assertFalse(isAllowedBaseUrl("https://api.deepseek.com:99999"))
+        assertFalse(isAllowedBaseUrl("https://api.deepseek.com:0"))
+        assertFalse(isAllowedBaseUrl("http://user@192.168.1.1"))
+        // 合法形态照常放行：路径、显式端口、局域网 IPv6。
+        assertTrue(isAllowedBaseUrl("https://api.example.com:8443/gateway/v1"))
+        assertTrue(isAllowedBaseUrl("http://[::1]:8080"))
+        // 拼 URL 用解析后的组件：scheme/主机归一小写，尾斜杠去掉，端口与路径保留。
+        val built = buildChatRequest(
+            provider(baseURL = "HTTPS://API.Example.com:8443/gateway/"),
+            "m", emptyList(),
+        )
+        assertEquals("https://api.example.com:8443/gateway/v1/chat/completions", built.url)
+    }
+
+    @Test
+    fun boundedSseLine_capsLineLength() {
+        val reader = BoundedSseLineReader(
+            Buffer().writeUtf8("data: a\r\ndata: b\ndata: tail"), 1024,
+        )
+        assertEquals("data: a", reader.readLine()?.first)
+        assertEquals("data: b", reader.readLine()?.first)
+        // 无尾换行的最后一行照常返回；读完返回 null。
+        assertEquals("data: tail", reader.readLine()?.first)
+        assertEquals(null, reader.readLine())
+        // 超长行抛 IOException，不无界读入。
+        try {
+            BoundedSseLineReader(Buffer().writeUtf8("a".repeat(2048)), 1024).readLine()
+            org.junit.Assert.fail("超长 SSE 行应抛错")
+        } catch (e: IOException) {
+            assertTrue(e.message!!.contains("too large"))
+        }
+        // 恰好上限的行放行。
+        assertEquals(
+            "a".repeat(1024),
+            BoundedSseLineReader(Buffer().writeUtf8("a".repeat(1024) + "\n"), 1024).readLine()?.first,
+        )
+    }
+
+    @Test
+    fun sseCallTimeout_hasAbsoluteBound() {
+        assertEquals(600L, sseCallTimeoutSeconds(60.0))
+        assertEquals(600L, sseCallTimeoutSeconds(0.0))
+        assertEquals(900L, sseCallTimeoutSeconds(900.0))
+    }
+
+    @Test
+    fun client_oversizedSseLineEmitsError() = runBlocking {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v1/chat/completions") { exchange ->
+            exchange.requestBody.readBytes()
+            exchange.responseHeaders.set("Content-Type", "text/event-stream")
+            exchange.sendResponseHeaders(200, 0)
+            runCatching {
+                exchange.responseBody.write("a".repeat(1024 * 1024 + 100).toByteArray())
+                exchange.responseBody.flush()
+            }
+            runCatching { exchange.responseBody.close() }
+        }
+        server.start()
+        try {
+            val events = OkHttpAiChatClient().stream(
+                provider(baseURL = "http://127.0.0.1:${server.address.port}"),
+                "m", listOf(AiChatMessage("user", "hi")),
+            ).toList()
+            val error = events.filterIsInstance<AiStreamEvent.Error>().single()
+            assertEquals("response_too_large", error.code)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun client_oversizedSseTotalEmitsError() = runBlocking {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v1/chat/completions") { exchange ->
+            exchange.requestBody.readBytes()
+            exchange.responseHeaders.set("Content-Type", "text/event-stream")
+            exchange.sendResponseHeaders(200, 0)
+            runCatching {
+                // 每行在行上限内（注释行，解析忽略），总量超过总上限后客户端应停。
+                val line = (": " + "a".repeat(1_000_000) + "\n").toByteArray()
+                repeat(20) { exchange.responseBody.write(line) }
+                exchange.responseBody.flush()
+            }
+            runCatching { exchange.responseBody.close() }
+        }
+        server.start()
+        try {
+            val events = OkHttpAiChatClient().stream(
+                provider(baseURL = "http://127.0.0.1:${server.address.port}"),
+                "m", listOf(AiChatMessage("user", "hi")),
+            ).toList()
+            val error = events.filterIsInstance<AiStreamEvent.Error>().single()
+            assertEquals("response_too_large", error.code)
+        } finally {
+            server.stop(0)
+        }
     }
 
     @Test
