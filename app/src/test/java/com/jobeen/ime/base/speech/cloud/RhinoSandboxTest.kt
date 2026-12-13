@@ -165,6 +165,9 @@ class RhinoSandboxTest {
         RhinoSession.create().use { session ->
             session.eval("var ok = 'ab'.repeat(3) + ':' + new Uint8Array(4).length;", "plugin", 1000L)
             assertEquals("ababab:4", session.evalToString("ok;"))
+            // 稀疏数组经封顶构造器后 join/toString 须与原 Array 一致
+            session.eval("var sparse = new Array(4).join('x');", "plugin", 1000L)
+            assertEquals("xxx", session.evalToString("sparse;"))
             for (src in listOf(
                 "'x'.repeat(64 * 1024 * 1024);",
                 "'x'.padStart(64 * 1024 * 1024);",

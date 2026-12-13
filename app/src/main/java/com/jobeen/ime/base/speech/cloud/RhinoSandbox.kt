@@ -308,6 +308,12 @@ class RhinoSession private constructor(
               function GuardedArray() {
                 if (arguments.length === 1 && typeof arguments[0] === 'number' &&
                     arguments[0] > MAX_ARR) tooLarge();
+                // 必须 Reflect.construct：apply 造出的稀疏数组在
+                // Rhino 下 join/toString 抛 TypeError（元素哨兵
+                // 未按空位处理），真机构造才与原 Array 一致。
+                if (typeof Reflect !== 'undefined' && Reflect.construct) {
+                  return Reflect.construct(origArray, arguments);
+                }
                 return origArray.apply(null, arguments);
               }
               GuardedArray.prototype = origArray.prototype;
