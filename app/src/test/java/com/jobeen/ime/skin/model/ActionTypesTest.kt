@@ -3,6 +3,7 @@ package com.jobeen.ime.skin.model
 import java.util.Calendar
 import java.util.GregorianCalendar
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 动作子集：rimeOption / snippet / delay（combine 专用）/ 前删与光标移动核查。 */
@@ -31,5 +32,21 @@ class ActionTypesTest {
         assertEquals("{{lunar_date:U}} {{lunar_zodiac}}", lunar.text)
         val bad = SnippetExpander.expand("{{date:yyyy'}}", now)
         assertEquals("{{date:yyyy'}}", bad.text)
+    }
+
+    @Test
+    fun snippetCaps_templateCursorAndExpansion() {
+        // F-c8a2e21591：超长模板整条丢弃；光标回移有界。
+        val huge = SnippetExpander.expand("x".repeat(SnippetExpander.MAX_TEMPLATE_CHARS + 1))
+        assertEquals("", huge.text)
+        assertEquals(0, huge.cursorUnitsFromEnd)
+        val tail = SnippetExpander.expand("{{cursor}}" + "y".repeat(100))
+        assertEquals(100, tail.cursorUnitsFromEnd)
+        // 日期展开后文本与光标回移仍在上限内。
+        val expandedTail = SnippetExpander.expand(
+            "{{cursor}}" + ("{{date:'" + "z".repeat(300) + "'}}").repeat(12),
+        )
+        assertEquals(3600, expandedTail.cursorUnitsFromEnd)
+        assertTrue(expandedTail.text.length <= SnippetExpander.MAX_EXPANDED_CHARS)
     }
 }

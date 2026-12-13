@@ -64,7 +64,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.jobeen.ime.input.stats.InputStats
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -735,11 +737,36 @@ fun InputStatsScreen(onBack: () -> Unit) {
 private enum class ShareOption { SHORT, LONG, IMAGE }
 
 /**
- * 导入 JSON 的流读取：读完即关流（m39：此前直接 readText() 不关流，
- * 每次导入漏一个 fd）。关的是底层 InputStream，包着的 reader 随之关。
+ * 统计导入上限：导出 JSON 每日一条记录（约 1–2 KiB），16 MiB 够
+ * 二十余年数据回导入；超过即按导入失败处理，不整份读进内存
+ * （安全审计 F-a5035ce2e2：选择器不限类型，超大或无尽流此前
+ * readText() 全量物化，可把进程撑到 OOM）。
  */
-internal fun readStatsImportText(stream: InputStream): String =
-    stream.use { it.bufferedReader().readText() }
+internal const val STATS_IMPORT_MAX_BYTES: Long = 16L * 1024 * 1024
+
+/**
+ * 导入 JSON 的流读取：有界读、读完即关流（m39：此前直接 readText()
+ * 不关流，每次导入漏一个 fd）。超过 [maxBytes] 抛 [IOException]，
+ * 调用方 runCatching 收成导入失败。关的是底层 InputStream。
+ */
+internal fun readStatsImportText(
+    stream: InputStream,
+    maxBytes: Long = STATS_IMPORT_MAX_BYTES,
+): String = stream.use { input ->
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    var total = 0L
+    while (true) {
+        val read = input.read(buffer)
+        if (read < 0) break
+        total += read
+        if (total > maxBytes) {
+            throw IOException("stats import exceeds $maxBytes bytes")
+        }
+        out.write(buffer, 0, read)
+    }
+    out.toString(Charsets.UTF_8.name())
+}
 
 /** S10：图片模块在清单里的名字，与屏幕 LazyColumn 的卡标题一致。 */
 private fun moduleLabel(module: InputStatsImage.StatModule): Int = when (module) {

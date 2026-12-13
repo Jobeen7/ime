@@ -745,11 +745,27 @@ object ClipboardManager {
         // 读剪贴板可能抛 SecurityException（如后台限制/OEM 行为），不能让监听协程崩掉
         val clip = runCatching { cm.primaryClip }.getOrNull() ?: return false
         if (clip.itemCount == 0) return false
-        // 短信验证码（自家接收器写回，上游 口径）：只认自家标签
-        // "jime_verification_code" 的码，不读任意敏感内容——敏感守卫
-        // 在这个分支之后，别的 App 标敏感的内容仍连文本都不读。
+        // 短信验证码（自家接收器写回）：标签本身可被别的 App 伪造
+        // （F-25bbaafa6d），不作凭据——只认接收器写回前在本进程
+        // 登记过的那一条码（markSmsCodeWritten，消费一次）。未登记
+        // 的同名标签落回普通路径：敏感检查照常拦截（自家码标了
+        // IS_SENSITIVE，登记命中才豁免），非敏感的按普通复制处理，
+        // 绝不进短信码提示槽。登记比对只在内存里读文本比对，
+        // 不命中即丢弃、不入库不提示。
         if (clip.description?.label?.toString() == VerificationCodeSmsReceiver.CLIP_LABEL) {
-            return handleSmsCodeClip(context, clip)
+            val codeText = clipText(clip, context)
+            if (codeText != null && VerificationCodeExtractor.isCode(codeText)) {
+                if (consumePendingSmsCode(codeText, System.currentTimeMillis())) {
+                    return handleSmsCodeClip(context, clip)
+                }
+                // 未登记但已过期的同名码 clip（如进程回收后补偿检查
+                // 才读到）：清掉它本身，不让码无限期留在剪贴板。
+                val ts = clipTimestamp(clip)
+                if (ts > 0 && smsCodeExpiresAt(ts) <= System.currentTimeMillis()) {
+                    expireSmsCode(context.applicationContext, ts, codeText)
+                    return false
+                }
+            }
         }
         // 隐私：先判敏感标记——敏感内容连文本都不读，不进历史、不弹提示
         if (isSensitiveClip(clip)) return false
@@ -909,6 +925,58 @@ object ClipboardManager {
         selfWrittenAt = System.currentTimeMillis()
     }
 
+    // 自家短信码登记（F-25bbaafa6d）：接收器写系统剪贴板前先把
+    // 码登记到这里，监听侧标签分支只认登记过的码——标签是写
+    // clip 的 App 自由填写的，别的 App 同名标签伪造不出登记。
+    // 登记只活在内存、只消费一次、10 分钟（码寿命）后失效；
+    // 进程在写回与监听之间被回收时登记丢失，该码不再上提示
+    // （仍留在剪贴板供手动粘贴，过期由补偿检查清掉）。
+    @Volatile private var pendingSmsCode: String? = null
+    @Volatile private var pendingSmsCodeAt: Long = 0L
+
+    /** 接收器写回短信码前登记（与 setPrimaryClip 同进程）。 */
+    fun markSmsCodeWritten(code: String, now: Long = System.currentTimeMillis()) {
+        // 先写时间再写码：消费侧先读码后读时间，volatile 发布顺序
+        // 保证读到新码时时间已是本次的，不会拿旧时间误判过期。
+        pendingSmsCodeAt = now
+        pendingSmsCode = code
+    }
+
+    /**
+     * 消费登记（纯判定，可单测）：码一致且未过寿命才命中并清
+     * 登记；码不一致不消费（伪造 clip 先到不能把真登记顶掉）；
+     * 已过期的一致登记清掉并判未命中。
+     */
+    internal fun consumePendingSmsCode(code: String, now: Long): Boolean {
+        val pending = pendingSmsCode ?: return false
+        if (pending != code) return false
+        pendingSmsCode = null
+        return now - pendingSmsCodeAt in 0 until SMS_CODE_LIFETIME_MS
+    }
+
+    /**
+     * 短信码上提示的开关门（纯判定，可单测；F-25bbaafa6d）：
+     * 自动提取开关与提示条开关都开、且在 3 分钟提示窗内才提示。
+     * 任一开关关时码仍留在剪贴板供手动粘贴、到期照常清除，
+     * 只是不上可信提示槽。
+     */
+    internal fun shouldPromptSmsCode(
+        smsEnabled: Boolean,
+        promptEnabled: Boolean,
+        timestamp: Long,
+        now: Long,
+    ): Boolean = smsEnabled && promptEnabled && smsCodeSuggested(timestamp, now)
+
+    /** 重置用：清提示态与最近复制记忆，不让旧内容在重置后上屏。 */
+    fun clearPromptStateForReset() {
+        promptState.clear()
+        lastCopyText = null
+        lastCopyTimestamp = 0L
+        lastText = ""
+        pendingSmsCode = null
+        lastSmsClipTimestamp = -1L
+    }
+
     @Volatile private var lastSmsClipTimestamp: Long = -1L
 
     // 懒初始化：Handler 须主线程 Looper，单元测试（无 Android 运行时）
@@ -943,15 +1011,23 @@ object ClipboardManager {
         lastCopyText = text
         lastCopyTimestamp = now
         val app = context.applicationContext
-        if (smsCodeSuggested(timestamp, now)) {
+        // 开关门前置（F-25bbaafa6d）：自动提取或提示条任一关着，
+        // 码不上提示槽；下面的到期清除不门控，码不无限期留存。
+        if (shouldPromptSmsCode(
+                isSmsCodeEnabled(context),
+                isPromptEnabled(context),
+                timestamp,
+                now,
+            )
+        ) {
             promptState.onSmsCode(text)
             smsCodeHandler.postDelayed(
                 { dismissVerificationCode(timestamp) },
                 minOf(timestamp + SMS_CODE_SUGGESTION_MS, expiresAt) - now,
             )
         } else {
-            // 3 分钟提示期已过（如进程不存活期间到达）：不上提示条，
-            // 只留剪贴板里的码供手动粘贴。
+            // 提示期已过或开关关着：不上提示条，只留剪贴板里的码
+            // 供手动粘贴。
             promptState.clearSmsCode()
         }
         smsCodeHandler.postDelayed(

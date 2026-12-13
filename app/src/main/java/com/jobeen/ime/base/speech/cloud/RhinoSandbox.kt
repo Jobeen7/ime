@@ -47,7 +47,16 @@ fun sanitizeScriptError(e: Throwable): ScriptErrorInfo {
  *   显式给出的函数，函数体内全部逻辑由宿主控制，绝无反射面；
  * - 每会话独立 Context 与顶层作用域，会话间、插件间无共享全局态；
  * - 每次脚本调用都带墙钟预算（见 [eval]／[callFunction] 的 budgetMs），
- *   超限抛 [ScriptBudgetExceeded]，宿主杀实例。
+ *   超限抛 [ScriptBudgetExceeded]，宿主杀实例；
+ * - 内存守卫（F-42893c21af）：观察器采样点查堆增长（超
+ *   [MAX_HEAP_GROWTH_BYTES] 抛预算异常）；单次原生大分配观察器
+ *   拦不住，故宿主预置脚本封顶批量分配入口（字符串 repeat／
+ *   pad、Array 长度、ArrayBuffer／TypedArray／DataView、fill）；
+ *   OutOfMemoryError 在会话边界转成 [ScriptBudgetExceeded] 交宿主
+ *   既有异常路径。残余：这不是进程级配额——堆增长含同进程其他
+ *   线程分配（阈值留足余量）、未封顶的原生入口（如 join 拼接
+ *   已有大串）与 OOM 本身的连带影响仍可能伤进程，真隔离须独立
+ *   进程，当前不做。
  * - 可取消：宿主可随时调 [RhinoSession.cancel] 中断在途求值（下一
  *   指令采样点抛 [ScriptCancelled]）；未调 cancel 的会话行为与此
  *   前完全一致（标志默认 false，观察器只多一次线程本地读）。
@@ -73,7 +82,7 @@ class RhinoSession private constructor(
 
     /**
      * 取消在途求值（线程安全，可从非属主线程调）。在途求值在下一
-     * 指令采样点（≤4096 条指令）中断抛 [ScriptCancelled]；未在
+     * 指令采样点（≤512 条指令）中断抛 [ScriptCancelled]；未在
      * 途时本次会话的后续求值一进解释器即取消。语音插件侧永不调
      * 本方法，故其行为不受影响。
      */
@@ -161,14 +170,25 @@ class RhinoSession private constructor(
         val own = System.nanoTime() + budgetMs * 1_000_000L
         val deadlineNanos = if (previous != null) minOf(previous, own) else own
         cx.putThreadLocal(DEADLINE_KEY, deadlineNanos)
+        // 堆增长基线只在最外层预算立一次，嵌套预算共用（观察器据此
+        // 判增长）；退出最外层即清，不跨调用累积误报。
+        val outermost = previous == null
+        if (outermost) cx.putThreadLocal(HEAP_BASELINE_KEY, usedHeapBytes())
         try {
             return block()
+        } catch (e: OutOfMemoryError) {
+            // OOM 转预算异常：宿主既有 catch (Exception) 路径可停用
+            // 插件，而不是让 Error 直接崩进程。转完栈已展开、脚本
+            // 引用随会话丢弃，堆有机会回收；但 OOM 的连带影响
+            // （其他线程分配失败）不在此保证内，见类注释残余。
+            throw ScriptBudgetExceeded()
         } finally {
             if (previous != null) {
                 cx.putThreadLocal(DEADLINE_KEY, previous)
             } else {
                 cx.removeThreadLocal(DEADLINE_KEY)
             }
+            if (outermost) runCatching { cx.removeThreadLocal(HEAP_BASELINE_KEY) }
         }
     }
 
@@ -187,16 +207,117 @@ class RhinoSession private constructor(
 
         private const val DEADLINE_KEY = "cloudVoiceDeadlineNanos"
 
+        /** 堆增长基线的线程本地键（最外层预算立、观察器读）。 */
+        private const val HEAP_BASELINE_KEY = "cloudVoiceHeapBaselineBytes"
+
+        /**
+         * 单次预算内堆增长上限：脚本正常用量（音频帧、JSON）远低
+         * 于此；同进程其他线程的并发分配也计入，故阈值留足余量，
+         * 只拦失控增长，不做精确配额。
+         */
+        const val MAX_HEAP_GROWTH_BYTES = 64L * 1024 * 1024
+
         /** 取消标志的线程本地键：与 [DEADLINE_KEY] 同机制（见 [RhinoSession.cancel]）。 */
         private const val CANCEL_KEY = "cloudVoiceCancelFlag"
 
-        /** 指令观察粒度：解释器每执行这么多指令查一次墙钟。 */
-        private const val OBSERVER_THRESHOLD = 4096
+        /** 指令观察粒度：解释器每执行这么多指令查一次墙钟与堆增长（粒度细，堆超限少 overshoot）。 */
+        private const val OBSERVER_THRESHOLD = 512
 
         /** 宿主 register 捕获代码：插件顶层调用 register 即被捕获，绝不执行插件逻辑。 */
         private const val REGISTER_SETUP =
             "var $REGISTER_CAPTURE_NAME = null;\n" +
                 "function register(arg) { $REGISTER_CAPTURE_NAME = arg; }\n"
+
+        /**
+         * 批量分配封顶（宿主预置、插件源码前执行）：单次原生大分配
+         * 不经指令观察器，只能在入口封顶。封顶函数以不可写／不可
+         * 配置属性安装，脚本改不回原入口；原构造器只在闭包里。
+         * 上限按语音插件正常用量留足余量（音频帧／JSON 远小于此）。
+         */
+        private val ALLOCATION_GUARD_SETUP = """
+            (function (global) {
+              var MAX_STR = 16 * 1024 * 1024;
+              var MAX_BUF = 32 * 1024 * 1024;
+              var MAX_ARR = 4 * 1024 * 1024;
+              function def(obj, name, value) {
+                try {
+                  Object.defineProperty(obj, name, {
+                    value: value, writable: false, configurable: false
+                  });
+                } catch (e) { }
+              }
+              function tooLarge() { throw new RangeError('allocation too large'); }
+
+              var origRepeat = String.prototype.repeat;
+              def(String.prototype, 'repeat', function (n) {
+                var count = Math.floor(n) || 0;
+                if (count > 0 && this.length * count > MAX_STR) tooLarge();
+                return origRepeat.call(this, n);
+              });
+              ['padStart', 'padEnd'].forEach(function (name) {
+                var orig = String.prototype[name];
+                if (!orig) return;
+                def(String.prototype, name, function (target) {
+                  if (target > MAX_STR) tooLarge();
+                  return orig.apply(this, arguments);
+                });
+              });
+
+              var origFill = Array.prototype.fill;
+              if (origFill) {
+                def(Array.prototype, 'fill', function () {
+                  if (this.length > MAX_ARR) tooLarge();
+                  return origFill.apply(this, arguments);
+                });
+              }
+
+              function wrapConstructor(name, maxBytes) {
+                var orig = global[name];
+                if (typeof orig !== 'function') return;
+                var elem = orig.BYTES_PER_ELEMENT || 1;
+                function Guarded() {
+                  var a0 = arguments[0];
+                  if (typeof a0 === 'number' && a0 * elem > maxBytes) tooLarge();
+                  if (a0 && typeof a0 === 'object') {
+                    if (typeof a0.byteLength === 'number' && a0.byteLength > maxBytes) tooLarge();
+                    if (typeof a0.length === 'number' && a0.length * elem > maxBytes) tooLarge();
+                  }
+                  if (typeof Reflect !== 'undefined' && Reflect.construct) {
+                    return Reflect.construct(orig, arguments);
+                  }
+                  return new (Function.prototype.bind.apply(
+                    orig, [null].concat(Array.prototype.slice.call(arguments))))();
+                }
+                Guarded.prototype = orig.prototype;
+                ['isView', 'from', 'of', 'BYTES_PER_ELEMENT'].forEach(function (k) {
+                  if (k in orig) { try { Guarded[k] = orig[k]; } catch (e) { } }
+                });
+                def(global, name, Guarded);
+                // 实例 .constructor 须指回封顶版，免得经实例取回原构造器绕过。
+                def(orig.prototype, 'constructor', Guarded);
+              }
+              wrapConstructor('ArrayBuffer', MAX_BUF);
+              wrapConstructor('DataView', MAX_BUF);
+              ['Int8Array', 'Uint8Array', 'Uint8ClampedArray', 'Int16Array',
+               'Uint16Array', 'Int32Array', 'Uint32Array', 'Float32Array',
+               'Float64Array'].forEach(function (name) {
+                wrapConstructor(name, MAX_BUF);
+              });
+
+              var origArray = global.Array;
+              function GuardedArray() {
+                if (arguments.length === 1 && typeof arguments[0] === 'number' &&
+                    arguments[0] > MAX_ARR) tooLarge();
+                return origArray.apply(null, arguments);
+              }
+              GuardedArray.prototype = origArray.prototype;
+              ['isArray', 'from', 'of'].forEach(function (k) {
+                if (k in origArray) GuardedArray[k] = origArray[k];
+              });
+              def(global, 'Array', GuardedArray);
+              def(origArray.prototype, 'constructor', GuardedArray);
+            })(this);
+        """.trimIndent()
 
         /** 必须从顶层作用域删除的名字（ClassShutter 是第二道防线）。 */
         private val DELETED_GLOBALS = arrayOf(
@@ -221,7 +342,17 @@ class RhinoSession private constructor(
                 }
                 val deadline = cx.getThreadLocal(DEADLINE_KEY) as? Long ?: return
                 if (System.nanoTime() > deadline) throw ScriptBudgetExceeded()
+                val baseline = cx.getThreadLocal(HEAP_BASELINE_KEY) as? Long ?: return
+                if (usedHeapBytes() - baseline > MAX_HEAP_GROWTH_BYTES) {
+                    throw ScriptBudgetExceeded()
+                }
             }
+        }
+
+        /** 当前已用堆（total-free，含未回收垃圾，粗粒度够守卫用）。 */
+        private fun usedHeapBytes(): Long {
+            val runtime = Runtime.getRuntime()
+            return runtime.totalMemory() - runtime.freeMemory()
         }
 
         /** 在当前线程新建会话（调用线程即属主线程，宿主须以串行工作线程持有）。 */
@@ -238,11 +369,12 @@ class RhinoSession private constructor(
                 scope.delete(name)
             }
             val session = RhinoSession(cx, scope)
-            // 取消标志进线程本地：观察器（同一属主线程）每 4096 条
+            // 取消标志进线程本地：观察器（同一属主线程）每 512 条
             // 指令读它；置位由宿主从任意线程经 AtomicBoolean 完成。
             cx.putThreadLocal(CANCEL_KEY, session.cancelFlag)
-            // register 捕获是宿主代码，先于插件源码执行。
+            // register 捕获与分配封顶是宿主代码，先于插件源码执行。
             session.eval(REGISTER_SETUP, "host-register", 500L)
+            session.eval(ALLOCATION_GUARD_SETUP, "host-allocation-guard", 500L)
             return session
         }
 

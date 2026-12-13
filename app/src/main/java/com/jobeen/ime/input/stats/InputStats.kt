@@ -1134,6 +1134,40 @@ object InputStats {
         flush()
     }
 
+    /**
+     * 应用重置用全清（F-272c3c9ef9）：与 [clearPeriods] 不同，
+     * 终身字数、基线、最近布局一并清，回到默认安装状态；内存
+     * 清空并取消待落盘任务，磁盘 stats.json 及损坏隔离文件一并
+     * 删除。总开关随偏好清空回默认开，缓存同步回 true。
+     * @return 磁盘文件已删或本不存在为 true；删失败为 false，
+     * 调用方据此把重置判失败，不报假成功。
+     */
+    fun clearAllForReset(filesDir: File): Boolean {
+        val dir = synchronized(lock) {
+            days.clear()
+            lifetimeChars = 0L
+            fastestBaseline = null
+            lastLayout = null
+            currentScheme = ""
+            lastKeyMs = 0L
+            pendingDeleteMs = 0L
+            pendingFlush?.cancel(false)
+            pendingFlush = null
+            burstEvents.clear()
+            burstPeak15Chars = 0L
+            burstPeak15Date = null
+            burstPeak60Chars = 0L
+            burstPeak60Date = null
+            keysSinceCommit = 0L
+            statsDir ?: File(filesDir, "input_stats")
+        }
+        statsEnabled = true
+        val files = dir.listFiles { f ->
+            f.name == STATS_FILE || f.name.startsWith("$STATS_FILE.corrupt-")
+        } ?: return !dir.exists()
+        return files.all { !it.exists() || it.delete() }
+    }
+
     /** 统计信息校验：现状态序列化后回读解析，结构合法且终身字数一致为 true。 */
     fun verifyIntegrity(): Boolean = synchronized(lock) {
         // 优先校验磁盘文件本身；无文件时校验内存序列化往返。

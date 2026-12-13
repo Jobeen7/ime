@@ -130,4 +130,21 @@ class SymbolBarYamlTest {
         // 空文档。
         assertNull(SymbolBarYaml.parse("  \n# only a comment\n"))
     }
+
+    @Test
+    fun deepNestingReturnsNullInsteadOfStackOverflow() {
+        // F-f7e0bea8bc：流嵌套与块嵌套超深度上限判无效，不崩进程。
+        val flow = "a: " + "[".repeat(200) + "]".repeat(200) + "\n"
+        assertNull(SymbolBarYaml.parse(flow))
+        val flowMap = "a: " + "{k: ".repeat(200) + "1" + "}".repeat(200) + "\n"
+        assertNull(SymbolBarYaml.parse(flowMap))
+        val block = buildString {
+            for (i in 0 until 200) append(" ".repeat(i * 2)).append("k$i:\n")
+            append(" ".repeat(400)).append("leaf: 1\n")
+        }
+        assertNull(SymbolBarYaml.parse(block))
+        // 正常深度不受影响。
+        val ok = "a: " + "[".repeat(8) + "1" + "]".repeat(8) + "\n"
+        assertTrue(SymbolBarYaml.parse(ok) != null)
+    }
 }

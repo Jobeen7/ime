@@ -278,10 +278,10 @@ private fun LogLine(entry: AppLogEntry) {
 }
 
 private fun copyLogs(context: Context, text: String, label: String) {
-    // m25：安全取服务——服务缺失时静默放弃，不抛 ClassCastException。
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        ?: return
-    clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+    // 与崩溃复制同口径走敏感标记（安全审计 F-a6cb73c54b）：日志可含
+    // 输入文本／路径／同步错误，不带标记会被自家剪贴板监控入库、
+    // 在剪贴板预览里露出。
+    copySensitiveClip(context, text, label)
 }
 
 /**

@@ -36,6 +36,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.jobeen.ime.R
 import com.jobeen.ime.data.database.PhraseVariable
@@ -493,6 +495,21 @@ private fun VariableRow(
                     )
                 },
                 singleLine = true,
+                // 标了敏感的值打码显示（安全审计 F-03e6bf73db；
+                // isSecure 本就是展示口径，见 PhraseVariable）。
+                // 要看原文关掉右侧敏感开关即可，不另加眼睛钮改排版。
+                visualTransformation = if (draft.isSecure) {
+                    PasswordVisualTransformation()
+                } else {
+                    VisualTransformation.None
+                },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (draft.isSecure) {
+                        KeyboardType.Password
+                    } else {
+                        KeyboardType.Text
+                    },
+                ),
                 modifier = Modifier.weight(1f),
             )
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

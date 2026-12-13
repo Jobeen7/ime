@@ -1,10 +1,15 @@
 package com.jobeen.ime.data.manager
 
 import android.content.Context
+import androidx.room.RoomDatabase
 import com.jobeen.ime.base.speech.cloud.PluginStore
 import com.jobeen.ime.base.update.WanxiangUpdateManager
+import com.jobeen.ime.data.database.AppDatabase
+import com.jobeen.ime.data.database.ClipboardDatabase
 import com.jobeen.ime.engine.rime.daemon.RimeDaemon
 import com.jobeen.ime.engine.rime.data.DataManager
+import com.jobeen.ime.input.stats.InputStats
+import com.jobeen.ime.ui.theme.prism.PrismPaletteStore
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -22,11 +27,15 @@ import kotlinx.coroutines.withContext
  * - WebDAV 绑定清掉（属偏好，随白名单清空而清；同步 UUID 随之作废，
  *   旧远端文件夹不自动删除，下次同步生成新 UUID）
  * - 学习词清零（各目录用户词库 LevelDB 随目录删除而清）
+ * - 数据库全清（F-272c3c9ef9）：剪贴板历史与分组、常用语、候选
+ *   偏好、AI 服务商（含 token）与对话、军师记忆（笔记/联系人/
+ *   历史）整表清空并 VACUUM 物理擦除；输入统计（含终身字数）
+ *   一并清。默认种子（常用语/AI 服务商）随 seeded 标记清除在
+ *   下次访问时按默认安装状态重新播种。
  * 刻意不动：shared/（内置 Lite 数据住在这里，删了就没兜底）、
- * filesDir 其余部分（语音纠错词对与语音模型不是方案设置，不在
- * 此列）、
+ * 语音模型文件（下载的大文件，不是设置与个人数据）、
  * cacheDir（临时文件）。顺序：先删方案目录根的孩子（失败即中止，
- * 不动偏好），再清偏好、写回启用表，最后重启引擎（新引擎在空初始目录上启动，shared 层
+ * 不动偏好），再清数据库与统计，再清偏好、写回启用表，最后重启引擎（新引擎在空初始目录上启动，shared 层
  * Lite 即为全部可用方案）。
  */
 object AppReset {
@@ -65,6 +74,12 @@ object AppReset {
         "app_symbol_bar", // AppSymbolBarTypeStore 私有 PREFS_NAME：应用级符号栏类型记忆（与 symbol_bar 是两个文件，勿去重）
         PluginStore.PREFS_NAME, // cloud_voice：云端语音插件凭据与选择
         "jime_fab", // MainScreen 直写 getSharedPreferences("jime_fab")：FAB 位置与展开态（无 PREFS_NAME 常量）
+        // 审计补齐（F-272c3c9ef9）：此前漏清，重置后 AI/记忆/菜单
+        // 设置与播种标记残留，与「默认安装状态」承诺不符
+        "ai_prefs", // AiRepository 私有 PREFS_NAME：AI 设置与 seeded 标记（清后默认服务商重新播种）
+        "jev_memory_prefs", // JevMemoryRepository 私有 PREFS_NAME：军师记忆设置
+        "keyboard_menu", // KeyboardMenuConfig 公开 PREFS_NAME：键盘菜单增删排序
+        "prism_appearance", // PrismPaletteStore 私有 PREFS：外观配色选择（内存态另由 reset() 回默认）
     )
 
     suspend fun resetToInitialState(context: Context): Result<Unit> =
@@ -81,6 +96,12 @@ object AppReset {
                 }
                 if (failures.isNotEmpty()) {
                     throw IOException("无法清除：${failures.joinToString("、")}")
+                }
+                // 数据库与输入统计全清（F-272c3c9ef9）：失败即抛、
+                // 重置判失败，不留「报成功但剪贴板/AI token 还在」。
+                clearDatabases(context)
+                if (!InputStats.clearAllForReset(context.filesDir)) {
+                    throw IOException("无法清除输入统计")
                 }
                 val prefsDir = File(context.applicationInfo.dataDir, "shared_prefs")
                 // 偏好目录存在却列不出文件时不得静默照常清偏好：此时无法
@@ -104,6 +125,9 @@ object AppReset {
                 // 删词内存缓存失效（D-M11）：偏好已清，不丢缓存的话
                 // DeletedWordsStore 会继续按旧记录过滤候选、直到进程重启。
                 DeletedWordsStore.invalidate()
+                // 外观配色内存态回默认（prism_appearance 已清，
+                // 不调 reset 的话旧配色在进程内继续生效）
+                PrismPaletteStore.reset(context)
                 // 偏好已清（白名单内）：当前目录回落初始目录；启用表写初始目录键 + 镜像。
                 SchemeDirs.setCurrentDirName(context, SchemeDirs.INITIAL_DIR)
                 val schemaPrefs = context.getSharedPreferences(
@@ -114,4 +138,30 @@ object AppReset {
                 RimeDaemon.restartRime()
             }
         }
+
+    /**
+     * 两库整表清空＋物理擦除（F-272c3c9ef9）：主库（常用语、候选
+     * 偏好、AI 七表含 token、军师记忆三表）与剪贴板库（历史与
+     * 分组）clearAllTables 后 VACUUM——只删行的话全文仍留在
+     * 空闲页与 WAL 里。内存缓存同步失效：候选偏好、常用语输入码、
+     * 剪贴板提示态。调用方在 IO 线程（clearAllTables 禁主线程）。
+     */
+    private fun clearDatabases(context: Context) {
+        val appDb = AppDatabase.getInstance(context)
+        val clipDb = ClipboardDatabase.getInstance(context)
+        appDb.clearAllTables()
+        clipDb.clearAllTables()
+        vacuum(appDb)
+        vacuum(clipDb)
+        CandidatePreferCache.invalidate()
+        PhraseManager.invalidateShortcutCache()
+        ClipboardManager.clearPromptStateForReset()
+    }
+
+    /** VACUUM 重建库文件＋截断 WAL（与 AppDatabase 同口径）。 */
+    private fun vacuum(db: RoomDatabase) {
+        val sqlite = db.openHelper.writableDatabase
+        sqlite.execSQL("VACUUM")
+        sqlite.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+    }
 }

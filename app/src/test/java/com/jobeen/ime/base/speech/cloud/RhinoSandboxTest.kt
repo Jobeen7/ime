@@ -158,6 +158,53 @@ class RhinoSandboxTest {
         }
     }
 
+    @Test
+    fun bulkAllocation_cappedAtEntry() {
+        // F-42893c21af：单次原生大分配在入口封顶（观察器拦不住），
+        // 正常用量不受影响，经实例 .constructor 也取不回原构造器。
+        RhinoSession.create().use { session ->
+            session.eval("var ok = 'ab'.repeat(3) + ':' + new Uint8Array(4).length;", "plugin", 1000L)
+            assertEquals("ababab:4", session.evalToString("ok;"))
+            for (src in listOf(
+                "'x'.repeat(64 * 1024 * 1024);",
+                "'x'.padStart(64 * 1024 * 1024);",
+                "new ArrayBuffer(64 * 1024 * 1024);",
+                "new Uint8Array(64 * 1024 * 1024);",
+                "new Array(64 * 1024 * 1024);",
+                "var a = []; a.length = 64 * 1024 * 1024; a.fill(1);",
+                "new ([].constructor)(64 * 1024 * 1024);",
+                "new ((new Uint8Array(1)).constructor)(64 * 1024 * 1024);",
+                "Uint8Array.from({length: 64 * 1024 * 1024});",
+                "Array.from({length: 64 * 1024 * 1024});",
+            )) {
+                try {
+                    session.eval(src, "plugin", 5000L)
+                    fail("bulk allocation must be capped: $src")
+                } catch (expected: Exception) {
+                    assertTrue(expected !is ScriptBudgetExceeded)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun heapGrowth_abortsRetainedAllocationLoop() {
+        // F-42893c21af：循环保留分配使堆增长超上限，观察器抛预算异常。
+        RhinoSession.create().use { session ->
+            try {
+                session.eval(
+                    "var keep = []; for (var i = 0; i < 200; i++) {" +
+                        " keep.push('x'.repeat(1024 * 1024) + i); }",
+                    "plugin",
+                    30000L,
+                )
+                fail("retained allocation loop must exceed heap guard")
+            } catch (expected: ScriptBudgetExceeded) {
+                // 堆守卫生效。
+            }
+        }
+    }
+
     private fun RhinoSession.evalToString(source: String): String {
         var result: Any? = null
         // 以函数返回值取脚本表达式结果：eval 本身不返回值，包一层函数。

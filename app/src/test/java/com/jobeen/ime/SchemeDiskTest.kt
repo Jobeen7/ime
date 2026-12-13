@@ -4,6 +4,7 @@ package com.jobeen.ime
 
 import com.jobeen.ime.data.manager.discoverSchemes
 import com.jobeen.ime.data.manager.effectiveEnabledIds
+import com.jobeen.ime.data.manager.SchemePackageImport
 import com.jobeen.ime.data.manager.parseDefaultYamlSchemaList
 import com.jobeen.ime.data.manager.parseSchemaFile
 import java.io.File
@@ -228,6 +229,31 @@ class SchemeDiskTest {
                 diskIds,
                 effectiveEnabledIds(File(root, "no-dir"), File(root, "no-shared"), diskIds)
             )
+        }
+    }
+
+    @Test
+    fun oversizedSchemeYaml_rejectedWithoutWholeRead() {
+        // F-351f49314c／F-8068ce5f89：超上限的方案 YAML 按不可读
+        // 处理（发现跳过、启用表回落、暂存规划读不到），不整读入内存。
+        runWithTempDir { root ->
+            val big = File(root, "big.schema.yaml")
+            java.io.RandomAccessFile(big, "rw").use { it.setLength(5L * 1024 * 1024) }
+            assertNull(parseSchemaFile(big))
+            assertEquals(emptyList<Any>(), discoverSchemes(root, root).filter { it.id == "big" })
+
+            val dir = File(root, "dir").apply { mkdirs() }
+            val shared = File(root, "shared").apply { mkdirs() }
+            java.io.RandomAccessFile(File(dir, "default.custom.yaml"), "rw").use {
+                it.setLength(5L * 1024 * 1024)
+            }
+            assertEquals(listOf("a"), effectiveEnabledIds(dir, shared, listOf("a")))
+
+            val staged = SchemePackageImport.stagedPackageOf(
+                root,
+                listOf(SchemePackageImport.StagedEntry("big.schema.yaml", big.length())),
+            )
+            assertNull(staged.readText("big.schema.yaml"))
         }
     }
 }

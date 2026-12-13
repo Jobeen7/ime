@@ -49,8 +49,14 @@ object SymbolBarYaml {
             node
         } catch (e: SyntaxError) {
             null
+        } catch (e: StackOverflowError) {
+            // 深度上限的兜底：深嵌套只判无效，绝不崩进程（F-f7e0bea8bc）。
+            null
         }
     }
+
+    /** 块／流嵌套深度上限：真实配置远低于此，深嵌套判语法错误。 */
+    private const val MAX_DEPTH = 32
 
     private class SyntaxError : Exception()
 
@@ -116,14 +122,15 @@ object SymbolBarYaml {
         var pos = 0
 
         /** 解析以当前行为起点的块节点（要求缩进 >= [minIndent]）。 */
-        fun parseNode(minIndent: Int): YamlNode? {
+        fun parseNode(minIndent: Int, depth: Int = 0): YamlNode? {
+            if (depth > MAX_DEPTH) throw SyntaxError()
             if (pos >= lines.size) return null
             val line = lines[pos]
             if (line.indent < minIndent) return null
             return if (isSequenceLine(line.content)) {
-                parseSequence(line.indent)
+                parseSequence(line.indent, depth)
             } else if (mappingKey(line.content) != null) {
-                parseMapping(line.indent, null)
+                parseMapping(line.indent, null, depth)
             } else {
                 throw SyntaxError()
             }
@@ -167,6 +174,7 @@ object SymbolBarYaml {
         private fun parseMapping(
             indent: Int,
             firstEntry: String?,
+            depth: Int,
         ): YamlNode.Map {
             val entries = LinkedHashMap<String, YamlNode>()
             var pendingFirst = firstEntry
@@ -185,21 +193,21 @@ object SymbolBarYaml {
                 }
                 val (key, after) = mappingKey(content) ?: throw SyntaxError()
                 if (entries.containsKey(key)) throw SyntaxError()
-                entries[key] = parseMappingValue(indent, after)
+                entries[key] = parseMappingValue(indent, after, depth)
             }
             return YamlNode.Map(entries)
         }
 
         /** 映射值：行内值 / 嵌套块 / 空。 */
-        private fun parseMappingValue(parentIndent: Int, after: String): YamlNode {
-            if (after.isNotEmpty()) return parseInline(after)
+        private fun parseMappingValue(parentIndent: Int, after: String, depth: Int): YamlNode {
+            if (after.isNotEmpty()) return parseInline(after, depth)
             if (pos >= lines.size) return YamlNode.Null
             val next = lines[pos]
             if (next.indent <= parentIndent) return YamlNode.Null
-            return parseNode(next.indent) ?: YamlNode.Null
+            return parseNode(next.indent, depth + 1) ?: YamlNode.Null
         }
 
-        private fun parseSequence(indent: Int): YamlNode.List {
+        private fun parseSequence(indent: Int, depth: Int): YamlNode.List {
             val items = ArrayList<YamlNode>()
             while (pos < lines.size) {
                 val line = lines[pos]
@@ -210,29 +218,30 @@ object SymbolBarYaml {
                 when {
                     trimmed.isEmpty() -> {
                         if (pos < lines.size && lines[pos].indent > indent) {
-                            items += parseNode(lines[pos].indent) ?: YamlNode.Null
+                            items += parseNode(lines[pos].indent, depth + 1) ?: YamlNode.Null
                         } else {
                             items += YamlNode.Null
                         }
                     }
                     mappingKey(trimmed) != null -> {
                         // 行内起映射：后续项对齐到 "- " 之后（缩进 +2）。
-                        items += parseMapping(indent + 2, trimmed)
+                        items += parseMapping(indent + 2, trimmed, depth + 1)
                     }
                     isSequenceLine(trimmed) -> throw SyntaxError()
-                    else -> items += parseInline(trimmed)
+                    else -> items += parseInline(trimmed, depth)
                 }
             }
             return YamlNode.List(items)
         }
 
         /** 行内值：流映射／流序列／引号标量／无引号标量。 */
-        private fun parseInline(content: String): YamlNode {
+        private fun parseInline(content: String, depth: Int): YamlNode {
+            if (depth > MAX_DEPTH) throw SyntaxError()
             val text = content.trim()
             if (text.isEmpty()) return YamlNode.Null
             return when (text[0]) {
-                '{' -> parseFlowMap(text)
-                '[' -> parseFlowList(text)
+                '{' -> parseFlowMap(text, depth)
+                '[' -> parseFlowList(text, depth)
                 '"', '\'' -> {
                     val end = scanQuoted(text, 0) ?: throw SyntaxError()
                     if (text.substring(end + 1).trim().isNotEmpty()) throw SyntaxError()
@@ -249,7 +258,7 @@ object SymbolBarYaml {
             }
         }
 
-        private fun parseFlowMap(text: String): YamlNode.Map {
+        private fun parseFlowMap(text: String, depth: Int): YamlNode.Map {
             if (!text.endsWith("}")) throw SyntaxError()
             val inner = text.substring(1, text.length - 1).trim()
             val entries = LinkedHashMap<String, YamlNode>()
@@ -257,16 +266,16 @@ object SymbolBarYaml {
             for (part in splitFlow(inner)) {
                 val (key, after) = mappingKey(part.trim()) ?: throw SyntaxError()
                 if (entries.containsKey(key)) throw SyntaxError()
-                entries[key] = if (after.isEmpty()) YamlNode.Null else parseInline(after)
+                entries[key] = if (after.isEmpty()) YamlNode.Null else parseInline(after, depth + 1)
             }
             return YamlNode.Map(entries)
         }
 
-        private fun parseFlowList(text: String): YamlNode.List {
+        private fun parseFlowList(text: String, depth: Int): YamlNode.List {
             if (!text.endsWith("]")) throw SyntaxError()
             val inner = text.substring(1, text.length - 1).trim()
             if (inner.isEmpty()) return YamlNode.List(emptyList())
-            return YamlNode.List(splitFlow(inner).map { parseInline(it.trim()) })
+            return YamlNode.List(splitFlow(inner).map { parseInline(it.trim(), depth + 1) })
         }
 
         /** 流内按顶层逗号切分（引号与嵌套流内逗号不切）。 */

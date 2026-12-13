@@ -90,6 +90,15 @@ object BackupManager {
     private const val MAX_ITERATIONS = 2_000_000
     private const val SALT_BYTES = 32
     private const val IV_BYTES = 12
+
+    /**
+     * 备份头字节上限（F-b193a063a6）：头部在口令认证之前解析，
+     * 必须先限长再进 JSONObject——现行头（format/version/
+     * createdAt/kdf/iterations/salt/iv 七字段）约 200 字节，
+     * 1024 已留足余量；超限或嵌套过深的头一律按格式损坏拒，
+     * 不给深嵌套解析耗栈／超大 salt、IV 分配留口。
+     */
+    internal const val MAX_HEADER_BYTES = 1024
     private const val KEY_BITS = 256
     private const val GCM_TAG_BITS = 128
     private const val WEBDAV_PREFS = "user_dict_sync"
@@ -1049,10 +1058,48 @@ object BackupManager {
         else -> section
     }
 
+    /**
+     * 备份头预检（纯函数，可单测；F-b193a063a6）：认证前解析的
+     * 头部先过长度与嵌套深度两关才进 JSONObject。现行头是深度
+     * 1 的扁平对象；深度上限取 4 只为容错，字符串里出现括号的
+     * 头不是现行格式产出的，误拒无兼容损失。
+     */
+    internal fun isPlausibleBackupHeader(headerBytes: ByteArray): Boolean {
+        if (headerBytes.isEmpty() || headerBytes.size > MAX_HEADER_BYTES) return false
+        var depth = 0
+        for (b in headerBytes) {
+            when (b.toInt().toChar()) {
+                '{', '[' -> {
+                    depth++
+                    if (depth > 4) return false
+                }
+                '}', ']' -> {
+                    depth--
+                    if (depth < 0) return false
+                }
+            }
+        }
+        return depth == 0
+    }
+
+    /**
+     * salt/IV 精确长度判定（纯函数，可单测；F-b193a063a6）：
+     * 出包恒为 [SALT_BYTES]/[IV_BYTES]，还原只认这两个长度，
+     * 超大或截断的头参数在派生密钥前拒绝。
+     */
+    internal fun isValidSaltIv(salt: ByteArray?, iv: ByteArray?): Boolean =
+        salt?.size == SALT_BYTES && iv?.size == IV_BYTES
+
     private fun decryptPayload(bytes: ByteArray, password: CharArray): JSONObject {
         val nl = bytes.indexOf('\n'.code.toByte())
-        if (nl <= 0) throw BackupException(backupString(R.string.backup_file_bad_format))
+        // 头长先判再拷贝：超限头不进 copyOfRange 也不进解析器
+        if (nl <= 0 || nl > MAX_HEADER_BYTES) {
+            throw BackupException(backupString(R.string.backup_file_bad_format))
+        }
         val headerBytes = bytes.copyOfRange(0, nl)
+        if (!isPlausibleBackupHeader(headerBytes)) {
+            throw BackupException(backupString(R.string.backup_file_bad_format))
+        }
         val header = try {
             JSONObject(String(headerBytes, Charsets.UTF_8))
         } catch (e: Exception) {
@@ -1069,9 +1116,17 @@ object BackupManager {
         if (iterations !in MIN_ITERATIONS..MAX_ITERATIONS) {
             throw BackupException(backupString(R.string.backup_kdf_unsupported))
         }
-        val salt = header.optString("salt").fromBase64()
-        val iv = header.optString("iv").fromBase64()
-        if (salt == null || iv == null || salt.isEmpty() || iv.isEmpty()) {
+        // salt/IV 先按 Base64 文本长预检再解码（32 字节→44 字符、
+        // 12 字节→16 字符），解码后精确长度复核（isValidSaltIv）：
+        // 超大参数不进解码分配、不进密钥派生。
+        val saltText = header.optString("salt")
+        val ivText = header.optString("iv")
+        if (saltText.length != 44 || ivText.length != 16) {
+            throw BackupException(backupString(R.string.backup_file_bad_format))
+        }
+        val salt = saltText.fromBase64()
+        val iv = ivText.fromBase64()
+        if (salt == null || iv == null || !isValidSaltIv(salt, iv)) {
             throw BackupException(backupString(R.string.backup_file_bad_format))
         }
         val key = deriveKey(password, salt, iterations, kdf)

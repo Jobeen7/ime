@@ -16,6 +16,40 @@ data class DiskSchema(
     val kind: String
 )
 
+/**
+ * 方案 YAML 读取上限（F-351f49314c／F-8068ce5f89）：方案包单条目
+ * 可达 256MiB，而发现／规划只取头部几个字段，整文件读入会 OOM
+ * 且每次列方案都重演。超限按不可读处理（null），调用方走既有
+ * 解析失败／空档回落；真实方案 YAML 远小于此上限。
+ */
+internal const val MAX_SCHEME_YAML_BYTES = 4L * 1024 * 1024
+
+/**
+ * 有界读文本：文件长度先查、流式读取再以 cap+1 截断判定（防
+ * 长度检查后文件被换大）；超限／不可读／异常一律 null，不抛。
+ */
+internal fun readBoundedText(file: File, maxBytes: Long = MAX_SCHEME_YAML_BYTES): String? {
+    if (!file.isFile || !file.canRead()) return null
+    if (file.length() > maxBytes) return null
+    return try {
+        file.inputStream().use { input ->
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                total += read
+                if (total > maxBytes) return null
+                out.write(buffer, 0, read)
+            }
+            String(out.toByteArray(), Charsets.UTF_8)
+        }
+    } catch (_: Exception) {
+        null
+    }
+}
+
 /** 九宫格布局兜底的分段匹配：t9 或 t9i 必须自成一段（以 _ 分隔或位于首尾）。 */
 private val T9_LAYOUT_SEGMENT = Regex("(^|_)(t9|t9i)($|_)", RegexOption.IGNORE_CASE)
 
@@ -37,11 +71,7 @@ private val T9_LAYOUT_SEGMENT = Regex("(^|_)(t9|t9i)($|_)", RegexOption.IGNORE_C
 fun parseSchemaFile(file: File): DiskSchema? {
     if (!file.isFile || !file.canRead()) return null
 
-    val lines = try {
-        file.readLines()
-    } catch (_: Exception) {
-        return null
-    }
+    val lines = readBoundedText(file)?.lines() ?: return null
 
     var inSchemaSection = false
     var schemaId = ""
@@ -192,7 +222,7 @@ fun effectiveEnabledIds(dir: File, sharedDir: File, diskIds: List<String>): List
     fun readCustom(file: File): List<String> {
         return try {
             if (file.isFile && file.canRead()) {
-                SchemePackageImport.parseSchemaListFromCustomYaml(file.readText())
+                readBoundedText(file)?.let { SchemePackageImport.parseSchemaListFromCustomYaml(it) } ?: emptyList()
             } else {
                 emptyList()
             }
@@ -203,7 +233,7 @@ fun effectiveEnabledIds(dir: File, sharedDir: File, diskIds: List<String>): List
     fun readDefault(file: File): List<String> {
         return try {
             if (file.isFile && file.canRead()) {
-                parseDefaultYamlSchemaList(file.readText())
+                readBoundedText(file)?.let { parseDefaultYamlSchemaList(it) } ?: emptyList()
             } else {
                 emptyList()
             }

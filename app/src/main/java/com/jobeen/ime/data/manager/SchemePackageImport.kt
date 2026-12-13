@@ -950,13 +950,13 @@ object SchemePackageImport {
 
     private class ExtractAbortException(val reason: ExtractFailure) : Exception()
 
-    /** 由暂存目录构造规划输入：条目按相对路径排序，读文本走文件。 */
+    /** 由暂存目录构造规划输入：条目按相对路径排序，读文本走有界读（超限 null，规划按缺字段回落）。 */
     fun stagedPackageOf(stagingDir: File, entries: List<StagedEntry>): StagedPackage {
         val sorted = entries.sortedBy { it.relPath }
         return StagedPackage(
             entries = sorted,
             readText = { rel ->
-                runCatching { File(stagingDir, rel).readText() }.getOrNull()
+                readBoundedText(File(stagingDir, rel))
             },
         )
     }
@@ -1420,7 +1420,7 @@ object SchemePackageImport {
         }
         for (rel in installed) {
             if (!rel.endsWith(".schema.yaml")) continue
-            val text = runCatching { File(candidateDir, rel).readText() }.getOrNull()
+            val text = readBoundedText(File(candidateDir, rel))
             if (text.isNullOrBlank()) {
                 return failBeforeSwap(
                     TransactionFailure.VERIFICATION_FAILED,
@@ -1433,7 +1433,7 @@ object SchemePackageImport {
         }
         if (effectiveSchemaList.isNotEmpty()) {
             val roundTrip = runCatching {
-                parseSchemaListFromCustomYaml(customFile.readText())
+                parseSchemaListFromCustomYaml(readBoundedText(customFile) ?: "")
             }.getOrNull()
             if (roundTrip != effectiveSchemaList) {
                 return failBeforeSwap(
@@ -1829,7 +1829,7 @@ object SchemePackageImport {
                 val enabled = (newSchemaIds + oldEnabled).distinct()
                 val existingCustomText = File(targetDir, "default.custom.yaml")
                     .takeIf { it.isFile }
-                    ?.let { runCatching { it.readText() }.getOrNull() }
+                    ?.let { readBoundedText(it) }
                 val tx = installTransaction(
                     stagingDir = stagingDir,
                     targetDir = targetDir,

@@ -71,30 +71,13 @@ class MainActivity : ImeActivity() {
 
     /**
      * jime:// 路由（WO52 4.2）：onCreate 与 onNewIntent 均走此处。
-     * phrase 带 id 时直接起 PhraseActivity（EXTRA_PHRASE_ID）；
-     * clipboard 带 id 时直接起 ClipboardActivity（EXTRA_CLIPBOARD_ID，
-     * 落点到指定条目）；其余页键记入 pendingDeepLinkPageKey，由
-     * Content() 的 LaunchedEffect 消费、经 openSettingsPage 打开
-     * （与点按同一分发）。
+     * 敏感页（剪贴板／常用语等）已由 DeepLinkRouter 在出口统一
+     * 拦下、永不返回，此处不设特例分支；页键记入
+     * pendingDeepLinkPageKey，由 Content() 的 LaunchedEffect 消费、
+     * 经 openSettingsPage 打开（与点按同一分发）。
      */
     private fun handleDeepLink(intent: Intent?) {
         val target = DeepLinkRouter.resolve(intent?.action, intent?.dataString) ?: return
-        if (target.pageKey == "phrase") {
-            val phraseIntent = Intent(this, PhraseActivity::class.java)
-            target.params["id"]?.toLongOrNull()?.let { id ->
-                phraseIntent.putExtra(PhraseActivity.EXTRA_PHRASE_ID, id)
-            }
-            startActivity(phraseIntent)
-            return
-        }
-        if (target.pageKey == "clipboard") {
-            val clipboardIntent = Intent(this, ClipboardActivity::class.java)
-            target.params["id"]?.toLongOrNull()?.let { id ->
-                clipboardIntent.putExtra(ClipboardActivity.EXTRA_CLIPBOARD_ID, id)
-            }
-            startActivity(clipboardIntent)
-            return
-        }
         pendingDeepLinkPageKey.value = target.pageKey
     }
 
@@ -102,8 +85,8 @@ class MainActivity : ImeActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         // m20：只路由深链，不重建本页——旧分支在 handleDeepLink 后又
-        // recreate()，phrase／clipboard 深链会同时启动新 Activity 并
-        // 重建 MainActivity；底栏高亮重对齐由 ImeActivity.onResume
+        // recreate()，深链会同时启动新 Activity 并重建 MainActivity；
+        // 底栏高亮重对齐由 ImeActivity.onResume
         // 的 resumeTick++ 覆盖，重建是多余的。
         handleDeepLink(intent)
     }

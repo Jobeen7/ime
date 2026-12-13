@@ -61,4 +61,50 @@ class InputStatsImportTest {
         assertTrue(threw)
         assertTrue("读失败也必须关流", failing.closed)
     }
+
+    // 安全审计 F-a5035ce2e2：导入选择器是 */*，超大／无尽流必须在
+    // 上限处中止（调用方收成导入失败），不能整份读进内存撑爆进程。
+    @Test
+    fun readStatsImportText_rejectsOverCapAndClosesStream() {
+        val stream = TrackingInputStream(ByteArray(1025) { 'a'.code.toByte() })
+        var threw = false
+        try {
+            readStatsImportText(stream, maxBytes = 1024)
+        } catch (_: java.io.IOException) {
+            threw = true
+        }
+        assertTrue("超过上限必须抛错中止", threw)
+        assertTrue("超限中止也必须关流", stream.closed)
+    }
+
+    @Test
+    fun readStatsImportText_acceptsExactlyAtCap() {
+        val stream = TrackingInputStream(ByteArray(1024) { 'a'.code.toByte() })
+        assertEquals(1024, readStatsImportText(stream, maxBytes = 1024).length)
+        assertTrue(stream.closed)
+    }
+
+    @Test
+    fun readStatsImportText_abortsEndlessStream() {
+        // 无尽流：永远有数据，上限必须让它停下来而不是读到 OOM。
+        val endless = object : InputStream() {
+            var closed = false
+            override fun read(): Int = 'a'.code
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                b.fill('a'.code.toByte(), off, off + len)
+                return len
+            }
+            override fun close() {
+                closed = true
+            }
+        }
+        var threw = false
+        try {
+            readStatsImportText(endless, maxBytes = 4096)
+        } catch (_: java.io.IOException) {
+            threw = true
+        }
+        assertTrue(threw)
+        assertTrue(endless.closed)
+    }
 }

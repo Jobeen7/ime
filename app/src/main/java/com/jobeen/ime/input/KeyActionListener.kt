@@ -419,9 +419,8 @@ class KeyActionListener(
             // 白名单内先弹确认（与部署确认同款 IMS showDialog 范
             // 式：挂键盘窗口 token 的确认框，用户看清链接再决定）；
             // 确认才起意图，取消只记 scheme 元数据。无安全确认面
-            // 时（服务非 IMS、或键盘窗口未挂上无 token）不硬造假
-            // 确认：退回改前直开行为（长度上限仍由白名单守），并
-            // 记一条元数据日志——该路径的确认缺口如实列入残余。
+            // 时（服务非 IMS、或键盘窗口未挂上无 token）fail-closed：
+            // 只记一条元数据日志并丢弃，绝不直开（F-3f8ca9f8e1）。
             // 日志恒只记 scheme，不记完整链接。
             is KeyboardAction.OpenUrlAction -> {
                 if (!OpenUrlPolicy.isAllowed(action.url)) {
@@ -458,7 +457,7 @@ class KeyActionListener(
                             "keymap", "open_url_no_confirm_surface",
                             mapOf("scheme" to action.url.substringBefore(":", "")),
                         )
-                        openUrl(action.url)
+                        // fail-closed：无确认面即丢弃，不打开链接。
                     }
                 }
             }
@@ -699,8 +698,8 @@ class KeyActionListener(
     }
 
     /**
-     * 起浏览器意图打开链接（open_url 确认后的唯一出口与无确认
-     * 面时的回退出口共用）：失败只记异常类名，不记链接。
+     * 起浏览器意图打开链接（仅 open_url 用户确认后的唯一出口）：
+     * 失败只记异常类名，不记链接。
      */
     private fun openUrl(url: String) {
         try {
