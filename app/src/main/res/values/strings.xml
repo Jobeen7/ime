@@ -1108,13 +1108,6 @@
     <string name="stats_trend_avg50">近50次均值 %1$s</string>
     <string name="stats_dist_title">速度区间分布（字/分）</string>
     <string name="stats_dist_comfort">舒适区 &lt;50 字/分</string>
-    <string name="stats_session_title">最近会话</string>
-    <string name="stats_session_chars_time">%1$d字 · %2$s</string>
-    <string name="stats_session_speed">速度</string>
-    <string name="stats_session_keypress_ratio">击键比</string>
-    <string name="stats_session_code_len">码长</string>
-    <string name="stats_session_accuracy">键准</string>
-    <string name="stats_session_corrections">回改</string>
     <string name="stats_typing_time">输入用时</string>
     <string name="stats_effective_keypresses">有效击键数</string>
     <string name="stats_key_accuracy">键准</string>
@@ -1146,8 +1139,6 @@
     <string name="stats_heat_total_space">累计 %1$d 键 · 空格 %2$d</string>
     <string name="stats_heat_layout_qwerty">26键布局（%1$d 键）</string>
     <string name="stats_heat_layout_t9">九宫格布局（%1$d 键）</string>
-    <string name="stats_sessions_title">最近输入会话</string>
-    <string name="stats_sessions_total">共 %1$d 次会话</string>
     <string name="stats_trend_unit">单位：字/分</string>
     <string name="stats_today">今天</string>
     <string name="stats_summary_total_active">总计%1$d天 · 日均%2$.0f字</string>
@@ -1163,7 +1154,6 @@
     <string name="stats_code_len_4">四码</string>
     <string name="stats_code_len_5plus">五码+</string>
     <string name="stats_code_len_10plus">十码+</string>
-    <string name="stats_session_detail">速度 %1$s 字/分 · 击键比 %2$s · 码长 %3$s · 键准 %4$s · 回改 %5$d</string>
     <string name="perf_panel_title">键盘性能</string>
     <string name="perf_send">发送</string>
     <string name="perf_copy">复制</string>

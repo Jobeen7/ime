@@ -13,8 +13,8 @@ import org.junit.Test
 /**
  * 输入统计第 3 项（2026-12-10 施工单 16 第 3 项，对齐对端录屏）：
  * 近 30 天／累计双卡、个人巅峰纪录、活跃日历（52 周）、历史速度趋势
- * （近 50 次）、速度区间分布、底部会话条——全部是已存逐日数据的
- * 纯函数聚合，外加最小向前采集（爆发峰值、最近会话、逐日布局按键数）。
+ * （近 50 次）、速度区间分布——全部是已存逐日数据的
+ * 纯函数聚合，外加最小向前采集（爆发峰值、逐日布局按键数）。
  * 无数据源的项界面显“—”，这里不测（见 InputStatsScreen）。
  *
  * 口径（见施工单 16 第 3 项）：
@@ -22,7 +22,6 @@ import org.junit.Test
  * - 速度样本：chars≥50 且 typingMs>0 的日；速度＝chars×60000/typingMs。
  * - 活跃日历：52 周×7 天，末周含 today；5 档按窗口内日最大字数的四分位。
  * - 爆发窗口 (now-15s, now]／(now-60s, now]，左开右闭。
- * - 会话边界：按键间隔 >30s；会话只在 chars>0 时落盘。
  * - 主布局：当期布局按键数多者胜，平票用 lastLayout，皆无则 null。
  */
 class InputStatsItem3Test {
@@ -205,7 +204,7 @@ class InputStatsItem3Test {
     }
 
     @Test
-    fun sessionClosesOn30sGapAndBurstPeaksFromCommits() {
+    fun burstPeaksFromCommitsAndLayoutPresses() {
         setup(wallMs(2026, 12, 10, 12), 1000L)
         InputStats.setScheme("wanxiang_lite")
         InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("2"), "T9") // clock 1000
@@ -215,32 +214,14 @@ class InputStatsItem3Test {
         InputStats.noteCommit("你好")
         clock = 3000L
         InputStats.noteKeyPress(KeyboardAction.SpaceAction, "T9")
-        // 虚关闭：静止 31s 未按键，最近会话已可读（不写盘）。
         clock = 34000L
-        val virtual = InputStats.lastSession()!!
-        assertEquals(2L, virtual.chars)
-        assertEquals(3L, virtual.keypresses)
-        // 下次按键真关闭，落盘同一份值。
         InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("4"), "T9")
-        val s = InputStats.lastSession()!!
-        assertEquals(wallMs(2026, 12, 10, 12), s.startMs)
-        assertEquals("wanxiang_lite", s.scheme)
-        assertEquals(2L, s.chars)
-        assertEquals(1L, s.commits)
-        assertEquals(3L, s.keypresses)
-        assertEquals(2000L, s.typingMs)
-        assertEquals(0L, s.deletes)
-        assertEquals(0L, s.corrections)
-        assertEquals(60.0, s.speed()!!, 0.001)
-        assertEquals(3.0, s.keypressesPerCommit()!!, 0.001)
-        assertEquals(1.5, s.codeLength()!!, 0.001)
-        assertEquals(1.0, s.accuracy()!!, 0.001)
         // 爆发峰值：一次 2 字提交，15s／60s 窗都是 2 字。
         assertEquals(2L, InputStats.burstPeak15Chars())
         assertEquals("20261210", InputStats.burstPeak15Date())
         assertEquals(2L, InputStats.burstPeak60Chars())
         assertEquals("20261210", InputStats.burstPeak60Date())
-        // 当日布局按键：T9 四次（含隔断后那次）。
+        // 当日布局按键：T9 四次。
         assertEquals(mapOf("T9" to 4L), InputStats.snapshot(InputStats.Period.DAY).layoutPresses)
     }
 
@@ -258,9 +239,8 @@ class InputStatsItem3Test {
         assertEquals(2L, g.burstPeak15Chars)
         assertEquals("20261210", g.burstPeak15Date)
         assertEquals(2L, g.burstPeak60Chars)
-        // 当日 2 字＜50，不进速度样本；会话未静止 30s，未落盘。
+        // 当日 2 字＜50，不进速度样本。
         assertEquals(emptyList<InputStats.SpeedSample>(), g.speedSamples)
-        assertNull(g.lastSession)
         // 日历当日 2 字＝窗口内最大（2 字），档位 4。
         val cell = g.calendar.flatten().first { it.dateKey == "20261210" }
         assertEquals(2L, cell.chars)
@@ -268,14 +248,13 @@ class InputStatsItem3Test {
     }
 
     @Test
-    fun oldJsonWithoutNewFieldsLoadsWithEmptyPeaksAndSession() {
+    fun oldJsonWithoutNewFieldsLoadsWithEmptyPeaks() {
         setup(wallMs(2026, 10, 29), 1000L)
         val hours = (0 until 24).joinToString(",") { "\"$it\":0" }
         val oldDay = """{"commits":1,"chars":2,"keypresses":3,"deletes":1,"typingMs":1000,"schemes":{"":{"commits":1,"chars":2,"keypresses":3,"deletes":1,"typingMs":1000}},"hours":{$hours},"categories":{}}"""
         val oldJson = """{"version":1,"lifetimeChars":2,"days":{"20261029":$oldDay}}"""
         assertTrue(InputStats.importJson(oldJson))
         assertEquals(emptyMap<String, Long>(), InputStats.snapshot(InputStats.Period.DAY).layoutPresses)
-        assertNull(InputStats.lastSession())
         assertEquals(0L, InputStats.burstPeak15Chars())
         assertEquals(0L, InputStats.burstPeak60Chars())
         // 新数据导出再导入，新字段保留。
@@ -286,16 +265,14 @@ class InputStatsItem3Test {
     }
 
     @Test
-    fun clearPeriodsClearsPeaksAndSessionButKeepsLastLayout() {
+    fun clearPeriodsClearsPeaksButKeepsLastLayout() {
         setup(wallMs(2026, 12, 10, 12), 1000L)
         InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("2"), "T9")
         InputStats.noteCommit("你好")
         clock = 34000L
         InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("3"), "T9")
         assertEquals("T9", InputStats.snapshot(InputStats.Period.DAY).lastLayout)
-        assertTrue(InputStats.lastSession() != null)
         InputStats.clearPeriods()
-        assertNull(InputStats.lastSession())
         assertEquals(0L, InputStats.burstPeak15Chars())
         assertEquals(0L, InputStats.burstPeak60Chars())
         assertEquals("T9", InputStats.snapshot(InputStats.Period.DAY).lastLayout)
@@ -327,29 +304,6 @@ class InputStatsItem3Test {
     }
 
     @Test
-    fun sessionHistory_keepsMultipleNewestFirstWithTotalCount() {
-        setup(wallMs(2026, 12, 13, 12), 1000L)
-        InputStats.setScheme("wanxiang_lite")
-        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("2"), "T9")
-        InputStats.noteCommit("你好")
-        clock = 40000L
-        wall = wallMs(2026, 12, 13, 13)
-        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("3"), "T9")
-        InputStats.noteCommit("他")
-        clock = 80000L
-        wall = wallMs(2026, 12, 13, 14)
-        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("4"), "T9")
-        val g = InputStats.globalStats()
-        assertEquals(2, g.sessions.size)
-        assertEquals(2L, g.sessionTotalCount)
-        assertEquals(1L, g.sessions[0].chars)
-        assertEquals(2L, g.sessions[1].chars)
-        // 导出导入后历史保留。
-        assertTrue(InputStats.importJson(InputStats.exportJson()))
-        assertEquals(2, InputStats.globalStats().sessions.size)
-    }
-
-    @Test
     fun speedRollingAverages_windowMeans() {
         val samples = (1..12).map {
             InputStats.SpeedSample("202612%02d".format(it), it * 10.0)
@@ -361,15 +315,13 @@ class InputStatsItem3Test {
     }
 
     @Test
-    fun oldJsonWithoutCodeLenAndSessions_migratesLastSession() {
+    fun oldJsonWithoutCodeLen_loadsZero() {
         setup(wallMs(2026, 12, 13, 12), 1000L)
         val hours = (0 until 24).joinToString(",") { "\"$it\":0" }
         val day = """{"commits":1,"chars":2,"keypresses":3,"deletes":0,"typingMs":1000,"schemes":{},"hours":{$hours},"categories":{}}"""
-        val json = """{"version":1,"lifetimeChars":2,"lastSession":{"startMs":1000,"scheme":"wanxiang_lite","chars":2,"typingMs":1000,"keypresses":3,"commits":1,"deletes":0,"corrections":0},"days":{"20261213":$day}}"""
+        val json = """{"version":1,"lifetimeChars":2,"days":{"20261213":$day}}"""
         assertTrue(InputStats.importJson(json))
         val g = InputStats.globalStats()
-        assertEquals(1, g.sessions.size)
-        assertEquals(1L, g.sessionTotalCount)
         assertEquals(0L, g.cumulativeTotal.codeLen.sum())
     }
 }

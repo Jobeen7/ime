@@ -276,7 +276,6 @@ fun InputStatsScreen(onBack: () -> Unit) {
             item { SpeedDistributionCard(global.speedSamples) }
             item { DiagnosisCard(global) }
             item { HeatCard(global) }
-            item { SessionsCard(global, System.currentTimeMillis()) }
             item {
                 // M3：总开关行（标题＋一行说明＋右侧 Switch，与设置页
                 // 开关行同一口径），包进分组卡。
@@ -794,8 +793,8 @@ private fun StatMetric(label: String, value: String, modifier: Modifier = Modifi
 }
 
 // ---- 输入统计卡片组（2026-12-13 按对端图＋录屏逐项对照重做） ----
-// 出处：双卡/巅峰/日历/趋势＝对端图顶部至中部；分布/诊断/热力/会话＝
-// 录屏 5.5s/6.5s/8.5s/9.5s 起。配色全用 Jime 主题色，不用对端蓝绿。
+// 出处：双卡/巅峰/日历/趋势＝对端图顶部至中部；分布/诊断/热力＝
+// 录屏 5.5s/6.5s/8.5s 起。配色全用 Jime 主题色，不用对端蓝绿。
 
 /** 胶囊小标题（双卡/趋势/热力标题同款）。 */
 @Composable
@@ -1681,86 +1680,3 @@ private fun HeatCard(global: InputStats.GlobalStats) {
     }
 }
 
-/**
- * 最近输入会话（录屏 9.5s：标题+共 N 次，多条行式会话，
- * 次行速度/击键比/码长/键准/回改）。展示最近 5 条。
- */
-@Composable
-private fun SessionsCard(global: InputStats.GlobalStats, nowMs: Long) {
-    com.jobeen.ime.ui.theme.prism.PrismCard {
-        Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.stats_sessions_title),
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    stringResource(R.string.stats_sessions_total, global.sessionTotalCount),
-                    fontSize = prismType.caption1.fontSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (global.sessions.isEmpty()) {
-                Text(
-                    stringResource(R.string.stats_no_data),
-                    fontSize = prismType.footnote.fontSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                for (session in global.sessions.take(5)) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth()
-                            .background(
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.10f),
-                                MaterialTheme.shapes.medium,
-                            )
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                "${formatSessionTime(session.startMs, nowMs)} · " +
-                                    session.scheme.ifBlank {
-                                        stringResource(R.string.stats_unknown_scheme)
-                                    },
-                                fontSize = prismType.footnote.fontSize,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                stringResource(
-                                    R.string.stats_session_chars_time,
-                                    session.chars,
-                                    formatSeconds1(session.typingMs),
-                                ),
-                                fontSize = prismType.footnote.fontSize,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        Text(
-                            stringResource(
-                                R.string.stats_session_detail,
-                                session.speed()?.let { "%.0f".format(it) } ?: "—",
-                                formatDecimal2(session.keypressesPerCommit()),
-                                formatDecimal2(session.codeLength()),
-                                formatAccuracy(session.accuracy()),
-                                session.corrections,
-                            ),
-                            fontSize = prismType.caption1.fontSize,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}

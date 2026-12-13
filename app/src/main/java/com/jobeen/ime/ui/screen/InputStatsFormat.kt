@@ -3,10 +3,6 @@
 package com.jobeen.ime.ui.screen
 
 import com.jobeen.ime.input.stats.InputStats
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 import androidx.compose.ui.graphics.Color
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.input.keyboard.key.KeyDef
@@ -71,24 +67,6 @@ fun formatDecimal2(value: Double?): String =
 /** 月日：“20261210”→“12/10”（日期键非 8 位时原样返回）。 */
 fun formatMonthDay(dateKey: String): String =
     if (dateKey.length == 8) "${dateKey.substring(4, 6)}/${dateKey.substring(6, 8)}" else dateKey
-
-/** 会话时间：当日显“今天 HH:mm”，否则“MM/dd HH:mm”。 */
-fun formatSessionTime(startMs: Long, nowMs: Long): String {
-    val start = Calendar.getInstance().apply { timeInMillis = startMs }
-    val now = Calendar.getInstance().apply { timeInMillis = nowMs }
-    val hm = "%02d:%02d".format(start.get(Calendar.HOUR_OF_DAY), start.get(Calendar.MINUTE))
-    val sameDay = start.get(Calendar.YEAR) == now.get(Calendar.YEAR) &&
-        start.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)
-    return if (sameDay) {
-        "今天 $hm"
-    } else {
-        "${SimpleDateFormat("MM/dd", Locale.US).format(Date(startMs))} $hm"
-    }
-}
-
-/** 秒数：1 位小数秒；0 → “—”（会话条“10字·6.5秒”用）。 */
-fun formatSeconds1(typingMs: Long): String =
-    if (typingMs <= 0L) "—" else "%.1f秒".format(typingMs / 1000.0)
 
 /** 热力格键面色（皮肤上色用）：按变体取皮肤的键面色／键字色，
  * 与键盘实取色链同口径（BaseKeyboard 预览弹窗：AltForeground
