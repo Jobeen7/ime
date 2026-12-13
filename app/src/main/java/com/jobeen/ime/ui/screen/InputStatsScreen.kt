@@ -130,7 +130,6 @@ fun InputStatsScreen(onBack: () -> Unit) {
     var showShareDialog by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showSchemeDialog by remember { mutableStateOf(false) }
-    var showBackupDialog by remember { mutableStateOf(false) }
     // M3：输入统计总开关（默认开＝现行行为）。此前 KEY_STATS_ENABLED
     // 只有读方、生产上统计永远关不掉；开关写同一键（见 InputStats）。
     var statsEnabledUi by remember { mutableStateOf(InputStats.isStatsEnabled(context)) }
@@ -583,40 +582,6 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 SettingsDialogAction(
                     text = stringResource(R.string.cancel),
                     onClick = { showSchemeDialog = false },
-                ),
-            ),
-        )
-    }
-
-    if (showBackupDialog) {
-        SettingsDialog(
-            onDismissRequest = { showBackupDialog = false },
-            title = stringResource(R.string.stats_backup_restore),
-            body = {
-                Text(
-                    stringResource(R.string.stats_backup_desc),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-            actions = listOf(
-                SettingsDialogAction(
-                    text = stringResource(R.string.stats_export_json),
-                    onClick = {
-                        showBackupDialog = false
-                        shareJson()
-                    },
-                ),
-                SettingsDialogAction(
-                    text = stringResource(R.string.stats_import_json),
-                    onClick = {
-                        showBackupDialog = false
-                        importLauncher.launch("*/*")
-                    },
-                ),
-                SettingsDialogAction(
-                    text = stringResource(R.string.cancel),
-                    onClick = { showBackupDialog = false },
                 ),
             ),
         )
@@ -1435,7 +1400,7 @@ private fun DiagnosisCard(global: InputStats.GlobalStats) {
                                 value,
                                 fontSize = prismType.callout.fontSize,
                                 fontWeight = FontWeight.Bold,
-                                color = if (value.endsWith("%")) {
+                                color = if (label == stringResource(R.string.stats_key_accuracy)) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
                                     MaterialTheme.colorScheme.onSurface
@@ -1560,7 +1525,7 @@ private fun HeatCard(global: InputStats.GlobalStats) {
     val heat = global.heat
     val grid = InputStats.heatGridForLayout(layout)
     val gridKeys = grid.flatten()
-    val heatTotal = gridKeys.sumOf { heat[it] ?: 0L }
+    val heatTotal = global.layoutPresses[layout] ?: gridKeys.sumOf { heat[it] ?: 0L }
     val heatMax = gridKeys.maxOfOrNull { heat[it] ?: 0L } ?: 0L
     val skinColors = KeyboardColors.resolve(context)
     val returnVariant = EnterKeyVariant.resolve(context)
@@ -1593,7 +1558,7 @@ private fun HeatCard(global: InputStats.GlobalStats) {
             Column(
                 modifier = Modifier.fillMaxWidth()
                     .background(
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                         MaterialTheme.shapes.large,
                     )
                     .padding(8.dp),

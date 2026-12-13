@@ -618,6 +618,7 @@ object InputStats {
                 sessionActive = false
                 keysSinceCommit = 0L
             }
+            if (gap > TYPING_GAP_CAP_MS) keysSinceCommit = 0L
             if (cat in INPUT_TEXT_CATEGORIES) keysSinceCommit += 1
             if (!sessionActive) {
                 sessionActive = true
@@ -1251,7 +1252,14 @@ object InputStats {
 
     /** 统计信息校验：现状态序列化后回读解析，结构合法且终身字数一致为 true。 */
     fun verifyIntegrity(): Boolean = synchronized(lock) {
-        val parsed = parseLocked(serializeLocked()) ?: return@synchronized false
+        // 优先校验磁盘文件本身；无文件时校验内存序列化往返。
+        val file = statsDir?.let { File(it, STATS_FILE) }
+        val text = if (file != null && file.isFile) {
+            runCatching { file.readText() }.getOrNull() ?: return@synchronized false
+        } else {
+            serializeLocked()
+        }
+        val parsed = parseLocked(text) ?: return@synchronized false
         parsed.lifetimeChars == lifetimeChars && parsed.days.size == days.size
     }
 
