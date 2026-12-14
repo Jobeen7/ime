@@ -1260,6 +1260,7 @@ class KawaiiPanel(
         if (suppressCopyBanner) return
         // WO52 5.2：提示条开关关时不显示复制提示条（含验证码提示）。
         if (!ClipboardManager.isPromptEnabled(context)) return
+        if (!ClipboardManager.toolbarVisible) return
         // 接线轮 R4：提示条显示验证码优先的提示态（跟踪本条时），
         // 去重键仍用原文（提示态与原文是同一条的不同显示）。
         // 双胶囊：有实体时 copyText 即全文（兜底提交），实体另存。
@@ -1903,6 +1904,7 @@ class KawaiiPanel(
         if (suppressCopyBanner) return
         // WO52 5.2：提示条开关关时不显示复制提示条（含验证码提示）。
         if (!ClipboardManager.isPromptEnabled(context)) return
+        if (!ClipboardManager.toolbarVisible) return
         if (state != State.Idle) return
         val text = ClipboardManager.lastCopyText ?: return
         if (text == lastShownCopyText) return

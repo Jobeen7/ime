@@ -54,6 +54,7 @@ class ExternalActionActivity : Activity() {
             }
             is ExternalActionDispatcher.Resolved.SetClipboard -> {
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                com.jobeen.ime.data.manager.ClipboardManager.markSelfWritten(resolved.text)
                 clipboard.setPrimaryClip(ClipData.newPlainText("text", resolved.text))
             }
         }

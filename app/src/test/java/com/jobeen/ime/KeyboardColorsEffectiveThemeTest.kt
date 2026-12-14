@@ -5,6 +5,7 @@ package com.jobeen.ime
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.skin.library.SkinColorMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** 内置主题深浅唯一决定逻辑：颜色模式三项是唯一控制（2026-11-03 单一跟随系统口径）。 */
@@ -94,6 +95,13 @@ class KeyboardColorsEffectiveThemeTest {
                 SkinColorMode.DARK, imported, light, dark, false,
             ),
         )
+    }
+
+    @Test
+    fun fixedThemeSlot_writesCurrentSlotOnly() {
+        assertEquals(SkinColorMode.LIGHT, KeyboardColors.fixedThemeSlot(SkinColorMode.LIGHT))
+        assertEquals(SkinColorMode.DARK, KeyboardColors.fixedThemeSlot(SkinColorMode.DARK))
+        assertNull(KeyboardColors.fixedThemeSlot(SkinColorMode.SYSTEM))
     }
 
     @Test

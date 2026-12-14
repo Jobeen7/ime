@@ -182,12 +182,8 @@ object ClipboardManager {
         }
     }
 
-    /**
-     * 当前内容是否有工具栏（WO52 5.2 门禁 `dc2.getHasToolbar()` 的 Jime
-     * 对应口径）：验证码提示条画在工具栏中央区，工具栏隐藏（皮肤压制
-     * 或用户隐藏）时提示条无处显示，门禁即不通过。由 KawaiiPanelView
-     * 的 toolbarHidden 同步写入；默认 true（工具栏默认显示）。
-     */
+    /** 工具栏当前是否可见：提示入口据此在隐藏时不标记已显示、
+     * 不吞提示。由 KawaiiPanelView 的 toolbarHidden 同步写入。 */
     @Volatile
     var toolbarVisible: Boolean = true
 
@@ -915,9 +911,8 @@ object ClipboardManager {
     }
 
     /**
-     * 自家回写标记（WO52 8.1 $setClipboard）：脚本写系统剪贴板前先
-     * 登记本次写回的文本＋时刻，登记到自家回写抑制槽位——监听回调
-     * 命中即消费，不当新内容。空串不登记。
+     * 自家回写标记：外部面写系统剪贴板前先登记文本＋时刻，
+     * 监听回调命中即消费，不入库不提示。空串不登记。
      */
     fun markSelfWritten(text: String) {
         if (text.isEmpty()) return

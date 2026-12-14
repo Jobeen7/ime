@@ -1,7 +1,6 @@
 package com.jobeen.ime.data.keyboard.theme
 
 import android.content.Context
-import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -13,11 +12,8 @@ import androidx.annotation.RequiresApi
 object MonetPalette {
     const val ID = "monet"
 
-    fun isDark(context: Context): Boolean =
-        context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-
-    fun build(context: Context): KeyboardColors.ColorScheme {
-        val dark = isDark(context)
+    /** 深浅由调用方按颜色模式传入（模式感知），不自判系统 uiMode。 */
+    fun build(context: Context, dark: Boolean): KeyboardColors.ColorScheme {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             return if (dark) DarkFallback else LightFallback
         }

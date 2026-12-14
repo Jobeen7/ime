@@ -604,6 +604,9 @@ class KeyboardWindowView(
         return transformed
     }
 
+    // 新设置键规矩：进配色解析的走 else 普通路自动生效；只改
+    // 显示、不进配色解析的必须登记进 force 路（普通路会被配色
+    // 相等门控挡下）。
     fun onConfigChanged(key: String) {
         when (key) {
             SchemaManager.KEY_ENABLED_IDS -> keyboardStateManager.onConfigChanged(key)
@@ -635,6 +638,10 @@ class KeyboardWindowView(
             // 重建按键与面板画笔（字体不在配色内，普通路会被挡下）。
             in GlobalFonts.ALL_KEYS -> scheduleRefreshDisplaySettings()
 
+            else -> {
+                DiagLog.d("config", "unregistered_key", mapOf("key" to key))
+                scheduleRefreshColors()
+            }
         }
     }
 

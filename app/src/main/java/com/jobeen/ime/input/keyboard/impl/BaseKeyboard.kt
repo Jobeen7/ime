@@ -417,11 +417,6 @@ abstract class BaseKeyboard(
             // 松开振动参与：按键面结构属性，实际发振由反馈缓存的开关 gating
             releaseFeedbackEnabled = true
             val slideStepChars = KeyboardManager.Keyboard.Gesture.getSlideStepChars(context)
-            // 皮肤逐键音效注入（详设 §7.2-3）：解析结果已由覆写
-            // 装配器挂在 def 上；出厂 def 两字段恒为默认，注入后
-            // 播放路径与 1.1.14 一致
-            skinSoundAssetId = def.skinSoundAssetId
-            skinSoundMuted = def.skinSoundMuted
             // G1 前景多层叠加：视图建成后挂一次（文本/图标层压主文字之上）
             attachForegroundLayers()
             // 滑动方向指示：flag 为总闸，方向以合并后滑动行为为准

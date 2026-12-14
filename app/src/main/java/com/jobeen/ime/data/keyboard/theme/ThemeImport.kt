@@ -2,7 +2,6 @@ package com.jobeen.ime.data.keyboard.theme
 
 import android.content.Context
 import com.jobeen.ime.data.ThemeStore
-import com.jobeen.ime.data.manager.KeyboardManager
 
 /**
  * 旧主题导入的共享判定（主题设置页顶栏扫码与库页扫码共用，
@@ -27,9 +26,8 @@ object ThemeImport {
     fun import(theme: KeyboardTheme): Outcome =
         if (ThemeStore.import(theme)) Outcome.Applied(theme) else Outcome.NeedsOverwriteSlot(theme)
 
-    /** 与主题设置页 finishImport 相同的生效：只设主题 id，深浅由颜色模式三项决定
-     *（跟随系统下槽位对外的固定主题保持原样，见 KeyboardColors.effectiveBuiltinThemeId）。 */
+    /** 生效：通用 id 与当前模式槽位同写（见 KeyboardColors.applyFixedTheme）。 */
     fun apply(context: Context, theme: KeyboardTheme) {
-        KeyboardManager.Keyboard.setThemeId(context, theme.id)
+        KeyboardColors.applyFixedTheme(context, theme.id)
     }
 }

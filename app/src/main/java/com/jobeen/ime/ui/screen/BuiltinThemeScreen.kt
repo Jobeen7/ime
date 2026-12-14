@@ -137,6 +137,13 @@ fun BuiltinThemeScreen(
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
 
+    // 固定主题应用后同步本地镜像（含槽位），选中态当场对。
+    fun syncThemeMirror(id: String) {
+        themeId = id
+        themeLightId = KeyboardManager.Keyboard.getLightThemeId(context)
+        themeDarkId = KeyboardManager.Keyboard.getDarkThemeId(context)
+    }
+
     // 切换成功绿勾 500ms 后自动消失（原库页 LaunchedEffect）。
     LaunchedEffect(switchCheck) {
         if (switchCheck != null) {
@@ -202,7 +209,7 @@ fun BuiltinThemeScreen(
         when (ThemeImport.import(importedTheme)) {
             is ThemeImport.Outcome.Applied -> {
                 ThemeImport.apply(context, importedTheme)
-                themeId = importedTheme.id
+                syncThemeMirror(importedTheme.id)
                 dialogText = legacyImportedTitleText to
                     String.format(legacyImportedFormat, importedTheme.name)
             }
@@ -355,10 +362,9 @@ fun BuiltinThemeScreen(
                 isActive = effectiveThemeId == MonetPalette.ID,
                 enabled = true,
                 onClick = {
-                    // 切莫奈主题：只置主题 id，深浅由颜色模式三项决定；
-                    // 跟随系统下莫奈调色板自身按系统深浅分支。
-                    KeyboardManager.Keyboard.setThemeId(context, monetTheme.id)
-                    themeId = monetTheme.id
+                    // 切莫奈主题：通用 id 与当前模式槽位同写。
+                    KeyboardColors.applyFixedTheme(context, monetTheme.id)
+                    syncThemeMirror(monetTheme.id)
                     switchCheck = monetTheme.name
                 },
                 modifier = Modifier.weight(1f),
@@ -536,7 +542,7 @@ fun BuiltinThemeScreen(
                                     pendingLegacyImport = null
                                     ThemeStore.overwrite(index, pending)
                                     ThemeImport.apply(context, pending)
-                                    themeId = pending.id
+                                    syncThemeMirror(pending.id)
                                     dialogText = legacyImportedTitle to
                                         String.format(legacyOverwrittenFormat, theme.name, pending.name)
                                 },

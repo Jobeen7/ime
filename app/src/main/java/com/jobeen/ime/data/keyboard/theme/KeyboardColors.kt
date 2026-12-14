@@ -103,7 +103,9 @@ object KeyboardColors {
         val theme = themeFor(context)
         // 莫奈色是动态主题：Android 12+ 跟随系统 Material You 取色，
         // 低版本或取色失败时 MonetPalette 内部回落静态色板。
-        val c = if (theme.id == MonetPalette.ID) MonetPalette.build(context) else theme.colors
+        val c = if (theme.id == MonetPalette.ID) {
+            MonetPalette.build(context, SkinColorMode.isDark(context))
+        } else theme.colors
         val userRadius = KeyboardManager.Keyboard.KeyRadius.getDp(context).toFloat()
         val userHMargin = KeyboardManager.Keyboard.Gap.getHorizontalDp(context).toFloat()
         val userVMargin = KeyboardManager.Keyboard.Gap.getVerticalDp(context).toFloat()
@@ -120,7 +122,7 @@ object KeyboardColors {
      * 颜色模式决定，默认与自定义皮肤同口径（自定义皮肤见快照分支的
      * SkinColorMode.isDark，与此同源）：
      * - LIGHT/DARK：强制取对应浅色／深色槽位（莫奈色与导入固定主题
-     *   在此亦被强制到槽位，现行行为保留）；
+     *   经 applyFixedTheme 写进当前槽位后在此生效）；
      * - SYSTEM：主题 id 在浅／深槽位对内时按系统深浅取槽位（选了
      *   跟随就强制跟随，旧的顶栏关跟随固定住默认对的遗留状态不再
      *   生效）；主题 id 在槽位对之外时返回固定主题本身（莫奈色调
@@ -140,6 +142,23 @@ object KeyboardColors {
             lightThemeId, darkThemeId ->
                 if (isSystemDark) darkThemeId else lightThemeId
             else -> themeId
+        }
+    }
+
+    /** 固定主题写槽决策（纯函数）：浅色／深色写当前槽，跟随系统不写槽。 */
+    fun fixedThemeSlot(mode: LibraryColorMode): LibraryColorMode? =
+        mode.takeIf { it != LibraryColorMode.SYSTEM }
+
+    /** 应用固定主题（莫奈色／导入）：通用 id 与当前模式槽位同写，
+     * 否则浅色／深色下恒取旧槽位、点了不生效。 */
+    fun applyFixedTheme(context: Context, themeId: String) {
+        KeyboardManager.Keyboard.setThemeId(context, themeId)
+        when (fixedThemeSlot(SkinLibraryPrefs.getColorMode(context))) {
+            LibraryColorMode.LIGHT ->
+                KeyboardManager.Keyboard.setLightThemeId(context, themeId)
+            LibraryColorMode.DARK ->
+                KeyboardManager.Keyboard.setDarkThemeId(context, themeId)
+            else -> Unit
         }
     }
 
