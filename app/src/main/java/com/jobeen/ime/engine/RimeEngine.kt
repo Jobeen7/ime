@@ -3073,8 +3073,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
     ): List<Candidate> {
         if (commit.length != 1) return emptyList()
         val c = commit[0]
-        if (!c.isDigit() && c != '.' && c != '+' && c != '-' && c != '*' && c != '/' &&
-            c != '(' && c != ')' && c != '='
+        if (!c.isDigit() && c != '.' && c !in "+-*/×÷−√%()" && c != '='
         ) return emptyList()
         if (!cachedCalculatorEnabled) return emptyList()
         val before = peekTextBeforeCursor(64, expectedGen = fieldGen) ?: return emptyList()

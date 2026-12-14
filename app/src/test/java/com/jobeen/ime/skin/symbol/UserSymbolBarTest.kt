@@ -5,6 +5,7 @@ package com.jobeen.ime.skin.symbol
 import com.jobeen.ime.data.PunctuationMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 用户自定义常用符号栏（施工单 10 H2-5；2026-11-12 符号栏重做：删置顶、默认 16 符号）：纯函数＋内存存储。 */
@@ -273,5 +274,16 @@ class UserSymbolBarTest {
         assertEquals(UserSymbolBarOps.defaultConfig(), store.load())
         store.save(config)
         assertEquals(config, store.load())
+    }
+
+    @Test
+    fun numberDefaults_independentParse() {
+        assertEquals(
+            UserSymbolBarOps.NUMBER_DEFAULT_SYMBOLS,
+            UserSymbolBarOps.parse(null, UserSymbolBarOps.NUMBER_DEFAULT_SYMBOLS).symbols,
+        )
+        assertTrue("×" in UserSymbolBarOps.NUMBER_DEFAULT_SYMBOLS)
+        assertTrue("÷" in UserSymbolBarOps.NUMBER_DEFAULT_SYMBOLS)
+        assertTrue("√" in UserSymbolBarOps.NUMBER_DEFAULT_SYMBOLS)
     }
 }

@@ -2,6 +2,7 @@ package com.jobeen.ime.input.keyboard.impl
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import com.jobeen.ime.data.PunctuationMode
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.engine.data.CandidatePinYin
@@ -18,6 +19,11 @@ import com.jobeen.ime.input.keyboard.key.miniSpaceKey
 import com.jobeen.ime.input.keyboard.key.resumeLayoutKey
 import com.jobeen.ime.input.keyboard.key.returnKey
 import com.jobeen.ime.skin.runtime.EnterKeyVariant
+import com.jobeen.ime.skin.symbol.SharedPrefsUserSymbolBarStore
+import com.jobeen.ime.skin.symbol.UserSymbolBarOps
+import com.jobeen.ime.skin.symbol.UserSymbolBarStore
+import com.jobeen.ime.ui.SymbolBarSettingsActivity
+import com.jobeen.ime.ui.screen.SymbolBarKind
 import com.jobeen.ime.input.keyboard.key.sidePannelKey
 
 @SuppressLint("ViewConstructor")
@@ -34,9 +40,31 @@ class NumberKeyboard(
     layout,
 ), ISidePanelKeyboard {
 
+    /** 左侧符号栏独立列表（与九宫格各改各的），共用编辑器与“自定义”入口。 */
+    private val userSymbolStore: UserSymbolBarStore =
+        SharedPrefsUserSymbolBarStore.numberStore(context)
+
     init {
         this.onPossibleCandidatePinYin(emptyList())
         this.setSidePanelItemListener { action -> this.onAction(action) }
+    }
+
+    override fun onAttach() {
+        // 设置页改完符号后回来即跟变（与九宫格同口径）。
+        this.onPossibleCandidatePinYin(emptyList())
+        super.onAttach()
+    }
+
+    /** “自定义”入口就地处理：直接起符号设置页（与九宫格同款）。 */
+    override fun onAction(action: KeyboardAction) {
+        if (action is KeyboardAction.OpenSymbolBarSettingsAction) {
+            val intent = Intent(context, SymbolBarSettingsActivity::class.java)
+                .putExtra(SymbolBarSettingsActivity.EXTRA_KIND, SymbolBarKind.NUMBER.name)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { context.startActivity(intent) }
+            return
+        }
+        super.onAction(action)
     }
 
     companion object {
@@ -97,20 +125,23 @@ class NumberKeyboard(
     }
 
     override fun onPossibleCandidatePinYin(data: List<CandidatePinYin>) {
-        super.updateSidePanel(
-            listOf("+", "-", "*", "/", "=", "~", "?", "!").map { ch ->
-                KeyDef(
-                    appearance = KeyDef.Appearance.Text(
-                        displayText = ch,
-                        textSize = 15f,
-                        percentWidth = 0.5f,
-                        margin = false,
-                        variant = Variant.Alternative
-                    ),
-                    behaviors = setOf(KeyDef.Behavior.Press(KeyboardAction.CommitAction(ch))),
-                )
-            })
+        // 数字左栏不吃拼音候选：恒喂数字独立符号列＋末尾“自定义”入口，
+        // 构建与九宫格共用（SymbolKeyboard.buildSidePanelItemDefs）。
+        // * 显示 ×、/ 显示 ÷，上屏同字形，计算器口径一致。
+        val displays = userSymbolStore.load().symbols.map { ch ->
+            when (ch) {
+                "*" -> "×"
+                "/" -> "÷"
+                // 数字栏不走标点换算：全角模式下 + - = % 等仍半角上屏，
+                // 否则计算器不认（旧数字栏写死半角口径）。
+                else -> ch
+            }
+        }
+        super.updateSidePanel(SymbolKeyboard.buildSidePanelItemDefs(displays))
     }
 
-    override fun updatePunctuationMode(mode: PunctuationMode)= run { }
+    override fun updatePunctuationMode(mode: PunctuationMode) {
+        // 数字栏符号不随标点模式换算（运算符恒半角），只走基类。
+        super.updatePunctuationMode(mode)
+    }
 }

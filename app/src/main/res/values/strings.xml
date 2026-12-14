@@ -863,6 +863,8 @@
     <!-- 2026-12-06 符号栏设置页重做：分组标题与计数提示 -->
     <string name="symbol_bar_count_hint">已添加 %1$d / %2$d 个，重复符号会自动忽略</string>
     <string name="symbol_bar_order_title">符号顺序</string>
+    <string name="symbol_bar_t9_title">中文九键符号</string>
+    <string name="symbol_bar_number_title">数字键盘符号</string>
     <string name="symbol_bar_restore">恢复默认符号</string>
     <string name="symbol_bar_restore_action">恢复</string>
     <!-- 2026-12-06 按录屏基准重做：两个开关 + 新增/保存 + 可编辑行 -->

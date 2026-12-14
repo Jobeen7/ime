@@ -65,10 +65,24 @@ import com.jobeen.ime.ui.theme.prism.PrismCorner
  * 编辑是「本地草稿 + 保存」模式：输入框和删除只改草稿，点「保存」才写盘；
  * 直接返回时若有未保存改动也会自动落盘，避免改到一半丢掉。
  */
+/** 符号列表种类：九宫格与数字键盘两份独立列表，共用本编辑器。 */
+enum class SymbolBarKind { T9, NUMBER }
+
 @Composable
-fun SymbolBarSettingsScreen(onBack: () -> Unit) {
+fun SymbolBarSettingsScreen(onBack: () -> Unit, kind: SymbolBarKind = SymbolBarKind.T9) {
     val context = LocalContext.current
-    val store = remember { SharedPrefsUserSymbolBarStore(context) }
+    val defaults = if (kind == SymbolBarKind.NUMBER) {
+        UserSymbolBarOps.NUMBER_DEFAULT_SYMBOLS
+    } else {
+        UserSymbolBarOps.DEFAULT_SYMBOLS
+    }
+    val store = remember(kind) {
+        if (kind == SymbolBarKind.NUMBER) {
+            SharedPrefsUserSymbolBarStore.numberStore(context)
+        } else {
+            SharedPrefsUserSymbolBarStore(context)
+        }
+    }
     var config by remember { mutableStateOf(store.load()) }
     val draft = remember {
         mutableStateListOf<String>().apply { addAll(store.load().symbols) }
@@ -89,7 +103,7 @@ fun SymbolBarSettingsScreen(onBack: () -> Unit) {
         val normalized = UserSymbolBarOps.normalize(draft.toList())
         if (normalized.isEmpty()) {
             // 删空即回默认 16 符号（与旧口径一致，不留空列表）。
-            val next = config.copy(symbols = UserSymbolBarOps.DEFAULT_SYMBOLS)
+            val next = config.copy(symbols = defaults)
             persist(next)
             draft.clear()
             draft.addAll(next.symbols)
@@ -113,7 +127,10 @@ fun SymbolBarSettingsScreen(onBack: () -> Unit) {
     }
 
     SettingsPageScaffold(
-        title = stringResource(R.string.symbol_bar_title),
+        title = stringResource(
+            if (kind == SymbolBarKind.NUMBER) R.string.symbol_bar_number_title
+            else R.string.symbol_bar_t9_title,
+        ),
         onBack = {
             if (dirty) commitDraft()
             onBack()
@@ -189,10 +206,10 @@ fun SymbolBarSettingsScreen(onBack: () -> Unit) {
                 text = stringResource(R.string.symbol_bar_restore),
                 icon = Icons.Filled.Refresh,
                 filled = false,
-                enabled = draft.toList() != UserSymbolBarOps.DEFAULT_SYMBOLS,
+                enabled = draft.toList() != defaults,
                 onClick = {
                     draft.clear()
-                    draft.addAll(UserSymbolBarOps.DEFAULT_SYMBOLS)
+                    draft.addAll(defaults)
                     commitDraft()
                 },
             )

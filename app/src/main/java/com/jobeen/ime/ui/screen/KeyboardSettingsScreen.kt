@@ -43,7 +43,10 @@ import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.Tune
 import com.jobeen.ime.ui.SettingsRoutes
 import androidx.compose.material.icons.outlined.Keyboard
-import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Dialpad
+import androidx.compose.material.icons.outlined.GridView
+import android.content.Intent
+import com.jobeen.ime.ui.SymbolBarSettingsActivity
 
 /** 键盘设置内部分类（2026-10-29 批量第 3 项）：原“按键设置”大组按
  * 参考分类拆为 6 类，先列分类、点进分类页；偏好键与回调一律不动。 */
@@ -233,13 +236,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit, initialCategory: String? = null) 
                     subtitle = stringResource(R.string.row_sub_keyboard_menu),
                     onClick = { com.jobeen.ime.ui.SettingsRoutes.open(context, "keyboardMenu") },
                     icon = Icons.Outlined.Keyboard,
-                )
-                ScreenComponent.GroupDivider()
-                NavRow(
-                    title = stringResource(R.string.symbol_bar_title),
-                    subtitle = stringResource(R.string.row_sub_symbol_bar),
-                    onClick = { com.jobeen.ime.ui.SettingsRoutes.open(context, "symbol_bar") },
-                    icon = Icons.Outlined.Code,
                 )
             }
             Spacer(Modifier.height(20.dp))
@@ -611,6 +607,36 @@ fun KeyboardSettingsScreen(onBack: () -> Unit, initialCategory: String? = null) 
                                     symbolPairingEnabled = it
                                     KeyboardManager.Keyboard.SymbolPairing.setEnabled(context, it)
                                 },
+                            )
+                            ScreenComponent.GroupDivider()
+                            NavRow(
+                                title = stringResource(R.string.symbol_bar_number_title),
+                                subtitle = stringResource(R.string.symbol_bar_title),
+                                onClick = {
+                                    context.startActivity(
+                                        Intent(context, SymbolBarSettingsActivity::class.java)
+                                            .putExtra(
+                                                SymbolBarSettingsActivity.EXTRA_KIND,
+                                                SymbolBarKind.NUMBER.name,
+                                            ),
+                                    )
+                                },
+                                icon = Icons.Outlined.Dialpad,
+                            )
+                            ScreenComponent.GroupDivider()
+                            NavRow(
+                                title = stringResource(R.string.symbol_bar_t9_title),
+                                subtitle = stringResource(R.string.symbol_bar_title),
+                                onClick = {
+                                    context.startActivity(
+                                        Intent(context, SymbolBarSettingsActivity::class.java)
+                                            .putExtra(
+                                                SymbolBarSettingsActivity.EXTRA_KIND,
+                                                SymbolBarKind.T9.name,
+                                            ),
+                                    )
+                                },
+                                icon = Icons.Outlined.GridView,
                             )
                         }
                     }

@@ -75,4 +75,24 @@ class CalculatorExpressionTest {
             CalculatorExpression.resolveCommittedCandidate("3 + 5"),
         )
     }
+
+    @Test fun sqrtPercentAndAliases() {
+        assertEquals("99.1", CalculatorExpression.resolveCandidate("12×8+6-√9+10%"))
+        assertEquals(3.0, CalculatorExpression.evaluate("√9")!!, 1e-9)
+        assertEquals(4.0, CalculatorExpression.evaluate("√(9+7)")!!, 1e-9)
+        assertEquals(0.5, CalculatorExpression.evaluate("50%")!!, 1e-9)
+        assertEquals(2.5, CalculatorExpression.evaluate("10÷4")!!, 1e-9)
+        assertEquals(2.0, CalculatorExpression.evaluate("5−3")!!, 1e-9)
+        assertNull(CalculatorExpression.evaluate("√-9"))
+    }
+    @Test fun roundingSixDecimals() {
+        assertEquals("0.3", CalculatorExpression.resolveCandidate("0.1+0.2"))
+        assertEquals("0.333333", CalculatorExpression.resolveCandidate("1/3"))
+    }
+    @Test fun committedSqrtPercent() {
+        assertEquals(
+            CalculatorExpression.CommittedCalculator("99.1", "12×8+6-√9+10%"),
+            CalculatorExpression.resolveCommittedCandidate("算式 12×8+6-√9+10%"),
+        )
+    }
 }

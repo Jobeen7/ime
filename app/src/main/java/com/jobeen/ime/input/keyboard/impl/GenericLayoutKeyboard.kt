@@ -14,7 +14,8 @@ import com.jobeen.ime.skin.runtime.KeyActionMapping
 import com.jobeen.ime.skin.symbol.SharedPrefsUserSymbolBarStore
 import com.jobeen.ime.skin.symbol.UserSymbolBarOps
 import com.jobeen.ime.skin.symbol.UserSymbolBarStore
-import com.jobeen.ime.ui.KeyboardSettingsActivity
+import com.jobeen.ime.ui.SymbolBarSettingsActivity
+import com.jobeen.ime.ui.screen.SymbolBarKind
 
 /**
  * 通用布局键盘（B3 详设 §3.1/§3.3）：自创布局的运行时载体，
@@ -57,6 +58,8 @@ class GenericLayoutKeyboard(
     private val panelMode: PanelMode = detectPanelMode(keyLayout)
 
     private val userSymbolStore: UserSymbolBarStore = SharedPrefsUserSymbolBarStore(context)
+    private val numberSymbolStore: UserSymbolBarStore =
+        SharedPrefsUserSymbolBarStore.numberStore(context)
 
     private var punctuationState: PunctuationMode = PunctuationMode.FullWidth
 
@@ -103,7 +106,12 @@ class GenericLayoutKeyboard(
     /** “自定义”入口就地处理：直接起符号设置页，不下发引擎、不进服务分发（与 T9Keyboard 同款）。 */
     override fun onAction(action: KeyboardAction) {
         if (action is KeyboardAction.OpenSymbolBarSettingsAction) {
-            val intent = Intent(context, KeyboardSettingsActivity::class.java)
+            val intent = Intent(context, SymbolBarSettingsActivity::class.java)
+                .putExtra(
+                    SymbolBarSettingsActivity.EXTRA_KIND,
+                    if (panelMode == PanelMode.NUMERIC) SymbolBarKind.NUMBER.name
+                    else SymbolBarKind.T9.name,
+                )
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { context.startActivity(intent) }
             return
@@ -123,10 +131,18 @@ class GenericLayoutKeyboard(
         return defs
     }
 
-    /** 数字左竖栏项：皮肤 numericSymbols 为准，未声明时按源包 13 项，＋末尾“自定义”入口。 */
+    /** 数字左竖栏项：数字独立符号列（* 显示 ×、/ 显示 ÷）＋末尾“自定义”入口。 */
     private fun numericPanelItems(): List<KeyDef> =
         SymbolKeyboard.buildSidePanelItemDefs(
-            KeyActionMapping.NUMERIC_SYMBOLS_COLLECTION_DEFAULT,
+            numberSymbolStore.load().symbols.map { ch ->
+                when (ch) {
+                    "*" -> "×"
+                    "/" -> "÷"
+                    // 数字栏不走标点换算：全角模式下 + - = % 等仍半角上屏，
+                // 否则计算器不认（旧数字栏写死半角口径）。
+                else -> ch
+                }
+            },
         )
 
     companion object {

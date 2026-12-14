@@ -43,6 +43,14 @@ object UserSymbolBarOps {
         UserSymbolBarConfig(symbols = DEFAULT_SYMBOLS)
 
     /**
+     * 数字键盘左侧栏默认符号（独立列表，与九宫格各改各的）：
+     * 计算器运算符打头，× ÷ 显示与上屏一致（计算器认这两个字形）。
+     */
+    val NUMBER_DEFAULT_SYMBOLS: List<String> = listOf(
+        "+", "-", "×", "÷", "=", "%", "√", "~", "?", "!",
+    )
+
+    /**
      * 归一化：逐项去空白、空项丢弃、重复取首次出现、上限截断。
      * 顺序即用户添加顺序（条内显示顺序与之一致）。
      */
@@ -104,20 +112,20 @@ object UserSymbolBarOps {
      * pinned 字段直接忽略（不读、不报错）；未知字段容忍。
      * 已存的空符号列视为已删空，恢复默认（WO30 §3(7)，不留空列表）。
      */
-    fun parse(raw: String?): UserSymbolBarConfig {
-        if (raw.isNullOrBlank()) return defaultConfig()
+    fun parse(raw: String?, defaults: List<String> = DEFAULT_SYMBOLS): UserSymbolBarConfig {
+        if (raw.isNullOrBlank()) return UserSymbolBarConfig(symbols = defaults)
         return try {
             val root = Json.parseToJsonElement(raw) as? JsonObject
-                ?: return defaultConfig()
+                ?: return UserSymbolBarConfig(symbols = defaults)
             val symbols = (root["symbols"] as? JsonArray)
                 ?.mapNotNull { element ->
                     (element as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
                 }
                 .orEmpty()
             val normalized = normalize(symbols)
-            if (normalized.isEmpty()) defaultConfig() else UserSymbolBarConfig(symbols = normalized)
+            if (normalized.isEmpty()) UserSymbolBarConfig(symbols = defaults) else UserSymbolBarConfig(symbols = normalized)
         } catch (e: Exception) {
-            defaultConfig()
+            UserSymbolBarConfig(symbols = defaults)
         }
     }
 
@@ -172,19 +180,32 @@ class InMemoryUserSymbolBarStore(
  * 偏好实现：与符号栏类型记忆共用 `symbol_bar` 偏好文件（键不同），
  * 配置以 JSON 串存一键。
  */
-class SharedPrefsUserSymbolBarStore(context: Context) : UserSymbolBarStore {
+class SharedPrefsUserSymbolBarStore(
+    context: Context,
+    private val key: String = KEY_CONFIG,
+    private val defaults: List<String> = UserSymbolBarOps.DEFAULT_SYMBOLS,
+) : UserSymbolBarStore {
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     override fun load(): UserSymbolBarConfig =
-        UserSymbolBarOps.parse(prefs.getString(KEY_CONFIG, null))
+        UserSymbolBarOps.parse(prefs.getString(key, null), defaults)
 
     override fun save(config: UserSymbolBarConfig) {
-        prefs.edit().putString(KEY_CONFIG, UserSymbolBarOps.serialize(config)).apply()
+        prefs.edit().putString(key, UserSymbolBarOps.serialize(config)).apply()
     }
 
     companion object {
         private const val PREFS_NAME = "symbol_bar"
         private const val KEY_CONFIG = "user_symbols"
+
+        /** 数字键盘左侧栏独立列表的存储键（与九宫格 user_symbols 分开）。 */
+        const val KEY_NUMBER_CONFIG = "number_user_symbols"
+
+        /** 数字键盘左侧栏存储（独立数据，默认计算器符号列）。 */
+        fun numberStore(context: Context): SharedPrefsUserSymbolBarStore =
+            SharedPrefsUserSymbolBarStore(
+                context, KEY_NUMBER_CONFIG, UserSymbolBarOps.NUMBER_DEFAULT_SYMBOLS,
+            )
     }
 }
