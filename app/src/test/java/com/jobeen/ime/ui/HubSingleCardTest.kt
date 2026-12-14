@@ -75,13 +75,9 @@ class HubSingleCardTest {
         assertEquals("导出与还原全部设置", byKey["backup"]?.subtitle)
         assertEquals("用户词库", byKey["userdict"]?.title)
         assertEquals("管理自造词与同步", byKey["userdict"]?.subtitle)
-        assertEquals("常用语", byKey["phrase"]?.title)
-        assertEquals("快捷短语与分组", byKey["phrase"]?.subtitle)
-        assertEquals("剪贴板", byKey["clipboard"]?.title)
-        assertEquals("历史记录与固定项", byKey["clipboard"]?.subtitle)
     }
 
-    /** 工具页：一张卡，五行，顺序与合卡前一致。 */
+    /** 工具页：一张卡，五行，分类重排后顺序。 */
     @Test
     fun toolPage_singleSectionFiveRowsInOrder() {
         val sections = toolPageSections()
@@ -97,10 +93,10 @@ class HubSingleCardTest {
     @Test
     fun toolPage_rowTitlesAndSubtitlesUnchanged() {
         val byKey = toolPageSections().flatMap { it.rows }.associateBy { it.key }
-        assertEquals("RIME 部署", byKey["rime"]?.title)
-        assertEquals("重新部署方案与词库", byKey["rime"]?.subtitle)
-        assertEquals("候选与预测", byKey["candidates"]?.title)
-        assertEquals("候选数量与联想纠错", byKey["candidates"]?.subtitle)
+        assertEquals("常用语", byKey["phrase"]?.title)
+        assertEquals("快捷短语与分组", byKey["phrase"]?.subtitle)
+        assertEquals("剪贴板", byKey["clipboard"]?.title)
+        assertEquals("历史记录与固定项", byKey["clipboard"]?.subtitle)
         assertEquals("输入统计", byKey["stats"]?.title)
         assertEquals("速度字数与热力图", byKey["stats"]?.subtitle)
         assertEquals("AI 辅助", byKey["ai"]?.title)
