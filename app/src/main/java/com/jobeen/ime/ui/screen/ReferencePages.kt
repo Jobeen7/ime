@@ -3,7 +3,10 @@ package com.jobeen.ime.ui.screen
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.Gesture
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Spellcheck
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -31,9 +34,10 @@ import androidx.compose.ui.Modifier
  * 已并入本页，原主页只剩这两行、移走后变空页，按 2026-12-03「主页组
  * 删除」方向去掉（HomeActivity 已删）；底栏只剩四个页签。
  *
- * 2026-12-06 收口：「键盘菜单设置」「符号栏设置」原来各占一级一行，但它们
- * 本质是键盘的子项，和「键盘设置」并列没有道理；现在并入键盘设置的二级
- * 列表（KeyboardSettingsScreen 里两行入口），主页只留真正的一级功能。
+ * 2026-12-14 分类重排：不加设置页签，设置页选项合并进主页——
+ * 输入方案／RIME 部署／键盘皮肤＋键盘设置／输入行为／候选与预测／
+ * 键盘字体／工具栏设置／键盘菜单设置／符号栏；常用语／剪贴板挪工具，
+ * 文件只留应用文件／方案更新／用户词库／备份与恢复。只挪入口。
  *
  * 两套目录的分工（P2-12）：这里的 HubRow 是导航来源（主页显示哪些入口）；
  * 深链与焦点定位的来源是 MainSettingsCatalog.kt（catalogPageKeys 供
@@ -58,10 +62,15 @@ internal fun mainPageSections(): List<HubSection> = listOf(
         "",
         listOf(
             HubRow("schema", "输入方案", "切换与导入导出方案", Icons.Outlined.LibraryBooks),
+            HubRow("rime", "RIME 部署", "重新部署方案与词库", Icons.Outlined.Settings),
+            HubRow("skin", "键盘皮肤", "皮肤库与自定义", Icons.Outlined.TextFormat),
             HubRow("keyboard", "键盘设置", "候选栏与按键布局调整", Icons.Outlined.Tune),
+            HubRow("keyboard_behavior", "输入行为", "符号成对与上屏行为", Icons.Outlined.Gesture),
+            HubRow("candidates", "候选与预测", "候选数量与联想纠错", Icons.Outlined.Spellcheck),
             HubRow("fonts", "键盘字体", "个性化键盘所使用的字体", Icons.Outlined.TextFormat),
             HubRow("toolbar", "工具栏设置", "工具栏按钮与排列顺序", Icons.Outlined.GridView),
-            HubRow("skin", "键盘皮肤", "皮肤库与自定义", Icons.Outlined.TextFormat),
+            HubRow("keyboardMenu", "键盘菜单设置", "键盘菜单选项自定义", Icons.Outlined.Keyboard),
+            HubRow("symbol_bar", "符号栏", "常用符号", Icons.Outlined.Code),
         ),
     ),
 )
@@ -139,17 +148,15 @@ internal fun filePageSections(): List<HubSection> = listOf(
     HubSection(
         "",
         listOf(
-            HubRow("scheme_update", "方案更新", "检查并同步方案更新", Icons.Outlined.Download),
             HubRow("files", "应用文件", "浏览应用数据目录", Icons.Outlined.Folder),
-            HubRow("backup", "备份与恢复", "导出与还原全部设置", Icons.Outlined.CloudUpload),
+            HubRow("scheme_update", "方案更新", "检查并同步方案更新", Icons.Outlined.Download),
             HubRow("userdict", "用户词库", "管理自造词与同步", Icons.Outlined.LibraryBooks),
-            HubRow("phrase", "常用语", "快捷短语与分组", Icons.Outlined.TextFields),
-            HubRow("clipboard", "剪贴板", "历史记录与固定项", Icons.Outlined.ContentPaste),
+            HubRow("backup", "备份与恢复", "导出与还原全部设置", Icons.Outlined.CloudUpload),
         ),
     ),
 )
 
-/** 底栏「文件」页：一张卡装六行。 */
+/** 底栏「文件」页：一张卡装四行。 */
 @Composable
 fun FileHubScreen(onOpen: (String) -> Unit) {
     PrismHubScreen(
@@ -168,11 +175,11 @@ internal fun toolPageSections(): List<HubSection> = listOf(
     HubSection(
         "",
         listOf(
-            HubRow("rime", "RIME 部署", "重新部署方案与词库", Icons.Outlined.Settings),
-            HubRow("candidates", "候选与预测", "候选数量与联想纠错", Icons.Outlined.Spellcheck),
-            HubRow("stats", "输入统计", "速度字数与热力图", Icons.Outlined.BarChart),
+            HubRow("phrase", "常用语", "快捷短语与分组", Icons.Outlined.TextFields),
+            HubRow("clipboard", "剪贴板", "历史记录与固定项", Icons.Outlined.ContentPaste),
             HubRow("ai", "AI 辅助", "模型与接口配置", Icons.Outlined.AutoAwesome),
             HubRow("voice", "语音输入", "语音引擎与权限设置", Icons.Outlined.VolumeUp),
+            HubRow("stats", "输入统计", "速度字数与热力图", Icons.Outlined.BarChart),
         ),
     ),
 )

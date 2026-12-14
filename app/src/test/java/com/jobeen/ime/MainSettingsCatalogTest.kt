@@ -16,8 +16,8 @@ import org.junit.Test
 class MainSettingsCatalogTest {
 
     @Test
-    fun catalogPages_nineteenKeysInOrder() {
-        // 19 键：Emoji 设置入口、按键符号页、皮肤脚本页、皮肤编辑器页、
+    fun catalogPages_twentyKeysInOrder() {
+        // 20 键：Emoji 设置入口、按键符号页、皮肤脚本页、皮肤编辑器页、
         // LevelDB 页、皮肤库页、脚本页、Wi-Fi 传输页已删；
         // 键盘皮肤页（skin）2026-11-18 恢复（内置选择＋扫码导入）；
         // 外观页中间层 2026-12-08 删：appearance 登记删，改登
@@ -26,9 +26,10 @@ class MainSettingsCatalogTest {
         val keys = catalogPages().map { it.key }
         assertEquals(
             listOf(
-                "schema", "scheme_update", "rime", "keyboard", "candidates", "skin",
-                "keyboardMenu", "toolbar", "symbol_bar", "fonts", "app_appearance", "phrase", "clipboard", "ai", "voice", "stats",
-                "userdict", "backup", "files",
+                "schema", "rime", "skin", "keyboard", "keyboard_behavior", "candidates",
+                "fonts", "toolbar", "keyboardMenu", "symbol_bar",
+                "files", "scheme_update", "userdict", "backup",
+                "phrase", "clipboard", "ai", "voice", "stats", "app_appearance",
             ),
             keys,
         )
@@ -98,14 +99,14 @@ class MainSettingsCatalogTest {
         assertEquals(R.string.voice_local_model, row.focusTitleRes)
     }
 
-    // ── S1：设置目录单源化——目录 19 键与深链键表一致、无幽灵键 ──
+    // ── S1：设置目录单源化——目录 20 键与深链键表一致、无幽灵键 ──
 
     @Test
     fun catalogPageKeys_matchCatalogPages_noGhostKeys() {
-        // 深链键表由目录派生：19 键齐全（about 已并入底栏，不再是主页页键），已删的 scripts／skin_editor
+        // 深链键表由目录派生：20 键齐全（about 已并入底栏，不再是主页页键），已删的 scripts／skin_editor
         // 两页不在目录里，也不得出现在键表里。
         val keys = catalogPageKeys()
-        assertEquals(19, keys.size)
+        assertEquals(20, keys.size)
         assertEquals(catalogPages().map { it.key }.toSet(), keys)
         assertFalse(keys.contains("scripts"))
         assertFalse(keys.contains("skin_editor"))

@@ -37,7 +37,13 @@ class HomeMergeTest {
     @Test
     fun mainPage_keepsSettingsRows() {
         val keys = mainPageSections().flatMap { it.rows }.map { it.key }
-        assertEquals(listOf("schema", "keyboard", "fonts", "toolbar", "skin"), keys)
+        assertEquals(
+            listOf(
+                "schema", "rime", "skin", "keyboard", "keyboard_behavior",
+                "candidates", "fonts", "toolbar", "keyboardMenu", "symbol_bar",
+            ),
+            keys,
+        )
     }
 
     /** 入口键无重复，且都能走到子页：全部键都在目录里（含直达的 fonts）。 */

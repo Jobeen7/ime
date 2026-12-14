@@ -35,14 +35,14 @@ enum class MainSettingGroup(val key: String) {
 // 导航来源是 ReferencePages.kt 的 HubRow（主页显示哪些入口）；
 // 本文件是深链与焦点定位的来源——catalogPageKeys() 供 DeepLinkRouter
 // 校验深链键，catalogRows() 供 CandidateSettingsScreen 取焦点标题。
-// 两集合已核对一致：19 个目录键全有路由，无深链键指向不存在的页；
+// 两集合已核对一致：20 个目录键全有路由，无深链键指向不存在的页；
 // 加页时两处都要对上（HubRow 管主页显不显示，本文件管深链到不到）。
 
 /**
  * 目录页：主页入口页。标题／副标题以字符串资源记，
  * 调用方（可组合函数内）解析后供搜索与渲染用。
  * route＝可选导航目标：为空时按 key 本身导航；非空时按该值导航，
- * 值须为目录页键（今天 19 页全为空，即 key 即导航目标）。
+ * 值须为目录页键（今天 20 页全为空，即 key 即导航目标）。
  */
 data class CatalogPage(
     val key: String,
@@ -71,25 +71,30 @@ data class CatalogRow(
 
 /** 入口页：与主页行一一对应，键与主页行键一致。 */
 fun catalogPages(): List<CatalogPage> = listOf(
+    // 主页：输入方案／RIME 部署／键盘皮肤＋设置选项合并（2026-12-14）。
     CatalogPage("schema", R.string.schema_settings, R.string.row_sub_schema_settings, MainSettingGroup.INPUT),
-    CatalogPage("scheme_update", R.string.schema_update_title, R.string.row_sub_scheme_update, MainSettingGroup.INPUT),
     CatalogPage("rime", R.string.rime_title, R.string.row_sub_rime, MainSettingGroup.INPUT),
-    CatalogPage("keyboard", R.string.keyboard_settings, R.string.row_sub_keyboard, MainSettingGroup.KEYBOARD),
-    CatalogPage("candidates", R.string.prediction_candidates, R.string.row_sub_candidates, MainSettingGroup.KEYBOARD),
     CatalogPage("skin", R.string.keyboard_theme, R.string.row_sub_skin, MainSettingGroup.APPEARANCE),
-    CatalogPage("keyboardMenu", R.string.keyboard_menu_title, R.string.row_sub_keyboard_menu, MainSettingGroup.KEYBOARD),
-    CatalogPage("toolbar", R.string.toolbar_title, R.string.toolbar_settings_desc, MainSettingGroup.KEYBOARD),
-    CatalogPage("symbol_bar", R.string.symbol_bar_title, R.string.row_sub_symbol_bar, MainSettingGroup.KEYBOARD),
+    CatalogPage("keyboard", R.string.keyboard_settings, R.string.row_sub_keyboard, MainSettingGroup.KEYBOARD),
+    CatalogPage("keyboard_behavior", R.string.kb_cat_behavior, R.string.kb_cat_behavior_desc, MainSettingGroup.KEYBOARD),
+    CatalogPage("candidates", R.string.prediction_candidates, R.string.row_sub_candidates, MainSettingGroup.KEYBOARD),
     CatalogPage("fonts", R.string.fonts_title, null, MainSettingGroup.APPEARANCE),
-    CatalogPage("app_appearance", R.string.appearance_title, R.string.app_appearance, MainSettingGroup.APPEARANCE),
+    CatalogPage("toolbar", R.string.toolbar_title, R.string.toolbar_settings_desc, MainSettingGroup.KEYBOARD),
+    CatalogPage("keyboardMenu", R.string.keyboard_menu_title, R.string.row_sub_keyboard_menu, MainSettingGroup.KEYBOARD),
+    CatalogPage("symbol_bar", R.string.symbol_bar_title, R.string.row_sub_symbol_bar, MainSettingGroup.KEYBOARD),
+    // 文件。
+    CatalogPage("files", R.string.schema_files, R.string.row_sub_files, MainSettingGroup.FILES),
+    CatalogPage("scheme_update", R.string.schema_update_title, R.string.row_sub_scheme_update, MainSettingGroup.INPUT),
+    CatalogPage("userdict", R.string.user_dict, R.string.row_sub_userdict, MainSettingGroup.DATA),
+    CatalogPage("backup", R.string.backup_restore, R.string.row_sub_backup, MainSettingGroup.FILES),
+    // 工具。
     CatalogPage("phrase", R.string.phrase_title, R.string.row_sub_phrase, MainSettingGroup.DATA),
     CatalogPage("clipboard", R.string.clipboard_manager, R.string.row_sub_clipboard, MainSettingGroup.DATA),
     CatalogPage("ai", R.string.ai_title, R.string.row_sub_ai, MainSettingGroup.TOOLS),
     CatalogPage("voice", R.string.voice_settings, R.string.row_sub_voice, MainSettingGroup.TOOLS),
     CatalogPage("stats", R.string.input_stats_title, R.string.row_sub_stats, MainSettingGroup.TOOLS),
-    CatalogPage("userdict", R.string.user_dict, R.string.row_sub_userdict, MainSettingGroup.DATA),
-    CatalogPage("backup", R.string.backup_restore, R.string.row_sub_backup, MainSettingGroup.FILES),
-    CatalogPage("files", R.string.schema_files, R.string.row_sub_files, MainSettingGroup.FILES),
+    // 关于（底栏直达，不在主页行里）。
+    CatalogPage("app_appearance", R.string.appearance_title, R.string.app_appearance, MainSettingGroup.APPEARANCE),
 )
 
 /** 目录页键集合：深链路由与导航分发共用此单一来源，不另手写键表。 */

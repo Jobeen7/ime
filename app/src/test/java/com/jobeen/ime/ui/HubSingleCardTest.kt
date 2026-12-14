@@ -22,12 +22,15 @@ class HubSingleCardTest {
 
     /** 主页：一张卡，五 行，顺序与合卡前一致。 */
     @Test
-    fun mainPage_singleSectionFiveRowsInOrder() {
+    fun mainPage_singleSectionTenRowsInOrder() {
         val sections = mainPageSections()
         assertEquals(1, sections.size)
         assertEquals("", sections[0].title)
         assertEquals(
-            listOf("schema", "keyboard", "fonts", "toolbar", "skin"),
+            listOf(
+                "schema", "rime", "skin", "keyboard", "keyboard_behavior",
+                "candidates", "fonts", "toolbar", "keyboardMenu", "symbol_bar",
+            ),
             sections[0].rows.map { it.key },
         )
     }
@@ -50,12 +53,12 @@ class HubSingleCardTest {
 
     /** 文件页：一张卡，六行，顺序与合卡前一致。 */
     @Test
-    fun filePage_singleSectionSixRowsInOrder() {
+    fun filePage_singleSectionFourRowsInOrder() {
         val sections = filePageSections()
         assertEquals(1, sections.size)
         assertEquals("", sections[0].title)
         assertEquals(
-            listOf("scheme_update", "files", "backup", "userdict", "phrase", "clipboard"),
+            listOf("files", "scheme_update", "userdict", "backup"),
             sections[0].rows.map { it.key },
         )
     }
@@ -85,7 +88,7 @@ class HubSingleCardTest {
         assertEquals(1, sections.size)
         assertEquals("", sections[0].title)
         assertEquals(
-            listOf("rime", "candidates", "stats", "ai", "voice"),
+            listOf("phrase", "clipboard", "ai", "voice", "stats"),
             sections[0].rows.map { it.key },
         )
     }
