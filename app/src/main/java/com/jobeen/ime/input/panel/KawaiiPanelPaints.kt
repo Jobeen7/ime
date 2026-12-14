@@ -15,7 +15,7 @@ import com.jobeen.ime.data.manager.CandidateSpacingPolicy
  * KeyboardStateManager（窗口层持有类型，面板只收参数）。
  */
 internal fun panelColorScheme(context: Context, type: String?): KeyboardColors.ColorScheme {
-    // 皮肤 v3 死壳删除后快照恒为 null，恒走内置主题配色。
+    // 恒走内置主题配色。
     return KeyboardColors.resolve(context)
 }
 

@@ -9,9 +9,7 @@ import com.jobeen.ime.skin.model.WhitelistAction
 import com.jobeen.ime.skin.notify.NotificationActionNames
 
 /**
- * 键动作映射（自 KeyOverrideApplier.kt 迁出的活声明；
- * 其余装配逻辑（apply／解析／音效）随皮肤 v3 死壳删除）。
- * T9／数字符号集合常量与 toRuntime 的值一字未改。
+ * 键动作映射：T9／数字符号集合常量与 toRuntime。
  */
 object KeyActionMapping {
 

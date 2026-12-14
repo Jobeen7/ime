@@ -11,7 +11,7 @@ import org.junit.Test
  * - 工具栏背景解析：highlight 缺失或解码失败 → 常态 drawable
  *   （见 ToolbarButtonBackgroundResolver 的 `?: normal`）。
  * - 快照构建：常态 sheet 查无 → 整描述丢弃；高亮 sheet 查无
- *   → 高亮置空（渲染回落常态），见 SkinSnapshotBuilder。
+ *   → 高亮置空（渲染回落常态）。
  * 本测试钉住描述层查找；工具栏与快照两处均为读码验证的
  * 已有口径（无代码改动，见 Wave-8 报告 item 9）。
  */

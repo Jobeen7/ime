@@ -7,41 +7,24 @@ import com.jobeen.ime.data.manager.KeyboardManager
 import com.jobeen.ime.skin.diag.DiagLog
 
 /**
- * v3 皮肤颜色模式（2026-10-27 第一组，B3 裁定修订）：
+ * 皮肤颜色模式：SYSTEM（跟随系统，默认）/ LIGHT（恒浅色）/
+ * DARK（恒深色）。本对象是键盘侧读取该选择的后端。
  *
- * 旧 B3：自定义皮肤应用时跟随系统被禁用（快照单色板优先于
- * 跟随系统深浅色，见 KeyboardColors.resolve 旧注释）。
- * 修订后：一包双色板跟随系统——皮肤文件可同时携带浅色板
- * （styles / derivation）与深色板（stylesDark / derivationDark），
- * 本模式决定快照取哪一板；无深色板的旧皮肤恒取浅色板，
- * 行为与修订前一致（向后兼容，见 SkinSnapshot.effectiveColorScheme）。
+ * 存储契约：SharedPreferences 文件 `skin_library`，键 [KEY]
+ * （`color_mode`），值小写 `system` / `light` / `dark`（与库页
+ * SkinLibraryPrefs 同文件同键，不存在第二份选择）。本对象与
+ * 库页同名枚举（skin.library.SkinColorMode）是两层类型、同一
+ * 存储字符串。
  *
- * 模式取值（皮肤库页 ⋮ 菜单「颜色模式」的后端契约，菜单 UI
- * 由库页分流实现；本文件是键盘侧读取该选择的唯一后端）：
- * - SYSTEM：跟随系统（默认；系统深色 → 深色板，浅色 → 浅色板）；
- * - LIGHT：恒浅色板；DARK：恒深色板（无深色板时回落浅色板）。
+ * 迁移：旧实现曾把模式写在 KeyboardManager 偏好文件（键
+ * `skin.color_mode`、值大写枚举名）。[get] 在 `skin_library`
+ * 无值时读旧键：旧值有效则一次性 adopt 到新存储（写小写值，
+ * 旧键保留不删）；旧值未知则按 SYSTEM 处理并记日志。
  *
- * 存储契约（与库页分流共用，集成时不得再分叉）：
- * SharedPreferences 文件 `skin_library`（与库目录同名、不同命名
- * 空间），键 [KEY]（`color_mode`），值小写 `system` / `light` /
- * `dark`（库页 SkinLibraryPrefs 的存储口径）。键盘侧读、库页侧
- * 写同一文件同一键，库页菜单改动即为键盘模式改动，不存在第二份
- * 选择。本对象与库页的同名枚举（skin.library.SkinColorMode）是
- * 两层类型、同一存储字符串：UI 层用枚举映射 Compose 主题，键盘
- * 层用本对象决定快照取板；合并时两者都保留，删任何一方都必须
- * 先把另一方的读写接到同一文件同一键上。
- *
- * 迁移（仅本分流 e620106 旧键）：旧实现曾把模式写在
- * KeyboardManager 偏好文件（键 `skin.color_mode`、值大写枚举名）。
- * [get] 在 `skin_library` 无值时读旧键：旧值有效则一次性 adopt
- * 到新存储（写小写值，旧键保留不删——只读迁移，不破坏回退）；
- * 旧值未知则按 SYSTEM 处理并记日志。已用新存储的用户不受影响。
- *
- * 刷新链路：ImeInputMethodService 同时监听 `skin_library` 偏好
+ * 刷新链路：ImeInputMethodService 监听 `skin_library` 偏好
  * 文件，键变化经 onConfigChanged 转 KeyboardWindowView 的
- * scheduleRefreshColors（resolve 重新取板，快照本身不重建）。
- * 未知存储值 → 按 SYSTEM 处理并记一条日志（只记存储值本身，
- * 不含任何输入/候选内容；同值同进程只记一次，避免刷新路径刷屏）。
+ * scheduleRefreshColors。未知存储值按 SYSTEM 处理并记一条
+ * 日志（只记存储值本身，同值同进程只记一次）。
  */
 object SkinColorMode {
 

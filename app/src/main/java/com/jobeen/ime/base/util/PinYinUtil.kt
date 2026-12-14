@@ -1,7 +1,6 @@
 package com.jobeen.ime.base.util
 
 import com.jobeen.ime.skin.layout.CompactGrouping
-import com.jobeen.ime.skin.layout.CompactLayoutGenerator
 import java.util.concurrent.ConcurrentHashMap
 
 object PinYinUtil {
@@ -606,10 +605,6 @@ object PinYinUtil {
         }
         return result.toTypedArray()
     }
-
-    /** 9 键分组（回归锚点：与 [possibleT9Combinations] 的分组同值）。 */
-    fun t9Grouping(): CompactGrouping =
-        CompactLayoutGenerator.groupingFor(9) ?: error("unreachable T9 grouping")
 
     private fun possibleT9Combinations(sequence: String): Array<String> {
         val mappedSequence = buildString(sequence.length) {

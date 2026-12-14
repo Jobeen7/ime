@@ -7,8 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 颜色模式纯函数（2026-10-27 第一组余部；双色板／布局绑定／快照取板
- * 随皮肤 v3 删除）。
+ * 颜色模式纯函数。
  */
 class PaletteLayoutTest {
 

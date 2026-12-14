@@ -1,11 +1,9 @@
 package com.jobeen.ime.skin.perf
 
-import android.app.ActivityManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
-import android.os.Process
 import android.os.SystemClock
 import com.jobeen.ime.skin.diag.DiagPrefs
 import java.io.File
@@ -328,21 +326,6 @@ object PerfMonitor {
         if (dispatched > 0L) {
             val duration = now - dispatched
             if (duration in 0..KEY_QUEUE_WINDOW_MS) record(Event.KEY_RIME_QUEUE, duration)
-        }
-    }
-
-    /** 内存采样（进程 PSS，单位 KB；meta 带可用内存 MB）。 */
-    fun sampleMemory(context: Context) {
-        runCatching {
-            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-            val pss = am.getProcessMemoryInfo(intArrayOf(Process.myPid()))
-                .firstOrNull()?.totalPss ?: 0
-            val memInfo = ActivityManager.MemoryInfo()
-            am.getMemoryInfo(memInfo)
-            record(
-                Event.MEMORY, pss.toLong(),
-                mapOf("availMb" to (memInfo.availMem / (1024 * 1024)).toString()),
-            )
         }
     }
 

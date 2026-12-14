@@ -125,8 +125,7 @@ object KeyboardColors {
      *   跟随就强制跟随，旧的顶栏关跟随固定住默认对的遗留状态不再
      *   生效）；主题 id 在槽位对之外时返回固定主题本身（莫奈色调
      *   色板自身按系统深浅分支；单色板导入主题无深浅变体，保持原样）。
-     * 纯函数，可 JVM 单测；旧的跟随开关（KeyboardManager follow_system）
-     * 不再被本函数读取，仅作遗留存储。
+     * 纯函数，可 JVM 单测。
      */
     fun effectiveBuiltinThemeId(
         mode: LibraryColorMode,
@@ -145,18 +144,12 @@ object KeyboardColors {
     }
 
     fun themeFor(context: Context): KeyboardTheme {
-        // v3 快照分支在 resolve() 中优先于本函数；无快照时走下方
         // 颜色模式唯一决定逻辑（见 effectiveBuiltinThemeId）。
-        //
-        // 深浅判定与快照路径同一口径（2026-11-16 debug 问题 4）：
-        // 旧实现直接读 configuration.uiMode，系统已切深色、回调仍
-        // 报旧值时首帧取浅色槽、快照到后（SkinColorMode.isDark，
-        // UiModeManager 显式值优先）翻成深色——首次浅色、重拉变深。
-        // 此处改传 SkinColorMode.isDark：SYSTEM 模式下它等于已解
-        // 决的系统夜间态（与 effectiveBuiltinThemeId 的 SYSTEM 分支
-        // 所需完全一致），LIGHT/DARK 模式下该参数本就不用，不存在
-        // 模式 double-apply。首帧即按同一决议取槽，快照到后刷新
-        // （KeyboardWindowView.refreshColorsIfChanged）不再翻色。
+        // 深浅判定传 SkinColorMode.isDark（UiModeManager 显式值
+        // 优先）：SYSTEM 模式下它等于已解决的系统夜间态（与
+        // effectiveBuiltinThemeId 的 SYSTEM 分支所需完全一致），
+        // LIGHT/DARK 模式下该参数本就不用，不存在模式
+        // double-apply。
         val isDark = SkinColorMode.isDark(context)
         val themeId = effectiveBuiltinThemeId(
             SkinLibraryPrefs.getColorMode(context),

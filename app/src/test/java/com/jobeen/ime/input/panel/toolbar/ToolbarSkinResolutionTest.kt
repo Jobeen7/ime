@@ -6,7 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 皮肤工具栏优先级抉择（皮肤 v3 死壳删除后恒走出厂默认分支）。 */
+/** 皮肤工具栏优先级抉择（恒走出厂默认分支）。 */
 class ToolbarSkinResolutionTest {
 
     private val appActions = listOf(PanelAction.EmojiKeyboard, PanelAction.Copy)

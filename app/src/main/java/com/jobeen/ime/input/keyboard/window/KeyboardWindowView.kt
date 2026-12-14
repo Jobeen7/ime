@@ -340,7 +340,7 @@ class KeyboardWindowView(
     }
 
     private fun openSymbolBar() {
-        // 皮肤 v3 死壳删除后恒走旧应用级 symbol-bar.yaml 路径。
+        // 走应用级 symbol-bar.yaml 路径。
         val loaded: Pair<SymbolBarConfig, String> =
             when (val result = SymbolBarConfigLoader.load(SymbolBarConfigLoader.defaultFile(context))) {
                 SymbolBarLoadResult.Missing -> {
@@ -614,7 +614,7 @@ class KeyboardWindowView(
                 requestLayout()
             }
 
-            KeyboardManager.Keyboard.KeyRadius.KEY, KeyboardManager.Keyboard.KEY_THEME, KeyboardManager.Keyboard.KEY_FOLLOW_SYSTEM, KeyboardManager.Keyboard.KEY_LIGHT_THEME, KeyboardManager.Keyboard.KEY_DARK_THEME, KeyboardManager.Keyboard.Gap.KEY_HORIZONTAL, KeyboardManager.Keyboard.Gap.KEY_VERTICAL, SkinColorMode.KEY -> scheduleRefreshColors()
+            KeyboardManager.Keyboard.KeyRadius.KEY, KeyboardManager.Keyboard.KEY_THEME, KeyboardManager.Keyboard.KEY_LIGHT_THEME, KeyboardManager.Keyboard.KEY_DARK_THEME, KeyboardManager.Keyboard.Gap.KEY_HORIZONTAL, KeyboardManager.Keyboard.Gap.KEY_VERTICAL, SkinColorMode.KEY -> scheduleRefreshColors()
 
             KeyboardManager.Keyboard.RippleEffect.KEY -> post {
                 keyboardStateManager.setRippleEnabled(
@@ -706,8 +706,8 @@ class KeyboardWindowView(
     }
 
     /**
-     * 自创布局键盘构建（B3 §3.5 第 3 项回退链）：皮肤 v3 死壳删除后
-     * 快照恒为 null，自创布局恒解析失败，记 ERROR 并回退方案默认键盘，绝不空白。
+     * 自创布局键盘构建（B3 §3.5 第 3 项回退链）：自创布局恒
+     * 解析失败，记 ERROR 并回退方案默认键盘，绝不空白。
      */
     private fun buildCustomKeyboard(name: String): IKeyboard {
         DiagLog.e(
@@ -929,7 +929,7 @@ class KeyboardWindowView(
     private fun refreshToolbarHidden() {
         // 皮肤压制（区域门控）与用户隐藏偏好取或：任一成立即藏
         // 中间按钮区（条区视图本身仍 VISIBLE，候选照常画）。
-        // 皮肤 v3 死壳删除后快照恒为 null，皮肤压制恒 false。
+        // 皮肤压制恒 false。
         val skinSuppressed = false
         val hidden = skinSuppressed || runCatching {
             ToolbarUserStore.load(File(context.filesDir, ToolbarUserStore.FILE_NAME)).data.hideToolbar
@@ -1301,7 +1301,7 @@ class KeyboardWindowView(
     }
 
     /**
-     * 窗口背景（皮肤 v3 详设 §2.7；背景绘制点即本类，无独立背景层）：
+     * 窗口背景（背景绘制点即本类，无独立背景层）：
      * 有已解码的预处理背景位图时以位图为窗口背景（位图内已含
      * 模糊与色罩合成），否则回退快照/主题的纯色背景（八.3 不空白）。
      */
@@ -1311,8 +1311,7 @@ class KeyboardWindowView(
         // 解码失败回落制备位图（原有口径）；28 以下静态首帧。
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) gifDrawable?.stop()
         gifDrawable = null
-        // 皮肤 v3 死壳删除后快照恒为 null，无背景位图／渐变／GIF，
-        // 恒回落主题纯色背景。
+        // 无背景位图／渐变／GIF，恒回落主题纯色背景。
         background = null
         setBackgroundColor(cachedColors.background)
     }
@@ -1424,7 +1423,7 @@ class KeyboardWindowView(
     fun refreshOptionStateAsync() {
         val seq = ++optionRefreshSeq
         val schemaId = keyboardStateManager.getCurrentSchema()?.id ?: return
-        // 皮肤 v3 死壳删除后快照恒为 null，条件选项名恒为空。
+        // 条件选项名恒为空。
         val conditionOptionNames = emptyList<String>()
         appScope.launch {
             val engine = EngineFactory.current() as? IRimeJob ?: return@launch
@@ -1672,7 +1671,7 @@ class KeyboardWindowView(
         // 不改类型，故场景键盘高度不受上一个类型高度牵连，仍走
         // 既有链；类型高度只在类型键盘显示时生效。
         val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        // 皮肤 v3 死壳删除后快照恒为 null，全部皮肤级高度恒缺席，走 App 设置。
+        // 全部皮肤级高度恒缺席，走 App 设置。
         val percent = resolveHeightPercent(
             null,
             null,

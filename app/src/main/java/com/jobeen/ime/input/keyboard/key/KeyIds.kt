@@ -1,7 +1,7 @@
 package com.jobeen.ime.input.keyboard.key
 
 /**
- * 稳定键 ID 登记表（皮肤 v3 定稿五.1 / Batch 2 详设 §2.2）：
+ * 稳定键 ID 登记表：
  * 出厂布局每个可覆写键的唯一语义 ID，常量名与值同名。
  *
  * 治理（定稿五.1）：只增不改名；废弃保留登记（进 [DEPRECATED]，

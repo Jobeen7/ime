@@ -56,15 +56,6 @@ data class SymbolGridSpec(
     }
 }
 
-data class SymbolGridLayout(
-    val left: Float,
-    val top: Float,
-    val width: Float,
-    val height: Float,
-    val columns: Int,
-    val rows: Int,
-)
-
 object SymbolGridResolver {
 
     /** 位移 → 高亮格下标；出界／全空 → null（取消）。 */

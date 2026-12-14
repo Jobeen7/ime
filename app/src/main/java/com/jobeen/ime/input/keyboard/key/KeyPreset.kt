@@ -265,8 +265,8 @@ fun symbolSwitchKey(percentWidth: Float, id: String? = null): KeyDef = KeyDef(
  * 与暗夜（amoled）跟随普通键；其余主题（含落日、莫奈、自定义
  * 主题）与未知 id 一律取 Accent（上游行为：落日橙色、莫奈主色）。
  * 纯逻辑：不读偏好、不碰 Android 框架，可直接单测。
- * 注意：本函数只负责无 v3 皮肤时的内置主题口径；皮肤生效时
- * 的回车变体见 [returnKeyVariantForSkin]（生产调用方走
+ * 注意：本函数只负责内置主题口径；回车变体见
+ * [returnKeyVariantForSkin]（生产调用方走
  * skin.runtime.EnterKeyVariant，不直接调本函数）。
  */
 fun returnKeyVariantForTheme(themeId: String): Variant =

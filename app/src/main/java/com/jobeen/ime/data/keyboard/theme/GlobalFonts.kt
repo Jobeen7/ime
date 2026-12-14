@@ -369,18 +369,6 @@ object GlobalFonts {
         }
     }
 
-
-    /**
-     * 区间段字族 Typeface（审计 C 项，渲染层按段调用）：
-     * family 为内嵌名 → 内嵌字体（字节缺失／损坏返回 null，
-     * 调用方用基础字体）；系统名 → 系统字族；未知 → null。
-     * 快照外（无皮肤）时只认系统字族名。
-     */
-    @Synchronized
-    fun typefaceForFamily(context: Context, family: String, style: Int): Typeface? {
-        return SkinFonts.resolveFamily(family)?.let { systemTypeface(it, style) }
-    }
-
     /**
      * 角色字族 Typeface；null＝调用方用系统默认。
      * 总开关关时直接返回 null（v5 屏 4 设置段），各角色选择保留、重开即恢复。
@@ -406,16 +394,5 @@ object GlobalFonts {
             is FontChoice.System -> systemTypeface(choice.family, style)
             is FontChoice.Imported -> importedTypeface(context, choice.fileId, style)
         }
-    }
-
-    sealed class EffectiveSource {
-        data class Skin(val family: String) : EffectiveSource()
-        /** 皮肤内逐角色（2026-10-29 item-1）：高于皮肤单值 fontFamily。 */
-        data class SkinRole(val family: String) : EffectiveSource()
-        /** 皮肤内嵌字体（审计 C 项）：声明名，高于同层系统字族名。 */
-        data class SkinBundled(val name: String) : EffectiveSource()
-        data class Global(val family: String) : EffectiveSource()
-        data class GlobalFile(val fileId: String) : EffectiveSource()
-        data object Default : EffectiveSource()
     }
 }

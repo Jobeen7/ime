@@ -144,14 +144,6 @@ interface ClipboardDao {
     @Query("DELETE FROM clipboard_records WHERE text = :text")
     suspend fun deleteByText(text: String): Int
 
-    /**
-     * 多选批量删除（物理删，与单条删除一致），返回受影响总行数。
-     * 注意：返回值是总行数、不是逐条结果，调用方需要“哪些文本真
-     * 被删了”时须先查存在性或逐条删（见 ClipboardManager.removeEntries）。
-     */
-    @Query("DELETE FROM clipboard_records WHERE text IN (:texts)")
-    suspend fun deleteByTexts(texts: List<String>): Int
-
     // —— 自定义分组（H2-4） ——
 
     @Query("SELECT * FROM clipboard_groups ORDER BY sortOrder ASC, id ASC")

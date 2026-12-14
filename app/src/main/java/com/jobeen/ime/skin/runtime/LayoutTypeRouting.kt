@@ -15,16 +15,13 @@ import com.jobeen.ime.skin.model.KeyboardTypes
 import com.jobeen.ime.skin.model.WhitelistAction
 
 /**
- * 自创布局运行时接缝（快照无关简化版，自 CustomLayoutRuntime.kt 迁出；
- * 皮肤 v3 死壳删除后快照恒为 null，全部快照分支按 null 分支语义折叠：
- * 类型目标直接走内置出厂键盘名；custom: 名恒无类型、切换恒回落方案默认）。
+ * 自创布局运行时接缝：类型目标直接走内置出厂键盘名；
+ * custom: 名恒无类型、切换恒回落方案默认。
  */
 object LayoutTypeRouting {
 
     /** 自创布局运行时名前缀：`custom:<layoutId>`。 */
     const val PREFIX: String = WhitelistAction.CUSTOM_LAYOUT_PREFIX
-
-    fun nameFor(layoutId: String): String = PREFIX + layoutId
 
     /** 运行时名 → layoutId；非自创布局名返回 null。 */
     fun layoutIdOf(name: String): String? =
@@ -35,8 +32,7 @@ object LayoutTypeRouting {
         }
 
     /**
-     * 类型 → 目标布局名（快照恒 null：原 resolveTypeTarget 的快照绑定／
-     * 旧布局分支恒不命中，直接走内置出厂键盘名）。
+     * 类型 → 目标布局名（直接走内置出厂键盘名）。
      */
     fun resolveTypeTarget(type: String, schemaDefault: String): String =
         builtinKeyboardName(type, schemaDefault)

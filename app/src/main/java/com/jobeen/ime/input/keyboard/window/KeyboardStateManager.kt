@@ -155,9 +155,6 @@ object KeyboardStateManager {
         if (last != typeState.current) switchKeyboardType(last)
     }
 
-    /** 中英切换目标（状态支持；接线轮由中英键调用本函数再切类型）。 */
-    fun toggleMainTypeTarget(): String = typeState.toggleMainTarget()
-
     /** 服务销毁时调用：释放注册表与回调，避免持有已销毁的 View/Context */
     fun onDestroy() {
         keyboards.clear()
@@ -198,7 +195,7 @@ object KeyboardStateManager {
             // 皮肤存过的恢复 → 按输入模式初始（中文 pinyin、英文
             // alphabetic）。factory 未注入时 switchKeyboardType
             // 不提交类型，View 建好后再次 onAttach 会重走本分支。
-            // 皮肤 v3 死壳删除后快照恒为 null，无存过的皮肤隔离类型。
+            // 无存过的皮肤隔离类型。
             val stored: String? = null
             // 偏好与 Rime ascii_mode 极性相反（见 asciiModeFromPreference）：
             // 偏好 true＝中文，Rime ascii_mode true＝英文；出错默认中文。
@@ -461,8 +458,8 @@ object KeyboardStateManager {
     private var lastSwitchKey: Triple<String, String?, String?>? = null
 
     /**
-     * 切换到目标键盘。目标先经自创布局的主键盘位解析（皮肤 v3
-     * B3 §3.3）：生效皮肤绑定了有效自创布局时，主键盘名改指
+     * 切换到目标键盘。目标先经自创布局的主键盘位解析：
+     * 生效皮肤绑定了有效自创布局时，主键盘名改指
      * `custom:<layoutId>`；场景/工具键盘名原样。startInput 的
      * 场景强制目标走 [switchToResolved] 直达，不经此解析。
      * 横屏分支（2026-10-27 矩阵扩展）：竖屏绑定不存在但横屏
@@ -531,7 +528,7 @@ object KeyboardStateManager {
         updateReturnKeyIfNeeded()
     }
 
-    /** 类型持久化：皮肤 v3 死壳删除后快照恒为 null，只留内存态，不写盘。 */
+    /** 类型持久化：只留内存态，不写盘。 */
     private fun persistType(type: String) {
         if (!shouldPersistType(type)) return
         return

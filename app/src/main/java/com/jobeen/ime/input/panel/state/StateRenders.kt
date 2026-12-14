@@ -63,10 +63,10 @@ private fun StateRenderContext.buildToolbarRenderer(
 
 /**
  * 组字/预测态右缘按钮图标（与闲置态最右槽口径一致）：
- * 皮肤 v3 死壳删除后恒用面板传入的内置图。
+ * 恒用面板传入的内置图。
  */
 private fun StateRenderContext.composingEdgeDrawable(): Drawable? {
-    // 皮肤 v3 死壳删除后快照恒为 null，恒回落面板传入的内置图。
+    // 恒回落面板传入的内置图。
     return expandDrawable
 }
 

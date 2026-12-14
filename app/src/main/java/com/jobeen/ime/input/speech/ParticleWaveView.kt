@@ -634,11 +634,6 @@ class ParticleWaveView @JvmOverloads constructor(
         if (targetVolume < 0) targetVolume = 0
     }
 
-    private fun checkSensibilityValue() {
-        if (sensibility > 10) sensibility = 10
-        if (sensibility < 1) sensibility = 1
-    }
-
     private data class Particle(
         var angle: Float = 0f,
         var radius: Float = 0f,

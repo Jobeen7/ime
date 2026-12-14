@@ -1,8 +1,5 @@
 package com.jobeen.ime.input.panel
 
-import kotlin.math.abs
-import kotlin.math.ln
-
 /**
  * 候选甩动减速（施工单 10 H2-10，对端 1.15.63 D24 原文：
  * 「候选栏和展开候选甩动后更快停下；去掉横滑的边缘回弹」，
@@ -38,17 +35,5 @@ object CandidateFlingPolicy {
 
     /** 展开候选网格甩动用的摩擦：默认 ×4。 */
     fun candidateFriction(): Float = DEFAULT_SCROLL_FRICTION * FRICTION_MULTIPLIER
-
-    // 以下两函数是 AOSP SplineOverScroller 样条减速公式的主机可测镜像
-    // （INFLEXION 0.35、DECELERATION_RATE ln(0.78)/ln(0.9)、physicalCoeff
-    // = density × 160 × 0.84），只用于证明「摩擦 ×4 → 距离／时长约剩
-    // 36%」；真机行为由 OverScroller 本身执行，不走这里。参数须为正
-    // （velocity 可为负表示反向，0 返回 0）。
-    private val decelerationRate: Double = ln(0.78) / ln(0.9)
-
-    private fun splineDeceleration(velocityPxPerSec: Float, friction: Float, density: Float): Double {
-        val physicalCoeff = density.toDouble() * 160.0 * 0.84
-        return ln(0.35 * abs(velocityPxPerSec.toDouble()) / (friction.toDouble() * physicalCoeff))
-    }
 
 }

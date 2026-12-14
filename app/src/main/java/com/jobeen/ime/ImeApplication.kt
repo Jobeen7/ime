@@ -120,7 +120,7 @@ class ImeApplication : Application() {
         com.jobeen.ime.ui.theme.prism.PrismThemeSettings.ensureLoaded(this)
         CrashTrap.install(this)
         // 诊断日志基建（详设十三章）：崩溃仍由 CrashTrap 单点落盘，
-        // 本设施记 v3 子系统的结构化元数据日志，供日志页导出
+        // 本设施记皮肤子系统的结构化元数据日志，供日志页导出
         com.jobeen.ime.skin.diag.DiagLog.init(this)
         // 导出链路抢先装：AppStartup 在 Default 线程异步装缓冲，
         // 而皮肤库启动对账在 IO 线程同时跑——对账失败的 DiagLog

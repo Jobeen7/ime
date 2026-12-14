@@ -12,7 +12,6 @@ import org.junit.Test
  * 磁盘回滚覆盖判定（D-S2）：快照里缺段、且 journal 显示该段已被
  * 失败还原写过的，列入 uncovered。纯函数，可主机单测。
  * Room 两库与 prefs 在快照里恒有，永不缺段——判定只看输入统计条件段
- * （皮肤库段已随皮肤 v3 死壳删除）。
  */
 class BackupRollbackCoverageTest {
 

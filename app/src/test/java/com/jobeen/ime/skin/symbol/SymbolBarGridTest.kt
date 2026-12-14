@@ -2,14 +2,13 @@
 
 package com.jobeen.ime.skin.symbol
 
-import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 符号栏＋长按符号格（重点候选 8-6）：解析、布局、位移选格、角选、状态。 */
+/** 符号栏＋长按符号格（重点候选 8-6）：布局、位移选格、角选、状态。 */
 class SymbolBarGridTest {
 
     private fun spec(
@@ -71,43 +70,6 @@ class SymbolBarGridTest {
         assertNull(CornerSelector.select(50f, 5f, 8f, 4))
         assertNull(CornerSelector.select(50f, 50f, 8f, 2))
         assertEquals(1, CornerSelector.select(50f, -50f, 8f, 2))
-    }
-
-    @Test
-    fun barParser_validAndDropped() {
-        val (parsed, dropped) = SymbolBarParser.parse(
-            Json.parseToJsonElement(
-                """{
-                    "symbols": [
-                        {"tap": "。", "corners": ["「", "」", "『", "』", "多余"]},
-                        {"tap": "，"},
-                        {"tap": ""},
-                        "notobject",
-                        {"corners": ["x"]}
-                    ],
-                    "closePosition": "left",
-                    "typeSwitchPosition": "right"
-                }""",
-            ),
-        )
-        assertEquals(3, dropped)
-        assertEquals(2, parsed?.keys?.size)
-        assertEquals(4, parsed?.keys?.get(0)?.corners?.size)
-        assertEquals(BarSide.LEFT, parsed?.closePosition)
-        assertEquals(BarSide.RIGHT, parsed?.typeSwitchPosition)
-
-        val (defaults, _) = SymbolBarParser.parse(
-            Json.parseToJsonElement(
-                """{"symbols": [{"tap": "。"}], "closePosition": "up"}""",
-            ),
-        )
-        assertEquals(BarSide.RIGHT, defaults?.closePosition)
-        assertEquals(BarSide.LEFT, defaults?.typeSwitchPosition)
-
-        val (noSymbols, _) = SymbolBarParser.parse(
-            Json.parseToJsonElement("""{"closePosition": "left"}"""),
-        )
-        assertNull(noSymbols)
     }
 
     @Test

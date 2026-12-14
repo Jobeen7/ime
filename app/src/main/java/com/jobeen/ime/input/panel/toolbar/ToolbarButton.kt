@@ -87,30 +87,3 @@ class ImageButton(
         }
     }
 }
-
-class ToggleImageButton(
-    private val normalDrawable: Drawable?,
-    private val toggledDrawable: Drawable?,
-    override val action: PanelAction,
-    private val toggledRotation: Float = 0f,
-    var isToggled: Boolean = false,
-    private val iconScale: Float = 1f,
-) : ToolbarButton() {
-    override fun draw(canvas: Canvas, cx: Float, cy: Float, paints: Paints, density: Float) {
-        val d = if (isToggled) toggledDrawable else normalDrawable
-        if (d == null) return
-        val iw = d.intrinsicWidth.toFloat() * iconScale
-        val ih = d.intrinsicHeight.toFloat() * iconScale
-        drawButtonBackground(canvas, cx, cy, iw / 2f, ih / 2f, paints, density)
-        d.setTint(paints.toolbarIconColor)
-        d.setBounds(
-            (cx - iw / 2f).toInt(), (cy - ih / 2f).toInt(),
-            (cx + iw / 2f).toInt(), (cy + ih / 2f).toInt(),
-        )
-        if (isToggled && toggledRotation != 0f) {
-            canvas.withRotation(toggledRotation, cx, cy) { d.draw(this) }
-        } else {
-            d.draw(canvas)
-        }
-    }
-}

@@ -5,7 +5,7 @@ import com.jobeen.ime.skin.runtime.KeyActionMapping
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** # 快捷指令运行时映射（键映射解析器已随皮肤 v3 死壳删除，动作直接构造）。分发见窗口 transformed 分支（需真机/门验证）。 */
+/** # 快捷指令运行时映射（动作直接构造）。分发见窗口 transformed 分支（需真机/门验证）。 */
 class ShortcutsTest {
 
     @Test

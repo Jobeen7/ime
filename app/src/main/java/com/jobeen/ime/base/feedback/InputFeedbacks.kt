@@ -34,9 +34,8 @@ class InputFeedbacks private constructor() {
         @Volatile private var isPopLoaded = false
         private val lock = Any()
 
-        // ---- 皮肤音效注册表（B2 详设 §7.2）：快照切换期由
-        // SkinSnapshotProvider 安装/卸载；load 异步，就绪前播
-        // 出厂 pop（不进应用事务状态机，裁定 §10.1-8） ----
+        // ---- 皮肤音效注册表（B2 详设 §7.2）：由装配层
+        // 安装/卸载；load 异步，就绪前播出厂 pop ----
         @Volatile private var skinSounds: Map<String, Int> = emptyMap()
         @Volatile private var skinSoundsLoaded: Set<String> = emptySet()
         /** soundId → 资产 id（load 完成回调反查用，只在 lock 内读写）。 */

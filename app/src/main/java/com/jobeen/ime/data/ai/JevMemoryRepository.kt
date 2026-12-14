@@ -9,13 +9,12 @@ import com.jobeen.ime.data.database.AppDatabase
 import com.jobeen.ime.data.database.JevContact
 import com.jobeen.ime.data.database.JevHistory
 import com.jobeen.ime.data.database.JevNote
-import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
 /**
  * 军师记忆仓库（v25）：笔记＋联系人＋可选历史的读写门面。
  * 匹配与上下文拼装是纯函数（[matchMemoryLists]、[buildMemoryContext]），
- * 可单测；DAO 调用只走 suspend／Flow，不碰系统服务。
+ * 可单测；DAO 调用只走 suspend，不碰系统服务。
  *
  * 隐私：记忆只存本机私有库，默认不上传；场景回复时命中的背景只
  * 在本次请求里拼进提示词，不存、不记日志；历史默认关，关时一条
@@ -28,10 +27,6 @@ class JevMemoryRepository(
     private val notes get() = db.jevNoteDao()
     private val contacts get() = db.jevContactDao()
     private val history get() = db.jevHistoryDao()
-
-    fun observeNotes(): Flow<List<JevNote>> = notes.observeAll()
-    fun observeContacts(): Flow<List<JevContact>> = contacts.observeAll()
-    fun observeHistory(): Flow<List<JevHistory>> = history.observeAll()
 
     suspend fun getNotesSnapshot(): List<JevNote> = notes.getAll()
     suspend fun getContactsSnapshot(): List<JevContact> = contacts.getAll()

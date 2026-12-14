@@ -62,7 +62,7 @@ object UserFiles {
     /** 诊断日志目录（App.logsDir；与 filesDir 下的 "logs" 回落位是两个位置，见审计）。 */
     const val LOGS_DIR_NAME = "logs"
 
-    /** 皮肤 v3 库根（App.skinLibraryDir；子目录见 [SKIN_LIBRARY_CHILD_DIRS]）。 */
+    /** 皮肤库根（App.skinLibraryDir；子目录见 [SKIN_LIBRARY_CHILD_DIRS]）。 */
     const val SKIN_LIBRARY_DIR_NAME = "skin_library"
 
     /** 下载目录（App.downloadDir）。 */

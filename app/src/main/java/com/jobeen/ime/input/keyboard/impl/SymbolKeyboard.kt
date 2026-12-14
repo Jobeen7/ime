@@ -102,9 +102,6 @@ class SymbolKeyboard(
             ),
             behaviors = setOf(KeyDef.Behavior.Press(KeyboardAction.OpenSymbolBarSettingsAction)),
         )
-        /** P1-7 附加父类标签：数字符号集／九宫格符号集（各一“全部”子类）。 */
-        private const val NUMERIC_PARENT_LABEL = "数字"
-        private const val T9_PARENT_LABEL = "九宫格"
         private var categorys: List<Pair<Category, Array<String>>> = Symbol.Symbol
 
         private fun keyDef(item: SymbolItem): KeyDef {
@@ -270,8 +267,6 @@ class SymbolKeyboard(
         barView?.let { addView(it, lParams(matchParent, 0)) }
         addView(rippleView, LayoutParams(matchParent, matchParent))
     }
-
-    private fun categoryLabels(): List<String> = categorys.map { it.first.label }
 
     private fun applyCategory(label: String) {
         val index = boardState.parentLabels.indexOf(label)
@@ -457,12 +452,8 @@ class SymbolKeyboard(
         }
     }
 
-    /**
-     * 横向符号条重建：皮肤 v3 死壳删除后恒无规格，恒隐藏
-     * （旧板行为不变）。
-     */
+    /** 横向符号条重建：恒无规格，恒隐藏（旧板行为不变）。 */
     private fun rebuildHorizontalStrip() {
-        // 皮肤 v3 死壳删除后横向符号条恒无规格，恒隐藏。
         hStripView.visibility = View.GONE
         hStripView.removeAllViews()
     }

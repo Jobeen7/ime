@@ -11,7 +11,7 @@ object App {
     var logDir = extDir(UserFiles.LOG_DIR_NAME)
     // 诊断日志目录（详设十三.4：应用私有 logs/，滚动保留；与旧 log/ 区分）
     val logsDir = extDir(UserFiles.LOGS_DIR_NAME)
-    // 皮肤 v3 库根目录（详设 §2.1，裁定根目录名 skin_library）
+    // 皮肤库根目录（根目录名 skin_library）
     val skinLibraryDir = extDir(UserFiles.SKIN_LIBRARY_DIR_NAME)
     var downloadDir = extDir(UserFiles.DOWNLOAD_DIR_NAME)
     val modelDir = extDir(UserFiles.MODEL_DIR_NAME)

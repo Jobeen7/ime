@@ -486,7 +486,7 @@ class ToolbarRenderer(
     }
 
     private fun buildCenterButtons(): List<ImageButton> {
-        // 皮肤 v3 死壳删除后通知锁存与键样式恒为空，中央区恒为出厂默认。
+        // 通知锁存与键样式恒为空，中央区恒为出厂默认。
         val resolved = ToolbarSkinResolution.resolve(fallbackCenterActions)
         return resolved.centerActions.map { action ->
             ImageButton(

@@ -12,10 +12,6 @@ import com.jobeen.ime.data.database.AIUserPrompt
 import com.jobeen.ime.data.database.AiSeeds
 import com.jobeen.ime.data.database.AppDatabase
 import androidx.room.withTransaction
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
@@ -51,7 +47,6 @@ interface AiDataSource {
  */
 class AiRepository(
     private val db: AppDatabase,
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     /** 仅首次补种的 seeded 标记所用 Context；主机单测构造时为 null（走 count 兜底）。 */
     private val appContext: Context? = null,
 ) : AiDataSource {
@@ -89,11 +84,6 @@ class AiRepository(
                 Timber.w("ai seeded flag commit failed, will retry on next access")
             }
         }
-    }
-
-    /** 首启在后台补种一次（设置页打开时不阻塞等库）。 */
-    fun ensureSeededAsync() {
-        scope.launch { runCatching { ensureSeeded() } }
     }
 
     suspend fun getProviders(): List<AIProvider> =
@@ -163,10 +153,8 @@ class AiRepository(
     suspend fun insertModel(model: AIProviderModel) = models.insert(model)
     suspend fun updateModel(model: AIProviderModel) = models.update(model)
 
-    suspend fun getSystemPrompts(): List<AISystemPrompt> = systemPrompts.getAll()
     override suspend fun getSystemPromptById(id: String): AISystemPrompt? = systemPrompts.getById(id)
 
-    suspend fun getUserPrompts(): List<AIUserPrompt> = userPrompts.getAll()
     override suspend fun getUserPromptById(id: String): AIUserPrompt? = userPrompts.getById(id)
 
     suspend fun getInstructions(): List<AIInstruction> = instructions.getAll()

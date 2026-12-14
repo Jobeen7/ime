@@ -48,7 +48,6 @@ object KeyboardManager {
         const val KEY_HEIGHT_LANDSCAPE = "$PREFIX.height_landscape"
         const val KEY_IGNORE_INSETS = "$PREFIX.ignore_insets"
         const val KEY_THEME = "$PREFIX.theme"
-        const val KEY_FOLLOW_SYSTEM = "$PREFIX.follow_system"
         const val KEY_LIGHT_THEME = "$PREFIX.light_theme"
         const val KEY_DARK_THEME = "$PREFIX.dark_theme"
 
@@ -83,13 +82,6 @@ object KeyboardManager {
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
                 putBoolean("$PREFIX.ignore_insets", ignore)
             }
-        }
-
-        fun getFollowSystem(context: Context): Boolean {
-            migrateRemovedBuiltin(context)
-            // 新装无存值时默认跟随系统（已存 true/false 的用户走存值，不受影响）。
-            return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getBoolean(KEY_FOLLOW_SYSTEM, true)
         }
 
         fun getThemeId(context: Context): String {
@@ -133,14 +125,13 @@ object KeyboardManager {
         /**
          * 已删内置主题迁移（2026-10-29 批量第 6 项：落日删除；
          * 2026-11-07 WO6 第 3 项：微信绿浅/深删除，v1.1.16.22）：
-         * 幂等、仅在存有已删 id 时写回。主主题 id 为已删 id → 改跟随
-         * 开、主主题复位暗夜（主主题也必须复位，否则日后关跟随时
-         * 会经 byId 复活已删主题）；浅/深槽位为已删 id → 只复位该槽位
-         * 到该槽默认值（槽位决定替代，与被删主题的深浅无关，混合槽位
-         * 同理：浅槽绿深也回浅色默认）。从不覆盖有效的非已删槽位
-         * （陈旧已删主主题＋现成跟随对不应被改写）。非跟随的暗夜/素白
-         * 用户不强制迁移（存值仍可解析，库页默认卡对其显示生效中）。
-         * 四个读入口各调一次：库页与 KeyboardColors.resolve 经此读入口
+         * 幂等、仅在存有已删 id 时写回。主主题 id 为已删 id → 主主题
+         * 复位暗夜（主主题也必须复位，否则会经 byId 复活已删主题）；
+         * 浅/深槽位为已删 id → 只复位该槽位到该槽默认值（槽位决定替代，与被删主题的深浅无关，混合槽位
+         * 同理：浅槽绿深也回浅色默认）。从不覆盖有效的非已删槽位。
+         * 暗夜/素白用户不强制迁移（存值仍可解析，库页默认卡对其
+         * 显示生效中）。
+         * 三个读入口各调一次：库页与 KeyboardColors.resolve 经此读入口
          * 统一覆盖，服务与界面行为一致；无已删存值时仅几次读。
          * 决策是纯函数 resolveRemovedBuiltinMigration（主机单测覆盖），
          * 本函数只做偏好读写。
@@ -156,9 +147,6 @@ object KeyboardManager {
                     ?: KeyboardTheme.DARK_DEFAULT_ID,
             ) ?: return
             prefs.edit {
-                if (migration.followSystem) {
-                    putBoolean(KEY_FOLLOW_SYSTEM, true)
-                }
                 putString("$PREFIX.theme", migration.themeId)
                 putString(KEY_LIGHT_THEME, migration.lightThemeId)
                 putString(KEY_DARK_THEME, migration.darkThemeId)
@@ -177,18 +165,17 @@ object KeyboardManager {
             "wechat-green-dark",
         )
 
-        /** 已删内置主题迁移的决策结果：三槽写回值＋主主题被删时是否跟随开。 */
+        /** 已删内置主题迁移的决策结果：三槽写回值。 */
         data class RemovedBuiltinMigration(
             val themeId: String,
             val lightThemeId: String,
             val darkThemeId: String,
-            val followSystem: Boolean,
         )
 
         /**
          * 已删内置主题迁移的纯决策（主机单测覆盖）：
          * - 三槽均无已删 id → 返回 null，不写回；
-         * - 主主题为已删 id → 跟随开、主主题复位深色默认（沿用落日口径）；
+         * - 主主题为已删 id → 主主题复位深色默认（沿用落日口径）；
          * - 浅/深槽位为已删 id → 只复位该槽位到该槽默认值；
          * - 有效的槽位原样保留。
          * 幂等：迁移结果再输入返回 null。
@@ -218,7 +205,6 @@ object KeyboardManager {
                 } else {
                     darkId
                 },
-                followSystem = themeId in REMOVED_BUILTIN_IDS,
             )
         }
 

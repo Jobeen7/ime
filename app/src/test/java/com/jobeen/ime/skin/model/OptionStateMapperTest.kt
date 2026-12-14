@@ -5,7 +5,7 @@ package com.jobeen.ime.skin.model
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** 选项态映射：只剩 mapOptionLabels（mapConditionCurrent 随皮肤 v3 死壳删除）。 */
+/** 选项态映射：mapOptionLabels。 */
 class OptionStateMapperTest {
 
     @Test

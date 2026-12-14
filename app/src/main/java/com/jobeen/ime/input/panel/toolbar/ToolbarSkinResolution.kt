@@ -49,9 +49,7 @@ object ToolbarSkinResolution {
         val collapseIconSymbol: String?,
     )
 
-    /**
-     * 皮肤 v3 死壳删除后快照恒为 null，恒返回出厂默认分支。
-     */
+    /** 恒返回出厂默认分支。 */
     fun resolve(
         fallbackActions: List<PanelAction>,
     ): Resolved = Resolved(

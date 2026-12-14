@@ -1149,8 +1149,7 @@ class CandidateGridView(
                             relocateCandidateIndex(longPressCandidate, allCandidates)
                         if (!longPressMoved && resolvedLongPressIndex >= 0) {
                             val candidate = allCandidates[resolvedLongPressIndex]
-                            // 候选菜单（审计 I 项）：皮肤 v3 死壳删除后菜单恒为空，
-                            // 走旧遗忘确认。
+                            // 候选菜单（审计 I 项）：菜单恒为空，走旧遗忘确认。
                             run {
                                 val firstRow = (scrollOffsetY / rowH).toInt().coerceAtLeast(0)
                                 val yOff = -(scrollOffsetY - firstRow * rowH) + stretch
@@ -1394,8 +1393,8 @@ class CandidateGridView(
         refreshTheme(colors)
         candidateRadiusDp = 6f
         // 区样式（审计 B 项）：insets 变化但尺寸不变时，onSizeChanged
-        // 不跑，须显式重算画布几何（不重置滚动）。皮肤 v3 死壳删除后
-        // 全部皮肤区样式恒缺席，走包级默认值。
+        // 不跑，须显式重算画布几何（不重置滚动）。全部皮肤区
+        // 样式恒缺席，走包级默认值。
         areaInsets = AreaInsets()
         areaBackground = null
         cellPadDp = null
@@ -1405,7 +1404,7 @@ class CandidateGridView(
         skinMaxColumns = null
         // 底部钮行：规范变化时重建钮条并重新布局（网格内高重分）；
         // 颜色变化时同样重建（钮色取当前主题色）。
-        // 皮肤 v3 死壳删除后快照恒为 null，底部钮行恒缺席。
+        // 底部钮行恒缺席。
         val newBottomRowSpec: VerticalBottomRowSpec? = null
         val bottomSpecChanged = newBottomRowSpec != bottomRowSpec
         bottomRowSpec = newBottomRowSpec

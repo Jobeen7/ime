@@ -290,7 +290,7 @@ abstract class KeyView(
      * 落定（失败帧跳过、不卡住整组，旧口径 mapNotNull 同理）。
      */
     private fun requestKeyImage(assetId: String, onBitmap: (Bitmap?) -> Unit) {
-        // 皮肤 v3 死壳删除后图片缓存恒空（字节源只由死 provider 安装），恒以 null 落定。
+        // 图片缓存恒空，恒以 null 落定。
         onBitmap(null)
     }
 
@@ -804,7 +804,7 @@ abstract class KeyView(
                     continuous = continuous,
                 )
             } else {
-                // 皮肤 v3 死壳删除后快照 keyShadow 恒缺席，恒走平面旧形。
+                // keyShadow 恒缺席，恒走平面旧形。
                 createShapeBkg(bkgColor)
             }
         } else {

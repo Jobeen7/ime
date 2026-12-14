@@ -17,7 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * C 组皮肤保真项（皮肤 v3 死壳删除后分流：只留测活代码的 10 项；
+ * C 组皮肤保真项（只留测活代码的 10 项；
  * 通知 label／死解析器接线／前景层上限／几何边距／span 校验等
  * 均随已删的 KeyOverrideApplier／SkinValidator／LayoutValidator
  * 一并删除）。

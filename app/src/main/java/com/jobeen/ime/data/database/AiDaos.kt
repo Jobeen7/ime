@@ -70,9 +70,6 @@ interface AiProviderModelDao {
     @Query("DELETE FROM AIProviderModel WHERE id = :id")
     suspend fun deleteById(id: String): Int
 
-    @Query("DELETE FROM AIProviderModel WHERE providerId = :providerId")
-    suspend fun deleteByProviderId(providerId: String): Int
-
     @Query("DELETE FROM AIProviderModel")
     suspend fun deleteAll(): Int
 }
@@ -180,12 +177,6 @@ interface AiMessageDao {
     @Query("SELECT * FROM AIMessage ORDER BY conversationId ASC, sequence ASC")
     suspend fun getAll(): List<AIMessage>
 
-    @Query("SELECT * FROM AIMessage WHERE conversationId = :conversationId ORDER BY sequence ASC")
-    suspend fun getByConversationId(conversationId: String): List<AIMessage>
-
-    @Query("SELECT MAX(sequence) FROM AIMessage WHERE conversationId = :conversationId")
-    suspend fun maxSequence(conversationId: String): Int?
-
     @Insert
     suspend fun insert(message: AIMessage)
 
@@ -194,9 +185,6 @@ interface AiMessageDao {
 
     @Update
     suspend fun update(message: AIMessage): Int
-
-    @Query("DELETE FROM AIMessage WHERE conversationId = :conversationId")
-    suspend fun deleteByConversationId(conversationId: String): Int
 
     @Query("DELETE FROM AIMessage")
     suspend fun deleteAll(): Int

@@ -175,8 +175,8 @@ fun BuiltinThemeScreen(
         qrCodeText?.takeIf { it.isNotEmpty() }?.let { ThemeCode.toBitmap(it) }
     }
 
-    // ---- 二维码导入旧主题（原库页 511-582：旧主题短码 IMEKBTHEME:
-    // 走共享旧主题导入 ThemeImport；v3 皮肤码分流不恢复） ----
+    // ---- 二维码导入旧主题（旧主题短码 IMEKBTHEME:
+    // 走共享旧主题导入 ThemeImport） ----
     val qrScanOptions = remember {
         ScanOptions().apply {
             setDesiredBarcodeFormats(ScanOptions.QR_CODE)
@@ -306,8 +306,7 @@ fun BuiltinThemeScreen(
         // 唯一切换入口）：暗夜＋素白合并为一张“默认”卡（浅素白／深暗夜
         // 双槽）；落日已删，不再出卡；卡片只选主题家族，深浅一律由颜色
         // 模式三项决定，点卡不再翻跟随开关。选中态与皮肤卡一致（绿框＋
-        // 对勾）。v3 自定义皮肤已删，无生效皮肤、无多选、无忙态，故
-        // revert/ busy/ multiSelect/ skinActive 四个守卫一并去掉。
+        // 对勾）。无生效皮肤、无多选、无忙态。
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),

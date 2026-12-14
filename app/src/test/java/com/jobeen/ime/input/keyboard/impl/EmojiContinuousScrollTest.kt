@@ -80,7 +80,7 @@ class EmojiContinuousScrollTest {
     @Test
     fun builtinEmojiCategories_allExceedOneViewport() {
         // 与 EmojiKeyboard 无皮肤表时的回落路径一致：
-        // SkinSnapshotProvider 无表即 fromSingleLevel(Symbol.Emoji)。
+        // 无表即 fromSingleLevel(Symbol.Emoji)。
         val state = SubClassifiedBoardState(
             SubClassifiedSymbols.fromSingleLevel(Symbol.Emoji),
         )

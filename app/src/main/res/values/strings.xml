@@ -1033,9 +1033,7 @@
     <string name="stats_share_image_failed">分享图生成失败</string>
     <string name="stats_share_image_title">分享输入统计</string>
     <string name="stats_copy_failed">复制失败：剪贴板不可用</string>
-    <string name="stats_clear_data">清空统计数据</string>
     <string name="stats_clear_fastest">清除极速记录</string>
-    <string name="stats_backup_restore">备份与恢复</string>
     <string name="stats_xp_words">%1$d 字</string>
     <string name="stats_total_input">累计输入</string>
     <string name="stats_enabled_title">记录输入统计</string>
@@ -1061,16 +1059,12 @@
     <string name="stats_code_len_dist">码长分布</string>
     <string name="stats_keyboard_heat">键盘热力</string>
     <string name="stats_privacy_note">所有统计均在本地计算与存储，不会上传任何数据。</string>
-    <string name="stats_clear_title">清统计</string>
     <string name="stats_clear_message">清除全部周期统计数据吗？生涯段位与累计字数保留，此操作不可撤销。</string>
     <string name="stats_clear_confirm">清除</string>
     <string name="stats_cleared">已清统计，段位保留</string>
     <string name="stats_clear_fastest_message">仅清除最快速度记录，周期数据与段位不受影响。清除后需出现新的合格单日（≥50 字）才重新显示最快速度。</string>
     <string name="stats_fastest_cleared">已清除极速记录</string>
     <string name="stats_choose_scheme">选择方案</string>
-    <string name="stats_backup_desc">导出整份统计状态为 JSON 文件，或从 JSON 文件恢复；恢复会替换现有统计数据，格式非法时拒绝且不改动现有数据。</string>
-    <string name="stats_export_json">导出 JSON</string>
-    <string name="stats_import_json">导入 JSON</string>
     <string name="stats_share_title">分享统计</string>
     <string name="stats_share_short">短版报告</string>
     <string name="stats_share_long">长版报告</string>
@@ -1090,7 +1084,6 @@
     <string name="stats_img_scheme_line">%1$s：提交 %2$d 次 · %3$d 字</string>
     <string name="stats_img_privacy">数据仅存本机 · 只记数量与耗时，不记输入内容</string>
     <string name="stats_diagnosis_title">输入方案效率诊断</string>
-    <string name="stats_diagnosis_global_note">全局量，不受方案过滤影响</string>
     <string name="stats_summary_30d">近30天记录</string>
     <string name="stats_summary_total">累计总记录</string>
     <string name="stats_summary_active_avg">活跃%1$d天 · 日均%2$.0f字</string>
@@ -1100,8 +1093,6 @@
     <string name="stats_peak_burst15">15秒爆发极速</string>
     <string name="stats_peak_burst60">60秒持续极速</string>
     <string name="stats_peak_day">单日最高字数</string>
-    <string name="stats_peak_with_date">%1$s（%2$s）</string>
-    <string name="stats_peak_day_value">%1$d字（%2$s）</string>
     <string name="stats_calendar_title">活跃日历</string>
     <string name="stats_calendar_note">按每日累计有效上屏字符数统计 · 近52周</string>
     <string name="stats_calendar_less">少</string>
@@ -1120,7 +1111,6 @@
     <string name="stats_phrase_char_ratio">词组字占比</string>
     <string name="stats_first_choice_rate">首选命中率</string>
     <string name="stats_page_flip_rate">选重翻页率</string>
-    <string name="stats_heat_total">累计 %1$d 键</string>
     <string name="stats_heat_legend_untouched">未点击</string>
     <string name="stats_heat_legend_low">低频</string>
     <string name="stats_heat_legend_high">高频</string>

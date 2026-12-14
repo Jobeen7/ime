@@ -206,7 +206,6 @@ object ToolbarUserStore {
     fun newNamedFunctionId(): String = "named:" + UUID.randomUUID().toString().substring(0, 8)
 
     fun isCustomRef(ref: String): Boolean = ref.startsWith("custom:")
-    fun isNamedRef(id: String): Boolean = id.startsWith("named:")
 
     /**
      * 图片文件名消毒：只接受 basename（禁 `/`、`\`、`..`、空串），

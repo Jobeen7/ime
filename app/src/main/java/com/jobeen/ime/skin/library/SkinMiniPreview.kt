@@ -36,12 +36,6 @@ val MINI_PREVIEW_ROWS: List<List<MiniKeyKind>> = listOf(
 /** 布局感知预览的一键：行内权重（已归一化，和为 1）＋颜色种类。 */
 data class MiniPreviewKey(val weight: Float, val kind: MiniKeyKind)
 
-/** 卡片预览数据：配色＋布局行（null = 无绑定布局，用通用示意行）。 */
-data class SkinCardPreview(
-    val palette: MiniPreviewPalette,
-    val layoutRows: List<List<MiniPreviewKey>>?,
-)
-
 /**
  * 从已解析布局（快照 resolvedLayout.baseLayout）派生迷你预览行
  * （纯函数，可单测；覆盖全部布局矩阵的自定义布局侧）：

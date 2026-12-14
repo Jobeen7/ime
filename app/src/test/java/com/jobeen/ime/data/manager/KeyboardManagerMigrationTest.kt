@@ -9,9 +9,7 @@ import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.data.keyboard.theme.KeyboardTheme
 import com.jobeen.ime.skin.library.SkinColorMode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -33,21 +31,19 @@ class KeyboardManagerMigrationTest {
         KeyboardManager.Keyboard.resolveRemovedBuiltinMigration(themeId, lightId, darkId)
 
     @Test
-    fun greenLightMainThemeResetsToDarkDefaultWithFollowOn() {
+    fun greenLightMainThemeResetsToDarkDefault() {
         val result = migrate(greenLight, light, dark)!!
         assertEquals(dark, result.themeId)
         assertEquals(light, result.lightThemeId)
         assertEquals(dark, result.darkThemeId)
-        assertEquals(true, result.followSystem)
     }
 
     @Test
-    fun greenDarkMainThemeResetsToDarkDefaultWithFollowOn() {
+    fun greenDarkMainThemeResetsToDarkDefault() {
         val result = migrate(greenDark, light, dark)!!
         assertEquals(dark, result.themeId)
         assertEquals(light, result.lightThemeId)
         assertEquals(dark, result.darkThemeId)
-        assertEquals(true, result.followSystem)
     }
 
     @Test
@@ -56,7 +52,6 @@ class KeyboardManagerMigrationTest {
         assertEquals(dark, result.themeId)
         assertEquals(light, result.lightThemeId)
         assertEquals(dark, result.darkThemeId)
-        assertEquals(false, result.followSystem)
     }
 
     @Test
@@ -65,7 +60,6 @@ class KeyboardManagerMigrationTest {
         assertEquals(dark, result.themeId)
         assertEquals(light, result.lightThemeId)
         assertEquals(dark, result.darkThemeId)
-        assertEquals(false, result.followSystem)
     }
 
     @Test
@@ -74,7 +68,6 @@ class KeyboardManagerMigrationTest {
         assertEquals(dark, result.themeId)
         assertEquals(light, result.lightThemeId)
         assertEquals(dark, result.darkThemeId)
-        assertEquals(true, result.followSystem)
     }
 
     @Test
@@ -107,12 +100,10 @@ class KeyboardManagerMigrationTest {
         val result = migrate(dark, greenDark, greenLight)!!
         assertEquals(light, result.lightThemeId)
         assertEquals(dark, result.darkThemeId)
-        assertEquals(false, result.followSystem)
         val withMain = migrate(greenDark, greenDark, greenLight)!!
         assertEquals(dark, withMain.themeId)
         assertEquals(light, withMain.lightThemeId)
         assertEquals(dark, withMain.darkThemeId)
-        assertEquals(true, withMain.followSystem)
     }
 
     @Test
@@ -130,7 +121,7 @@ class KeyboardManagerMigrationTest {
     }
 
     @Test
-    fun followSystemModeFollowsSystemShadeAfterMigration() {
+    fun systemModeFollowsSystemShadeAfterMigration() {
         val result = migrate(greenLight, greenLight, greenDark)!!
         // 跟随系统：系统浅色取浅槽、系统深色取深槽；生效 id 就是槽位默认 id
         //（与 Light/Amoled 预设的 id 一致，颜色即该预设的颜色）。
@@ -239,14 +230,13 @@ class KeyboardManagerMigrationTest {
         override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = prefs
     }
 
-    // .21 偏好种子：三槽分别存绿 ID（主=浅绿、浅槽=浅绿、深槽=深绿），跟随关。
+    // .21 偏好种子：三槽分别存绿 ID（主=浅绿、浅槽=浅绿、深槽=深绿）。
     private fun greenSeed(): FakePrefs {
         val prefs = FakePrefs()
         prefs.edit()
             .putString(KeyboardManager.Keyboard.KEY_THEME, greenLight)
             .putString(KeyboardManager.Keyboard.KEY_LIGHT_THEME, greenLight)
             .putString(KeyboardManager.Keyboard.KEY_DARK_THEME, greenDark)
-            .putBoolean(KeyboardManager.Keyboard.KEY_FOLLOW_SYSTEM, false)
             .commit()
         return prefs
     }
@@ -259,23 +249,20 @@ class KeyboardManagerMigrationTest {
         assertEquals(dark, prefs.getString(KeyboardManager.Keyboard.KEY_THEME, null))
         assertEquals(light, prefs.getString(KeyboardManager.Keyboard.KEY_LIGHT_THEME, null))
         assertEquals(dark, prefs.getString(KeyboardManager.Keyboard.KEY_DARK_THEME, null))
-        assertTrue(prefs.getBoolean(KeyboardManager.Keyboard.KEY_FOLLOW_SYSTEM, false))
     }
 
     @Test
-    fun slotOnlyMigrationLeavesMainAndFollowUntouched() {
+    fun slotOnlyMigrationLeavesMainUntouched() {
         val prefs = FakePrefs()
         prefs.edit()
             .putString(KeyboardManager.Keyboard.KEY_THEME, dark)
             .putString(KeyboardManager.Keyboard.KEY_LIGHT_THEME, greenLight)
             .putString(KeyboardManager.Keyboard.KEY_DARK_THEME, greenDark)
-            .putBoolean(KeyboardManager.Keyboard.KEY_FOLLOW_SYSTEM, false)
             .commit()
         val context = FakeContext(prefs)
         assertEquals(light, KeyboardManager.Keyboard.getLightThemeId(context))
         assertEquals(dark, KeyboardManager.Keyboard.getDarkThemeId(context))
         assertEquals(dark, KeyboardManager.Keyboard.getThemeId(context))
-        assertFalse(KeyboardManager.Keyboard.getFollowSystem(context))
         assertEquals(dark, prefs.getString(KeyboardManager.Keyboard.KEY_THEME, null))
     }
 
@@ -286,22 +273,19 @@ class KeyboardManagerMigrationTest {
             .putString(KeyboardManager.Keyboard.KEY_THEME, dark)
             .putString(KeyboardManager.Keyboard.KEY_LIGHT_THEME, light)
             .putString(KeyboardManager.Keyboard.KEY_DARK_THEME, dark)
-            .putBoolean(KeyboardManager.Keyboard.KEY_FOLLOW_SYSTEM, false)
             .commit()
         val before = prefs.values.toMap()
         val context = FakeContext(prefs)
         KeyboardManager.Keyboard.getThemeId(context)
         KeyboardManager.Keyboard.getLightThemeId(context)
         KeyboardManager.Keyboard.getDarkThemeId(context)
-        KeyboardManager.Keyboard.getFollowSystem(context)
         assertEquals(before, prefs.values.toMap())
     }
 
     @Test
-    fun followSystemModeReadsMigratedSlotsEndToEnd() {
+    fun systemModeReadsMigratedSlotsEndToEnd() {
         val prefs = greenSeed()
         val context = FakeContext(prefs)
-        assertTrue(KeyboardManager.Keyboard.getFollowSystem(context))
         val themeId = KeyboardManager.Keyboard.getThemeId(context)
         val lightId = KeyboardManager.Keyboard.getLightThemeId(context)
         val darkId = KeyboardManager.Keyboard.getDarkThemeId(context)

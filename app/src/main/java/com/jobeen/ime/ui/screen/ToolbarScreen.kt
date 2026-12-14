@@ -239,7 +239,7 @@ fun ToolbarScreen(onBack: () -> Unit) {
         editToolbarId = targetId
         editIconDraft = currentIcons()
         if (targetId == null && currentSkinState().buttons.isEmpty()) {
-            // 皮肤 v3 死壳删除后无皮肤栏按钮 id，起步列恒取默认 5 项。
+            // 无皮肤栏按钮 id，起步列恒取默认 5 项。
             editSeed = ToolbarUserStore.seedEntries(null)
             editDraft = editSeed!!
         } else {
@@ -569,7 +569,7 @@ private fun ToolbarMainPage(
 ) {
     val state = data.skins[skinId] ?: ToolbarSkinState()
     val context = LocalContext.current
-    // 皮肤 v3 死壳删除后无皮肤栏按钮 id，主页计数恒回落默认 5 项。
+    // 无皮肤栏按钮 id，主页计数恒回落默认 5 项。
     val currentCount = ToolbarUserStore.mainPageCount(
         skinId,
         data,

@@ -49,7 +49,7 @@ class T14Keyboard(
     companion object {
         const val NAME = "T14"
 
-        /** 出厂布局（皮肤 v3 下线后无覆写）。 */
+        /** 出厂布局（无覆写）。 */
         fun effectiveLayout(returnVariant: Variant): List<List<KeyDef>> =
             buildLayout(returnVariant)
 
