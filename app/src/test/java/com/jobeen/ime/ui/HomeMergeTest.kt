@@ -34,7 +34,7 @@ class HomeMergeTest {
         assertEquals("皮肤库与自定义", byKey["skin"]?.subtitle)
     }
 
-    /** 真合并（2026-12-16）：主页四行，设置七项合并为一行入口。 */
+    /** 真合并（2026-12-16）：主页四行，设置六项合并为一行入口。 */
     @Test
     fun mainPage_mergedToFourRows() {
         val sections = mainPageSections()
@@ -47,15 +47,15 @@ class HomeMergeTest {
         assertEquals("设置", sections[0].rows[3].title)
     }
 
-    /** 设置二级页七项齐全、顺序原样，深链键不变。 */
+    /** 设置二级页六项齐全、顺序原样，深链键不变。 */
     @Test
-    fun settingsPage_sevenRowsInOrder() {
+    fun settingsPage_sixRowsInOrder() {
         val sections = settingsPageSections()
         assertEquals(1, sections.size)
         assertEquals(
             listOf(
                 "keyboard", "keyboard_behavior", "candidates", "fonts",
-                "toolbar", "keyboardMenu", "symbol_bar",
+                "toolbar", "keyboardMenu",
             ),
             sections[0].rows.map { it.key },
         )

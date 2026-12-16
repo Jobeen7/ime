@@ -14,15 +14,15 @@ import org.junit.Test
 
 /**
  * 文件页、工具页去分组一页一张卡（2026-12-08）；主页 2026-12-16 真合并
- * 为四行一张卡，设置七项进二级页一张卡。钉死：section 数、组标题、
+ * 为四行一张卡，设置六项进二级页一张卡。钉死：section 数、组标题、
  * 行键与顺序、行标题／副标题原样。卡内行间分隔线由 PrismHubScreen 的
  * 既有口径画（末行不画），这里只钉数据模型；真机卡面需实测。
  */
 class HubSingleCardTest {
 
-    /** 主页：真合并四行一张卡；设置二级页七行一张卡，顺序不变。 */
+    /** 主页：真合并四行一张卡；设置二级页六行一张卡，顺序不变。 */
     @Test
-    fun mainPage_mergedFourRowsSettingsSevenRows() {
+    fun mainPage_mergedFourRowsSettingsSixRows() {
         val sections = mainPageSections()
         assertEquals(1, sections.size)
         assertEquals("", sections[0].title)
@@ -36,7 +36,7 @@ class HubSingleCardTest {
         assertEquals(
             listOf(
                 "keyboard", "keyboard_behavior", "candidates", "fonts",
-                "toolbar", "keyboardMenu", "symbol_bar",
+                "toolbar", "keyboardMenu",
             ),
             settings[0].rows.map { it.key },
         )

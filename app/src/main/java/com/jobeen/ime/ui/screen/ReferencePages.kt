@@ -3,7 +3,6 @@ package com.jobeen.ime.ui.screen
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Gesture
 import androidx.compose.material.icons.outlined.Keyboard
@@ -39,7 +38,7 @@ import androidx.compose.ui.Modifier
  * 键盘字体／工具栏设置／键盘菜单设置／符号栏；常用语／剪贴板挪工具，
  * 文件只留应用文件／方案更新／用户词库／备份与恢复。只挪入口。
  * 2026-12-16 主页真合并：主页只留输入方案／RIME 部署／键盘皮肤／
- * 设置四行，设置七项合并为一行入口点进二级页，不加页签、不分组堆行。
+ * 设置四行，设置六项合并为一行入口点进二级页，不加页签、不分组堆行。
  *
  * 两套目录的分工（P2-12）：这里的 HubRow 是导航来源（主页显示哪些入口）；
  * 深链与焦点定位的来源是 MainSettingsCatalog.kt（catalogPageKeys 供
@@ -54,8 +53,8 @@ internal const val MAIN_PAGE_TITLE = "主页"
 
 /**
  * 主页入口（纯数据，可单测）：2026-12-16 真合并——主页四行：
- * 输入方案／RIME 部署／键盘皮肤直达，设置七项（键盘设置／输入行为／
- * 候选与预测／键盘字体／工具栏设置／键盘菜单设置／符号栏）合并为
+ * 输入方案／RIME 部署／键盘皮肤直达，设置六项（键盘设置／输入行为／
+ * 候选与预测／键盘字体／工具栏设置／键盘菜单设置）合并为
  * 一行「设置」入口，点进 [SettingsHubScreen] 二级页。各行标题、副标题、
  * 图标、点击目标一字未动，只减少主页行数。
  */
@@ -71,7 +70,7 @@ internal fun mainPageSections(): List<HubSection> = listOf(
     ),
 )
 
-/** 设置二级页入口（纯数据，可单测）：原主页设置七项，顺序原样。 */
+/** 设置二级页入口（纯数据，可单测）：设置六项，顺序原样；中文九键符号在输入行为页内（与数字键盘符号并列），不在此重复。 */
 internal fun settingsPageSections(): List<HubSection> = listOf(
     HubSection(
         "",
@@ -82,12 +81,11 @@ internal fun settingsPageSections(): List<HubSection> = listOf(
             HubRow("fonts", "键盘字体", "个性化键盘所使用的字体", Icons.Outlined.TextFormat),
             HubRow("toolbar", "工具栏", "工具栏按钮与排列顺序", Icons.Outlined.GridView),
             HubRow("keyboardMenu", "键盘菜单设置", "键盘菜单选项自定义", Icons.Outlined.Keyboard),
-            HubRow("symbol_bar", "中文九键符号", "常用符号", Icons.Outlined.Code),
         ),
     ),
 )
 
-/** 设置二级页：主页「设置」一行点进，七项一张卡，顶栏返回。 */
+/** 设置二级页：主页「设置」一行点进，六项一张卡，顶栏返回。 */
 @Composable
 fun SettingsHubScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
     PrismHubScreen(

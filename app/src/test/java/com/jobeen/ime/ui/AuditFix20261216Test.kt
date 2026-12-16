@@ -31,15 +31,15 @@ class AuditFix20261216Test {
         error("找不到源码：$relative")
     }
 
-    /** A2：输入行为页不再重复设置二级页的中文九键符号行。 */
+    /** A2：中文九键符号与数字键盘符号并列在输入行为页，设置二级页不重复。 */
     @Test
-    fun behaviorPage_noDuplicateT9SymbolBarRow() {
+    fun behaviorPage_bothSymbolBarRows() {
         val screen = source(
             "app/src/main/java/com/jobeen/ime/ui/screen/KeyboardSettingsScreen.kt",
         )
-        assertFalse(screen.contains("R.string.symbol_bar_t9_title"))
-        // 数字键盘符号无别处入口，保留。
+        assertTrue(screen.contains("R.string.symbol_bar_t9_title"))
         assertTrue(screen.contains("R.string.symbol_bar_number_title"))
+        assertFalse(settingsPageSections().flatMap { it.rows }.any { it.key == "symbol_bar" })
     }
 
     /** A3：键盘菜单关于直达 AboutActivity，不绕主页深链叠层。 */
@@ -111,7 +111,6 @@ class AuditFix20261216Test {
         assertEquals("RIME", byKey["rime"]?.title)
         assertEquals("候选词", byKey["candidates"]?.title)
         assertEquals("工具栏", byKey["toolbar"]?.title)
-        assertEquals("中文九键符号", byKey["symbol_bar"]?.title)
         assertEquals("备份与还原", byKey["backup"]?.title)
         assertEquals("剪切板", byKey["clipboard"]?.title)
         assertEquals("命令面板", byKey["ai"]?.title)
