@@ -14,7 +14,6 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
-import android.widget.FrameLayout
 import java.io.File
 import kotlin.math.roundToInt
 import com.jobeen.ime.ImeApplication
@@ -225,14 +224,8 @@ class ImeInputMethodService : InputMethodService() {
         window?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         window?.window?.decorView
             ?.findViewById<View>(android.R.id.inputArea)
-            ?.layoutParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT,
-        )
-        view?.layoutParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT,
-        )
+            ?.let(::stretchToMatchParent)
+        view?.let(::stretchToMatchParent)
         updateInputWindowColors()
     }
 
@@ -1082,3 +1075,17 @@ internal fun inlineAutofillCompletionValid(
     generation == currentGeneration &&
         requestedField != null &&
         requestedField == currentField
+
+/**
+ * 原地把视图拉满父容器：只改现有 LayoutParams 的宽高，不换类型。
+ * inputArea 的父容器是系统 LinearLayout，换上 FrameLayout 的
+ * LayoutParams 会在测量时强转崩溃（2026-12-16 .24 真机键盘
+ * 打不开）；键盘视图父容器是 inputArea，同理只改宽高。
+ * 无 LayoutParams 时不设，父容器添加时自会生成。
+ */
+internal fun stretchToMatchParent(view: View) {
+    val params = view.layoutParams ?: return
+    params.width = ViewGroup.LayoutParams.MATCH_PARENT
+    params.height = ViewGroup.LayoutParams.MATCH_PARENT
+    view.layoutParams = params
+}
