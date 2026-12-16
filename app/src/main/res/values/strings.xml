@@ -229,7 +229,7 @@
     <string name="schema_download_error_incomplete">下载不完整，请重试</string>
     <string name="clipboard_manager">剪切板</string>
 
-    <string name="about_us">关于我们</string>
+    <string name="about_us">关于</string>
     <!-- 诊断与复位卡 -->
     <string name="about_diag_export">导出诊断日志</string>
     <string name="about_diag_share">导出诊断日志</string>
@@ -733,6 +733,8 @@
     <string name="user_dict_cancel">取消</string>
 
     <string name="appearance_title">外观</string>
+    <string name="keyboard_fonts_title">键盘字体</string>
+    <string name="appearance_theme_title">外观与主题</string>
     <string name="keyboard_theme">键盘皮肤</string>
     <string name="row_sub_skin">内置皮肤</string>
     <string name="keyboard_theme_follow_system">跟随系统</string>

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Spring
@@ -892,6 +893,33 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
     val inImportFlow = importBusy
     val inDownloadFlow = downloadPage || downloadFormOpen ||
         downloadRunning || downloadError != null
+    // 返回分层（顶栏与系统返回共用一式）：表单/下载/错误/目录浏览
+    // 先退一层，最后才离开本页；导入中/切目录中吞掉系统返回，
+    // 与顶栏 backEnabled 同口径（2026-12-16 核查 B9：旧系统返回
+    // 绕分层直接出页，导入中也能退）。
+    fun handleBack() {
+        if (importBusy || dirSwitching) return
+        when {
+            downloadFormOpen -> {
+                downloadFormOpen = false
+                downloadFormError = null
+            }
+            // 下载进行中返回即取消（尚未安装，取消安全）。
+            downloadRunning -> cancelDownload()
+            downloadError != null -> downloadError = null
+            downloadPage -> downloadPage = false
+            // 目录浏览：详情先回列表，列表再关浏览页。
+            dirDetail != null -> dirDetail = null
+            dirBrowser -> dirBrowser = false
+            // 管理页返回即放弃草稿（保存 pill 才是提交口）。
+            editMode -> editMode = false
+            else -> {
+                saveOrder(prefs, currentDir, enabledSchemas)
+                onBack()
+            }
+        }
+    }
+    BackHandler { handleBack() }
     Box(Modifier.fillMaxSize()) {
     SettingsPageLazyScaffold(
         // 顶栏标题跟随流程态：导入/下载/目录浏览各有自己的标题。
@@ -904,28 +932,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 else -> R.string.schema_settings
             },
         ),
-        // 返回跟随流程态：表单/下载/错误/目录浏览先退一层，最后才离开本页。
-        onBack = {
-            when {
-                downloadFormOpen -> {
-                    downloadFormOpen = false
-                    downloadFormError = null
-                }
-                // 下载进行中返回即取消（尚未安装，取消安全）。
-                downloadRunning -> cancelDownload()
-                downloadError != null -> downloadError = null
-                downloadPage -> downloadPage = false
-                // 目录浏览：详情先回列表，列表再关浏览页。
-                dirDetail != null -> dirDetail = null
-                dirBrowser -> dirBrowser = false
-                // 管理页返回即放弃草稿（保存 pill 才是提交口）。
-                editMode -> editMode = false
-                else -> {
-                    saveOrder(prefs, currentDir, enabledSchemas)
-                    onBack()
-                }
-            }
-        },
+        onBack = { handleBack() },
         backEnabled = !importBusy && !dirSwitching,
         horizontalPadding = 0.dp,
         actions = {

@@ -120,12 +120,18 @@ fun AppearanceScreen(
     }
 
     // 返回直接出页：分类列表页已删（2026-12-08），无分组栈、无列表
-    // 状态；顶栏标题仍为外观，分组标题在组内。
+    // 状态；顶栏标题跟随入口行名（键盘字体／外观与主题），
+    // 不再两处入口都落「外观」（2026-12-16 核查 D）。
     BackHandler { onBack() }
 
     var showTopMenu by remember { mutableStateOf(false) }
     SettingsPageScaffold(
-        title = stringResource(R.string.appearance_title),
+        title = stringResource(
+            when (initialCategory) {
+                AppearanceCategory.FONTS -> R.string.keyboard_fonts_title
+                AppearanceCategory.APP -> R.string.appearance_theme_title
+            },
+        ),
         onBack = onBack,
     ) {
         when (initialCategory) {

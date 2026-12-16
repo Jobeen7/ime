@@ -176,6 +176,10 @@ class KeyboardWindowView(
      */
     private var panelTopPx: Int = 0
 
+    /** 上次已通知系统重查 insets 的面板顶边（与 onMeasure 先行写入的
+     * panelTopPx 分开记，否则 onLayout 里恒相等、通知永不触发）。 */
+    private var lastNotifiedPanelTopPx: Int = -1
+
     fun panelTopPx(): Int = panelTopPx
 
     /** 键盘底色：服务侧 navigationBarColor 与此同色，纯色场景不断色。 */
@@ -1173,7 +1177,15 @@ class KeyboardWindowView(
             tPad, stripH, barH, clipStripH, cHeight,
             dpToPx(effectiveBottomInsetDp()), resolveBottomInset(),
         )
-        panelTopPx = panelTopOffset(bottom - top, totalHeight)
+        val newPanelTopPx = panelTopOffset(bottom - top, totalHeight)
+        panelTopPx = newPanelTopPx
+        if (newPanelTopPx != lastNotifiedPanelTopPx) {
+            lastNotifiedPanelTopPx = newPanelTopPx
+            // 面板顶边变了：请系统重查 insets，宿主按新顶边贴合，
+            // 不沿用旧值留白缝（2026-12-16 核查 C14）。本轮遍历
+            // 内的 requestLayout 只排下一帧，不递归布局。
+            (context as? ImeInputMethodService)?.requestInsetsRecompute()
+        }
         val y0 = panelTopPx + tPad + stripH + barH
 
         panel.view.layout(

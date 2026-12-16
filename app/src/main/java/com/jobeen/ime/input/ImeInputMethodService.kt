@@ -245,6 +245,19 @@ class ImeInputMethodService : InputMethodService() {
         }
     }
 
+    /**
+     * 内容高度变化后请系统重查 insets（2026-12-16 核查 C14）：
+     * 全屏透明窗下窗口尺寸不变，面板顶边变化若不触发一轮新的
+     * 布局遍历，系统可能沿用旧 contentTopInsets，宿主按旧顶边
+     * 留白即白缝。框架的 OnComputeInternalInsetsListener 在布局
+     * 遍历中回调 onComputeInsets，故对 decor 请求重布局即正规
+     * 触发方式（无公开的 requestComputeInsets API）。仅在面板
+     * 顶边真变化时由视图侧调用，不循环。
+     */
+    internal fun requestInsetsRecompute() {
+        window?.window?.decorView?.requestLayout()
+    }
+
     override fun onComputeInsets(outInsets: Insets) {
         super.onComputeInsets(outInsets)
         val view = keyboardWindow?.view ?: return

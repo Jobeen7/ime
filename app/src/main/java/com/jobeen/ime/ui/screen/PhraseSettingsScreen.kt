@@ -2,6 +2,7 @@
 
 package com.jobeen.ime.ui.screen
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,6 +83,12 @@ fun PhraseSettingsScreen(
         if (initialPhraseId > 0) {
             PhraseManager.getById(context, initialPhraseId)?.let { editing = it }
         }
+    }
+
+    // 系统返回先退编辑态回列表，不直接出页（2026-12-16 核查 B10；
+    // 与编辑页顶栏返回同口径）。
+    BackHandler(enabled = editing != null || creating) {
+        editing = null; creating = false; refreshTick++
     }
 
     if (editing != null || creating) {

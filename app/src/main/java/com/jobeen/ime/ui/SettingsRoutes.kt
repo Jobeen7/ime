@@ -60,11 +60,17 @@ object SettingsRoutes {
             "userdict" -> context.startActivity(Intent(context, UserDictActivity::class.java))
             "backup" -> context.startActivity(Intent(context, BackupActivity::class.java))
             "files" -> openAppFiles(context)
-            "about" -> context.startActivity(Intent(context, AboutActivity::class.java))
+            // 关于是底栏页签：复用栈内已有实例，不叠新页（核查 A3）。
+            "about" -> context.startActivity(
+                Intent(context, AboutActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                ),
+            )
             // home 即 MainActivity 本身（2026-12-08 起 MainActivity 就是主页）。
             "home" -> context.startActivity(Intent(context, MainActivity::class.java))
-            // settings 即 MainActivity 本身：深链已落到设置页，无需再起一页。
-            "settings" -> Unit
+            // settings 深链落设置二级页（主页「设置」行同目标）；
+            // 旧空操作在已在主页时点了无反应（2026-12-16 核查 A5）。
+            "settings" -> context.startActivity(Intent(context, SettingsHubActivity::class.java))
             "word_creation" -> context.startActivity(Intent(context, WordCreationActivity::class.java))
             "backup_export" -> context.startActivity(
                 Intent(context, BackupActivity::class.java)

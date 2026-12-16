@@ -38,7 +38,7 @@ object DeepLinkRouter {
 
     /**
      * dr.a 别名表（15 项）＋ bx0 路由 id 回落（4 项）＋页签／工具键
-     * （4 项），值＝SettingsRoutes 页键。子页键直接指直达目标，不再
+     * （5 项），值＝SettingsRoutes 页键。子页键直接指直达目标，不再
      * 抹到父页：fonts→fonts（字体页直达）、inputBehavior→
      * keyboard_behavior、feedback→keyboard_sound（按键反馈在 SOUND
      * 分类）；appearance→app_appearance（旧外观深链改道：分类列表
@@ -77,6 +77,8 @@ object DeepLinkRouter {
         "about" to "about",
         "home" to "home",
         "settings" to "settings",
+        // 设置二级页键直达（不在目录键内，旧深链不可达，核查 A5）。
+        "settings_hub" to "settings_hub",
         "word_creation" to "word_creation",
     )
 

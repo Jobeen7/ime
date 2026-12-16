@@ -401,7 +401,7 @@ fun VoiceSettingsScreen(
         }
         GroupDivider()
         NavRow(
-            title = stringResource(R.string.voice_js_plugins),
+            title = stringResource(R.string.cloud_voice_plugins),
             subtitle = stringResource(R.string.cloud_voice_plugins_desc),
             onClick = { onOpenCloudVoicePlugins(null) },
         )

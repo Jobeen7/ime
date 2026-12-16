@@ -1,5 +1,6 @@
 package com.jobeen.ime.ui.screen
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -57,6 +58,12 @@ fun LicenseScreen(onBack: () -> Unit) {
                 context.assets.open("licenses/$name").bufferedReader().use { it.readText() }
             }.getOrDefault("")
         }
+    }
+
+    // 系统返回逐层退：详情→列表→关于页，不跳层回主页
+    // （2026-12-16 核查 B11；本 handler 后注册，优先于基类回主页）。
+    BackHandler {
+        if (selected != null) selected = null else onBack()
     }
 
     SettingsPageLazyScaffold(

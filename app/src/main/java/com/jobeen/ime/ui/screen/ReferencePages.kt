@@ -64,7 +64,7 @@ internal fun mainPageSections(): List<HubSection> = listOf(
         "",
         listOf(
             HubRow("schema", "输入方案", "切换与导入导出方案", Icons.Outlined.LibraryBooks),
-            HubRow("rime", "RIME 部署", "重新部署方案与词库", Icons.Outlined.Settings),
+            HubRow("rime", "RIME", "重新部署方案与词库", Icons.Outlined.Settings),
             HubRow("skin", "键盘皮肤", "皮肤库与自定义", Icons.Outlined.TextFormat),
             HubRow("settings_hub", "设置", "键盘、行为、候选与工具栏", Icons.Outlined.Tune),
         ),
@@ -78,11 +78,11 @@ internal fun settingsPageSections(): List<HubSection> = listOf(
         listOf(
             HubRow("keyboard", "键盘设置", "候选栏与按键布局调整", Icons.Outlined.Tune),
             HubRow("keyboard_behavior", "输入行为", "符号成对与上屏行为", Icons.Outlined.Gesture),
-            HubRow("candidates", "候选与预测", "候选数量与联想纠错", Icons.Outlined.Spellcheck),
+            HubRow("candidates", "候选词", "候选数量与联想纠错", Icons.Outlined.Spellcheck),
             HubRow("fonts", "键盘字体", "个性化键盘所使用的字体", Icons.Outlined.TextFormat),
-            HubRow("toolbar", "工具栏设置", "工具栏按钮与排列顺序", Icons.Outlined.GridView),
+            HubRow("toolbar", "工具栏", "工具栏按钮与排列顺序", Icons.Outlined.GridView),
             HubRow("keyboardMenu", "键盘菜单设置", "键盘菜单选项自定义", Icons.Outlined.Keyboard),
-            HubRow("symbol_bar", "符号栏", "常用符号", Icons.Outlined.Code),
+            HubRow("symbol_bar", "中文九键符号", "常用符号", Icons.Outlined.Code),
         ),
     ),
 )
@@ -174,7 +174,7 @@ internal fun filePageSections(): List<HubSection> = listOf(
             HubRow("files", "应用文件", "浏览应用数据目录", Icons.Outlined.Folder),
             HubRow("scheme_update", "方案更新", "检查并同步方案更新", Icons.Outlined.Download),
             HubRow("userdict", "用户词库", "管理自造词与同步", Icons.Outlined.LibraryBooks),
-            HubRow("backup", "备份与恢复", "导出与还原全部设置", Icons.Outlined.CloudUpload),
+            HubRow("backup", "备份与还原", "导出与还原全部设置", Icons.Outlined.CloudUpload),
         ),
     ),
 )
@@ -199,8 +199,8 @@ internal fun toolPageSections(): List<HubSection> = listOf(
         "",
         listOf(
             HubRow("phrase", "常用语", "快捷短语与分组", Icons.Outlined.TextFields),
-            HubRow("clipboard", "剪贴板", "历史记录与固定项", Icons.Outlined.ContentPaste),
-            HubRow("ai", "AI 辅助", "模型与接口配置", Icons.Outlined.AutoAwesome),
+            HubRow("clipboard", "剪切板", "历史记录与固定项", Icons.Outlined.ContentPaste),
+            HubRow("ai", "命令面板", "模型与接口配置", Icons.Outlined.AutoAwesome),
             HubRow("voice", "语音输入", "语音引擎与权限设置", Icons.Outlined.VolumeUp),
             HubRow("stats", "输入统计", "速度字数与热力图", Icons.Outlined.BarChart),
         ),

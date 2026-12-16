@@ -1,7 +1,6 @@
 package com.jobeen.ime.input
 
 import android.content.Intent
-import android.net.Uri
 import com.jobeen.ime.data.manager.CandidateManager
 import com.jobeen.ime.data.manager.ClipboardManager
 import com.jobeen.ime.data.manager.DeletedWordsStore
@@ -114,11 +113,11 @@ class PanelActionListener(
                 })
 
             PanelAction.About -> service.startActivity(
-                // v3（N5）：AboutActivity 已删，关于页是 MainActivity 的
-                // 关于 tab；显式 Intent 带 jime 深链，MainActivity
-                // handleDeepLink 收到后选中关于 tab。
-                Intent(Intent.ACTION_VIEW, Uri.parse("jime://com.jobeen.ime/about")).apply {
-                    setClass(service, MainActivity::class.java)
+                // 关于页是底栏页签 AboutActivity：直达该页（与方案设置
+                // 快捷同口径），不再绕 MainActivity 深链叠一层新关于页
+                // （2026-12-16 核查 A3；旧注释称 AboutActivity 已删，
+                // 与现状不符）。CLEAR_TOP+SINGLE_TOP 复用栈内已有实例。
+                Intent(service, com.jobeen.ime.ui.AboutActivity::class.java).apply {
                     addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or
                             Intent.FLAG_ACTIVITY_CLEAR_TOP or

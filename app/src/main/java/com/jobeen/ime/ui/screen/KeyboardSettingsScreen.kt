@@ -44,7 +44,6 @@ import androidx.compose.material.icons.outlined.Tune
 import com.jobeen.ime.ui.SettingsRoutes
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Dialpad
-import androidx.compose.material.icons.outlined.GridView
 import android.content.Intent
 import com.jobeen.ime.ui.SymbolBarSettingsActivity
 
@@ -226,7 +225,10 @@ fun KeyboardSettingsScreen(onBack: () -> Unit, initialCategory: String? = null) 
     }
 
     SettingsPageScaffold(
-        title = stringResource(R.string.keyboard_settings),
+        // 标题跟随所开分类：直达「输入行为」落页标题即输入行为，
+        // 不再顶着键盘设置（2026-12-16 核查 D）；列表态仍键盘设置。
+        title = category?.let { categoryTitle(it) }
+            ?: stringResource(R.string.keyboard_settings),
         onBack = {
             if (category != null && !directCategory) category = null else onBack()
         },
@@ -630,21 +632,9 @@ fun KeyboardSettingsScreen(onBack: () -> Unit, initialCategory: String? = null) 
                                 },
                                 icon = Icons.Outlined.Dialpad,
                             )
-                            ScreenComponent.GroupDivider()
-                            NavRow(
-                                title = stringResource(R.string.symbol_bar_t9_title),
-                                subtitle = stringResource(R.string.symbol_bar_title),
-                                onClick = {
-                                    context.startActivity(
-                                        Intent(context, SymbolBarSettingsActivity::class.java)
-                                            .putExtra(
-                                                SymbolBarSettingsActivity.EXTRA_KIND,
-                                                SymbolBarKind.T9.name,
-                                            ),
-                                    )
-                                },
-                                icon = Icons.Outlined.GridView,
-                            )
+                            // 中文九键符号已是设置二级页的一级行，不再在本页
+                            // 重复（2026-12-16 核查 A2）；数字键盘符号无别处
+                            // 入口，保留在本页。
                         }
                     }
                 }

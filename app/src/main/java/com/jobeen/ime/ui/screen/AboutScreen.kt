@@ -483,7 +483,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                     onClick = { scope.launch { exportDiag() } },
                 )
                 NavRow(
-                    title = stringResource(R.string.licenses_index),
+                    title = stringResource(R.string.open_source_licenses),
                     onClick = { showLicenses = true },
                 )
                 NavRow(

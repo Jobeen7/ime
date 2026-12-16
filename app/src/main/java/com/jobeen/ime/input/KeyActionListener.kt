@@ -631,6 +631,12 @@ class KeyActionListener(
                     android.content.Intent(
                         service, com.jobeen.ime.ui.KeyboardSettingsActivity::class.java,
                     ).apply {
+                        // 振动快捷直达触感分类，不落键盘设置列表
+                        // （2026-12-16 核查 A4）。
+                        putExtra(
+                            com.jobeen.ime.ui.KeyboardSettingsActivity.EXTRA_CATEGORY,
+                            "HAPTICS",
+                        )
                         addFlags(
                             android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
                                 android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or

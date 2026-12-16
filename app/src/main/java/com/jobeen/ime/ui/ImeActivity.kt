@@ -318,6 +318,36 @@ abstract class ImeActivity : ComponentActivity() {
         overridePendingTransition(0, 0)
     }
 
+    /**
+     * 直达跳转同样置零系统转场（2026-12-16 核查 E）：绕过
+     * SettingsRoutes 的页内直达（符号栏／云端语音插件／用户词库／
+     * 造词／日志等）此前仍走系统默认平移重影。统一在基类收口，
+     * 各调用点不逐个补；外部选择器等同样置零，无副作用。
+     */
+    override fun startActivity(intent: Intent) {
+        super.startActivity(intent)
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
+    }
+
+    override fun startActivity(intent: Intent, options: Bundle?) {
+        super.startActivity(intent, options)
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
+    }
+
+    /**
+     * 复用实例（CLEAR_TOP/SINGLE_TOP/REORDER）收到新 Intent 时更新
+     * 本页 Intent：分类/种类等 extra（键盘分类、符号栏种类、外观
+     * 分组）靠 Content() 重组现读，旧 Intent 不更新则直达目标
+     * 分类不生效（2026-12-16 核查 A3/A4 配套）。MainActivity
+     * 覆写时已调 super 再 setIntent，重复 set 同一 Intent 无害。
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
     companion object {
         /** 诊断用：把页签转场放慢以便录屏取样，正式值必须是 1。 */
         const val DIAG_SLOW = 1
