@@ -54,6 +54,14 @@ internal enum class KeyboardCategory {
     SOUND, HAPTICS, GESTURE, DISPLAY, LAYOUT, BEHAVIOR,
 }
 
+/**
+ * 键盘设置列表呈现的分类：输入行为已是设置二级页的一级行，
+ * 不再在本页重复出现（2026-12-16 真机核查）；BEHAVIOR 分类
+ * 本身保留，仍由「输入行为」入口直达。
+ */
+internal fun keyboardSettingsListCategories(): List<KeyboardCategory> =
+    KeyboardCategory.entries.filter { it != KeyboardCategory.BEHAVIOR }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KeyboardSettingsScreen(onBack: () -> Unit, initialCategory: String? = null) {
@@ -210,16 +218,23 @@ fun KeyboardSettingsScreen(onBack: () -> Unit, initialCategory: String? = null) 
             initialCategory?.let { name -> KeyboardCategory.entries.firstOrNull { it.name == name } },
         )
     }
-    BackHandler(enabled = category != null) { category = null }
+    // 直达分类（initialCategory 非空，如设置页「输入行为」）返回直接
+    // 回来路，不先落从未访问过的列表页（2026-12-16 真机核查）。
+    val directCategory = initialCategory != null
+    BackHandler(enabled = category != null) {
+        if (directCategory) onBack() else category = null
+    }
 
     SettingsPageScaffold(
         title = stringResource(R.string.keyboard_settings),
-        onBack = { if (category != null) category = null else onBack() },
+        onBack = {
+            if (category != null && !directCategory) category = null else onBack()
+        },
     ) {
         val open = category
         if (open == null) {
             GroupCard {
-                KeyboardCategory.entries.forEach { cat ->
+                keyboardSettingsListCategories().forEach { cat ->
                     NavRow(
                         title = categoryTitle(cat),
                         subtitle = categorySubtitle(cat),
@@ -227,16 +242,8 @@ fun KeyboardSettingsScreen(onBack: () -> Unit, initialCategory: String? = null) 
                         icon = categoryIcon(cat),
                     )
                 }
-                // 2026-12-06：键盘菜单、符号栏不再是设置主页的一级行——
-                // 它们是键盘的子项，和「键盘设置」并列没有道理。收到这里，
-                // 主页因此从 7 行收回 5 行，功能入口一个没少。
-                ScreenComponent.GroupDivider()
-                NavRow(
-                    title = stringResource(R.string.keyboard_menu_title),
-                    subtitle = stringResource(R.string.row_sub_keyboard_menu),
-                    onClick = { com.jobeen.ime.ui.SettingsRoutes.open(context, "keyboardMenu") },
-                    icon = Icons.Outlined.Keyboard,
-                )
+                // 键盘菜单设置已是设置二级页的一级行，不再在本页重复
+                // （2026-12-16 真机核查，撤 2026-12-06 收进本页的行）。
             }
             Spacer(Modifier.height(20.dp))
         } else {

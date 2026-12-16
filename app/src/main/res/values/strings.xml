@@ -126,7 +126,7 @@
     <string name="enter_settings">进入设置</string>
 
     <!-- Keyboard Settings -->
-    <string name="keyboard_settings">键盘布局</string>
+    <string name="keyboard_settings">键盘设置</string>
     <string name="horizontal_padding">两侧边距</string>
     <string name="bottom_padding">底部边距</string>
     <string name="ignore_system_insets">忽略系统边衬区</string>

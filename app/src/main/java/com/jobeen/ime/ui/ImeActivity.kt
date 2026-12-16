@@ -311,6 +311,13 @@ abstract class ImeActivity : ComponentActivity() {
             recreate()
         }
     }
+    /** 返回同样置零系统转场，避免新旧窗口平移重影（2026-12-16 真机视频）。 */
+    override fun finish() {
+        super.finish()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
+    }
+
     companion object {
         /** 诊断用：把页签转场放慢以便录屏取样，正式值必须是 1。 */
         const val DIAG_SLOW = 1

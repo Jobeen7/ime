@@ -17,6 +17,14 @@ object SettingsRoutes {
 
     /** 打开 [pageKey] 对应的设置页；未知键只记日志。 */
     fun open(context: Context, pageKey: String) {
+        openPage(context, pageKey)
+        // 系统默认转场会把新旧窗口一起平移，两页同屏重影
+        // （2026-12-16 真机视频）；与页签转场同口径置零。
+        @Suppress("DEPRECATION")
+        (context as? android.app.Activity)?.overridePendingTransition(0, 0)
+    }
+
+    private fun openPage(context: Context, pageKey: String) {
         when (pageKey) {
             "settings_hub" -> context.startActivity(Intent(context, SettingsHubActivity::class.java))
             "schema" -> context.startActivity(Intent(context, SchemaSettingsActivity::class.java))

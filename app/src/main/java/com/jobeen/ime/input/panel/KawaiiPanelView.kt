@@ -417,10 +417,12 @@ class KawaiiPanelView(context: Context) : View(context) {
         } else if (!barSharedBackground) {
             // 横条区背景（审计 B 项）：仅组字渲染器态用区样式背景，
             // 工具栏态仍用面板底（区样式只属于候选区）。
+            // 工具栏态条区底色取键盘底色：面板色深色为纯黑，与键盘
+            // 深灰底断开一截（2026-12-16 真机图红框）；组字态仍用区样式。
             val bgColor = if (currentRenderer is ComposingRenderer) {
                 paints.candidateStripBg ?: paints.bgPaint.color
             } else {
-                paints.bgPaint.color
+                paints.keyboardBackground
             }
             val kbBg = paints.keyboardBackground
             if (width != bgGradW || height != bgGradH || bgColor != bgGradColor || kbBg != bgGradKeyboardBg) {
