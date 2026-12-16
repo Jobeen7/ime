@@ -3,13 +3,18 @@ package com.jobeen.ime.input
 import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.Window
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
+import android.widget.FrameLayout
 import java.io.File
 import kotlin.math.roundToInt
 import com.jobeen.ime.ImeApplication
@@ -191,6 +196,71 @@ class ImeInputMethodService : InputMethodService() {
         // 任何配置变化此前都无条件全量重建键盘（字体缩放/区域等与外观
         // 无关的变化也触发）；改走带变更检测的版本，配色未变不重建
         keyboardWindow?.view?.refreshColorsIfChanged()
+    }
+
+    /**
+     * 窗口层（2026-12-16 他令，按对端链路补齐）：IME 窗口铺满全屏、
+     * 背景透明，键盘内容贴底（KeyboardWindowView 面板顶边以上透明
+     * 透出宿主）；onComputeInsets 精确报告面板顶边，宿主不再按默认
+     * 窗口尺寸猜键盘位置——猜高露出的白底即键盘与输入框间白缝。
+     */
+    override fun onConfigureWindow(
+        win: Window,
+        isFullscreen: Boolean,
+        isCandidatesOnly: Boolean,
+    ) {
+        super.onConfigureWindow(win, isFullscreen, isCandidatesOnly)
+        win.setLayout(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+        )
+        win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        updateInputWindowColors()
+    }
+
+    override fun setInputView(view: View?) {
+        super.setInputView(view)
+        // inputArea 与键盘视图同取满高，内容贴底由视图内部偏移实现；
+        // 窗口背景透明，避免主题不透明底挡住上方宿主。
+        window?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        window?.window?.decorView
+            ?.findViewById<View>(android.R.id.inputArea)
+            ?.layoutParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT,
+        )
+        view?.layoutParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT,
+        )
+        updateInputWindowColors()
+    }
+
+    /**
+     * 导航栏与键盘底色同色（纯色场景不断色）；关系统对比度遮罩，
+     * 不在导航栏上再叠一层。配色刷新与窗口显示时同步调用。
+     */
+    internal fun updateInputWindowColors() {
+        val win = window?.window ?: return
+        val color = keyboardWindow?.view?.keyboardBackgroundColor() ?: return
+        win.navigationBarColor = color
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            win.navigationBarDividerColor = color
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            win.isNavigationBarContrastEnforced = false
+        }
+    }
+
+    override fun onComputeInsets(outInsets: Insets) {
+        super.onComputeInsets(outInsets)
+        val view = keyboardWindow?.view ?: return
+        if (view.width <= 0 || view.height <= 0) return
+        val top = view.panelTopPx().coerceIn(0, view.height)
+        outInsets.contentTopInsets = top
+        outInsets.visibleTopInsets = top
+        outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+        outInsets.touchableRegion.set(0, top, view.width, view.height)
     }
 
     override fun onCreateInputView(): View {
@@ -671,6 +741,7 @@ class ImeInputMethodService : InputMethodService() {
         // E2（WO39-9）：键盘弹出→定期同步可见性门置真。
         isKeyboardVisible = true
         super.onWindowShown()
+        updateInputWindowColors()
         keyboardWindow?.onWindowShown()
         ClipboardManager.startMonitoring(this)
         // 键盘 RIME 通知：设置侧部署/同步完成时投递的待显示通知，在键盘

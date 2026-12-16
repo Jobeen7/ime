@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "zipSha256": "d3bd5bde1bcc1b98185dfc116cb5b187932b9676a352e26bd54fb4aacb5492e8",
+  "zipSha256": "d59c2f41420c0a8f1b73b7d492897be4c1819979c88c04f24c483c87f010a918",
   "preserve": [
     "shared/opencc/wanxiang/Custom_"
   ],
@@ -87,13 +87,13 @@
     },
     {
       "path": "shared/dicts/en.dict.yaml",
-      "size": 1569225,
-      "crc": "ff5c4d1d"
+      "size": 1566639,
+      "crc": "051ebad6"
     },
     {
       "path": "shared/dicts/jichu.lite.dict.yaml",
-      "size": 45915958,
-      "crc": "299f8637"
+      "size": 45916447,
+      "crc": "a7d53004"
     },
     {
       "path": "shared/dicts/mingren.lite.dict.yaml",
@@ -102,8 +102,8 @@
     },
     {
       "path": "shared/dicts/mixed.dict.yaml",
-      "size": 33735,
-      "crc": "680624e1"
+      "size": 38060,
+      "crc": "5c7f8bca"
     },
     {
       "path": "shared/dicts/t9_abbrev.dict.yaml",
@@ -192,8 +192,8 @@
     },
     {
       "path": "shared/lua/wanxiang/random_tools.lua",
-      "size": 14354,
-      "crc": "de9e4f45"
+      "size": 14366,
+      "crc": "a07e3a0b"
     },
     {
       "path": "shared/lua/wanxiang/set_input_types.lua",
@@ -212,8 +212,8 @@
     },
     {
       "path": "shared/lua/wanxiang/super_comment_preedit.lua",
-      "size": 22408,
-      "crc": "da8c42ab"
+      "size": 22451,
+      "crc": "35685e2c"
     },
     {
       "path": "shared/lua/wanxiang/super_english.lua",
@@ -268,7 +268,7 @@
     {
       "path": "shared/lua/wanxiang/wanxiang.lua",
       "size": 16746,
-      "crc": "952f936d"
+      "crc": "526677cd"
     },
     {
       "path": "shared/opencc/wanxiang/Custom_Emoji.txt",
@@ -328,7 +328,7 @@
     {
       "path": "shared/version.txt",
       "size": 7,
-      "crc": "77a9becc"
+      "crc": "6eb28f8d"
     },
     {
       "path": "shared/wanxiang_abbrev.dict.yaml",
@@ -422,8 +422,8 @@
     },
     {
       "path": "shared/weasel.yaml",
-      "size": 26646,
-      "crc": "89d66637"
+      "size": 28382,
+      "crc": "0735f9c3"
     }
   ]
 }

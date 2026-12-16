@@ -121,6 +121,16 @@ internal fun inlinePreeditJoined(
 internal fun shouldApplyCandidateAppend(revision: Long, lastAppliedRevision: Long): Boolean =
     revision <= 0L || (lastAppliedRevision >= 0L && revision == lastAppliedRevision)
 
+/**
+ * 全屏透明窗下面板顶边（纯函数，可单测）：IME 窗口铺满全屏、背景透明，
+ * 键盘内容贴底，面板顶边 = 窗口高 - 内容高（内容不矮于窗口时为 0）。
+ * 服务侧 onComputeInsets 以此报告 contentTopInsets/visibleTopInsets 与
+ * 触摸区，宿主据此贴合输入框，不再按默认窗口尺寸猜键盘顶边——猜高
+ * 露出的白底即键盘与输入框之间的白缝。
+ */
+internal fun panelTopOffset(windowHeight: Int, contentHeight: Int): Int =
+    (windowHeight - contentHeight).coerceAtLeast(0)
+
 @SuppressLint("ViewConstructor")
 class KeyboardWindowView(
     context: Context,
@@ -159,6 +169,19 @@ class KeyboardWindowView(
     }
 
     private var cachedColors: KeyboardColors.ColorScheme = KeyboardColors.resolve(context)
+
+    /**
+     * 面板顶边（窗口坐标）：全屏透明窗下内容贴底，顶边以上透明透出宿主。
+     * onMeasure/onLayout 同步更新，服务侧 onComputeInsets 读此值报告。
+     */
+    private var panelTopPx: Int = 0
+
+    fun panelTopPx(): Int = panelTopPx
+
+    /** 键盘底色：服务侧 navigationBarColor 与此同色，纯色场景不断色。 */
+    fun keyboardBackgroundColor(): Int = cachedColors.background
+
+    private val panelBackgroundPaint = android.graphics.Paint()
 
     /**
      * 内联自动填充条区覆盖层（Android 11+）：密码管理器胶囊的宿主，覆盖在
@@ -243,6 +266,10 @@ class KeyboardWindowView(
                 }
             }
         }
+        // 面板顶边以上是透明区（宿主可见）：触摸不进键盘，靠
+        // onComputeInsets 的触摸区穿透回宿主；此处再挡一层，
+        // 防止触摸区未被系统采纳时误触条区。
+        if (ev.y < panelTopPx) return false
         return super.dispatchTouchEvent(ev)
     }
 
@@ -799,7 +826,10 @@ class KeyboardWindowView(
             cachedColors.accentKeyText
         )
 
-        setBackgroundColor(cachedColors.background)
+        // 全屏透明窗：本视图不画整窗背景，只在 onDraw 画面板区
+        // （panelTopPx 以下，含底部 inset 条带），上方透明透出宿主。
+        setWillNotDraw(false)
+        background = null
 
         addView(panel.view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
@@ -877,6 +907,8 @@ class KeyboardWindowView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        // 全屏窗挂载后主动要一次 insets，底部留白不靠系统何时分发。
+        ViewCompat.requestApplyInsets(this)
         refreshToolbarHidden()
         applyWindowCorners()
         // 性能埋点（2026-10-29 item-1 B）：冷启动结算（仅首个
@@ -992,6 +1024,12 @@ class KeyboardWindowView(
         requestLayout()
     }
 
+    /** 内容总高（面板顶边以下）：onMeasure 与 onLayout 共用一式，防两处漂移。 */
+    private fun contentHeightTotal(
+        tPad: Int, stripH: Int, barH: Int, clipStripH: Int,
+        cHeight: Int, bPad: Int, bottomInset: Int,
+    ): Int = tPad + stripH + barH + clipStripH + cHeight + bPad + bottomInset + symbolBarHeightPx
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val density = resources.displayMetrics.density
         // S5：左右内边距按侧生效（皮肤值优先于全局水平边距）。
@@ -1099,9 +1137,18 @@ class KeyboardWindowView(
             )
         }
 
-        // S5：顶部内边距计入窗口总高（整块键盘下移，见 onLayout 的 y0）。
-        val totalHeight = tPad + stripH + barH + clipStripH + cHeight + bPad + bottomInset + symbolBarHeightPx
-        setMeasuredDimension(totalWidth, totalHeight)
+        // S5：顶部内边距计入内容总高（整块键盘下移，见 onLayout 的 y0）。
+        val totalHeight = contentHeightTotal(tPad, stripH, barH, clipStripH, cHeight, bPad, bottomInset)
+        // 全屏透明窗：父级给满高（EXACTLY）时测量高取满高、内容贴底，
+        // 面板顶边即两者之差；非满高规格（旧容器）保持内容高、顶边为 0。
+        val specHeight = MeasureSpec.getSize(heightMeasureSpec)
+        val measuredHeight = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY) {
+            maxOf(specHeight, totalHeight)
+        } else {
+            totalHeight
+        }
+        panelTopPx = panelTopOffset(measuredHeight, totalHeight)
+        setMeasuredDimension(totalWidth, measuredHeight)
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -1114,17 +1161,30 @@ class KeyboardWindowView(
         val baseLeft = lPad
         val contentW = right - left - lPad - rPad
         val stripH = if (addPhraseActive) (fullScreenHeight() * 0.20f).roundToInt() else 0
-        val y0 = tPad + stripH + barH
-
-        panel.view.layout(baseLeft, tPad + stripH, baseLeft + contentW, tPad + stripH + barH)
-
-        // 内联自动填充覆盖层：与条区同矩形，画在条区视图之上。
-        inlineAutofillBar.layout(baseLeft, tPad + stripH, baseLeft + contentW, tPad + stripH + barH)
 
         // 搜索态：键盘整体下移一段（结果列表区在上），尺寸与行高不变
         val clipStripH = clipSearchStripHeight(
             cHeight, barH, dpToPx(KeyboardManager.Keyboard.Padding.getBottomDp(context)),
             resolveBottomInset()
+        )
+        // 全屏透明窗：内容贴底，全部子视图 y 坐标加面板顶边偏移；
+        // 内容总高与 onMeasure 同式，偏移不改变任何内部几何。
+        val totalHeight = contentHeightTotal(
+            tPad, stripH, barH, clipStripH, cHeight,
+            dpToPx(effectiveBottomInsetDp()), resolveBottomInset(),
+        )
+        panelTopPx = panelTopOffset(bottom - top, totalHeight)
+        val y0 = panelTopPx + tPad + stripH + barH
+
+        panel.view.layout(
+            baseLeft, panelTopPx + tPad + stripH,
+            baseLeft + contentW, panelTopPx + tPad + stripH + barH,
+        )
+
+        // 内联自动填充覆盖层：与条区同矩形，画在条区视图之上。
+        inlineAutofillBar.layout(
+            baseLeft, panelTopPx + tPad + stripH,
+            baseLeft + contentW, panelTopPx + tPad + stripH + barH,
         )
         for (i in 0 until childCount) {
             val child = getChildAt(i)
@@ -1158,7 +1218,7 @@ class KeyboardWindowView(
         panel.performanceView.layout(baseLeft, y0, baseLeft + contentW, y0 + cHeight)
         panel.commandPanelView.layout(baseLeft, y0, baseLeft + contentW, y0 + cHeight)
         panel.confirmOverlay.layout(baseLeft, y0, baseLeft + contentW, y0 + cHeight)
-        addPhraseLayer.layout(0, tPad, right - left, tPad + stripH)
+        addPhraseLayer.layout(0, panelTopPx + tPad, right - left, panelTopPx + tPad + stripH)
         val toastLeft = ((right - left) - imeToastView.measuredWidth) / 2
         val bottomPadding = dpToPx(KeyboardManager.Keyboard.Padding.getBottomDp(context))
         val toastBottom = bottom - top - bottomPadding - resolveBottomInset() - dpToPx(12)
@@ -1167,6 +1227,17 @@ class KeyboardWindowView(
             toastBottom - imeToastView.measuredHeight,
             toastLeft + imeToastView.measuredWidth,
             toastBottom,
+        )
+    }
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        // 面板区背景（含底部 inset 条带）画键盘底色，顶边以上不画、
+        // 透明透出宿主；子视图随后在 dispatchDraw 画在其上。
+        panelBackgroundPaint.color = cachedColors.background
+        canvas.drawRect(
+            0f, panelTopPx.toFloat(), width.toFloat(), height.toFloat(),
+            panelBackgroundPaint,
         )
     }
 
@@ -1289,6 +1360,8 @@ class KeyboardWindowView(
         panel.view.setExpanded(false)
         cachedColors = KeyboardColors.resolve(context)
         applyWindowBackground()
+        // 底色已换：导航栏同色同步（服务侧统一设窗色）。
+        (context as? ImeInputMethodService)?.updateInputWindowColors()
         applyWindowCorners()
         panel.refreshTheme(keyboardStateManager.currentKeyboardType)
         preeditPinner.panelType = keyboardStateManager.currentKeyboardType
@@ -1318,9 +1391,10 @@ class KeyboardWindowView(
         // 解码失败回落制备位图（原有口径）；28 以下静态首帧。
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) gifDrawable?.stop()
         gifDrawable = null
-        // 无背景位图／渐变／GIF，恒回落主题纯色背景。
+        // 无背景位图／渐变／GIF，恒回落主题纯色背景；全屏透明窗下
+        // 背景只画面板区（见 onDraw），整窗背景保持透明。
         background = null
-        setBackgroundColor(cachedColors.background)
+        invalidate()
     }
 
     /** 底部安全间距生效值：皮肤 presence 指定时取皮肤值，否则全局偏好（定稿四.3）。 */
