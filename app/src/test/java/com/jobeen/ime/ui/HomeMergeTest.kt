@@ -46,6 +46,26 @@ class HomeMergeTest {
         )
     }
 
+    /** 主页内分组（2026-12-16）：主页组三行无标题＋设置组七行。 */
+    @Test
+    fun mainPage_groupedHomeAndSettings() {
+        val sections = mainPageSections()
+        assertEquals(2, sections.size)
+        assertEquals("", sections[0].title)
+        assertEquals(
+            listOf("schema", "rime", "skin"),
+            sections[0].rows.map { it.key },
+        )
+        assertEquals("设置", sections[1].title)
+        assertEquals(
+            listOf(
+                "keyboard", "keyboard_behavior", "candidates", "fonts",
+                "toolbar", "keyboardMenu", "symbol_bar",
+            ),
+            sections[1].rows.map { it.key },
+        )
+    }
+
     /** 入口键无重复，且都能走到子页：全部键都在目录里（含直达的 fonts）。 */
     @Test
     fun mainPage_rowKeysAreUniqueAndResolvable() {

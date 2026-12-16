@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
  * 输入方案／RIME 部署／键盘皮肤＋键盘设置／输入行为／候选与预测／
  * 键盘字体／工具栏设置／键盘菜单设置／符号栏；常用语／剪贴板挪工具，
  * 文件只留应用文件／方案更新／用户词库／备份与恢复。只挪入口。
+ * 2026-12-16 主页内按上游分类分两组（主页组＋设置组），不加页签。
  *
  * 两套目录的分工（P2-12）：这里的 HubRow 是导航来源（主页显示哪些入口）；
  * 深链与焦点定位的来源是 MainSettingsCatalog.kt（catalogPageKeys 供
@@ -51,11 +52,11 @@ import androidx.compose.ui.Modifier
 internal const val MAIN_PAGE_TITLE = "主页"
 
 /**
- * 主页入口（纯数据，可单测）：2026-12-08 去分组——分组标题全部删掉，
- * 不留作卡内小标题、不以任何形式保留；五 行合成一张卡，顺序即呈现
- * 顺序：输入方案在首（旧主页）、键盘设置／键盘字体／工具栏设置居中
- * （原设置页）、键盘皮肤在末（旧主页）。各行标题、副标题、图标、
- * 点击目标一字未动。
+ * 主页入口（纯数据，可单测）：2026-12-16 主页内分组——不加设置页签，
+ * 按上游分类在主页内分两组两卡：主页组（输入方案／RIME 部署／
+ * 键盘皮肤，无组标题）＋设置组（键盘设置／输入行为／候选与预测／
+ * 键盘字体／工具栏设置／键盘菜单设置／符号栏，组标题「设置」）。
+ * 各行标题、副标题、图标、点击目标一字未动，只分卡呈现。
  */
 internal fun mainPageSections(): List<HubSection> = listOf(
     HubSection(
@@ -64,6 +65,11 @@ internal fun mainPageSections(): List<HubSection> = listOf(
             HubRow("schema", "输入方案", "切换与导入导出方案", Icons.Outlined.LibraryBooks),
             HubRow("rime", "RIME 部署", "重新部署方案与词库", Icons.Outlined.Settings),
             HubRow("skin", "键盘皮肤", "皮肤库与自定义", Icons.Outlined.TextFormat),
+        ),
+    ),
+    HubSection(
+        "设置",
+        listOf(
             HubRow("keyboard", "键盘设置", "候选栏与按键布局调整", Icons.Outlined.Tune),
             HubRow("keyboard_behavior", "输入行为", "符号成对与上屏行为", Icons.Outlined.Gesture),
             HubRow("candidates", "候选与预测", "候选数量与联想纠错", Icons.Outlined.Spellcheck),

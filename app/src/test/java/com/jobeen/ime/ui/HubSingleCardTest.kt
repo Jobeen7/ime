@@ -12,26 +12,30 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 /**
- * 去分组、一页一张卡（2026-12-08）：主页、文件页、工具页三页的分组标题
- * 全部删掉，不留作卡内小标题、不以任何形式保留；每页只剩一个 section，
- * 行合进一张卡。钉死：section 数、标题为空、行键与顺序、行标题／副标题
- * 原样。卡内行间分隔线由 PrismHubScreen 的既有口径画（末行不画），
- * 这里只钉数据模型；真机卡面需实测。
+ * 文件页、工具页去分组一页一张卡（2026-12-08）；主页 2026-12-16 改为
+ * 主页内分两组两卡（主页组无标题＋设置组）。钉死：section 数、组标题、
+ * 行键与顺序、行标题／副标题原样。卡内行间分隔线由 PrismHubScreen 的
+ * 既有口径画（末行不画），这里只钉数据模型；真机卡面需实测。
  */
 class HubSingleCardTest {
 
-    /** 主页：一张卡，五 行，顺序与合卡前一致。 */
+    /** 主页：两组两卡，主页组三行无标题、设置组七行，顺序不变。 */
     @Test
-    fun mainPage_singleSectionTenRowsInOrder() {
+    fun mainPage_twoSectionsGroupedInOrder() {
         val sections = mainPageSections()
-        assertEquals(1, sections.size)
+        assertEquals(2, sections.size)
         assertEquals("", sections[0].title)
         assertEquals(
-            listOf(
-                "schema", "rime", "skin", "keyboard", "keyboard_behavior",
-                "candidates", "fonts", "toolbar", "keyboardMenu", "symbol_bar",
-            ),
+            listOf("schema", "rime", "skin"),
             sections[0].rows.map { it.key },
+        )
+        assertEquals("设置", sections[1].title)
+        assertEquals(
+            listOf(
+                "keyboard", "keyboard_behavior", "candidates", "fonts",
+                "toolbar", "keyboardMenu", "symbol_bar",
+            ),
+            sections[1].rows.map { it.key },
         )
     }
 
@@ -114,11 +118,12 @@ class HubSingleCardTest {
         }
     }
 
-    /** 三页没有任何非空分组标题残留。 */
+    /** 分组标题只有主页设置组一处，文件／工具页仍无标题。 */
     @Test
-    fun hubPages_noGroupTitlesRemain() {
-        val titles = mainPageSections() + filePageSections() + toolPageSections()
-        assertTrue(titles.all { it.title.isEmpty() })
+    fun hubPages_onlyMainSettingsGroupTitle() {
+        val titles = (mainPageSections() + filePageSections() + toolPageSections())
+            .map { it.title }
+        assertEquals(listOf("", "设置", "", ""), titles)
     }
 
     /**
