@@ -44,7 +44,7 @@ import com.jobeen.ime.skin.symbolbar.symbolOpensRight
  */
 class SymbolBarView(
     context: Context,
-    private val colors: KeyboardColors.ColorScheme,
+    private var colors: KeyboardColors.ColorScheme,
     private val onAction: (KeyboardAction) -> Unit,
     private val onClose: () -> Unit,
     private val onTypeSelected: (String) -> Unit,
@@ -57,6 +57,14 @@ class SymbolBarView(
     private var panel: SymbolBarPanel? = null
     private var currentType: String = ""
     private var typeCell: TextView? = null
+
+    /** 主题刷新：换配色后按当前配置重绑（栏打开期间切主题不留旧色）。 */
+    fun refreshTheme(newColors: KeyboardColors.ColorScheme) {
+        colors = newColors
+        val cfg = config ?: return
+        val pnl = panel ?: return
+        bind(cfg, pnl, currentType)
+    }
 
     fun bind(config: SymbolBarConfig, panel: SymbolBarPanel, currentType: String) {
         this.config = config

@@ -55,8 +55,6 @@ class AiRepository(
     private val systemPrompts get() = db.aiSystemPromptDao()
     private val userPrompts get() = db.aiUserPromptDao()
     private val instructions get() = db.aiInstructionDao()
-    private val conversations get() = db.aiConversationDao()
-    private val messages get() = db.aiMessageDao()
     private val seedMutex = Mutex()
 
     /**

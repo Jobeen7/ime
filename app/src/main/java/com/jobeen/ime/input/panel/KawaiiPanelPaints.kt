@@ -121,8 +121,14 @@ class Paints(context: Context) {
     var preferredComment: Int? = null
     var preferredIndex: Int? = null
 
-    fun updateColors(context: Context, type: String? = null) {
-        val scheme = panelColorScheme(context, type)
+    fun updateColors(
+        context: Context,
+        type: String? = null,
+        resolved: KeyboardColors.ColorScheme? = null,
+    ) {
+        // 配色单源：宿主已解析时直接用同一份（工具栏底色与窗口
+        // 底色同源不断色），未传时才自行解析。
+        val scheme = resolved ?: panelColorScheme(context, type)
         val panel = scheme.panel
         bgPaint.color = panel.background
         keyboardBackground = scheme.background

@@ -131,6 +131,28 @@ internal fun shouldApplyCandidateAppend(revision: Long, lastAppliedRevision: Lon
 internal fun panelTopOffset(windowHeight: Int, contentHeight: Int): Int =
     (windowHeight - contentHeight).coerceAtLeast(0)
 
+/**
+ * 窗口触摸门（纯函数，可单测）：面板顶边以上是透明区，只挡新落指的
+ * DOWN（靠 onComputeInsets 触摸区穿透回宿主，此处再挡一层防误触）。
+ * 已在面板内开始的手势滑出顶边后，MOVE/UP/CANCEL 必须继续送达
+ * 按键——此前一律按 ev.y 拦截，长按退格滑出顶边松手时 UP 被吞、
+ * 连发摘除走不到，连发不停。多指时 actionY 取 actionIndex 指针的
+ * 坐标，不取首指（首指在面板内、第二指落顶边以上时不得整流拦截，
+ * 第二指由子视图按坐标命中判定）。
+ */
+internal fun shouldBlockWindowTouch(actionMasked: Int, actionY: Float, panelTopPx: Int): Boolean =
+    actionMasked == android.view.MotionEvent.ACTION_DOWN && actionY < panelTopPx
+
+/** 底部 inset 取值来源（纯函数，可单测）：见 resolveBottomInset。 */
+internal enum class BottomInsetSource { ZERO, CACHED, COMPUTED }
+
+internal fun bottomInsetSource(ignoreInsets: Boolean, listenerKnown: Boolean): BottomInsetSource =
+    when {
+        ignoreInsets -> BottomInsetSource.ZERO
+        listenerKnown -> BottomInsetSource.CACHED
+        else -> BottomInsetSource.COMPUTED
+    }
+
 @SuppressLint("ViewConstructor")
 class KeyboardWindowView(
     context: Context,
@@ -270,10 +292,14 @@ class KeyboardWindowView(
                 }
             }
         }
-        // 面板顶边以上是透明区（宿主可见）：触摸不进键盘，靠
-        // onComputeInsets 的触摸区穿透回宿主；此处再挡一层，
-        // 防止触摸区未被系统采纳时误触条区。
-        if (ev.y < panelTopPx) return false
+        // 面板顶边以上是透明区（宿主可见）：只挡新落指的 DOWN，
+        // 靠 onComputeInsets 的触摸区穿透回宿主，此处再挡一层防
+        // 触摸区未被系统采纳时误触条区。手势中途滑出顶边的
+        // MOVE/UP/CANCEL 放行（见 shouldBlockWindowTouch），否则
+        // 长按连发松手被吞、连发不停。判定坐标取 actionIndex
+        // 指针，不取首指 ev.y。
+        val actionY = runCatching { ev.getY(ev.actionIndex) }.getOrDefault(ev.y)
+        if (shouldBlockWindowTouch(ev.actionMasked, actionY, panelTopPx)) return false
         return super.dispatchTouchEvent(ev)
     }
 
@@ -309,6 +335,27 @@ class KeyboardWindowView(
     }
 
     private val preeditPinner = PreeditPinner(context)
+
+    /**
+     * 面板顶边变化后组字药丸重定位（符号栏开合/高度变化/拉高态
+     * 切换时锚点 panel.view 随 panelTop 移动，药丸是独立窗口、
+     * 不自动跟随）。onLayout 内锚点尚未落位，post 到布局后按
+     * 新锚点坐标重显；同帧多次变化只排一次。
+     */
+    private var pinnerRelocatePending = false
+    private val pinnerRelocateRunnable = Runnable {
+        pinnerRelocatePending = false
+        if (preeditPinner.isShowing) {
+            val hPad = dpToPx(KeyboardManager.Keyboard.Padding.getHorizontalDp(context))
+            preeditPinner.show(context, wm, panel.view, hPad)
+        }
+    }
+
+    private fun schedulePinnerRelocate() {
+        if (pinnerRelocatePending || !preeditPinner.isShowing) return
+        pinnerRelocatePending = true
+        post(pinnerRelocateRunnable)
+    }
 
     private val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
@@ -407,7 +454,10 @@ class KeyboardWindowView(
         )
         bar.bind(config, config.panelFor(type), type)
         symbolBarView = bar
-        addView(bar)
+        // 插入覆盖层之下（候选网格起均为覆盖层）：符号栏与覆盖层
+        // 同占 y0 起的矩形，后加画在上会盖住覆盖层顶行并吃其触摸
+        // （2026-12-16 核查）。键盘键区在栏下方、不重叠，层序无碍。
+        addView(bar, indexOfChild(panel.candidateGrid).coerceAtLeast(0))
         requestLayout()
     }
 
@@ -678,6 +728,14 @@ class KeyboardWindowView(
 
     private var cachedBottomInset = 0
 
+    /**
+     * insets 监听是否已分发过：分发过的 0 是真值（窗口未压导航栏），
+     * 与「尚未分发」分开记——此前 0 兼作未缓存哨兵，监听报 0 时
+     * resolveBottomInset 仍走显示级回落垫一层，窗口已在导航栏
+     * 之上时即双垫。几何失效（刷新/配置变化/detach）时一并重置。
+     */
+    private var bottomInsetKnown = false
+
     fun addKeyboardView(keyboard: IKeyboard) {
         val view = keyboard as View
         (view.parent as? ViewGroup)?.removeView(view)
@@ -801,7 +859,11 @@ class KeyboardWindowView(
         // G1/G2 面板按类型刷新：键盘按类型切换时面板共享不重建，
         // 此处把当前类型喂给面板（颜色 + 区域按类型样式集/区域集取）。
         val type = keyboardStateManager.currentKeyboardType
-        panel.refreshTheme(type)
+        // 配色单源：面板解析一次回传，窗口底色/导航栏与工具栏
+        // 同一份，不再窗口与面板各 resolve 一套、时机不一而断色。
+        cachedColors = panel.refreshTheme(type)
+        invalidate()
+        (context as? ImeInputMethodService)?.updateInputWindowColors()
         preeditPinner.panelType = type
         preeditPinner.refreshTheme(context)
     }
@@ -814,6 +876,7 @@ class KeyboardWindowView(
                 insets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures()).bottom,
                 insets.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom,
             )
+            bottomInsetKnown = true
             if (bottom != cachedBottomInset) {
                 cachedBottomInset = bottom
                 view.requestLayout()
@@ -911,6 +974,9 @@ class KeyboardWindowView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        // 重挂后首轮布局必须重报 insets：顶边与上次相同也不得
+        // 因 lastNotified 残留漏报（detach 时已重置，此处兜底）。
+        lastNotifiedPanelTopPx = -1
         // 全屏窗挂载后主动要一次 insets，底部留白不靠系统何时分发。
         ViewCompat.requestApplyInsets(this)
         refreshToolbarHidden()
@@ -958,6 +1024,14 @@ class KeyboardWindowView(
         removeCallbacks(pendingRefresh)
         // 全高缓存随窗口生命周期结束失效，重建/重新挂载时重新查询
         cachedFullScreenHeight = -1
+        // insets 记账随窗口失效：重挂后首轮布局重报面板顶边、
+        // 底部边距重新等分发（导航模式可能在分离期间已变），
+        // 不沿用分离前的 lastNotified/cached 值漏报或误垫。
+        lastNotifiedPanelTopPx = -1
+        cachedBottomInset = 0
+        bottomInsetKnown = false
+        removeCallbacks(pinnerRelocateRunnable)
+        pinnerRelocatePending = false
         // 语音桥回调在销毁时置空（桥内已是弱引用后备，这里再显式清一遍，双保险）
         SpeechUiBridge.clear()
         preeditPinner.detach(wm)
@@ -1185,6 +1259,8 @@ class KeyboardWindowView(
             // 不沿用旧值留白缝（2026-12-16 核查 C14）。本轮遍历
             // 内的 requestLayout 只排下一帧，不递归布局。
             (context as? ImeInputMethodService)?.requestInsetsRecompute()
+            // 组字药丸锚点随顶边移动，布局后重定位跟随。
+            schedulePinnerRelocate()
         }
         val y0 = panelTopPx + tPad + stripH + barH
 
@@ -1209,7 +1285,7 @@ class KeyboardWindowView(
         }
 
         // 应用级符号栏：键盘区顶部一栏；覆盖层（候选网格／菜单等）
-        // 仍按 y0 布局，栏以后加子视图画在其上。
+        // 仍按 y0 布局且画在栏之上（栏插入覆盖层之下，见 openSymbolBar）。
         symbolBarView?.layout(baseLeft, y0, baseLeft + contentW, y0 + symbolBarHeightPx)
 
         // 候选栏行策略（2026-10-29 批量第 4 项）：展开网格按行策略定高，
@@ -1362,22 +1438,26 @@ class KeyboardWindowView(
     fun refreshColors() {
         // 全量刷新会重建键盘，主题切换又常与系统界面变化（深浅色连带状态
         // 栏/导航栏外观、边距）同时发生：全高与底部边距同属「窗口几何」
-        // 缓存，一并失效待下次查询重算（边距另有 insets 监听回填、0 为
-        // 未缓存哨兵值，重算无副作用）。失效点收在本函数内，两个入口
+        // 缓存，一并失效待下次查询重算（边距 known 一并重置，insets
+        // 监听回填前走回落重算，无副作用）。失效点收在本函数内，两个入口
         // （refreshColorsIfChanged 的变化路径、防抖调度的设置项变更路径）
         // 口径一致，不再各挂一份。
         cachedFullScreenHeight = -1
         cachedBottomInset = 0
+        bottomInsetKnown = false
         lastOrientation = resources.configuration.orientation
         panel.view.setExpanded(false)
-        cachedColors = KeyboardColors.resolve(context)
         applyWindowBackground()
+        applyWindowCorners()
+        // 配色单源：面板解析一次回传（工具栏/覆盖层/性能/命令
+        // 面板同刷），窗口底色与导航栏取同一份，不再两套来源断色。
+        cachedColors = panel.refreshTheme(keyboardStateManager.currentKeyboardType)
+        invalidate()
         // 底色已换：导航栏同色同步（服务侧统一设窗色）。
         (context as? ImeInputMethodService)?.updateInputWindowColors()
-        applyWindowCorners()
-        panel.refreshTheme(keyboardStateManager.currentKeyboardType)
         preeditPinner.panelType = keyboardStateManager.currentKeyboardType
         refreshToolbarHidden()
+        symbolBarView?.refreshTheme(cachedColors)
         addPhraseLayer.refreshTheme(cachedColors)
         imeToastView.refreshTheme(cachedColors)
         preeditPinner.refreshTheme(context)
@@ -1803,13 +1883,14 @@ class KeyboardWindowView(
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         // 旋转/分屏等配置变化后全高可能已变，缓存失效待下次查询重算；
-        // 底部边距同属窗口几何缓存一并失效（0 为未缓存哨兵，resolve 时
-        // 重算，insets 监听也会回填）。注意与 refreshColors() 内的清零
-        // 不是重复：那是配色全量刷新路径（且服务侧只在配色实际变化时
-        // 才走），无配色变化的纯旋转/分屏此前走不到那里，旧边距被
-        // resolveBottomInset() 的 cached > 0 短路直接复用。
+        // 底部边距同属窗口几何缓存一并失效（known 一并重置，resolve
+        // 时回落重算，insets 监听也会回填）。注意与 refreshColors()
+        // 内的清零不是重复：那是配色全量刷新路径（且服务侧只在配色
+        // 实际变化时才走），无配色变化的纯旋转/分屏此前走不到那里，
+        // 旧边距会被直接复用。
         cachedFullScreenHeight = -1
         cachedBottomInset = 0
+        bottomInsetKnown = false
         // 2026-10-27 第一组旋转加固：视图侧配置变化也走同一门控
         // （方向变化 → 全量重建，取新方向的布局与高度百分比；
         // 服务侧已先调过时本调自然 no-op）。视图是否收到本回调
@@ -1824,13 +1905,22 @@ class KeyboardWindowView(
         ).toInt()
     }
 
-    private fun resolveBottomInset(): Int {
-        if (KeyboardManager.Keyboard.getIgnoreInsets(context)) return 0
-        if (cachedBottomInset > 0) return cachedBottomInset
-        val computed = computeBottomInset()
-        if (computed > 0) cachedBottomInset = computed
-        return computed
-    }
+    private fun resolveBottomInset(): Int =
+        when (bottomInsetSource(
+            KeyboardManager.Keyboard.getIgnoreInsets(context),
+            bottomInsetKnown,
+        )) {
+            BottomInsetSource.ZERO -> 0
+            // 监听已分发：以分发值为准（含 0），不再回落垫层。
+            BottomInsetSource.CACHED -> cachedBottomInset
+            // 监听未分发（首帧/个别机型不分发）：显示级回落兜底，
+            // 监听随后分发时以分发值覆盖并重排。
+            BottomInsetSource.COMPUTED -> {
+                val computed = computeBottomInset()
+                if (computed > 0) cachedBottomInset = computed
+                computed
+            }
+        }
 
     @SuppressLint("DiscouragedApi", "InternalInsetResource")
     private fun computeBottomInset(): Int {

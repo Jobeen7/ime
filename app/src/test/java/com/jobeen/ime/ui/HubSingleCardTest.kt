@@ -45,8 +45,9 @@ class HubSingleCardTest {
     /** 主页：各行标题／副标题原样，未因合卡改动。 */
     @Test
     fun mainPage_rowTitlesAndSubtitlesUnchanged() {
-        val byKey = (mainPageSections() + settingsPageSections())
-            .flatMap { it.rows }.associateBy { it.key }
+        val rows = (mainPageSections() + settingsPageSections()).flatMap { it.rows }
+        assertEquals(rows.size, rows.map { it.key }.toSet().size)
+        val byKey = rows.associateBy { it.key }
         assertEquals("输入方案", byKey["schema"]?.title)
         assertEquals("切换与导入导出方案", byKey["schema"]?.subtitle)
         assertEquals("键盘设置", byKey["keyboard"]?.title)
@@ -59,7 +60,7 @@ class HubSingleCardTest {
         assertEquals("皮肤库与自定义", byKey["skin"]?.subtitle)
     }
 
-    /** 文件页：一张卡，六行，顺序与合卡前一致。 */
+    /** 文件页：一张卡，四行，顺序与合卡前一致。 */
     @Test
     fun filePage_singleSectionFourRowsInOrder() {
         val sections = filePageSections()
@@ -74,7 +75,9 @@ class HubSingleCardTest {
     /** 文件页：各行标题／副标题原样，未因合卡改动。 */
     @Test
     fun filePage_rowTitlesAndSubtitlesUnchanged() {
-        val byKey = filePageSections().flatMap { it.rows }.associateBy { it.key }
+        val rows = filePageSections().flatMap { it.rows }
+        assertEquals(rows.size, rows.map { it.key }.toSet().size)
+        val byKey = rows.associateBy { it.key }
         assertEquals("方案更新", byKey["scheme_update"]?.title)
         assertEquals("检查并同步方案更新", byKey["scheme_update"]?.subtitle)
         assertEquals("应用文件", byKey["files"]?.title)
@@ -100,7 +103,9 @@ class HubSingleCardTest {
     /** 工具页：各行标题／副标题原样，未因合卡改动。 */
     @Test
     fun toolPage_rowTitlesAndSubtitlesUnchanged() {
-        val byKey = toolPageSections().flatMap { it.rows }.associateBy { it.key }
+        val rows = toolPageSections().flatMap { it.rows }
+        assertEquals(rows.size, rows.map { it.key }.toSet().size)
+        val byKey = rows.associateBy { it.key }
         assertEquals("常用语", byKey["phrase"]?.title)
         assertEquals("快捷短语与分组", byKey["phrase"]?.subtitle)
         assertEquals("剪切板", byKey["clipboard"]?.title)
@@ -113,13 +118,21 @@ class HubSingleCardTest {
         assertEquals("语音引擎与权限设置", byKey["voice"]?.subtitle)
     }
 
-    /** 三页行键各自无重复。 */
+    /** 四页行键各自无重复，跨页亦无重复（2026-12-16 核查 D2 补设置二级）。 */
     @Test
     fun hubPages_rowKeysAreUnique() {
-        listOf(mainPageSections(), filePageSections(), toolPageSections()).forEach { sections ->
+        val pages = listOf(
+            mainPageSections(), settingsPageSections(),
+            filePageSections(), toolPageSections(),
+        )
+        pages.forEach { sections ->
             val keys = sections.flatMap { it.rows }.map { it.key }
             assertEquals(keys.size, keys.toSet().size)
         }
+        val allKeys = pages.flatMap { sections -> sections.flatMap { it.rows } }
+            .map { it.key }
+        assertEquals(19, allKeys.size)
+        assertEquals(allKeys.size, allKeys.toSet().size)
     }
 
     /** 无分组标题：主页／设置二级页／文件／工具全无标题。 */
@@ -160,7 +173,10 @@ class HubSingleCardTest {
                 current,
                 "app/src/main/java/com/jobeen/ime/ui/screen/PrismHubScreen.kt",
             )
-            if (candidate.isFile) return candidate.readLines()
+            if (candidate.isFile) {
+                return candidate.readLines()
+                    .filterNot { it.trimStart().startsWith("//") }
+            }
             dir = current.parentFile
         }
         fail("找不到 PrismHubScreen.kt（user.dir=${System.getProperty("user.dir")}）")

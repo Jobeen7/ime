@@ -10,7 +10,9 @@ import androidx.compose.material.icons.outlined.Spellcheck
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.LibraryBooks
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.TextFields
@@ -33,16 +35,13 @@ import androidx.compose.ui.Modifier
  * 已并入本页，原主页只剩这两行、移走后变空页，按 2026-12-03「主页组
  * 删除」方向去掉（HomeActivity 已删）；底栏只剩四个页签。
  *
- * 2026-12-14 分类重排：不加设置页签，设置页选项合并进主页——
- * 输入方案／RIME 部署／键盘皮肤＋键盘设置／输入行为／候选与预测／
- * 键盘字体／工具栏设置／键盘菜单设置／符号栏；常用语／剪贴板挪工具，
- * 文件只留应用文件／方案更新／用户词库／备份与恢复。只挪入口。
- * 2026-12-16 主页真合并：主页只留输入方案／RIME 部署／键盘皮肤／
- * 设置四行，设置六项合并为一行入口点进二级页，不加页签、不分组堆行。
+ * 2026-12-16 主页真合并：主页只留输入方案／RIME／键盘皮肤／
+ * 设置四行，设置六项合并为一行入口点进二级页，不加页签、不分组堆行；
+ * 中文九键符号在输入行为页内，不在主页／设置二级页重复。
  *
- * 两套目录的分工（P2-12）：这里的 HubRow 是导航来源（主页显示哪些入口）；
- * 深链与焦点定位的来源是 MainSettingsCatalog.kt（catalogPageKeys 供
- * DeepLinkRouter 校验深链键，catalogRows 供焦点标题）。加页时两处都要对上。
+ * 分工：这里的 HubRow 是导航来源（各页显示哪些入口）；
+ * MainSettingsCatalog.kt 只剩深链键集（catalogPageKeys 供
+ * DeepLinkRouter 校验）与候选页焦点行（catalogRows）。
  *
  * FAB 栈（部署／同步）挂在本页顶层：旧主页顶层的位置，功能与展开／收起
  * 行为不变（铁律：FAB 栈不许删、不许取消；空白处点按收起保留）。
@@ -53,7 +52,7 @@ internal const val MAIN_PAGE_TITLE = "主页"
 
 /**
  * 主页入口（纯数据，可单测）：2026-12-16 真合并——主页四行：
- * 输入方案／RIME 部署／键盘皮肤直达，设置六项（键盘设置／输入行为／
+ * 输入方案／RIME／键盘皮肤直达，设置六项（键盘设置／输入行为／
  * 候选与预测／键盘字体／工具栏设置／键盘菜单设置）合并为
  * 一行「设置」入口，点进 [SettingsHubScreen] 二级页。各行标题、副标题、
  * 图标、点击目标一字未动，只减少主页行数。
@@ -63,9 +62,9 @@ internal fun mainPageSections(): List<HubSection> = listOf(
         "",
         listOf(
             HubRow("schema", "输入方案", "切换与导入导出方案", Icons.Outlined.LibraryBooks),
-            HubRow("rime", "RIME", "重新部署方案与词库", Icons.Outlined.Settings),
-            HubRow("skin", "键盘皮肤", "皮肤库与自定义", Icons.Outlined.TextFormat),
-            HubRow("settings_hub", "设置", "键盘、行为、候选与工具栏", Icons.Outlined.Tune),
+            HubRow("rime", "RIME", "重新部署方案与词库", Icons.Outlined.Refresh),
+            HubRow("skin", "键盘皮肤", "皮肤库与自定义", Icons.Outlined.Palette),
+            HubRow("settings_hub", "设置", "键盘、行为、候选、字体、工具栏与菜单", Icons.Outlined.Settings),
         ),
     ),
 )
@@ -79,7 +78,7 @@ internal fun settingsPageSections(): List<HubSection> = listOf(
             HubRow("keyboard_behavior", "输入行为", "符号成对与上屏行为", Icons.Outlined.Gesture),
             HubRow("candidates", "候选词", "候选数量与联想纠错", Icons.Outlined.Spellcheck),
             HubRow("fonts", "键盘字体", "个性化键盘所使用的字体", Icons.Outlined.TextFormat),
-            HubRow("toolbar", "工具栏", "工具栏按钮与排列顺序", Icons.Outlined.GridView),
+            HubRow("toolbar", "工具栏", "工具栏按钮与排列顺序", Icons.Outlined.Dashboard),
             HubRow("keyboardMenu", "键盘菜单设置", "键盘菜单选项自定义", Icons.Outlined.Keyboard),
         ),
     ),
@@ -162,7 +161,7 @@ fun ReferenceSettingsScreen(
 
 /**
  * 文件页入口（纯数据，可单测）：2026-12-08 去分组——分组标题全部删掉，
- * 不留作卡内小标题、不以任何形式保留；六行合成一张卡，顺序即呈现
+ * 不留作卡内小标题、不以任何形式保留；四行合成一张卡，顺序即呈现
  * 顺序（与合卡前一致）。各行标题、副标题、图标、点击目标一字未动。
  */
 internal fun filePageSections(): List<HubSection> = listOf(
@@ -215,8 +214,3 @@ fun ToolHubScreen(onOpen: (String) -> Unit) {
     )
 }
 
-/**
- * 底栏「主页」页已删除（2026-12-08）：「输入方案」「键盘皮肤」两行并入
- * ReferenceSettingsScreen（改名「主页」），FAB 栈随之搬过去；旧主页
- * 移走后变空页，按 2026-12-03「主页组删除」方向去掉，HomeActivity 已删。
- */

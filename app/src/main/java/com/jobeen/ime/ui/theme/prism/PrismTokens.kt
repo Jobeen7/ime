@@ -2,7 +2,6 @@
 
 package com.jobeen.ime.ui.theme.prism
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable

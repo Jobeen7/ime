@@ -101,18 +101,19 @@ abstract class ImeActivity : ComponentActivity() {
         setContent {
             if (backToHomeOnBack) {
                 BackHandler {
+                    // CLEAR_TOP+SINGLE_TOP 回栈内主页并清掉主页之
+                    // 上全部页面（含绕行底栏前留下的旧二级页）：
+                    // 旧 REORDER_TO_FRONT 只提主页到栈顶，旧二级页
+                    // 留在栈底，主页再按返回会露出它而非退出
+                    // （2026-12-16 核查 A2）。主页不在栈内时新起
+                    // 主页，再 finish 本页，栈里只剩主页。
                     startActivity(
                         Intent(this@ImeActivity, MainActivity::class.java)
                             .addFlags(
-                                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
                                     Intent.FLAG_ACTIVITY_SINGLE_TOP,
                             ),
                     )
-                    // P1-2：回主页后必须 finish 本页，否则栈里攒下
-                    // [Files, Main]，Main 上按返回只 finish 自己、又
-                    // 回到 Files，Files 再按返回又起 Main——死循环、
-                    // 永远退不出应用。finish 后栈里只剩 Main，再按
-                    // 返回即 finish Main、退出应用。
                     finish()
                 }
             }
@@ -167,7 +168,7 @@ abstract class ImeActivity : ComponentActivity() {
                         // 注意 FADE 档在 上游 里**没有任何位移**（只有 Opacity 1-|delta|）。
                         //
                         // 进度放在 PrismDockMemory.enterProgress 而不是本页的 Animatable：
-                        // 页签是 REORDER_TO_FRONT 复用的，复用页的 Animatable 早就是 1，
+                        // 页签是 CLEAR_TOP 复用的，复用页的 Animatable 早就是 1，
                         // 只能等 effect 跑起来再 snapTo(0)，中间必然闪一帧全亮。
                         // 改成点击那一刻就置 0，目标页第一帧就已经是 0，没有闪烁。
                         // 只有 selectedIndex == enterFor 的那个页面才读它，旧页读到的是 1。
@@ -252,7 +253,7 @@ abstract class ImeActivity : ComponentActivity() {
                         }
                     }
 
-                    // 全页底栏：悬浮玻璃胶囊，5 个页签，任何页面都在。
+                    // 全页底栏：悬浮玻璃胶囊，4 个页签，任何页面都在。
                     LiquidPrismDock(
                         items = dockItems(),
                         selectedIndex = dockSelectedIndex(),
@@ -298,7 +299,7 @@ abstract class ImeActivity : ComponentActivity() {
             PrismDockMemory.currentTab = dockIndex
         }
         // 页面重新可见 → 底栏强制对齐到本页页签。
-        // 页签之间用 REORDER_TO_FRONT 复用 Activity 实例，Compose 树不重建，
+        // 页签之间用 CLEAR_TOP 复用 Activity 实例，Compose 树不重建，
         // 胶囊会停在上一次点击时被动画推过去的格子上（实测「设置」页上 value=3），
         // 于是点胶囊跳到别的页、点本页页签反而没反应。自增这个计数器让底栏重跑对齐。
         PrismDockMemory.resumeTick++
@@ -337,7 +338,7 @@ abstract class ImeActivity : ComponentActivity() {
     }
 
     /**
-     * 复用实例（CLEAR_TOP/SINGLE_TOP/REORDER）收到新 Intent 时更新
+     * 复用实例（CLEAR_TOP/SINGLE_TOP）收到新 Intent 时更新
      * 本页 Intent：分类/种类等 extra（键盘分类、符号栏种类、外观
      * 分组）靠 Content() 重组现读，旧 Intent 不更新则直达目标
      * 分类不生效（2026-12-16 核查 A3/A4 配套）。MainActivity
@@ -390,10 +391,13 @@ abstract class ImeActivity : ComponentActivity() {
             ?: AboutActivity::class.java
         // 每个页签都是独立页面：显式组件跳转 + 清理栈顶，避免「点了没反应」。
         val intent = Intent(this, target)
-        // REORDER_TO_FRONT：目标已在栈内时把它提到栈顶并复用，不用 CLEAR_TOP。
-        // CLEAR_TOP 会把中间的 MainActivity 连根清掉，导致 Setup→设置 时应用被顶出。
+        // CLEAR_TOP+SINGLE_TOP：目标已在栈内时清掉其上页面并复用，
+        // 绕行底栏前留下的旧二级页随之清掉，主页返回不再露出旧页
+        // （2026-12-16 核查 A2；旧 REORDER_TO_FRONT 只提目标到栈顶、
+        // 旧页留栈底）。目标不在栈内时新起一页压栈，其下旧二级页
+        // 由页签返回／点主页时的 CLEAR_TOP 一并清掉，不残留。
         intent.addFlags(
-            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+            Intent.FLAG_ACTIVITY_CLEAR_TOP or
                 Intent.FLAG_ACTIVITY_SINGLE_TOP,
         )
         startActivity(intent)

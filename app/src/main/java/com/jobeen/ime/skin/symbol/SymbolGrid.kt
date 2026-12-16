@@ -18,9 +18,6 @@ import kotlin.math.floor
  * - 边缘自动移入：布局时整格钳制进可见区（格比屏宽时左对齐）；
  * - 震动：本模块无副作用，高亮变化时调用方震动一次（比较上次
  *   highlightFor 结果即可判定变化）。
- *
- * 4 角选择（符号栏键长按）：对角位移才选角（dx、dy 均须达到抖动），
- * 象限定角；未配的角不选（返回 null）。
  */
 data class SymbolGridSpec(
     val cells: List<String?>,
@@ -94,21 +91,5 @@ object SymbolGridResolver {
         if (abs < jitterPx) return 0
         val steps = 1 + floor((abs - jitterPx) / stepPx).toInt()
         return if (d < 0) -steps else steps
-    }
-}
-
-/** 符号栏键 4 角选择：corners 顺序左上／右上／左下／右下。 */
-object CornerSelector {
-
-    /** 对角位移才选角；位移不足或该角未配 → null。 */
-    fun select(dx: Float, dy: Float, jitterPx: Float, cornerCount: Int): Int? {
-        if (kotlin.math.abs(dx) < jitterPx || kotlin.math.abs(dy) < jitterPx) return null
-        val index = when {
-            dx < 0 && dy < 0 -> 0
-            dx > 0 && dy < 0 -> 1
-            dx < 0 && dy > 0 -> 2
-            else -> 3
-        }
-        return index.takeIf { it < cornerCount }
     }
 }

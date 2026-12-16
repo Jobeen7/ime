@@ -15,6 +15,7 @@ import com.jobeen.ime.skin.symbol.SharedPrefsUserSymbolBarStore
 import com.jobeen.ime.skin.symbol.UserSymbolBarOps
 import com.jobeen.ime.skin.symbol.UserSymbolBarStore
 import com.jobeen.ime.ui.SymbolBarSettingsActivity
+import com.jobeen.ime.ui.screen.SymbolBarKind
 
 /**
  * 紧凑拼音键盘基类（14/18 键共用，T9Keyboard 的侧栏逻辑同款，
@@ -111,7 +112,12 @@ abstract class CompactKeyboard(
     override fun onAction(action: KeyboardAction) {
         if (action is KeyboardAction.OpenSymbolBarSettingsAction) {
             val intent = Intent(context, SymbolBarSettingsActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(SymbolBarSettingsActivity.EXTRA_KIND, SymbolBarKind.T9.name)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
             runCatching { context.startActivity(intent) }
             return
         }

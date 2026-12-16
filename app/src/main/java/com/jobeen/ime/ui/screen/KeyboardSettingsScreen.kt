@@ -41,7 +41,6 @@ import androidx.compose.material.icons.outlined.Gesture
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.Tune
-import com.jobeen.ime.ui.SettingsRoutes
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.GridView
@@ -212,7 +211,7 @@ fun KeyboardSettingsScreen(onBack: () -> Unit, initialCategory: String? = null) 
         }
     }
 
-    // 支持从设置页直接落到某个分类（输入行为 / 按键音与震动），避免三行都停在列表页。
+    // 支持从设置页直接落到某个分类（输入行为 / 按键音与震动），避免直达行都停在列表页。
     var category by remember(initialCategory) {
         mutableStateOf(
             initialCategory?.let { name -> KeyboardCategory.entries.firstOrNull { it.name == name } },
@@ -621,13 +620,17 @@ fun KeyboardSettingsScreen(onBack: () -> Unit, initialCategory: String? = null) 
                             ScreenComponent.GroupDivider()
                             NavRow(
                                 title = stringResource(R.string.symbol_bar_number_title),
-                                subtitle = stringResource(R.string.symbol_bar_title),
+                                subtitle = stringResource(R.string.symbol_bar_number_subtitle),
                                 onClick = {
                                     context.startActivity(
                                         Intent(context, SymbolBarSettingsActivity::class.java)
                                             .putExtra(
                                                 SymbolBarSettingsActivity.EXTRA_KIND,
                                                 SymbolBarKind.NUMBER.name,
+                                            )
+                                            .addFlags(
+                                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
                                             ),
                                     )
                                 },
@@ -636,13 +639,17 @@ fun KeyboardSettingsScreen(onBack: () -> Unit, initialCategory: String? = null) 
                             ScreenComponent.GroupDivider()
                             NavRow(
                                 title = stringResource(R.string.symbol_bar_t9_title),
-                                subtitle = stringResource(R.string.symbol_bar_title),
+                                subtitle = stringResource(R.string.symbol_bar_t9_subtitle),
                                 onClick = {
                                     context.startActivity(
                                         Intent(context, SymbolBarSettingsActivity::class.java)
                                             .putExtra(
                                                 SymbolBarSettingsActivity.EXTRA_KIND,
                                                 SymbolBarKind.T9.name,
+                                            )
+                                            .addFlags(
+                                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
                                             ),
                                     )
                                 },

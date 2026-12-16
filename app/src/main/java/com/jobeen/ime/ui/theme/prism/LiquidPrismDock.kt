@@ -125,7 +125,7 @@ internal object PrismDockMemory {
      * 每次 Activity 走到 onResume 就自增。
      *
      * 这是「胶囊停在错误格子」的根治点：
-     * 页签之间用 FLAG_ACTIVITY_REORDER_TO_FRONT 跳转，**Activity 实例是复用的**，
+     * 页签之间用 CLEAR_TOP+SINGLE_TOP 跳转，**Activity 实例是复用的**，
      * Compose 树不重建，`LaunchedEffect(selectedIndex)` 的 key 没变所以不会重跑。
      * 于是回到一个被复用的页面时，胶囊还停在上一次点击时动画过去的那个格子
      * （实测：在「设置」页上 value=3.000，胶囊画在「工具」）。
@@ -142,7 +142,7 @@ internal object PrismDockMemory {
      * 只有 [enterFor] 指定的那个页签会读它，所以同一时刻只有目标页在播转场，
      * 被切走的旧页读到的永远是 1，不会跟着闪。
      *
-     * 为什么不用页面自己的 Animatable：页签是 REORDER_TO_FRONT 复用的，
+     * 为什么不用页面自己的 Animatable：页签是 CLEAR_TOP 复用的，
      * 复用页的 Animatable 早就是 1 了，只能等 effect 跑起来才 snapTo(0)，
      * 中间必然闪一帧全亮。改成「点击那一刻就把它置 0」，
      * 目标页第一帧渲染出来就已经是 0，没有任何闪烁。
@@ -323,7 +323,7 @@ fun LiquidPrismDock(
         // 进入页面时，从上次的下标弹到本次的下标（跨 Activity 的“滑过去”）。
         // memory 在动画**之后**才更新，否则下一次进来读到的是已经到达的位置，又没有动画。
         // 每次页面重新可见（onResume 自增 resumeTick）都强制把胶囊对齐到本页下标。
-        // 之前只在首次组合时跑一次，被 REORDER_TO_FRONT 复用的页面永远不重跑，
+        // 之前只在首次组合时跑一次，被 CLEAR_TOP 复用的页面永远不重跑，
         // 胶囊就停在上一格 —— 这是「点不动 / 乱跳转」的真正根因。
         //
         // 注意：这里**只读不写** PrismDockMemory.lastIndex。所有存活的页面都会收到
@@ -438,7 +438,7 @@ fun LiquidPrismDock(
                 onClick = { index ->
                     if (index != selectedIndex) {
                         // 只触发跳转，**不要**在这里 damped.animateToValue(index)：
-                        // 本页马上被切走，而 REORDER_TO_FRONT 会复用这个 Activity 实例，
+                        // 本页马上被切走，而 CLEAR_TOP 会复用这个 Activity 实例，
                         // 动画结果会留在被复用的页面上，回来时胶囊就停在错误的格子。
                         // 滑动入场由目标页的 resetTo 负责；来源/方向由 onDockSelect 记录。
                         onSelect(index)

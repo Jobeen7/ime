@@ -75,7 +75,6 @@ class ClipboardView(
 
     private var headerH = 0f
     private val hMargin = 16f * density
-    private val gap = 6f * density
     private val topPad = 6f * density
     private val listGap = 6f * density
     private val pillPad = 10f * density
@@ -936,9 +935,6 @@ class ClipboardView(
     private var rowLayouts = listOf<RowLayout>()
 
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val segPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = Paint.Align.CENTER
-    }
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val indexPaint = Paint(Paint.ANTI_ALIAS_FLAG)

@@ -2110,19 +2110,25 @@ class KawaiiPanel(
         refreshTheme(null)
     }
 
-    fun refreshTheme(type: String?) {
+    /**
+     * 解析一次配色分发全部子视图并回传：窗口层以回传值作窗口
+     * 底色/导航栏色，工具栏与窗口同源不断色。性能/命令面板
+     * 此前不在分发名单，主题切换后仍是旧色（2026-12-16 核查）。
+     */
+    fun refreshTheme(type: String?): KeyboardColors.ColorScheme {
         val effectiveType = type ?: lastPanelType
         lastPanelType = effectiveType
-        // 同一配色只解析一次再分发：旧实现每个子视图各 resolve 一遍（共 5 次，
-        // 每次都读主题配置并构建整套 ColorScheme）
         renderContext.invalidateDisplaySettings()
         val colors = panelColorScheme(context, effectiveType)
-        view.refreshTheme(effectiveType)
-        candidateGrid.refreshTheme(context, effectiveType)
+        view.refreshTheme(effectiveType, colors)
+        candidateGrid.refreshTheme(context, effectiveType, colors)
         clipboardView.refreshTheme(colors)
         menuGridView.refreshTheme(colors)
         textEditingView.refreshTheme(colors)
         confirmOverlay.refreshTheme(colors)
+        performanceView.refreshTheme(colors)
+        commandPanelView.refreshTheme(colors)
+        return colors
     }
 }
 

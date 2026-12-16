@@ -5,6 +5,7 @@ package com.jobeen.ime.ui
 import android.content.Context
 import android.content.Intent
 import android.provider.DocumentsContract
+import com.jobeen.ime.ui.screen.SymbolBarKind
 
 /**
  * 设置页键 → 目标页的唯一分发点。
@@ -12,71 +13,115 @@ import android.provider.DocumentsContract
  * 四个页签（主页/文件/工具/关于）以及旧深链都走这里，
  * 之前各页各自发 `jime://` 深链、再由 MainActivity 解析，结果
  * 除个别键外全部落回 MainActivity 本身（点了没反应/跳错页）。
+ *
+ * 栈口径统一（2026-12-16 核查 A2）：所有目标页一律
+ * CLEAR_TOP+SINGLE_TOP——栈内已有同页时清掉其上页面并复用
+ * 该实例（新 Intent 经 ImeActivity.onNewIntent 更新 extra），
+ * 不叠同页多实例；关于页与其它页同口径，不再单独带 flags。
  */
 object SettingsRoutes {
 
-    /** 打开 [pageKey] 对应的设置页；未知键只记日志。 */
-    fun open(context: Context, pageKey: String) {
-        openPage(context, pageKey)
+    /**
+     * 打开 [pageKey] 对应的设置页；未知键只记日志。
+     * [params] 为深链 query 参数透传（应用内点按传空）：目前
+     * symbol_bar 用 action=numericSymbols/t9Symbols 定种类，
+     * 其余参数不丢弃语义、由目标页键本身决定落点。
+     */
+    fun open(
+        context: Context,
+        pageKey: String,
+        params: Map<String, String> = emptyMap(),
+    ) {
+        openPage(context, pageKey, params)
         // 系统默认转场会把新旧窗口一起平移，两页同屏重影
         // （2026-12-16 真机视频）；与页签转场同口径置零。
         @Suppress("DEPRECATION")
         (context as? android.app.Activity)?.overridePendingTransition(0, 0)
     }
 
-    private fun openPage(context: Context, pageKey: String) {
+    /** 统一栈口径起页：复用栈内已有实例并清掉其上页面。 */
+    private fun start(context: Context, intent: Intent) {
+        context.startActivity(
+            intent.addFlags(
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            ),
+        )
+    }
+
+    private fun openPage(
+        context: Context,
+        pageKey: String,
+        params: Map<String, String>,
+    ) {
         when (pageKey) {
-            "settings_hub" -> context.startActivity(Intent(context, SettingsHubActivity::class.java))
-            "schema" -> context.startActivity(Intent(context, SchemaSettingsActivity::class.java))
-            "scheme_update" -> context.startActivity(Intent(context, SchemeUpdateActivity::class.java))
-            "rime" -> context.startActivity(Intent(context, RimeActivity::class.java))
-            "candidates" -> context.startActivity(Intent(context, PredictionSettingsActivity::class.java))
-            "keyboard" -> context.startActivity(Intent(context, KeyboardSettingsActivity::class.java))
-            "keyboard_behavior" -> context.startActivity(
+            // settings 与 settings_hub 同目标：设置二级页（主页
+            // 「设置」行、键盘菜单「设置」、深链 settings 同落点）。
+            "settings_hub" -> start(context, Intent(context, SettingsHubActivity::class.java))
+            "settings" -> start(context, Intent(context, SettingsHubActivity::class.java))
+            "schema" -> start(context, Intent(context, SchemaSettingsActivity::class.java))
+            "scheme_update" -> start(context, Intent(context, SchemeUpdateActivity::class.java))
+            "rime" -> start(context, Intent(context, RimeActivity::class.java))
+            "candidates" -> start(context, Intent(context, PredictionSettingsActivity::class.java))
+            "keyboard" -> start(context, Intent(context, KeyboardSettingsActivity::class.java))
+            "keyboard_behavior" -> start(
+                context,
                 Intent(context, KeyboardSettingsActivity::class.java)
                     .putExtra(KeyboardSettingsActivity.EXTRA_CATEGORY, "BEHAVIOR"),
             )
-            "keyboard_sound" -> context.startActivity(
+            "keyboard_sound" -> start(
+                context,
                 Intent(context, KeyboardSettingsActivity::class.java)
                     .putExtra(KeyboardSettingsActivity.EXTRA_CATEGORY, "SOUND"),
             )
-            "skin" -> context.startActivity(Intent(context, KeyboardThemeActivity::class.java))
-            "keyboardMenu" -> context.startActivity(Intent(context, KeyboardMenuSettingsActivity::class.java))
-            "toolbar" -> context.startActivity(Intent(context, ToolbarActivity::class.java))
-            "symbol_bar" -> context.startActivity(Intent(context, SymbolBarSettingsActivity::class.java))
-            "fonts" -> context.startActivity(
+            "skin" -> start(context, Intent(context, KeyboardThemeActivity::class.java))
+            "keyboardMenu" -> start(context, Intent(context, KeyboardMenuSettingsActivity::class.java))
+            "toolbar" -> start(context, Intent(context, ToolbarActivity::class.java))
+            // 符号页种类显式传，不靠 Activity 默认：深链
+            // action=numericSymbols 落数字键盘符号，其余（t9Symbols
+            // 与无参 symbol_bar）落中文九键符号。
+            "symbol_bar" -> start(
+                context,
+                Intent(context, SymbolBarSettingsActivity::class.java)
+                    .putExtra(
+                        SymbolBarSettingsActivity.EXTRA_KIND,
+                        if (params["action"] == "numericSymbols") {
+                            SymbolBarKind.NUMBER.name
+                        } else {
+                            SymbolBarKind.T9.name
+                        },
+                    ),
+            )
+            "fonts" -> start(
+                context,
                 Intent(context, AppearanceActivity::class.java)
                     .putExtra("appearance_category", "fonts"),
             )
-            "app_appearance" -> context.startActivity(
+            "app_appearance" -> start(
+                context,
                 Intent(context, AppearanceActivity::class.java)
                     .putExtra("appearance_category", "app"),
             )
-            "clipboard" -> context.startActivity(Intent(context, ClipboardActivity::class.java))
-            "phrase" -> context.startActivity(Intent(context, PhraseActivity::class.java))
-            "ai" -> context.startActivity(Intent(context, AiActivity::class.java))
-            "voice" -> context.startActivity(Intent(context, VoiceSettingsActivity::class.java))
-            "stats" -> context.startActivity(Intent(context, InputStatsActivity::class.java))
-            "userdict" -> context.startActivity(Intent(context, UserDictActivity::class.java))
-            "backup" -> context.startActivity(Intent(context, BackupActivity::class.java))
+            "clipboard" -> start(context, Intent(context, ClipboardActivity::class.java))
+            "phrase" -> start(context, Intent(context, PhraseActivity::class.java))
+            "ai" -> start(context, Intent(context, AiActivity::class.java))
+            "voice" -> start(context, Intent(context, VoiceSettingsActivity::class.java))
+            "stats" -> start(context, Intent(context, InputStatsActivity::class.java))
+            "userdict" -> start(context, Intent(context, UserDictActivity::class.java))
+            "backup" -> start(context, Intent(context, BackupActivity::class.java))
             "files" -> openAppFiles(context)
-            // 关于是底栏页签：复用栈内已有实例，不叠新页（核查 A3）。
-            "about" -> context.startActivity(
-                Intent(context, AboutActivity::class.java).addFlags(
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
-                ),
-            )
-            // home 即 MainActivity 本身（2026-12-08 起 MainActivity 就是主页）。
-            "home" -> context.startActivity(Intent(context, MainActivity::class.java))
-            // settings 深链落设置二级页（主页「设置」行同目标）；
-            // 旧空操作在已在主页时点了无反应（2026-12-16 核查 A5）。
-            "settings" -> context.startActivity(Intent(context, SettingsHubActivity::class.java))
-            "word_creation" -> context.startActivity(Intent(context, WordCreationActivity::class.java))
-            "backup_export" -> context.startActivity(
+            // 关于是底栏页签，与其它页同走统一栈口径。
+            "about" -> start(context, Intent(context, AboutActivity::class.java))
+            // home 即主页 MainActivity（singleTask，复用栈内主页）。
+            "home" -> start(context, Intent(context, MainActivity::class.java))
+            "word_creation" -> start(context, Intent(context, WordCreationActivity::class.java))
+            "backup_export" -> start(
+                context,
                 Intent(context, BackupActivity::class.java)
                     .putExtra(BackupActivity.EXTRA_MODE, BackupActivity.MODE_BACKUP),
             )
-            "backup_import" -> context.startActivity(
+            "backup_import" -> start(
+                context,
                 Intent(context, BackupActivity::class.java)
                     .putExtra(BackupActivity.EXTRA_MODE, BackupActivity.MODE_RESTORE),
             )
@@ -103,7 +148,7 @@ object SettingsRoutes {
         if (resolvable) {
             context.startActivity(documentsUi)
         } else {
-            context.startActivity(Intent(context, FileBrowserActivity::class.java))
+            start(context, Intent(context, FileBrowserActivity::class.java))
         }
     }
 }

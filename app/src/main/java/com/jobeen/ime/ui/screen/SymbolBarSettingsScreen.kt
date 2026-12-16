@@ -53,14 +53,9 @@ import com.jobeen.ime.ui.theme.prism.PrismCorner
 /**
  * 自定义符号栏设置页（2026-12-06 按录屏基准重做）。
  *
- * 形态对齐录屏：两个开关卡 → 「新增」「保存」胶囊 → 逐行可编辑的符号输入框
- * ＋红色删除。上一版把符号做成只读键帽预览，丢掉了「直接改这个符号」这个
- * 核心动作，这里改回输入框。
- *
- * 两个开关都接真实行为，不是摆设：
- * - Symbol Action 类型：开启后符号走 LiteralCommitAction 字面量上屏，
- *   绕过 RIME 对符号的处理（T9／紧凑／符号键盘三处 KeyDef 同步生效）；
- * - 显示符号添加按键：关掉后左竖栏不再追加末尾的「自定义」入口键。
+ * 形态：「新增」「保存」胶囊 → 逐行可编辑的符号输入框＋红色删除。
+ * 录屏基准顶部的两个开关（Symbol Action 类型／显示添加按键）是
+ * iOS 上游设置项，安卓侧无对应能力，不做（见页内注释）。
  *
  * 编辑是「本地草稿 + 保存」模式：输入框和删除只改草稿，点「保存」才写盘；
  * 直接返回时若有未保存改动也会自动落盘，避免改到一半丢掉。
@@ -83,11 +78,14 @@ fun SymbolBarSettingsScreen(onBack: () -> Unit, kind: SymbolBarKind = SymbolBarK
             SharedPrefsUserSymbolBarStore(context)
         }
     }
-    var config by remember { mutableStateOf(store.load()) }
-    val draft = remember {
+    // 草稿三件按 kind 记：singleTop 复用时新 Intent 改种类，
+    // 旧种类草稿必须整份丢弃重读新种类存储，否则 persist 会把
+    // 旧草稿串写进新种类（2026-12-16 核查 B3）。
+    var config by remember(kind) { mutableStateOf(store.load()) }
+    val draft = remember(kind) {
         mutableStateListOf<String>().apply { addAll(store.load().symbols) }
     }
-    var savedSnapshot by remember { mutableStateOf(store.load().symbols) }
+    var savedSnapshot by remember(kind) { mutableStateOf(store.load().symbols) }
     val colors = prismColors
     val accent = MaterialTheme.colorScheme.primary
 

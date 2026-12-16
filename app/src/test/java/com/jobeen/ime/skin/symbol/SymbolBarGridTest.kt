@@ -60,21 +60,16 @@ class SymbolBarGridTest {
         assertNull(SymbolGridSpec.create(listOf("a"), 1, 0, 0, 100f, 1f, -1f))
     }
 
-    @Test
-    fun cornerSelector_quadrantsAndMissing() {
-        assertEquals(0, CornerSelector.select(-50f, -50f, 8f, 4))
-        assertEquals(1, CornerSelector.select(50f, -50f, 8f, 4))
-        assertEquals(2, CornerSelector.select(-50f, 50f, 8f, 4))
-        assertEquals(3, CornerSelector.select(50f, 50f, 8f, 4))
-        assertNull(CornerSelector.select(5f, 50f, 8f, 4))
-        assertNull(CornerSelector.select(50f, 5f, 8f, 4))
-        assertNull(CornerSelector.select(50f, 50f, 8f, 2))
-        assertEquals(1, CornerSelector.select(50f, -50f, 8f, 2))
-    }
 
     @Test
     fun barState_typeRemembered_openStateNot() {
-        val store = InMemorySymbolBarTypeStore()
+        var stored: String? = null
+        val store = object : SymbolBarTypeStore {
+            override fun load(): String? = stored
+            override fun save(type: String?) {
+                stored = type
+            }
+        }
         val first = SymbolBarState(store)
         assertFalse(first.isOpen)
         assertNull(first.currentType)

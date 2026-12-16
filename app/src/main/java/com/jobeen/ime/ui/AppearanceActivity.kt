@@ -17,7 +17,7 @@ class AppearanceActivity : ImeActivity() {
     @Composable
     override fun Content() {
         var mode by remember { mutableStateOf(com.jobeen.ime.ui.theme.AppAppearanceState.mode(this)) }
-        // 2026-12-08：外观分类列表页已删；三处入口都带分类（主页键盘字体
+        // 2026-12-08：外观分类列表页已删；三处入口都带分类（设置二级页键盘字体
         // fonts、关于外观与主题与键盘调色板动作 app），缺失时默认应用外观。
         val initialCategory = when (intent?.getStringExtra("appearance_category")) {
             "fonts" -> com.jobeen.ime.ui.screen.AppearanceCategory.FONTS

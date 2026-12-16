@@ -185,14 +185,17 @@ sealed class KeyboardAction {
     /** 刻意空操作（审计 E：none）：分发层显式吞掉，不回退出厂行为。 */
     data object NoOpAction : KeyboardAction()
 
-    /** 打开本应用设置（审计 E：settings）：MainActivity 意图。 */
+    /**
+     * 打开本应用设置（审计 E：settings）：落设置二级页，与主页
+     * 「设置」行、键盘菜单「设置」、深链 settings 同落点
+     * （2026-12-16 核查 A1）。主页钮走 PanelShortcutTarget.HOME。
+     */
     data object SettingsAction : KeyboardAction()
 
     /**
-     * 打开自定义符号栏设置页（2026-11-12 九宫格左竖栏“自定义”入口）：
-     * 仅由 T9 左竖栏底部固定入口发出；T9Keyboard.onAction 就地拦截、
-     * 直接起 KeyboardSettingsActivity（符号栏已收进键盘布局页末尾，
-     * v3 K3），不下发引擎、不进服务分发。
+     * 打开自定义符号栏设置页：各键盘“自定义”入口发出，由键盘
+     * onAction 就地拦截、直接起 SymbolBarSettingsActivity 并显式
+     * 传种类 extra（九键／数字键盘），不下发引擎、不进服务分发。
      */
     data object OpenSymbolBarSettingsAction : KeyboardAction()
 
@@ -290,8 +293,10 @@ sealed class KeyboardAction {
      */
     data object MomentaryShiftAction : KeyboardAction()
 
-    /** 面板快捷入口目标（W19-6 panel 板 5 钮）。 */
+    /** 面板快捷入口目标（W19-6 panel 板 5 钮＋悬浮面板主页钮）。 */
     enum class PanelShortcutTarget {
+        /** 应用主页（MainActivity）：面板「主页」钮，与设置动作分开。 */
+        HOME,
         /** WebDAV 词典同步。 */
         SYNC_DICTS,
         /** 检查更新（VersionChecker，查到新版开 Release 页）。 */

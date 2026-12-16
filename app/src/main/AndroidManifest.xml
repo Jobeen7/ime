@@ -59,10 +59,12 @@
             </intent-filter>
         </receiver>
 
+        <!-- 主页 singleTask：深链／启动器在二级页之上拉起时复用
+             栈内主页并清掉其上页面，不叠双主页（2026-12-16 核查 A2） -->
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.Ime">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -122,6 +124,8 @@
             android:launchMode="singleTop"
             android:theme="@style/Theme.Ime" />
 
+        <!-- label 是两类符号页的统称，页内标题按种类区分
+             （中文九键符号／数字键盘符号） -->
         <activity
             android:name=".ui.SymbolBarSettingsActivity"
             android:exported="false"

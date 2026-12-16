@@ -79,15 +79,6 @@ object UserSymbolBarOps {
         return config.copy(symbols = next)
     }
 
-    /**
-     * 删一项；删到空即恢复默认 16 符号（WO30 §3(7)，与 parse 的
-     * 空列口径一致）：删空不留空列表，设置页删最后一项后立刻回默认。
-     */
-    fun removeAtOrRestoreDefault(config: UserSymbolBarConfig, index: Int): UserSymbolBarConfig {
-        val next = removeAt(config, index)
-        return if (next.symbols.isEmpty()) defaultConfig() else next
-    }
-
     /** 移动指定下标到目标下标：任一下标越界或同位时原样返回。 */
     fun move(config: UserSymbolBarConfig, fromIndex: Int, toIndex: Int): UserSymbolBarConfig {
         val symbols = config.symbols
@@ -163,17 +154,6 @@ object UserSymbolBarOps {
 interface UserSymbolBarStore {
     fun load(): UserSymbolBarConfig
     fun save(config: UserSymbolBarConfig)
-}
-
-/** 内存实现（默认即 16 默认符号，与偏好实现首 load 一致；单测用）。 */
-class InMemoryUserSymbolBarStore(
-    initial: UserSymbolBarConfig = UserSymbolBarOps.defaultConfig(),
-) : UserSymbolBarStore {
-    private var stored = initial
-    override fun load(): UserSymbolBarConfig = stored
-    override fun save(config: UserSymbolBarConfig) {
-        stored = config
-    }
 }
 
 /**

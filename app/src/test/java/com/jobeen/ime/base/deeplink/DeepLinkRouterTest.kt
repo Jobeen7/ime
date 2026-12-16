@@ -1,11 +1,11 @@
 package com.jobeen.ime.base.deeplink
 
-import com.jobeen.ime.ui.screen.catalogPages
+import com.jobeen.ime.ui.screen.catalogPageKeys
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** WO52 4.2：deep link 路由逐项单测（17 别名＋2 特例＋回落 24 入口＋解析口径）。 */
+/** WO52 4.2：deep link 路由逐项单测（别名表 24 项＋特例＋目录直配＋解析口径）。 */
 class DeepLinkRouterTest {
 
     private fun resolve(uri: String) =
@@ -92,15 +92,17 @@ class DeepLinkRouterTest {
     // ---- 2 特例 ----
 
     @Test
-    fun `keyboard settings with numeric symbols goes to keyboard page`() {
-        assertEquals(
-            "keyboard",
-            pageOf("jime://com.jobeen.ime/keyboardSettings?action=numericSymbols"),
+    fun `symbol actions go to symbol page with kind param`() {
+        // 直达对应种类符号页，不落无符号入口的键盘设置列表（核查 B1）；
+        // 种类经 params 的 action 透传给分发层。
+        val numeric = resolve(
+            "jime://com.jobeen.ime/keyboardSettings?action=numericSymbols",
         )
-        assertEquals(
-            "keyboard",
-            pageOf("jime://com.jobeen.ime/keyboardSettings?action=t9Symbols"),
-        )
+        assertEquals("symbol_bar", numeric?.pageKey)
+        assertEquals("numericSymbols", numeric?.params?.get("action"))
+        val t9 = resolve("jime://com.jobeen.ime/keyboardSettings?action=t9Symbols")
+        assertEquals("symbol_bar", t9?.pageKey)
+        assertEquals("t9Symbols", t9?.params?.get("action"))
     }
 
     // 敏感页深链禁达（安全审计 F-41a9932cc1／F-5ccb7e0765）：
@@ -126,10 +128,10 @@ class DeepLinkRouterTest {
         }
     }
 
-    // ---- 16 别名 ----
+    // ---- 别名（断言其中 10 项非敏感别名） ----
 
     @Test
-    fun `sixteen aliases map to pages`() {
+    fun `ten aliases map to pages`() {
         val expected = mapOf(
             "inputSchema" to "schema",
             "keyboardSettings" to "keyboard",
@@ -155,7 +157,7 @@ class DeepLinkRouterTest {
                 pageOf("jime://com.jobeen.ime/$alias"),
             )
         }
-        // 第 16 项 typingPractice 已定不做：不导航。
+        // typingPractice 已定不做：不导航。
         assertNull(pageOf("jime://com.jobeen.ime/typingPractice"))
     }
 
@@ -175,10 +177,10 @@ class DeepLinkRouterTest {
 
     @Test
     fun `catalog keys route directly`() {
-        // S1 单源化：深链键表由设置目录派生，与目录 20 键一致；
+        // 深链键集与目录 21 键一致（含 settings_hub）；
         // 已删的 scripts／skin_editor 两键不再路由（见下）。
-        val keys = catalogPages().map { it.key }
-        assertEquals(20, keys.size)
+        val keys = catalogPageKeys()
+        assertEquals(21, keys.size)
         // 目录直配同样过敏感页门：六个敏感键不路由，其余直达自身。
         val sensitive = setOf("clipboard", "phrase", "backup", "files", "userdict", "ai")
         for (key in keys) {

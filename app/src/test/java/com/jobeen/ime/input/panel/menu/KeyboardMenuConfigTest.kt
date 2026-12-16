@@ -10,6 +10,15 @@ import org.junit.Test
 /** WO52 12-⑨：键盘菜单管理——增删排序（顺序持久化）＋分页。 */
 class KeyboardMenuConfigTest {
 
+    /** 内存 fake：与偏好实现同合同（load 走 resolve 抉择）。 */
+    private class FakeStore(initial: List<String>? = null) : KeyboardMenuStore {
+        private var stored: List<String>? = initial
+        override fun load(): List<String> = KeyboardMenuConfigOps.resolve(stored)
+        override fun save(ids: List<String>) {
+            stored = ids
+        }
+    }
+
     @Test
     fun defaultIds_matchRegistrySixteenInOrder() {
         val ids = KeyboardMenuConfigOps.defaultIds()
@@ -48,7 +57,7 @@ class KeyboardMenuConfigTest {
             ids = KeyboardMenuConfigOps.remove(ids, id)
         }
         assertEquals(emptyList<String>(), KeyboardMenuConfigOps.resolve(ids))
-        val store = InMemoryKeyboardMenuStore(ids)
+        val store = FakeStore(ids)
         assertEquals(emptyList<String>(), store.load())
         store.save(KeyboardMenuConfigOps.defaultIds())
         assertEquals(16, store.load().size)
@@ -95,7 +104,7 @@ class KeyboardMenuConfigTest {
         var ids = KeyboardMenuConfigOps.defaultIds()
         ids = KeyboardMenuConfigOps.remove(ids, "voice")
         ids = KeyboardMenuConfigOps.move(ids, ids.indexOf("clipboard"), 0)
-        val store = InMemoryKeyboardMenuStore()
+        val store = FakeStore()
         store.save(ids)
         val loaded = store.load()
         assertEquals("clipboard", loaded.first())

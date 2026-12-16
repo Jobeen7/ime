@@ -91,6 +91,14 @@ class PreeditPinnerView(context: Context) : View(context) {
     // 不得把宽度写进测宽缓存
     var measureCount = 0
         private set
+
+    /**
+     * 内容是否宽于药丸（可横滚）：宿主据此决定药丸窗口是否吃触摸——
+     * 可滚时保留触摸滚动，不可滚时 NOT_TOUCHABLE 穿透回宿主，
+     * 不挡面板上方宿主区域的点按。
+     */
+    val isContentScrollable: Boolean
+        get() = contentWidth > measuredWidth + 0.5f
     // onMeasure 算好的逐项绘制宽度，供 onDraw 复用
     private var itemWidths: FloatArray? = null
     private var scrollX = 0f

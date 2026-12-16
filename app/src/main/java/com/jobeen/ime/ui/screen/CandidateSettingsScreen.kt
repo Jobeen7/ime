@@ -34,7 +34,7 @@ import com.jobeen.ime.ui.theme.prism.prismType
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CandidateSettingsScreen(onBack: () -> Unit) {
+fun CandidateSettingsScreen(onBack: () -> Unit, focusTitle: String? = null) {
     val context = LocalContext.current
     var predictionEnabled by remember {
         mutableStateOf(CandidateManager.isPredictionEnabled(context))
@@ -101,6 +101,7 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
     SettingsPageScaffold(
         title = stringResource(R.string.prediction_candidates),
         onBack = onBack,
+        focusTitle = focusTitle,
     ) {
         // S11：定位目标标题只来自目录行索引，按目录派生各组的目标标题集，
         // 供 SettingsGroup 自展开（收起组内的行不组合、不登记锚点）。
@@ -114,7 +115,6 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
             // 候选内容（预测与增强）＋窗口显示（序号、注释、边框）。
             SettingsGroup(
                 title = stringResource(R.string.candidate_content),
-                defaultExpanded = defaultExpanded(GROUP_CANDIDATE_CONTENT),
                 focusTitles = contentFocusTitles,
             ) {
                 SwitchRow(
@@ -163,7 +163,6 @@ fun CandidateSettingsScreen(onBack: () -> Unit) {
 
             SettingsGroup(
                 title = stringResource(R.string.candidate_window),
-                defaultExpanded = defaultExpanded(GROUP_CANDIDATE_WINDOW),
                 focusTitles = windowFocusTitles,
             ) {
                 SwitchRow(

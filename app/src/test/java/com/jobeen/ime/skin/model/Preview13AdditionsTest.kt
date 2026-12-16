@@ -2,7 +2,6 @@
 
 package com.jobeen.ime.skin.model
 
-import com.jobeen.ime.data.keyboard.theme.fontWeightMatches
 import com.jobeen.ime.input.keyboard.key.KeyboardAction
 import com.jobeen.ime.skin.notify.NotificationActionNames
 import org.junit.Assert.assertEquals
@@ -15,7 +14,7 @@ import org.junit.Test
 /**
  * 1.1.16.13 新增纯逻辑：通知恢复／匹配、条件样式、
  * 阴影缺省、边界高度、逐样式字号／内边距、numberPad 别名、
- * 字体字重、几何内边距、样式集／类型区域／深色布局。
+ * 几何内边距、样式集／类型区域／深色布局。
  */
 class Preview13AdditionsTest {
 
@@ -69,19 +68,6 @@ class Preview13AdditionsTest {
 
     // ---- A6：returnKeyType 条件 ----
 
-    // ---- P5：字体字重 ----
-
-    @Test
-    fun fontWeightMatchesPredicate() {
-        assertTrue(fontWeightMatches(null, true))
-        assertTrue(fontWeightMatches(null, false))
-        assertTrue(fontWeightMatches(700, true))
-        assertFalse(fontWeightMatches(700, false))
-        assertTrue(fontWeightMatches(400, false))
-        assertFalse(fontWeightMatches(400, true))
-        assertTrue(fontWeightMatches(600, true))
-        assertFalse(fontWeightMatches(599, true))
-    }
 
     // ---- S5／S11／S12／G1／G2：校验层 ----
 

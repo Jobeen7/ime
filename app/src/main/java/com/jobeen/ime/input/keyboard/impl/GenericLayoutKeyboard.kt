@@ -112,7 +112,11 @@ class GenericLayoutKeyboard(
                     if (panelMode == PanelMode.NUMERIC) SymbolBarKind.NUMBER.name
                     else SymbolBarKind.T9.name,
                 )
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
             runCatching { context.startActivity(intent) }
             return
         }

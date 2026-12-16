@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 
 /**
  * 外观页：单分组页（2026-12-08 起不再是分类列表页）。
- * 主页「键盘字体」直达字体分组、关于「外观与主题」与键盘调色板动作
+ * 设置二级页「键盘字体」直达字体分组、关于「外观与主题」与键盘调色板动作
  * 直达应用外观分组；本页只渲染 initialCategory 指定的一个分组，
  * 返回直接出页。两个分组的内容复用旧长页的各段，不新做设置项、
  * 不改行为。
@@ -52,7 +52,7 @@ fun AppearanceScreen(
     mode: AppAppearanceMode,
     onModeChange: (AppAppearanceMode) -> Unit,
     onBack: () -> Unit,
-    // 直达分组：三处入口都带分类（主页键盘字体 fonts、关于外观与主题
+    // 直达分组：三处入口都带分类（设置二级页键盘字体 fonts、关于外观与主题
     // 与键盘调色板动作 app），调用方必须指定，不再有“未选分类”的状态。
     initialCategory: AppearanceCategory,
 ) {
@@ -168,8 +168,8 @@ fun AppearanceScreen(
             AppearanceCategory.APP -> {
                 // 上游 ThemeView 全量移植：主题模式/深色模式/主题色/
                 // 导航栏/标签动画/液态玻璃/字号，逐项一个「小屏预览」行。
-                // 2026-12-08：字体段已删，与主页键盘字体重复，字体页只
-                // 从主页进，不从应用外观页进。
+                // 2026-12-08：字体段已删，与设置二级页键盘字体重复，字体页只
+                // 从设置二级页进，不从应用外观页进。
                 PrismThemePage(
                     mode = mode,
                     onModeChange = onModeChange,
@@ -348,6 +348,6 @@ private fun fontChoiceLabel(choice: FontChoice?): String = when (choice) {
     is FontChoice.Imported -> stringResource(R.string.font_imported)
 }
 
-/** 外观页直达分组：字体页（主页键盘字体）与应用外观页（关于外观与主题／键盘调色板动作）。 */
+/** 外观页直达分组：字体页（设置二级页键盘字体）与应用外观页（关于外观与主题／键盘调色板动作）。 */
 enum class AppearanceCategory { FONTS, APP }
 

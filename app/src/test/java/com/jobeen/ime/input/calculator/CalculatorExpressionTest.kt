@@ -89,6 +89,25 @@ class CalculatorExpressionTest {
         assertEquals("0.3", CalculatorExpression.resolveCandidate("0.1+0.2"))
         assertEquals("0.333333", CalculatorExpression.resolveCandidate("1/3"))
     }
+    @Test fun dateIsNotExpression() {
+        // 日期串含 '-'/'/'，不得当减法/除法出计算器候选（2026-12-16≠1998）。
+        assertNull(CalculatorExpression.evaluate("2026-12-16"))
+        assertNull(CalculatorExpression.resolveCandidate("2026-12-16"))
+        assertNull(CalculatorExpression.resolveCandidate("2026/12/16"))
+        assertNull(CalculatorExpression.resolveCandidate("2026-1-5"))
+        assertNull(CalculatorExpression.resolveCommittedCandidate("日期 2026-12-16"))
+        // 非日期形状的减法不受影响：月/日越界即普通算式。
+        assertEquals(1998.0, CalculatorExpression.evaluate("2026-13-15")!!, 1e-9)
+        assertEquals(-4.0, CalculatorExpression.evaluate("12-16")!!, 1e-9)
+    }
+    @Test fun tabWhitespaceEvaluates() {
+        // 制表符与空格同为空白：isLikely 放行，归一化须一并剥掉。
+        assertEquals("8", CalculatorExpression.resolveCandidate("3\t+5"))
+        assertEquals(
+            CalculatorExpression.CommittedCalculator("8", "3\t+5"),
+            CalculatorExpression.resolveCommittedCandidate("3\t+5"),
+        )
+    }
     @Test fun committedSqrtPercent() {
         assertEquals(
             CalculatorExpression.CommittedCalculator("99.1", "12×8+6-√9+10%"),

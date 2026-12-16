@@ -53,15 +53,6 @@ fun trimBlankEdgeLines(text: String): String {
     return lines.subList(first, last + 1).joinToString("\n")
 }
 
-/**
- * token 数粗估（纯函数，可单测）：中文／全角字符按 1 token，
- * 其余字符按 1/4 token（英文约 4 字符 1 token）；以四分之一
- * token 为单位累加、最后向上取整。只是防超上下文窗口的粗估，
- * 不是分词器实测——宁可高估（早截）不可低估（超窗）。
- * 宽字符口径：码点 ≥ 0x2E00（CJK、韩文、全角区）。
- */
-fun estimateTokenCount(text: String): Int = (estimateTokenQuarters(text) + 3) / 4
-
 /** token 粗估的四分之一单位版（纯函数）：宽字符 4，其余 1；加和精确，便于预算换算不丢舍入。 */
 fun estimateTokenQuarters(text: String): Int {
     var quarters = 0

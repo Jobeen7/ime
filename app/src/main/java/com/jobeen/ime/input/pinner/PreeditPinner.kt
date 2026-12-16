@@ -9,6 +9,36 @@ import android.view.WindowManager
 import com.jobeen.ime.engine.data.EngineMessage
 import com.jobeen.ime.input.panel.panelColorScheme
 
+/**
+ * 药丸位置钳制（纯函数，可单测）：面板被拉高贴近屏顶时药丸在
+ * 锚点上方、y 可为负，FLAG_LAYOUT_NO_LIMITS 下会画到屏外；
+ * 一律钳进屏幕内（贴边显示，不出屏）。
+ */
+internal fun clampPillPosition(
+    x: Int,
+    y: Int,
+    pillW: Int,
+    pillH: Int,
+    screenW: Int,
+    screenH: Int,
+): Pair<Int, Int> =
+    x.coerceIn(0, (screenW - pillW).coerceAtLeast(0)) to
+        y.coerceIn(0, (screenH - pillH).coerceAtLeast(0))
+
+/**
+ * 药丸窗口标志（纯函数，可单测）：不可横滚时 NOT_TOUCHABLE，
+ * 点按穿透回宿主、不吃触摸；可横滚时保留触摸供滚动，窗口外
+ * 触摸靠 NOT_TOUCH_MODAL 穿透。
+ */
+internal fun pillWindowFlags(scrollable: Boolean): Int {
+    var flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+    if (!scrollable) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+    return flags
+}
+
 class PreeditPinner(context: Context) : IPinner {
 
     override val view: PreeditPinnerView = PreeditPinnerView(context)
@@ -31,7 +61,12 @@ class PreeditPinner(context: Context) : IPinner {
     private var lastY = Int.MIN_VALUE
     private var lastW = Int.MIN_VALUE
     private var lastH = Int.MIN_VALUE
+    private var lastFlags = 0
     private var lastToken: IBinder? = null
+
+    /** 药丸是否正显示（窗口层面板顶边变化时据此重定位跟随）。 */
+    val isShowing: Boolean
+        get() = attached && view.visibility == View.VISIBLE && view.preeditItems.isNotEmpty()
 
     // 上次 measure 的输入与结果：items + maxWidth 都不变才跳过 measure
     //（maxWidth 随屏幕方向/锚点位置变化，onMeasure 会用它做缩放，不能只看 items）
@@ -122,14 +157,22 @@ class PreeditPinner(context: Context) : IPinner {
                 lastPillH = pillH
             }
         }
-        if (pillW <= 0 || pillH <= 0) return
+        if (pillW <= 0 || pillH <= 0) {
+            // 无可用宽度：隐藏，不留上一帧药丸窗口残显。
+            pinnerView.visibility = View.GONE
+            return
+        }
 
-        val y = loc[1] - pillH
+        val screenHeight = context.resources.displayMetrics.heightPixels
+        val (clampedX, clampedY) = clampPillPosition(
+            x, loc[1] - pillH, pillW, pillH, screenWidth, screenHeight,
+        )
         val token = anchorView.windowToken
+        val flags = pillWindowFlags(pinnerView.isContentScrollable)
 
         if (attached
-            && x == lastX && y == lastY && pillW == lastW && pillH == lastH
-            && token === lastToken
+            && clampedX == lastX && clampedY == lastY && pillW == lastW && pillH == lastH
+            && flags == lastFlags && token === lastToken
         ) {
             // 布局无变化：跳过 updateViewLayout
             return
@@ -138,12 +181,11 @@ class PreeditPinner(context: Context) : IPinner {
         val params = WindowManager.LayoutParams().apply {
             width = pillW
             height = pillH
-            this.x = x
-            this.y = y
+            this.x = clampedX
+            this.y = clampedY
             gravity = Gravity.TOP or Gravity.START
             format = PixelFormat.TRANSLUCENT
-            flags =
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+            this.flags = flags
             this.token = token
             type = WindowManager.LayoutParams.TYPE_APPLICATION_PANEL
         }
@@ -155,10 +197,11 @@ class PreeditPinner(context: Context) : IPinner {
                 windowManager.addView(pinnerView, params)
                 attached = true
             }
-            lastX = x
-            lastY = y
+            lastX = clampedX
+            lastY = clampedY
             lastW = pillW
             lastH = pillH
+            lastFlags = flags
             lastToken = token
         } catch (_: Exception) {
             attached = false
@@ -195,6 +238,7 @@ class PreeditPinner(context: Context) : IPinner {
         lastY = Int.MIN_VALUE
         lastW = Int.MIN_VALUE
         lastH = Int.MIN_VALUE
+        lastFlags = 0
         lastToken = null
     }
 }

@@ -13,7 +13,13 @@ class AboutActivity : ImeActivity() {
         AboutScreen(
             onBack = { finish() },
             onOpenLogs = {
-                startActivity(Intent(this@AboutActivity, LogActivity::class.java))
+                startActivity(
+                    Intent(this@AboutActivity, LogActivity::class.java)
+                        .addFlags(
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                        ),
+                )
             },
         )
     }

@@ -20,7 +20,6 @@ import com.jobeen.ime.input.keyboard.key.resumeLayoutKey
 import com.jobeen.ime.input.keyboard.key.returnKey
 import com.jobeen.ime.skin.runtime.EnterKeyVariant
 import com.jobeen.ime.skin.symbol.SharedPrefsUserSymbolBarStore
-import com.jobeen.ime.skin.symbol.UserSymbolBarOps
 import com.jobeen.ime.skin.symbol.UserSymbolBarStore
 import com.jobeen.ime.ui.SymbolBarSettingsActivity
 import com.jobeen.ime.ui.screen.SymbolBarKind
@@ -60,7 +59,11 @@ class NumberKeyboard(
         if (action is KeyboardAction.OpenSymbolBarSettingsAction) {
             val intent = Intent(context, SymbolBarSettingsActivity::class.java)
                 .putExtra(SymbolBarSettingsActivity.EXTRA_KIND, SymbolBarKind.NUMBER.name)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
             runCatching { context.startActivity(intent) }
             return
         }

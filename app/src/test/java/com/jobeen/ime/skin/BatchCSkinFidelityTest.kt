@@ -7,10 +7,11 @@ import com.jobeen.ime.skin.model.SkinAction
 import com.jobeen.ime.skin.model.WhitelistAction
 import com.jobeen.ime.skin.runtime.KeyActionMapping
 import com.jobeen.ime.skin.symbol.SubClassifiedBoardState
-import com.jobeen.ime.skin.symbol.SubClassifiedSymbolsParser
+import com.jobeen.ime.skin.symbol.SubClassifiedSymbols
+import com.jobeen.ime.skin.symbol.SymbolParentCategory
+import com.jobeen.ime.skin.symbol.SymbolSubCategory
 import com.jobeen.ime.skin.symbol.SymbolItem
 import com.jobeen.ime.skin.symbol.SymbolItemActionResolver
-import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -75,17 +76,24 @@ class BatchCSkinFidelityTest {
     // ---------- P1-5：二级集合翻页 ----------
 
     private fun boardState(): SubClassifiedBoardState {
-        val (parsed, _) = SubClassifiedSymbolsParser.parse(
-            Json.parseToJsonElement(
-                """{"parents": [{"label": "数学", "subCategories": [
-                    {"label": "运算", "symbols": [${
-                    (1..30).joinToString(",") { "\"$it\"" }
-                }]},
-                    {"label": "比较", "symbols": ["<", ">"]}
-                ]}]}""",
+        val symbols = SubClassifiedSymbols(
+            parents = listOf(
+                SymbolParentCategory(
+                    label = "数学",
+                    subCategories = listOf(
+                        SymbolSubCategory(
+                            label = "运算",
+                            items = (1..30).map { SymbolItem.Plain(it.toString()) },
+                        ),
+                        SymbolSubCategory(
+                            label = "比较",
+                            items = listOf(SymbolItem.Plain("<"), SymbolItem.Plain(">")),
+                        ),
+                    ),
+                ),
             ),
         )
-        return SubClassifiedBoardState(parsed!!, pageSize = 25)
+        return SubClassifiedBoardState(symbols, pageSize = 25)
     }
 
     @Test

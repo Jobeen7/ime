@@ -208,7 +208,6 @@ fun AiSettingsScreen(
     ) {
         SettingsGroup(
             title = stringResource(R.string.ai_providers),
-            defaultExpanded = defaultExpanded(GROUP_AI_PROVIDERS),
         ) {
             for ((index, provider) in providers.withIndex()) {
                 if (index > 0) ScreenComponent.GroupDivider()
@@ -446,7 +445,6 @@ fun AiSettingsScreen(
         }
         SettingsGroup(
             title = stringResource(R.string.ai_instructions),
-            defaultExpanded = defaultExpanded(GROUP_AI_INSTRUCTIONS),
         ) {
             for ((index, instruction) in instructions.withIndex()) {
                 if (index > 0) ScreenComponent.GroupDivider()
@@ -707,7 +705,6 @@ fun AiSettingsScreen(
 
         SettingsGroup(
             title = stringResource(R.string.ai_memory),
-            defaultExpanded = defaultExpanded(GROUP_AI_MEMORY),
         ) {
             // 摘要行：三类条数（灰色小字）。
             Text(

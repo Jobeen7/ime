@@ -53,7 +53,10 @@ class MainActivity : ImeActivity() {
         // debug：三星不允许 adb 改默认输入法，Setup 页会与主界面来回弹；
         // 调试构建直接跳过该引导（配合 SetupActivity 的跳过入口）。
         if (!isImeConfigured() && !BuildConfig.DEBUG) {
+            // 引导未完：深链继续等 Setup 返回后再消费。
             setupImeLauncher.launch(Intent(this, SetupActivity::class.java))
+        } else {
+            guidePending.value = false
         }
     }
 
@@ -63,22 +66,37 @@ class MainActivity : ImeActivity() {
         // debug 版：三星不允许 adb 改默认输入法，SetupActivity 返回 CANCELED
         // 时旧行为直接 finish() 本页 → 表现为「点开 jime 一闪就回桌面」。
         // 调试构建保留本页，配合 SetupActivity 的「跳过（调试用）」进主界面。
-        if (result.resultCode != RESULT_OK && !BuildConfig.DEBUG) finish()
+        if (result.resultCode != RESULT_OK && !BuildConfig.DEBUG) {
+            finish()
+        } else {
+            guidePending.value = false
+        }
     }
 
-    /** deep link 待导航页键（WO52 4.2）：Content() 的 LaunchedEffect 消费后清掉。 */
-    private var pendingDeepLinkPageKey = mutableStateOf<String?>(null)
+    /**
+     * deep link 待导航目标（WO52 4.2）：页键＋query 参数整份保留，
+     * Content() 的 LaunchedEffect 消费后清掉。参数不丢弃——符号
+     * 深链靠 action 参数定种类（2026-12-16 核查）。
+     */
+    private var pendingDeepLink = mutableStateOf<DeepLinkRouter.Target?>(null)
+
+    /**
+     * 引导（Init／Setup）未完成标记：冷启动深链先记下目标，
+     * 引导页在栈顶期间不消费、不把目标页压到引导页之上；
+     * 引导完成返回本页后才打开目标（2026-12-16 核查）。
+     */
+    private var guidePending = mutableStateOf(false)
 
     /**
      * jime:// 路由（WO52 4.2）：onCreate 与 onNewIntent 均走此处。
      * 敏感页（剪贴板／常用语等）已由 DeepLinkRouter 在出口统一
-     * 拦下、永不返回，此处不设特例分支；页键记入
-     * pendingDeepLinkPageKey，由 Content() 的 LaunchedEffect 消费、
+     * 拦下、永不返回，此处不设特例分支；目标记入 pendingDeepLink，
+     * 由 Content() 的 LaunchedEffect 在引导完成后消费、
      * 经 openSettingsPage 打开（与点按同一分发）。
      */
     private fun handleDeepLink(intent: Intent?) {
         val target = DeepLinkRouter.resolve(intent?.action, intent?.dataString) ?: return
-        pendingDeepLinkPageKey.value = target.pageKey
+        pendingDeepLink.value = target
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -121,20 +139,25 @@ class MainActivity : ImeActivity() {
 
         val initState = ImeApplication.getInstance().state.value
         if (initState != ImeApplication.AppState.Finished) {
+            guidePending.value = true
             initLauncher.launch(Intent(this, InitActivity::class.java))
         } else if (!isImeConfigured() && !BuildConfig.DEBUG) {
+            guidePending.value = true
             setupImeLauncher.launch(Intent(this, SetupActivity::class.java))
         }
     }
 
     /**
-     * 设置页单页导航（S1 单源化）：入参为设置目录页键（见 catalogPages），
+     * 设置页单页导航（S1 单源化）：入参为设置页键（深链键见 catalogPageKeys），
      * 分发到各 Activity；files 页走系统文件浏览（ACTION_VIEW
      * DocumentsContract）。未知键由 SettingsRoutes 记一条日志后忽略、
-     * 不抛错（主页只传目录键，深链已由路由层过滤）。
+     * 不抛错（主页传 HubRow 键，深链已由路由层过滤）。
      */
-    private fun openSettingsPage(pageKey: String) {
-        SettingsRoutes.open(this, pageKey)
+    private fun openSettingsPage(
+        pageKey: String,
+        params: Map<String, String> = emptyMap(),
+    ) {
+        SettingsRoutes.open(this, pageKey, params)
     }
 
     @Composable
@@ -142,11 +165,14 @@ class MainActivity : ImeActivity() {
         // 深链待导航页键：旧 MainScreen 消费后清掉；合入玻璃后 MainScreen 已
         // 不再是导航宿主，改由本页在组合期消费——有键即打开目标页并清掉，
         // 否则 jime:// 深链只会落到设置主页、目标页永远打不开。
-        val pendingKey = pendingDeepLinkPageKey.value
-        LaunchedEffect(pendingKey) {
-            if (pendingKey != null) {
-                pendingDeepLinkPageKey.value = null
-                openSettingsPage(pendingKey)
+        val pendingTarget = pendingDeepLink.value
+        val waitingGuide = guidePending.value
+        LaunchedEffect(pendingTarget, waitingGuide) {
+            // 引导未完不消费：目标页不能压到 Init／Setup 之上
+            // 绕过引导；引导完成 guidePending 清零后本效应重跑。
+            if (pendingTarget != null && !waitingGuide) {
+                pendingDeepLink.value = null
+                openSettingsPage(pendingTarget.pageKey, pendingTarget.params)
             }
         }
         // 主页（原设置页改名）：FAB 栈（部署／同步）挂在本页顶层，

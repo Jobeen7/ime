@@ -12,21 +12,12 @@ interface SymbolBarTypeStore {
     fun save(type: String?)
 }
 
-/** 内存实现（默认；接线层可替换为偏好实现以跨进程记住类型）。 */
-class InMemorySymbolBarTypeStore : SymbolBarTypeStore {
-    private var stored: String? = null
-    override fun load(): String? = stored
-    override fun save(type: String?) {
-        stored = type
-    }
-}
-
 /**
  * 符号栏状态：每次新建实例时打开态恒为关闭（不记住），类型从
  * 存储恢复（记住）；切换类型即写存储。
  */
 class SymbolBarState(
-    private val store: SymbolBarTypeStore = InMemorySymbolBarTypeStore(),
+    private val store: SymbolBarTypeStore,
 ) {
     var currentType: String? = store.load()
         private set

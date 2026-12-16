@@ -9,7 +9,7 @@ import kotlin.math.sqrt
 
 /**
  * S-L6：FAB 最终态的状态级单测——星芒坐标、600ms tween、点按转一圈、
- * 运行态行为。Compose 主机无截图手段，钉的是 MainScreen 内联逻辑
+ * 运行态行为。Compose 主机无截图手段，钉的是 FabMainLogic 纯逻辑
  * 抽出的纯函数（[nextFabMainState]／[fabAsteriskArmEnd]）与定稿常量；
  * 星芒与旋转手感仍须真机验收。
  *

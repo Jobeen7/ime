@@ -132,18 +132,7 @@
     <string name="ignore_system_insets">忽略系统边衬区</string>
 
     <!-- Main settings regrouping: search + group cards + subtitles -->
-    <string name="row_sub_schema_settings">选择与管理输入方案</string>
-    <string name="row_sub_scheme_update">更新方案、词库与模型</string>
-    <string name="row_sub_rime">部署、同步与方案目录</string>
-    <string name="row_sub_candidates">预测、序号与候选显示</string>
-    <string name="row_sub_keyboard">按键音、振动、高度与手势</string>
-    <string name="row_sub_clipboard">历史记录与保存规则</string>
-    <string name="row_sub_voice">离线识别与云端语音插件</string>
     <string name="input_stats_title">输入统计</string>
-    <string name="row_sub_stats">打字量、速度与段位</string>
-    <string name="row_sub_userdict">个人词条管理</string>
-    <string name="row_sub_backup">设置与数据备份</string>
-    <string name="row_sub_files">应用文件目录</string>
 
     <!-- General -->
     <string name="cancel">取消</string>
@@ -401,7 +390,6 @@
     <string name="candidate_forget_confirm">确定要忘记 \"%1$s\" 吗？</string>
     <!-- 常用语管理页（WO52 6.1；校验文案取 04 §2.2 原文） -->
     <string name="phrase_title">常用语</string>
-    <string name="row_sub_phrase">常用语及其变量、标签、分类管理</string>
     <string name="phrase_search_hint">搜索标题、内容、输入码、分类或标签</string>
     <string name="phrase_no_match">没有符合的常用语</string>
     <string name="phrase_shortcut_title">常用语输入码</string>
@@ -421,7 +409,6 @@
 
     <!-- 命令面板（WO52 9.1；副标题取对端 SETTINGS-UI.md 原文） -->
     <string name="ai_title">命令面板</string>
-    <string name="row_sub_ai">管理命令面板、AI 与子模式设置</string>
     <string name="ai_providers">服务商</string>
     <string name="ai_new_provider">新服务商</string>
     <string name="ai_provider_add">新增服务商</string>
@@ -511,7 +498,6 @@
     <string name="menu_cursor">编辑模式</string>
     <string name="menu_settings">设置</string>
     <string name="menu_schema">方案管理</string>
-    <string name="schema_files">文件管理</string>
     <string name="menu_theme">主题设置</string>
     <string name="menu_about">关于</string>
     <string name="menu_performance">性能</string>
@@ -538,10 +524,7 @@
     <string name="voice_settings">语音输入</string>
     <string name="voice_preferred_input">首选语音输入法</string>
     <string name="voice_local_model">本地语音模型</string>
-    <string name="voice_js_plugins">JS语音插件</string>
     <string name="voice_dialog_group_local">本地离线</string>
-    <string name="voice_model_group">语音识别模型</string>
-    <string name="voice_recognition_model">识别模型</string>
     <string name="voice_model_ready">已就绪</string>
     <string name="voice_model_not_ready">未下载，请先下载模型</string>
     <string name="voice_model_download_failed">下载失败，请重试</string>
@@ -736,7 +719,6 @@
     <string name="keyboard_fonts_title">键盘字体</string>
     <string name="appearance_theme_title">外观与主题</string>
     <string name="keyboard_theme">键盘皮肤</string>
-    <string name="row_sub_skin">内置皮肤</string>
     <string name="keyboard_theme_follow_system">跟随系统</string>
     <string name="color_mode_light">浅色</string>
     <string name="color_mode_dark">深色</string>
@@ -775,7 +757,6 @@
     <!-- 皮肤库页布局回退常驻提示（K-M4，2026-11-13）：与诊断屏文案一致。 -->
     <!-- 工具栏编辑（App 内，2026-10-29）：页名／列表／表单／动作名／槽位名 -->
     <string name="toolbar_title">工具栏</string>
-    <string name="toolbar_settings_desc">编辑工具栏按钮与自定义工具栏</string>
     <string name="toolbar_current">当前工具栏</string>
     <string name="toolbar_default">默认工具栏</string>
     <string name="toolbar_button_count">%1$d 个按钮</string>
@@ -857,7 +838,6 @@
     <string name="toolbar_delete_named_function_note">删除后，引用它的按钮将不再执行该组合。</string>
     <!-- 自定义符号栏（施工单 10 H2-5；2026-11-12 符号栏重做：删置顶） -->
     <string name="symbol_bar_title">自定义符号栏</string>
-    <string name="row_sub_symbol_bar">常用符号</string>
     <string name="symbol_bar_save">保存</string>
     <string name="symbol_bar_empty">未添加自定义符号</string>
     <string name="symbol_bar_note">修改在下次打开符号面板时生效。</string>
@@ -867,6 +847,8 @@
     <string name="symbol_bar_order_title">符号顺序</string>
     <string name="symbol_bar_t9_title">中文九键符号</string>
     <string name="symbol_bar_number_title">数字键盘符号</string>
+    <string name="symbol_bar_t9_subtitle">中文九键的自定义符号</string>
+    <string name="symbol_bar_number_subtitle">数字键盘的自定义符号</string>
     <string name="symbol_bar_restore">恢复默认符号</string>
     <string name="symbol_bar_restore_action">恢复</string>
     <!-- 2026-12-06 按录屏基准重做：两个开关 + 新增/保存 + 可编辑行 -->
@@ -874,7 +856,6 @@
     <string name="symbol_bar_row_hint">输入符号</string>
     <!-- 键盘菜单管理（WO52 12-⑨） -->
     <string name="keyboard_menu_title">键盘菜单设置</string>
-    <string name="row_sub_keyboard_menu">键盘菜单选项自定义</string>
     <string name="keyboard_menu_note">修改在下次打开键盘菜单时生效；全部移出后菜单为空。</string>
     <!-- 2026-12-06 键盘菜单设置页重做：分组标题与操作 -->
     <string name="keyboard_menu_order_title">菜单顺序</string>
@@ -976,7 +957,6 @@
     <string name="value_hint_schema">方案 id</string>
     <string name="value_hint_layout">布局（Qwerty／T9／T15／Number／Symbol／Emoji 或 custom:布局 id）</string>
     <string name="value_hint_generic">值</string>
-    <string name="reset_default">恢复默认</string>
     <string name="follow">跟随</string>
     <string name="color_white">白色</string>
     <string name="color_light_gray">浅灰</string>

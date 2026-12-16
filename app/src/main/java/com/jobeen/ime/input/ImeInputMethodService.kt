@@ -51,6 +51,18 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
+/**
+ * 导航栏图标明暗（纯函数，可单测）：导航栏底色与键盘底色同色，
+ * 底色亮度过半用深图标（light navigation bars），否则浅图标；
+ * 只设底色不设明暗时浅色键盘下导航图标会糊在底色里。
+ */
+internal fun appearanceLightNavigationBars(argb: Int): Boolean {
+    val r = (argb shr 16 and 0xFF) / 255f
+    val g = (argb shr 8 and 0xFF) / 255f
+    val b = (argb and 0xFF) / 255f
+    return 0.2126f * r + 0.7152f * g + 0.0722f * b > 0.5f
+}
+
 class ImeInputMethodService : InputMethodService() {
     companion object {
         /**
@@ -237,6 +249,9 @@ class ImeInputMethodService : InputMethodService() {
         val win = window?.window ?: return
         val color = keyboardWindow?.view?.keyboardBackgroundColor() ?: return
         win.navigationBarColor = color
+        // 图标明暗随底色亮度：浅底深图标、深底浅图标。
+        androidx.core.view.WindowCompat.getInsetsController(win, win.decorView)
+            .isAppearanceLightNavigationBars = appearanceLightNavigationBars(color)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             win.navigationBarDividerColor = color
         }

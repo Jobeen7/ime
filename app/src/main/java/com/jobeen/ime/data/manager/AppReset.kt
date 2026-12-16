@@ -73,7 +73,7 @@ object AppReset {
         "skin_keyboard_type", // SkinTypePrefs 私有 PREFS_NAME：按皮肤隔离的键盘类型记忆
         "app_symbol_bar", // AppSymbolBarTypeStore 私有 PREFS_NAME：应用级符号栏类型记忆（与 symbol_bar 是两个文件，勿去重）
         PluginStore.PREFS_NAME, // cloud_voice：云端语音插件凭据与选择
-        "jime_fab", // MainScreen 直写 getSharedPreferences("jime_fab")：FAB 位置与展开态（无 PREFS_NAME 常量）
+        "jime_fab", // FAB 栈直写 getSharedPreferences("jime_fab")：FAB 位置与展开态（无 PREFS_NAME 常量）
         // 审计补齐（F-272c3c9ef9）：此前漏清，重置后 AI/记忆/菜单
         // 设置与播种标记残留，与「默认安装状态」承诺不符
         "ai_prefs", // AiRepository 私有 PREFS_NAME：AI 设置与 seeded 标记（清后默认服务商重新播种）

@@ -64,8 +64,8 @@ fun readBundledWanxiangVersionForStamp(): String {
         minSdk = 24
         //noinspection OldTargetApi
         targetSdk = 36
-        versionCode = 260
-        versionName = "1.1.21.29"
+        versionCode = 261
+        versionName = "1.1.21.30"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // 应用名/输入法名不写在 strings.xml 里：debug 需要在同一资源名上
@@ -186,9 +186,13 @@ fun readBundledWanxiangVersionForStamp(): String {
         }
     }
 
-    // Lint 基线（WO47）：107 个 LocalContextGetResourceValueCall 存量冻结——
-    // 回调 lambda 里调不了 stringResource()，换语言不刷新对本应用零影响；
-    // 新增的同类错误仍会拦 CI。真缺陷（16 NewApi＋1 NonObservableLocale）已修掉，不在基线里。
+    // Lint 基线（WO47）：198 条存量冻结（2026-12-16 核查 C5 对齐实数；
+    // 模板色 7 条 UnusedResources 已随 colors.xml 删除出基线）——
+    // UseKtx 68、LocalContextGetResourceValueCall 47（回调 lambda 里
+    // 调不了 stringResource()，换语言不刷新对本应用零影响）、
+    // LogNotTimber 20、AutoboxingStateCreation 20，其余 43 条散在
+    // 14 类。新增的同类错误仍会拦 CI；存量只减不增，修掉一条
+    // 就从基线删一条，注释计数随之更新。
     lint {
         baseline = file("lint-baseline.xml")
     }
@@ -293,7 +297,8 @@ dependencies {
 // 设计令牌静态守卫（P2-10）：禁止在 ui/screen 下新增硬编码令牌——
 // Color(0x…)、fontSize = N.sp、RoundedCornerShape(N.dp) 一律走 PrismTokens。
 // 现存命中已登记在 tools/design-tokens-baseline.txt（基线，只减不增）：
-// 基线外的命中即失败；基线里已不存在的条目只警告（文件迁移后基线自会缩水）。
+// 基线外的命中即失败；基线里已不存在的条目同样失败（2026-12-16
+// 核查 C5：只警告会让过期条目永久躺着），删掉过期条目即可。
 // 白名单：LogScreen.kt（终端配色）整文件不扫；PrismTokens 本身在 ui/theme
 // 下，不在扫描范围。挂在 lint 下，CI 的 lint 步骤与本地 lint 都会跑。
 tasks.register("checkDesignTokens") {
@@ -328,14 +333,15 @@ tasks.register("checkDesignTokens") {
             }
         val fresh = found - baseline
         val stale = baseline - found
-        stale.forEach { logger.warn("checkDesignTokens: stale baseline entry (already migrated, remove it): $it") }
-        if (fresh.isNotEmpty()) {
+        if (fresh.isNotEmpty() || stale.isNotEmpty()) {
             throw GradleException(
-                "checkDesignTokens: ${fresh.size} new hardcoded design token(s) under ui/screen (use PrismTokens instead):\n" +
-                    fresh.sorted().joinToString("\n")
+                "checkDesignTokens: ${fresh.size} new hardcoded design token(s) under ui/screen (use PrismTokens instead), " +
+                    "${stale.size} stale baseline entr(ies) to remove:\n" +
+                    (fresh.sorted().map { "new: $it" } + stale.sorted().map { "stale: $it" })
+                        .joinToString("\n")
             )
         }
-        logger.lifecycle("checkDesignTokens: ${found.size} token(s), 0 new, ${stale.size} stale baseline entries.")
+        logger.lifecycle("checkDesignTokens: ${found.size} token(s), 0 new, 0 stale baseline entries.")
     }
 }
 tasks.named("lint") {

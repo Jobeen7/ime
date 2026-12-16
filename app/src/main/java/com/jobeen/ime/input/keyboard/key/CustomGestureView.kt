@@ -98,8 +98,9 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
 
     private fun fireRepeat() {
         // 长按已触发时不连发（I-L6 的另一半：与长按 Runnable 的摘除
-        // 互为兜底，时序上谁先跑到都不让两者同存）。
-        if (!shouldStartRepeat(longPressTriggered, repeatEnabled)) return
+        // 互为兜底，时序上谁先跑到都不让两者同存）。手势已收尾
+        // （activePointerId=-1）时残留回调同样不得再发/续排。
+        if (!shouldStartRepeat(longPressTriggered, repeatEnabled, activePointerId)) return
         if (isEnabled) {
             repeatStarted = true
             onRepeatListener?.invoke(this@CustomGestureView)
@@ -181,14 +182,12 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
 
     private fun resetState() {
         touchMovedOutside = false
-        if (longPressEnabled) {
-            longPressTriggered = false
-            repeatHandler.removeCallbacks(longPressRunnable)
-        }
-        if (repeatEnabled) {
-            repeatStarted = false
-            repeatHandler.removeCallbacks(repeatRunnable)
-        }
+        // 无条件摘回调：开关在手势中途被改时，按开关条件摘会漏摘
+        // 已排的长按/连发，收尾后仍迟到触发。
+        longPressTriggered = false
+        repeatHandler.removeCallbacks(longPressRunnable)
+        repeatStarted = false
+        repeatHandler.removeCallbacks(repeatRunnable)
         if (swipeEnabled) {
             if (swipeRepeatEnabled) {
                 swipeRepeatTriggered = false
@@ -484,6 +483,11 @@ internal fun shouldCancelRepeatOnLongPress(longPressTriggered: Boolean): Boolean
 /**
  * 连发是否可起跑（纯函数，可单测；I-L6）：未声明连发、或长按已
  * 触发时都不起跑——同键双声明时一次长按只发长按动作，不连发。
+ * 手势已收尾（activePointerId=-1）时不起跑、不续排，残留回调
+ * 不得在松手后继续连发。
  */
-internal fun shouldStartRepeat(longPressTriggered: Boolean, repeatEnabled: Boolean): Boolean =
-    repeatEnabled && !longPressTriggered
+internal fun shouldStartRepeat(
+    longPressTriggered: Boolean,
+    repeatEnabled: Boolean,
+    activePointerId: Int = 0,
+): Boolean = repeatEnabled && !longPressTriggered && activePointerId != -1

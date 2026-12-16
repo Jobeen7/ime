@@ -122,4 +122,12 @@ class GestureCompositionTest {
         assertFalse(shouldStartRepeat(false, false))
         assertFalse(shouldStartRepeat(true, false))
     }
+
+    @Test
+    fun repeatStopsWhenNoActivePointer() {
+        // 手势已收尾（抬起／取消／分离后 activePointerId=-1）时，
+        // 残留的连发回调不得再发、不得续排（滑出面板顶边松手连发不停）。
+        assertFalse(shouldStartRepeat(false, true, activePointerId = -1))
+        assertTrue(shouldStartRepeat(false, true, activePointerId = 0))
+    }
 }

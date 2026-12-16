@@ -68,7 +68,9 @@ class ToolBoardsTest {
         assertEquals(listOf("主页", "方案", "符号", "表情"), texts(layout))
         assertEquals(
             listOf(
-                KeyboardAction.SettingsAction,
+                KeyboardAction.PanelShortcutAction(
+                    KeyboardAction.PanelShortcutTarget.HOME,
+                ),
                 KeyboardAction.RotateSchema,
                 KeyboardAction.LayoutSwitchAction("Symbol"),
                 KeyboardAction.LayoutSwitchAction("Emoji"),
@@ -89,7 +91,12 @@ class ToolBoardsTest {
         assertEquals(
             listOf(
                 KeyboardAction.CombineAction(
-                    listOf(KeyboardAction.SettingsAction, KeyboardAction.ResumeAction),
+                    listOf(
+                        KeyboardAction.PanelShortcutAction(
+                            KeyboardAction.PanelShortcutTarget.HOME,
+                        ),
+                        KeyboardAction.ResumeAction,
+                    ),
                 ),
                 KeyboardAction.CombineAction(
                     listOf(

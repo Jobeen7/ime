@@ -11,6 +11,7 @@ import com.jobeen.ime.skin.symbol.SharedPrefsUserSymbolBarStore
 import com.jobeen.ime.skin.symbol.UserSymbolBarOps
 import com.jobeen.ime.skin.symbol.UserSymbolBarStore
 import com.jobeen.ime.ui.SymbolBarSettingsActivity
+import com.jobeen.ime.ui.screen.SymbolBarKind
 import com.jobeen.ime.input.keyboard.key.KeyboardAction
 import com.jobeen.ime.input.keyboard.key.KeyDef
 import com.jobeen.ime.input.keyboard.key.KeyDef.Appearance.Variant
@@ -117,7 +118,12 @@ class T9Keyboard(
     override fun onAction(action: KeyboardAction) {
         if (action is KeyboardAction.OpenSymbolBarSettingsAction) {
             val intent = Intent(context, SymbolBarSettingsActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(SymbolBarSettingsActivity.EXTRA_KIND, SymbolBarKind.T9.name)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
             runCatching { context.startActivity(intent) }
             return
         }

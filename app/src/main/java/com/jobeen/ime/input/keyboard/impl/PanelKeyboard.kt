@@ -11,7 +11,7 @@ import com.jobeen.ime.input.keyboard.key.KeyboardAction
 
 /**
  * 快捷面板（W19-6，源包 panel 板的 Jime 等价物）：
- * 2 行，5 钮——设置／震动／更新／同步／内嵌。
+ * 2 行，5 钮——主页／震动／更新／同步／内嵌。
  * 入口为工具栏 MENU 槽位（PanelAction.ShortcutPanel → 本板）；
  * 点任一钮先做该钮的事、再回主键盘（CombineAction + ResumeAction），
  * 面板本身不常驻。源包的对端应用内 URL（设置／文件／商店／同步）
@@ -38,7 +38,13 @@ class PanelKeyboard(
         /** 出厂行（纯函数）：2 行（3＋2 钮），行宽和恰为 1.0。 */
         fun buildLayout(): List<List<KeyDef>> = listOf(
             listOf(
-                actionButton("主页", KeyboardAction.SettingsAction, 1f / 3f),
+                actionButton(
+                    "主页",
+                    KeyboardAction.PanelShortcutAction(
+                        KeyboardAction.PanelShortcutTarget.HOME,
+                    ),
+                    1f / 3f,
+                ),
                 actionButton(
                     "震动",
                     KeyboardAction.PanelShortcutAction(

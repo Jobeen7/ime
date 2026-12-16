@@ -307,17 +307,6 @@ class GridKeyboardView(
         scrollOffsetY = scrollOffsetY.coerceIn(0f, maxScroll.toFloat())
     }
 
-    private fun hitTest(x: Float, y: Float): Int {
-        // 命中按视觉位置算：拉伸时内容整体偏移了 stretch，触点须
-        // 先扣掉它再换算行号（I-L6；拉伸量仅数 px，行边界附近才
-        // 影响命中，仍须与绘制一致）。
-        val adjustedY = (y + scrollOffsetY - stretch).toInt()
-        val row = adjustedY / rowH
-        val col = (x / ((right - left) / columns)).toInt().coerceIn(0, columns - 1)
-        val i = row * columns + col
-        return if (i in 0 until childCount) i else -1
-    }
-
     private fun dragBy(deltaY: Float) {
         // WO36 I-L6：基线＋累计位移一次解析——提议位置是拦截时锚定
         // 的虚拟位置（已含残余拉伸反推的越界量）＋自拦截起的手指总

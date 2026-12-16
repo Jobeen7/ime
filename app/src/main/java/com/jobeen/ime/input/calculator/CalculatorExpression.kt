@@ -59,6 +59,9 @@ object CalculatorExpression {
         // 裸数字不是算式：九键原始输入恒为数字串，无运算符的输入
         // 不应被当作表达式求值拼到候选首。
         if (s.none { it in "+-*/×÷−√%" }) return false
+        // 日期不是算式：2026-12-16 / 2026/12/16 含 '-'/'/'，
+        // 不拦会被当减法/除法出候选（2026-12-16→1998）。
+        if (isDateLike(s)) return false
         return s.all { it.isDigit() || it == '.' || it in "+-*/×÷−√%()" || it.isWhitespace() }
     }
 
@@ -67,7 +70,9 @@ object CalculatorExpression {
         val s = input.trim().trimEnd('=').trim()
         if (!isLikelyExpression(s)) return null
         return try {
-            val normalized = s.replace(" ", "")
+            // 空白全剥（空格/制表符等）：isLikelyExpression 放行一切
+            // isWhitespace，只剥空格会让 "3\t+5" 在解析期被拒。
+            val normalized = s.filterNot { it.isWhitespace() }
                 .replace('×', '*').replace('÷', '/').replace('−', '-')
             val v = Parser(normalized).parse()
             if (v.isFinite()) v else null
@@ -92,6 +97,28 @@ object CalculatorExpression {
             }
         }
         return s.ifEmpty { null }
+    }
+
+    /**
+     * 日期形状判定：四位年 + '-'/'/' + 月（1-12）+ 同分隔符 + 日（1-31），
+     * 整体即日期（可带空白，如 "2026 - 12 - 16" 仍是日期串）；
+     * 月/日越界或带其他运算符的不算日期，按普通算式走。
+     */
+    private fun isDateLike(s: String): Boolean {
+        val compact = s.filterNot { it.isWhitespace() }
+        val sep = when {
+            compact.count { it == '-' } == 2 && '-' in compact -> '-'
+            compact.count { it == '/' } == 2 && '/' in compact -> '/'
+            else -> return false
+        }
+        val parts = compact.split(sep)
+        if (parts.size != 3) return false
+        val (year, month, day) = parts
+        if (year.length != 4 || !year.all { it.isDigit() }) return false
+        if (month.length !in 1..2 || day.length !in 1..2) return false
+        val m = month.toIntOrNull() ?: return false
+        val d = day.toIntOrNull() ?: return false
+        return m in 1..12 && d in 1..31
     }
 
     private class Parser(val s: String) {

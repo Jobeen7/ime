@@ -40,6 +40,7 @@ import com.jobeen.ime.skin.symbol.SubClassifiedSymbols
 import com.jobeen.ime.skin.symbol.SymbolBarState
 import com.jobeen.ime.skin.symbol.UserSymbolBarStore
 import com.jobeen.ime.ui.SymbolBarSettingsActivity
+import com.jobeen.ime.ui.screen.SymbolBarKind
 import splitties.dimensions.dp
 import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.matchParent
@@ -246,7 +247,12 @@ class SymbolKeyboard(
                 // “自定义”入口就地处理：直接起符号设置页，不下发引擎、
                 // 不进服务分发（与 T9Keyboard.onAction 同口径）。
                 val intent = Intent(context, SymbolBarSettingsActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra(SymbolBarSettingsActivity.EXTRA_KIND, SymbolBarKind.T9.name)
+                    .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
                 runCatching { context.startActivity(intent) }
             } else if (action is KeyboardAction.CommitAction) {
                 // 竖栏符号：点按提交，提交后自动返回（与网格／横条同口径）。

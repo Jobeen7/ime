@@ -18,7 +18,8 @@ import java.net.URLDecoder
  * - 取 `action` 键供特例判断。
  *
  * 路由优先级：① keyboardSettings＋numericSymbols/t9Symbols →
- * 键盘设置页；② dr.a 别名表；③ 回落 bx0 路由 id／目录页键直配；
+ * 对应种类的符号页（action 参数透传给分发层定种类）；② 别名表；
+ * ③ 回落目录页键直配；
  * 敏感页在出口统一拦下（见下）。
  *
  * 敏感页不走深链（安全审计 F-41a9932cc1／F-5ccb7e0765）：MainActivity
@@ -70,14 +71,14 @@ object DeepLinkRouter {
         "files" to "files",
         "ai" to "ai",
         // 页签／工具键：目录外但页内路由存在（m1），此前返回 null。
-        // about 是 dock tab 3；home／settings 都是 dock tab 0
-        // （MainActivity 即主页；settings 即 MainActivity 本身，
-        // SettingsRoutes 侧 no-op）；
-        // word_creation 是造词页。
+        // about 是底栏页签 3；home 回主页 MainActivity；settings 与
+        // 主页「设置」行、键盘菜单「设置」同落点：设置二级页
+        // （SettingsRoutes 侧 settings／settings_hub 同目标）；
+        // word_creation 是造词页。settings_hub 同时登记在目录键内，
+        // 别名保留使两种写法都直达。
         "about" to "about",
         "home" to "home",
         "settings" to "settings",
-        // 设置二级页键直达（不在目录键内，旧深链不可达，核查 A5）。
         "settings_hub" to "settings_hub",
         "word_creation" to "word_creation",
     )
@@ -100,13 +101,16 @@ object DeepLinkRouter {
         if (routeId.isEmpty()) return null
         val params = parseQuery(parsed.query)
         val actionParam = params["action"]
-        // 特例：键盘设置页的数字／九宫格符号入口 → 键盘设置页。
+        // 特例：数字／九宫格符号入口直达对应种类的符号页。
+        // 旧落点键盘设置列表已排除输入行为分类，落页无符号行、
+        // 到不了目标（2026-12-16 核查 B1）；种类由 params 的
+        // action 透传，SettingsRoutes 据此传 EXTRA_KIND。
         // （旧特例 clipboard?action=phrase → 常用语页已随敏感页
         // 禁达一并去掉。）
         val pageKey = if (routeId == "keyboardSettings" &&
             (actionParam == "numericSymbols" || actionParam == "t9Symbols")
         ) {
-            "keyboard"
+            "symbol_bar"
         } else {
             aliasToPageKey[routeId]
                 ?: if (routeId in catalogPageKeys) routeId else return null

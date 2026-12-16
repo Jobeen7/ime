@@ -1388,8 +1388,13 @@ class CandidateGridView(
 
     private fun mES(size: Int, mode: Int) = MeasureSpec.makeMeasureSpec(size, mode)
 
-    fun refreshTheme(context: Context, type: String? = null) {
-        val colors = panelColorScheme(context, type)
+    fun refreshTheme(
+        context: Context,
+        type: String? = null,
+        scheme: KeyboardColors.ColorScheme? = null,
+    ) {
+        // 配色单源：宿主已解析时直接用同一份，不再单独 resolve。
+        val colors = scheme ?: panelColorScheme(context, type)
         refreshTheme(colors)
         candidateRadiusDp = 6f
         // 区样式（审计 B 项）：insets 变化但尺寸不变时，onSizeChanged

@@ -2,14 +2,11 @@
 
 package com.jobeen.ime.ui
 
-import com.jobeen.ime.R
 import com.jobeen.ime.base.deeplink.DeepLinkRouter
 import com.jobeen.ime.ui.screen.catalogPageKeys
-import com.jobeen.ime.ui.screen.catalogPages
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -48,10 +45,6 @@ class AppearanceDirectNavigationTest {
         assertTrue("fonts" in keys)
         assertTrue("app_appearance" in keys)
         assertFalse("appearance" in keys)
-        val byKey = catalogPages().associateBy { it.key }
-        assertEquals(R.string.fonts_title, byKey["fonts"]?.titleRes)
-        assertEquals(R.string.appearance_title, byKey["app_appearance"]?.titleRes)
-        assertNull(byKey["appearance"])
     }
 
     /** 深链：fonts 与 app_appearance 直达；旧 appearance 改道到应用外观页。 */

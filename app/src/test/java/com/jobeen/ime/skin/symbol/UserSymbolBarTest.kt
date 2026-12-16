@@ -113,28 +113,8 @@ class UserSymbolBarTest {
         )
     }
 
-    @Test
-    fun removeAtOrRestoreDefault_deleteLastRestoresDefault() {
-        val single = UserSymbolBarConfig(symbols = listOf("。"))
-        assertEquals(
-            UserSymbolBarOps.defaultConfig(),
-            UserSymbolBarOps.removeAtOrRestoreDefault(single, 0),
-        )
-    }
 
-    @Test
-    fun removeAtOrRestoreDefault_deleteNonLastKeepsRest() {
-        assertEquals(
-            listOf("。", "、"),
-            UserSymbolBarOps.removeAtOrRestoreDefault(config, 1).symbols,
-        )
-    }
 
-    @Test
-    fun removeAtOrRestoreDefault_outOfBoundsIsNoop() {
-        assertSame(config, UserSymbolBarOps.removeAtOrRestoreDefault(config, 3))
-        assertSame(config, UserSymbolBarOps.removeAtOrRestoreDefault(config, -1))
-    }
 
     @Test
     fun move_byOne_isUpDownButtonSemantics() {
@@ -269,8 +249,14 @@ class UserSymbolBarTest {
     }
 
     @Test
-    fun inMemoryStore_roundTrip() {
-        val store = InMemoryUserSymbolBarStore()
+    fun storeContract_roundTrip() {
+        var stored = UserSymbolBarOps.defaultConfig()
+        val store = object : UserSymbolBarStore {
+            override fun load(): UserSymbolBarConfig = stored
+            override fun save(config: UserSymbolBarConfig) {
+                stored = config
+            }
+        }
         assertEquals(UserSymbolBarOps.defaultConfig(), store.load())
         store.save(config)
         assertEquals(config, store.load())

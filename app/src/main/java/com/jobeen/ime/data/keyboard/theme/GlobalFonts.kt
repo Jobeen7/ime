@@ -63,14 +63,6 @@ sealed class FontChoice {
     }
 }
 
-/**
- * 内嵌字体字重匹配谓词（P5，纯函数，可单测）：未声明字重
- * 的文件匹配任意请求；否则粗体请求取字重 ≥600，常规请求
- * 取字重 <600（与 skinCandidateTypeface 的过滤同口径）。
- */
-internal fun fontWeightMatches(faceWeight: Int?, bold: Boolean): Boolean =
-    faceWeight == null || (bold && faceWeight >= 600) || (!bold && faceWeight < 600)
-
 object GlobalFonts {
     const val PREFS_NAME = AppAppearance.PREFS_NAME
     private const val KEY_VERSION = "font.version"

@@ -70,7 +70,14 @@ class SetupActivity : ImeActivity() {
                     // 「进入设置」只能跳系统页；这里直接放行进主界面，避免
                     // 每次验证都被默认输入法卡死。仅 debug 构建可见。
                     setResult(RESULT_OK)
-                    startActivity(Intent(this@SetupActivity, MainActivity::class.java))
+                    // CLEAR_TOP 回栈内主页，不在 Setup 之上再叠一层主页。
+                    startActivity(
+                        Intent(this@SetupActivity, MainActivity::class.java)
+                            .addFlags(
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                            ),
+                    )
                     finish()
                 }
             } else null,

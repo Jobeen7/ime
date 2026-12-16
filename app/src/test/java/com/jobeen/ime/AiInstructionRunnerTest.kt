@@ -10,7 +10,7 @@ import com.jobeen.ime.data.ai.AiInstructionRunner
 import com.jobeen.ime.data.ai.AiStreamEvent
 import com.jobeen.ime.data.ai.dedupInstructionContext
 import com.jobeen.ime.data.ai.extraPayloadForConfirmation
-import com.jobeen.ime.data.ai.estimateTokenCount
+import com.jobeen.ime.data.ai.estimateTokenQuarters
 import com.jobeen.ime.data.ai.estimateTokenQuarters
 import com.jobeen.ime.data.ai.renderUserPromptTemplate
 import com.jobeen.ime.data.ai.trimBlankEdgeLines
@@ -404,15 +404,13 @@ class AiInstructionRunnerTest {
     }
 
     @Test
-    fun estimateTokenCount_countsChineseAsOneAndAsciiAsQuarter() {
-        assertEquals(0, estimateTokenCount(""))
-        assertEquals(1, estimateTokenCount("测"))
-        assertEquals(2, estimateTokenCount("测测"))
-        assertEquals(1, estimateTokenCount("abcd"))
-        // 2 个 ASCII＝0.5 token，向上取整为 1
-        assertEquals(1, estimateTokenCount("ab"))
-        // 1 个中文＋1 个 ASCII＝1.25 token，向上取整为 2
-        assertEquals(2, estimateTokenCount("测a"))
+    fun estimateTokenQuarters_countsChineseAsFourAndAsciiAsOne() {
+        assertEquals(0, estimateTokenQuarters(""))
+        assertEquals(4, estimateTokenQuarters("测"))
+        assertEquals(8, estimateTokenQuarters("测测"))
+        assertEquals(4, estimateTokenQuarters("abcd"))
+        assertEquals(2, estimateTokenQuarters("ab"))
+        assertEquals(5, estimateTokenQuarters("测a"))
     }
 
     @Test
