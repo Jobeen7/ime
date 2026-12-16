@@ -48,6 +48,8 @@ fun PrismHubScreen(
     sections: List<HubSection>,
     onOpen: (String) -> Unit,
     headerAction: (@Composable () -> Unit)? = null,
+    /** 非 null 时顶栏左侧画返回钮（二级页用）；页签页不传、保持占位。 */
+    onBack: (() -> Unit)? = null,
     /**
      * 点内容区空白时的回调（非 null 才挂点按）。设置页用它收起 FAB 扇出：
      * 上游 MainScreen 是给内容 Column 挂无涟漪 clickable（W14-1），这里同一手法。
@@ -90,7 +92,17 @@ fun PrismHubScreen(
             // iOS 上游录屏（2026-12-05 基准）页签页顶栏是「居中小标题 17sp 半粗
             // + 右侧圆形 ⋯」，不是安卓式左对齐大标题；左右等宽占位保证标题真正居中。
             // 占位 48dp＝顶栏钮可点区（PrismIconButton 外 48dp），标题才真正居中。
-            Spacer(Modifier.width(48.dp))
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier.width(48.dp),
+                contentAlignment = androidx.compose.ui.Alignment.Center,
+            ) {
+                if (onBack != null) {
+                    com.jobeen.ime.ui.theme.prism.PrismBackButton(
+                        contentDescription = "返回",
+                        onClick = onBack,
+                    )
+                }
+            }
             Text(
                 text = title,
                 style = prismType.title2.copy(fontSize = prismType.headline.fontSize),

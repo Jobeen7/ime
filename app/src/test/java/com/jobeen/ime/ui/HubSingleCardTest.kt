@@ -4,6 +4,7 @@ package com.jobeen.ime.ui
 
 import com.jobeen.ime.ui.screen.filePageSections
 import com.jobeen.ime.ui.screen.mainPageSections
+import com.jobeen.ime.ui.screen.settingsPageSections
 import com.jobeen.ime.ui.screen.toolPageSections
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -12,37 +13,40 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 /**
- * 文件页、工具页去分组一页一张卡（2026-12-08）；主页 2026-12-16 改为
- * 主页内分两组两卡（主页组无标题＋设置组）。钉死：section 数、组标题、
+ * 文件页、工具页去分组一页一张卡（2026-12-08）；主页 2026-12-16 真合并
+ * 为四行一张卡，设置七项进二级页一张卡。钉死：section 数、组标题、
  * 行键与顺序、行标题／副标题原样。卡内行间分隔线由 PrismHubScreen 的
  * 既有口径画（末行不画），这里只钉数据模型；真机卡面需实测。
  */
 class HubSingleCardTest {
 
-    /** 主页：两组两卡，主页组三行无标题、设置组七行，顺序不变。 */
+    /** 主页：真合并四行一张卡；设置二级页七行一张卡，顺序不变。 */
     @Test
-    fun mainPage_twoSectionsGroupedInOrder() {
+    fun mainPage_mergedFourRowsSettingsSevenRows() {
         val sections = mainPageSections()
-        assertEquals(2, sections.size)
+        assertEquals(1, sections.size)
         assertEquals("", sections[0].title)
         assertEquals(
-            listOf("schema", "rime", "skin"),
+            listOf("schema", "rime", "skin", "settings_hub"),
             sections[0].rows.map { it.key },
         )
-        assertEquals("设置", sections[1].title)
+        val settings = settingsPageSections()
+        assertEquals(1, settings.size)
+        assertEquals("", settings[0].title)
         assertEquals(
             listOf(
                 "keyboard", "keyboard_behavior", "candidates", "fonts",
                 "toolbar", "keyboardMenu", "symbol_bar",
             ),
-            sections[1].rows.map { it.key },
+            settings[0].rows.map { it.key },
         )
     }
 
     /** 主页：各行标题／副标题原样，未因合卡改动。 */
     @Test
     fun mainPage_rowTitlesAndSubtitlesUnchanged() {
-        val byKey = mainPageSections().flatMap { it.rows }.associateBy { it.key }
+        val byKey = (mainPageSections() + settingsPageSections())
+            .flatMap { it.rows }.associateBy { it.key }
         assertEquals("输入方案", byKey["schema"]?.title)
         assertEquals("切换与导入导出方案", byKey["schema"]?.subtitle)
         assertEquals("键盘设置", byKey["keyboard"]?.title)
@@ -118,12 +122,12 @@ class HubSingleCardTest {
         }
     }
 
-    /** 分组标题只有主页设置组一处，文件／工具页仍无标题。 */
+    /** 无分组标题：主页／设置二级页／文件／工具全无标题。 */
     @Test
-    fun hubPages_onlyMainSettingsGroupTitle() {
-        val titles = (mainPageSections() + filePageSections() + toolPageSections())
-            .map { it.title }
-        assertEquals(listOf("", "设置", "", ""), titles)
+    fun hubPages_noGroupTitles() {
+        val titles = (mainPageSections() + settingsPageSections() +
+            filePageSections() + toolPageSections()).map { it.title }
+        assertEquals(listOf("", "", "", ""), titles)
     }
 
     /**

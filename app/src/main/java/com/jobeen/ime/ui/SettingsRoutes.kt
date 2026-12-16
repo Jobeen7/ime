@@ -18,6 +18,7 @@ object SettingsRoutes {
     /** 打开 [pageKey] 对应的设置页；未知键只记日志。 */
     fun open(context: Context, pageKey: String) {
         when (pageKey) {
+            "settings_hub" -> context.startActivity(Intent(context, SettingsHubActivity::class.java))
             "schema" -> context.startActivity(Intent(context, SchemaSettingsActivity::class.java))
             "scheme_update" -> context.startActivity(Intent(context, SchemeUpdateActivity::class.java))
             "rime" -> context.startActivity(Intent(context, RimeActivity::class.java))

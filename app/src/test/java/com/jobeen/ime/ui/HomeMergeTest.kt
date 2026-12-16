@@ -5,6 +5,7 @@ package com.jobeen.ime.ui
 import com.jobeen.ime.ui.screen.MAIN_PAGE_TITLE
 import com.jobeen.ime.ui.screen.catalogPageKeys
 import com.jobeen.ime.ui.screen.mainPageSections
+import com.jobeen.ime.ui.screen.settingsPageSections
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,36 +34,30 @@ class HomeMergeTest {
         assertEquals("皮肤库与自定义", byKey["skin"]?.subtitle)
     }
 
-    /** 原设置页的三行还在，顺序不变。 */
+    /** 真合并（2026-12-16）：主页四行，设置七项合并为一行入口。 */
     @Test
-    fun mainPage_keepsSettingsRows() {
-        val keys = mainPageSections().flatMap { it.rows }.map { it.key }
-        assertEquals(
-            listOf(
-                "schema", "rime", "skin", "keyboard", "keyboard_behavior",
-                "candidates", "fonts", "toolbar", "keyboardMenu", "symbol_bar",
-            ),
-            keys,
-        )
-    }
-
-    /** 主页内分组（2026-12-16）：主页组三行无标题＋设置组七行。 */
-    @Test
-    fun mainPage_groupedHomeAndSettings() {
+    fun mainPage_mergedToFourRows() {
         val sections = mainPageSections()
-        assertEquals(2, sections.size)
+        assertEquals(1, sections.size)
         assertEquals("", sections[0].title)
         assertEquals(
-            listOf("schema", "rime", "skin"),
+            listOf("schema", "rime", "skin", "settings_hub"),
             sections[0].rows.map { it.key },
         )
-        assertEquals("设置", sections[1].title)
+        assertEquals("设置", sections[0].rows[3].title)
+    }
+
+    /** 设置二级页七项齐全、顺序原样，深链键不变。 */
+    @Test
+    fun settingsPage_sevenRowsInOrder() {
+        val sections = settingsPageSections()
+        assertEquals(1, sections.size)
         assertEquals(
             listOf(
                 "keyboard", "keyboard_behavior", "candidates", "fonts",
                 "toolbar", "keyboardMenu", "symbol_bar",
             ),
-            sections[1].rows.map { it.key },
+            sections[0].rows.map { it.key },
         )
     }
 
@@ -72,7 +67,10 @@ class HomeMergeTest {
         val keys = mainPageSections().flatMap { it.rows }.map { it.key }
         assertEquals(keys.size, keys.toSet().size)
         val resolvable = catalogPageKeys()
-        assertTrue(keys.all { it in resolvable })
+        // settings_hub 是合并入口（二级页），不在目录深链键内；其余全在目录。
+        assertTrue(keys.filter { it != "settings_hub" }.all { it in resolvable })
+        val settingsKeys = settingsPageSections().flatMap { it.rows }.map { it.key }
+        assertTrue(settingsKeys.all { it in resolvable })
     }
 
     /** 底栏四页签：标签与目标一一对应，主页在首位。 */
