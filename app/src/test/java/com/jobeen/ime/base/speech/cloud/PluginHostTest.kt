@@ -296,6 +296,35 @@ class PluginHostTest {
     }
 
     @Test
+    fun heapBudgetExceeded_killsSessionOnlyNotDisablePlugin() {
+        // 堆超限量的是整进程、归因不确切：只杀本会话走普通失败，
+        // 不走持久停用（budgetLatch 不触发）。
+        // 走 start 的 500ms 后台预算：audio 的 50ms 事件预算会先
+        // 按 TIME 触发，测不到堆分因。
+        val script = baseScript(
+            "function audio(ctx) {} " +
+                "function start(ctx) { var keep = []; " +
+                "for (var i = 0; i < 40; i++) { keep.push('x'.repeat(4 * 1024 * 1024) + i); } }",
+        )
+        val listener = RecordingListener()
+        val host = PluginHost(
+            fixture(script),
+            emptyMap(),
+            MapSecretStore(),
+            FakeTransport(),
+            listener,
+            JdkBase64Codec,
+        )
+        try {
+            host.start()
+            assertTrue(listener.errorLatch.await(10, TimeUnit.SECONDS))
+            assertEquals(1, listener.budgetLatch.count)
+        } finally {
+            host.kill()
+        }
+    }
+
+    @Test
     fun hostileScript_failsAtLoad() {
         val script = baseScript("function audio(ctx) { Packages.java.lang.System.exit(0); }")
         val listener = RecordingListener()

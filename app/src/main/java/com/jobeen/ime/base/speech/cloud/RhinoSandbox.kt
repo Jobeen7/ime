@@ -12,10 +12,17 @@ import java.io.Closeable
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * 脚本执行超预算：宿主据此杀实例、记元数据日志、停用插件待用户重开。
- * 超预算绝不重试、绝不静默恢复。
+ * 脚本执行超预算。超预算绝不重试、绝不静默恢复。
+ *
+ * 分因（配额隔离降级）：[Reason.TIME] 是本会话线程的墙钟，归因
+ * 确切，宿主据此停用插件待用户重开；[Reason.HEAP]／[Reason.OOM]
+ * 量的是整进程堆增长，含同进程其他线程分配，归因不确切——宿主
+ * 只杀本会话、不持久停用插件，免得一次进程级误报把插件打死到
+ * 用户手动重开。真进程级配额须独立进程，当前不做（见类注释）。
  */
-class ScriptBudgetExceeded : RuntimeException()
+class ScriptBudgetExceeded(val reason: Reason = Reason.TIME) : RuntimeException() {
+    enum class Reason { TIME, HEAP, OOM }
+}
 
 /**
  * 脚本会话被宿主取消：在途求值在下一个指令采样点中断，绝不重试。
@@ -53,10 +60,12 @@ fun sanitizeScriptError(e: Throwable): ScriptErrorInfo {
  *   拦不住，故宿主预置脚本封顶批量分配入口（字符串 repeat／
  *   pad、Array 长度、ArrayBuffer／TypedArray／DataView、fill）；
  *   OutOfMemoryError 在会话边界转成 [ScriptBudgetExceeded] 交宿主
- *   既有异常路径。残余：这不是进程级配额——堆增长含同进程其他
- *   线程分配（阈值留足余量）、未封顶的原生入口（如 join 拼接
- *   已有大串）与 OOM 本身的连带影响仍可能伤进程，真隔离须独立
- *   进程，当前不做。
+ *   既有异常路径。堆超限先 GC 复核（只认活对象增长，瞬时垃圾
+ *   与他线程可回收分配不误杀），且堆／OOM 超限只杀本会话、不
+ *   持久停用插件（见 [ScriptBudgetExceeded] 分因）。残余：这仍
+ *   不是进程级配额——他线程的活对象增长仍可能误杀本会话（代价
+ *   已降为单次会话失败）、未封顶的原生入口与 OOM 本身的连带
+ *   影响仍可能伤进程，真隔离须独立进程，当前不做。
  * - 可取消：宿主可随时调 [RhinoSession.cancel] 中断在途求值（下一
  *   指令采样点抛 [ScriptCancelled]）；未调 cancel 的会话行为与此
  *   前完全一致（标志默认 false，观察器只多一次线程本地读）。
@@ -181,7 +190,7 @@ class RhinoSession private constructor(
             // 插件，而不是让 Error 直接崩进程。转完栈已展开、脚本
             // 引用随会话丢弃，堆有机会回收；但 OOM 的连带影响
             // （其他线程分配失败）不在此保证内，见类注释残余。
-            throw ScriptBudgetExceeded()
+            throw ScriptBudgetExceeded(ScriptBudgetExceeded.Reason.OOM)
         } finally {
             if (previous != null) {
                 cx.putThreadLocal(DEADLINE_KEY, previous)
@@ -289,9 +298,16 @@ class RhinoSession private constructor(
                     orig, [null].concat(Array.prototype.slice.call(arguments))))();
                 }
                 Guarded.prototype = orig.prototype;
-                ['isView', 'from', 'of', 'BYTES_PER_ELEMENT'].forEach(function (k) {
+                ['isView', 'of', 'BYTES_PER_ELEMENT'].forEach(function (k) {
                   if (k in orig) { try { Guarded[k] = orig[k]; } catch (e) { } }
                 });
+                if (typeof orig.from === 'function') {
+                  Guarded.from = function (src) {
+                    if (src && typeof src.length === 'number' &&
+                        src.length * elem > maxBytes) tooLarge();
+                    return orig.from.apply(orig, arguments);
+                  };
+                }
                 def(global, name, Guarded);
                 // 实例 .constructor 须指回封顶版，免得经实例取回原构造器绕过。
                 def(orig.prototype, 'constructor', Guarded);
@@ -303,6 +319,35 @@ class RhinoSession private constructor(
                'Float64Array'].forEach(function (name) {
                 wrapConstructor(name, MAX_BUF);
               });
+
+              // join／concat／fromCharCode：单次原生大拼接，入口封顶。
+              var origJoin = Array.prototype.join;
+              if (origJoin) {
+                def(Array.prototype, 'join', function (sep) {
+                  var sepLen = sep == null ? 1 : String(sep).length;
+                  if (this.length > MAX_ARR ||
+                      this.length * sepLen > MAX_STR) tooLarge();
+                  return origJoin.apply(this, arguments);
+                });
+              }
+              var origConcat = String.prototype.concat;
+              if (origConcat) {
+                def(String.prototype, 'concat', function () {
+                  var total = this.length;
+                  for (var i = 0; i < arguments.length; i++) {
+                    total += String(arguments[i]).length;
+                    if (total > MAX_STR) tooLarge();
+                  }
+                  return origConcat.apply(this, arguments);
+                });
+              }
+              var origFromCharCode = String.fromCharCode;
+              if (origFromCharCode) {
+                def(String, 'fromCharCode', function () {
+                  if (arguments.length > MAX_STR) tooLarge();
+                  return origFromCharCode.apply(this, arguments);
+                });
+              }
 
               var origArray = global.Array;
               function GuardedArray() {
@@ -317,9 +362,16 @@ class RhinoSession private constructor(
                 return origArray.apply(null, arguments);
               }
               GuardedArray.prototype = origArray.prototype;
-              ['isArray', 'from', 'of'].forEach(function (k) {
+              ['isArray', 'of'].forEach(function (k) {
                 if (k in origArray) GuardedArray[k] = origArray[k];
               });
+              if (typeof origArray.from === 'function') {
+                GuardedArray.from = function (src) {
+                  if (src && typeof src.length === 'number' &&
+                      src.length > MAX_ARR) tooLarge();
+                  return origArray.from.apply(origArray, arguments);
+                };
+              }
               def(global, 'Array', GuardedArray);
               def(origArray.prototype, 'constructor', GuardedArray);
             })(this);
@@ -350,7 +402,13 @@ class RhinoSession private constructor(
                 if (System.nanoTime() > deadline) throw ScriptBudgetExceeded()
                 val baseline = cx.getThreadLocal(HEAP_BASELINE_KEY) as? Long ?: return
                 if (usedHeapBytes() - baseline > MAX_HEAP_GROWTH_BYTES) {
-                    throw ScriptBudgetExceeded()
+                    // 先 GC 复核再判：基线差含未回收垃圾与他线程的
+                    // 瞬时分配，直接抛会误杀无辜会话。GC 后仍超才认
+                    // 活对象增长。此分支只在超 64MiB 时走，罕见。
+                    System.gc()
+                    if (usedHeapBytes() - baseline > MAX_HEAP_GROWTH_BYTES) {
+                        throw ScriptBudgetExceeded(ScriptBudgetExceeded.Reason.HEAP)
+                    }
                 }
             }
         }

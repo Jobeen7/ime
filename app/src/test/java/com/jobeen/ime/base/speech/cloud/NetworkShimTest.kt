@@ -169,42 +169,6 @@ class NetworkShimTest {
         assertEquals("Bearer fixture-secret", sent.headers["Authorization"])
     }
 
-    /** 记录 close 码的假 WebSocket（只验入站帧上限的关连接行为）。 */
-    private class RecordingSocket : okhttp3.WebSocket {
-        var closeCode: Int? = null
-        override fun request(): okhttp3.Request =
-            okhttp3.Request.Builder().url("https://asr.example.com/ws").build()
-        override fun queueSize(): Long = 0
-        override fun send(text: String): Boolean = true
-        override fun send(bytes: okio.ByteString): Boolean = true
-        override fun close(code: Int, reason: String?): Boolean {
-            closeCode = code
-            return true
-        }
-        override fun cancel() = Unit
-    }
-
-    @Test
-    fun wsTextFrame_overLimit_closesSocketAndStillDelivers() {
-        // 文本帧与二进制帧同口径：超限先关 socket（1009，堵后续帧），
-        // 再原样投递宿主 failSession；限内帧不关。
-        val delivered = mutableListOf<String?>()
-        val listener = okHttpWsListener(object : NetworkTransport.WsListener {
-            override fun onMessage(text: String?, bytes: okio.ByteString?) {
-                delivered.add(text)
-            }
-            override fun onClosed() = Unit
-            override fun onFailure() = Unit
-        })
-        val socket = RecordingSocket()
-        listener.onMessage(socket, "x".repeat(PluginHost.MAX_WS_INBOUND_CHARS))
-        assertEquals(null, socket.closeCode)
-        val oversized = "x".repeat(PluginHost.MAX_WS_INBOUND_CHARS + 1)
-        listener.onMessage(socket, oversized)
-        assertEquals(1009, socket.closeCode)
-        assertEquals(oversized, delivered.last())
-    }
-
     @Test
     fun missingSecret_rejectedBeforeSend() {
         val transport = FakeTransport()

@@ -5,9 +5,6 @@ import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.WebSocket
-import okhttp3.WebSocketListener
-import okio.ByteString.Companion.toByteString
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
@@ -25,10 +22,10 @@ interface NetworkTransport {
 
     interface WsListener {
         /**
-         * 入站帧（零复制约定）：二进制帧以 OkHttp 的 [okio.ByteString]
-         * 原样投递，宿主不得再转 [ByteArray]（整帧复制是审计 #1-8
-         * 的主缺口）。超限帧由传输层在投递前关掉 socket、宿主层
-         * failSession，见 [OkHttpNetworkTransport.websocket]。
+         * 入站消息：二进制以 [okio.ByteString] 投递，宿主不得再转
+         * [ByteArray] 做第二份整帧复制。超限消息由传输层在帧头
+         * 阶段断开（载荷不进内存，见 [StreamingWssClient]），宿主
+         * 层上限复核仍保留（假传输与防御纵深）。
          */
         fun onMessage(text: String?, bytes: okio.ByteString?)
         fun onClosed()
@@ -54,45 +51,6 @@ class NetworkException(val reason: String) : RuntimeException()
  */
 interface CancellableTransport {
     fun cancelInflight()
-}
-
-/**
- * OkHttp WebSocket 入站监听（抽出供单测）：文本帧与二进制帧同口径
- * 加限——文本超 [PluginHost.MAX_WS_INBOUND_CHARS] 字符、二进制超
- * [PluginHost.MAX_WS_INBOUND_BYTES] 字节即先关 socket（1009 帧过
- * 大，堵住后续帧继续灌入），再原样投递宿主 failSession 关会话、
- * 清状态。超限二进制帧绝不转 ByteArray（不做第二份整帧复制）、
- * 不做 Base64 放大；限内帧零复制投递，宿主直接对 ByteString 编码。
- *
- * 残留边界（未谎称硬限）：OkHttp 公共 API 没有入站帧大小设置，
- * 帧本身由 OkHttp 在回调前整帧物化进内存，超限帧的物化内存峰值
- * 仍在；此处是物化后能做的最早拦截。要帧级硬上限须换掉 OkHttp
- * 的 WebSocket 实现（流式读帧体）。
- */
-internal fun okHttpWsListener(
-    listener: NetworkTransport.WsListener,
-): WebSocketListener = object : WebSocketListener() {
-    override fun onMessage(webSocket: WebSocket, text: String) {
-        if (text.length > PluginHost.MAX_WS_INBOUND_CHARS) {
-            runCatching { webSocket.close(1009, "frame_too_large") }
-        }
-        listener.onMessage(text, null)
-    }
-
-    override fun onMessage(webSocket: WebSocket, bytes: okio.ByteString) {
-        if (bytes.size > PluginHost.MAX_WS_INBOUND_BYTES) {
-            runCatching { webSocket.close(1009, "frame_too_large") }
-        }
-        listener.onMessage(null, bytes)
-    }
-
-    override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-        listener.onClosed()
-    }
-
-    override fun onFailure(webSocket: WebSocket, t: Throwable, response: okhttp3.Response?) {
-        listener.onFailure()
-    }
 }
 
 class OkHttpNetworkTransport(
@@ -147,23 +105,11 @@ class OkHttpNetworkTransport(
         url: String,
         headers: Map<String, String>,
         listener: NetworkTransport.WsListener,
-    ): NetworkTransport.WsHandle {
-        val request = Request.Builder()
-            .url(url)
-            .apply { headers.forEach { (k, v) -> header(k, v) } }
-            .build()
-        var socket: WebSocket? = null
-        socket = client.newWebSocket(request, okHttpWsListener(listener))
-        return object : NetworkTransport.WsHandle {
-            override fun send(text: String): Boolean = socket?.send(text) ?: false
-            override fun sendBytes(bytes: ByteArray): Boolean =
-                socket?.send(bytes.toByteString()) ?: false
-
-            override fun close() {
-                socket?.close(1000, null)
-            }
-        }
-    }
+    ): NetworkTransport.WsHandle =
+        // WebSocket 不走 OkHttp：其公共 API 无入站帧上限、整帧物化
+        // 后才回调。改流式限长客户端，帧头超限即断、载荷不进内存
+        // （见 StreamingWssClient）。HTTP 仍走 OkHttp（流式读体）。
+        StreamingWssClient().connect(url, headers, listener)
 
     companion object {
         /**
@@ -172,8 +118,8 @@ class OkHttpNetworkTransport(
          * 密钥与请求体送去未声明主机／降级 http／私网地址，
          * F-6858d7bf09；3xx 原样返回，垫片按非 2xx 拒绝）、
          * 连接 15s／读取 30s（与导入 URL 限时同口径）、连接时 SSRF
-         * 守卫（见 [SsrfGuardDns]，HTTP 与 WebSocket 共用此客户端，
-         * 故两路同受守卫）。
+         * 守卫（见 [SsrfGuardDns]；WebSocket 路在流式客户端内
+         * 同样经 SsrfGuardDns 解析，两路同受守卫）。
          */
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .cookieJar(okhttp3.CookieJar.NO_COOKIES)
@@ -197,8 +143,8 @@ class OkHttpNetworkTransport(
  * 就拒（抛 UnknownHostException，调用方按网络失败处理）。公网
  * 地址原样放行，混合解析只留公网部分。私网 IP 字面量不例外：
  * 声明主机必须是域名（PluginContract 拒 IP 字面量），私网字面量
- * 只可能来自未声明路径（F-6858d7bf09）。HTTP 与 WebSocket 共用
- * 默认客户端，故两路同受守卫。
+ * 只可能来自未声明路径（F-6858d7bf09）。HTTP 经 OkHttp 的
+ * Dns 口、WebSocket 经流式客户端直调本类，两路同受守卫。
  */
 class SsrfGuardDns(
     private val delegate: Dns = Dns.SYSTEM,

@@ -51,7 +51,8 @@ import java.util.zip.GZIPOutputStream
  * - 顶层生命周期：start(ctx)／audio(ctx)／onMessage(ctx)／stop(ctx)／onSocketClosed()
  *
  * 预算：事件回调（audio／onMessage／onSocketClosed）50ms，
- * 后台任务（脚本加载／start／stop）500ms。超限杀实例＋停用待用户重开。
+ * 后台任务（脚本加载／start／stop）500ms。时间超限杀实例＋停用待用户重开；
+ * 堆／OOM 超限归因不确切，只杀本会话不持久停用（见 ScriptBudgetExceeded）。
  * 日志只记插件 id、操作、异常类名、文本长度——绝不记脚本源码、
  * 识别文本、网络体、密钥值。
  */
@@ -157,7 +158,7 @@ class PluginHost(
                 created.callFunction("start", arrayOf(buildStartCtx()), BACKGROUND_BUDGET_MS)
                 listener.onReady()
             } catch (e: ScriptBudgetExceeded) {
-                onBudgetExceeded("start")
+                onBudgetExceeded("start", e)
             } catch (e: Exception) {
                 Timber.w(
                     "cloudVoice session failed plugin=%s op=start err=%s",
@@ -192,7 +193,7 @@ class PluginHost(
                     currentOp = "audio"
                     current.callFunction("audio", arrayOf(buildAudioCtx(pcmBase64)), EVENT_BUDGET_MS)
                 } catch (e: ScriptBudgetExceeded) {
-                    onBudgetExceeded("audio")
+                    onBudgetExceeded("audio", e)
                 } catch (e: Exception) {
                     Timber.w(
                         "cloudVoice session failed plugin=%s op=audio err=%s",
@@ -251,7 +252,7 @@ class PluginHost(
                 currentOp = "stop"
                 session?.callFunction("stop", arrayOf(buildSimpleCtx()), BACKGROUND_BUDGET_MS)
             } catch (e: ScriptBudgetExceeded) {
-                onBudgetExceeded("stop")
+                onBudgetExceeded("stop", e)
             } catch (e: Exception) {
                 Timber.w(
                     "cloudVoice session stop failed plugin=%s err=%s",
@@ -276,7 +277,13 @@ class PluginHost(
                 currentOp = "stop"
                 session?.callFunction("stop", arrayOf(buildSimpleCtx()), BACKGROUND_BUDGET_MS)
             } catch (e: ScriptBudgetExceeded) {
-                listener.onBudgetDisabled()
+                // 同 onBudgetExceeded 分因：堆／OOM 归因不确切，
+                // 不持久停用，只走普通失败收尾。
+                if (e.reason == ScriptBudgetExceeded.Reason.TIME) {
+                    listener.onBudgetDisabled()
+                } else {
+                    listener.onError()
+                }
             } catch (e: Exception) {
                 Timber.w(
                     "cloudVoice session stop failed plugin=%s err=%s",
@@ -339,8 +346,19 @@ class PluginHost(
         killInternal()
     }
 
-    private fun onBudgetExceeded(op: String) {
-        Timber.w("cloudVoice budget exceeded plugin=%s op=%s", plugin.meta.id, op)
+    private fun onBudgetExceeded(op: String, e: ScriptBudgetExceeded) {
+        Timber.w(
+            "cloudVoice budget exceeded plugin=%s op=%s reason=%s",
+            plugin.meta.id, op, e.reason,
+        )
+        if (e.reason != ScriptBudgetExceeded.Reason.TIME) {
+            // 堆／OOM 量的是整进程、归因不确切：只杀本会话走普通
+            // 失败，不持久停用插件——进程级误报不连带打死插件，
+            // 用户下次可直接重试（见 ScriptBudgetExceeded 分因）。
+            listener.onError()
+            killInternal()
+            return
+        }
         if (!budgetNotified) {
             budgetNotified = true
             listener.onBudgetDisabled()
@@ -501,19 +519,15 @@ class PluginHost(
         // 二进制入站先按字节数拦截，再做 Base64：编码前拦住，绝不为超限帧
         // 分配 1.33 倍字符串；字节上限由字符上限换算（每 3 字节变 4 字符），
         // 接受集与原来完全一致（字符数超限的帧原来也在编码后被丢弃）。
-        // 零复制：帧以 OkHttp 的 ByteString 原样到达，此处直接取
+        // 零复制：帧以 ByteString 原样到达，此处直接取
         // size、直接 base64() 编码，不再转 ByteArray 做第二份复制。
         // Base64 编码与原来一致（标准带 padding、无换行，与生产
         // AndroidBase64Codec 的 NO_WRAP 口径相同；单测用的无 padding
         // 编解码器只影响其它路径，见 PluginHostTest 注释）。
-        // 传输层已在超限时先关 socket（1009），此处再 failSession：
-        // 关全部在途连接、清会话、通知监听方出错（与 onMessage
-        // 失败同口径），超限后同一会话不再接受后续帧。
-        // 残留边界（未谎称硬限）：OkHttp 公共 API 无入站帧上限设置，
-        // 帧本身由 OkHttp 物化后才到此处——物化前无法拦截，超限帧
-        // 的物化内存峰值仍在；要帧级硬上限须换掉 OkHttp 的
-        // WebSocket 实现（流式读帧体）。本处是物化后能做的最优：
-        // 零复制＋立即关 socket＋立即 failSession。
+        // 传输层在帧头阶段即断超限帧（载荷不进内存，见
+        // StreamingWssClient）；此处上限复核是防御纵深（假传输
+        // 直投时仍 failSession：关全部在途连接、清会话、通知
+        // 监听方出错，超限后同一会话不再接受后续帧）。
         if (bytes != null && bytes.size > MAX_WS_INBOUND_BYTES) {
             Timber.w("cloudVoice ws message dropped plugin=%s bytes=%d", plugin.meta.id, bytes.size)
             failSession("ws_frame_too_large")
@@ -543,7 +557,7 @@ class PluginHost(
             currentOp = "onMessage"
             current.callFunction(fn, arrayOf(ctx), EVENT_BUDGET_MS)
         } catch (e: ScriptBudgetExceeded) {
-            onBudgetExceeded("onMessage")
+            onBudgetExceeded("onMessage", e)
         } catch (e: Exception) {
             Timber.w(
                 "cloudVoice session failed plugin=%s op=onMessage err=%s",
@@ -560,7 +574,7 @@ class PluginHost(
             currentOp = "socket_closed"
             current.callFunction("onSocketClosed", arrayOf(buildSimpleCtx()), EVENT_BUDGET_MS)
         } catch (e: ScriptBudgetExceeded) {
-            onBudgetExceeded("onSocketClosed")
+            onBudgetExceeded("onSocketClosed", e)
         } catch (e: Exception) {
             Timber.w(
                 "cloudVoice socket closed handler failed plugin=%s err=%s",

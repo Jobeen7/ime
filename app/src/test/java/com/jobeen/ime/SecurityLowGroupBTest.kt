@@ -111,6 +111,24 @@ class SecurityLowGroupBTest {
         assertFalse(preserve(content = false)) // 空剪贴板可覆盖
     }
 
+    @Test
+    fun smsSender_personalMobileAndEmptyRejected() {
+        // 发件人不可认证，只能形态过滤：个人手机号与空发件人不认，
+        // 服务号／106 网关／字母签名号放行（仍非认证，见接收器注释）。
+        val plausible = { address: String? ->
+            VerificationCodeSmsReceiver.isPlausibleCodeSender(address)
+        }
+        assertFalse(plausible(null))
+        assertFalse(plausible(""))
+        assertFalse(plausible("13800138000"))
+        assertFalse(plausible("+8613800138000"))
+        assertFalse(plausible("8613800138000"))
+        assertTrue(plausible("1069000012345678"))
+        assertTrue(plausible("95588"))
+        assertTrue(plausible("10086"))
+        assertTrue(plausible("BANK"))
+    }
+
     // ── F-272c3c9ef9：重置遗漏 prefs 与统计全清 ──
 
     @Test

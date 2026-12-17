@@ -179,6 +179,8 @@ class RhinoSandboxTest {
                 "new ((new Uint8Array(1)).constructor)(64 * 1024 * 1024);",
                 "Uint8Array.from({length: 64 * 1024 * 1024});",
                 "Array.from({length: 64 * 1024 * 1024});",
+                "var a = []; a.length = 64 * 1024 * 1024; a.join('x');",
+                "'x'.repeat(1024 * 1024).concat('y'.repeat(16 * 1024 * 1024));",
             )) {
                 try {
                     session.eval(src, "plugin", 5000L)
@@ -203,7 +205,9 @@ class RhinoSandboxTest {
                 )
                 fail("retained allocation loop must exceed heap guard")
             } catch (expected: ScriptBudgetExceeded) {
-                // 堆守卫生效。
+                // 堆守卫生效，且分因标 HEAP（宿主据此只杀会话、
+                // 不持久停用插件）。
+                assertEquals(ScriptBudgetExceeded.Reason.HEAP, expected.reason)
             }
         }
     }

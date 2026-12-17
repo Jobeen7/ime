@@ -29,7 +29,12 @@ import androidx.core.content.ContextCompat
  * 前置门（缺一不可）：剪贴板设置里「自动提取验证码」开关开，
  * 且系统已授 RECEIVE_SMS 运行时权限。
  *
- * 发件人无法认证（F-5ed0e146c3）：任何短信都可能带码，故写回前
+ * 发件人无法认证（F-5ed0e146c3）：短信协议与系统广播都不提供
+ * 发件人真实性证明（号码可伪造、签名无校验），本接收器能做的
+ * 只有形态过滤——个人手机号发来的「验证码」不认（正规验证码
+ * 走服务号／106 网关／字母签名号，见 [isPlausibleCodeSender]）、
+ * 多段短信发件人不一致不认；过滤后仍可能有伪造服务号短信，
+ * 故写回前
  * 先看现有剪贴板——用户近期复制的非空内容、或标了敏感的内容，
  * 一律不覆盖（本次码不上提示，用户仍可从短信本身读码）；只有
  * 空剪贴板、旧内容、或自家上一条码才被码替换。写回前先向
@@ -47,8 +52,12 @@ class VerificationCodeSmsReceiver : BroadcastReceiver() {
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) !=
                 PackageManager.PERMISSION_GRANTED
         ) return
-        val body = Telephony.Sms.Intents.getMessagesFromIntent(intent)
-            .joinToString("") { it.messageBody.orEmpty() }
+        val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
+        // 发件人形态过滤（见类注释）：多段须同一发件人，且须是
+        // 服务号形态；个人手机号发的验证码一律不提取、不上提示。
+        val senders = messages.map { it.originatingAddress }.distinct()
+        if (senders.size != 1 || !isPlausibleCodeSender(senders.single())) return
+        val body = messages.joinToString("") { it.messageBody.orEmpty() }
         val code = VerificationCodeExtractor.extract(body) ?: return
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
             as android.content.ClipboardManager
@@ -102,6 +111,22 @@ class VerificationCodeSmsReceiver : BroadcastReceiver() {
 
         /** 用户复制后多久内不被短信码覆盖（F-5ed0e146c3）。 */
         internal const val RECENT_CLIP_PRESERVE_MS = 5 * 60_000L
+
+        /** 个人手机号形态（大陆 11 位，可带 +86／86 前缀）。 */
+        private val PERSONAL_MOBILE_REGEX = Regex("^(?:\\+?86)?1[3-9]\\d{9}$")
+
+        /**
+         * 发件人是否可能是正规验证码发送方（纯判定，可单测）：
+         * 空发件人不认；个人手机号不认——正规验证码由服务号
+         * （95／10086 类）、106 网关号或字母签名号发出，个人号
+         * 发「验证码」只可能是冒充／钓鱼。注意这只是形态过滤，
+         * 不是发件人认证：服务号同样可被伪造（见类注释）。
+         */
+        internal fun isPlausibleCodeSender(address: String?): Boolean {
+            val sender = address?.trim().orEmpty()
+            if (sender.isEmpty()) return false
+            return !PERSONAL_MOBILE_REGEX.matches(sender)
+        }
 
         /**
          * 是否保留现有剪贴板（纯判定，可单测）：空内容、自家上一
