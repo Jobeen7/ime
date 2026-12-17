@@ -54,7 +54,7 @@ object InputStatsImage {
         /** 词长分布卡：单字／双字词／多字词计数＋占比（只画计数，不画词例）。 */
         WORD_LEN,
 
-        /** 码长分布卡：无干净采集源，只留空态。 */
+        /** 码长分布卡：一至四码／五码以上占比（向前采集，无数据显空态）。 */
         CODE_LEN,
 
         /** 键盘热力卡：QWERTY 网格每键占比。 */
@@ -71,7 +71,7 @@ object InputStatsImage {
     private const val CODE_LEN_HEIGHT = 150f
 
     /** 键盘热力高：标题 80 ＋ 每行 70 ＋ 底边 10（行数跟热力网格走；
-     *  九宫格与 26 键均为 4 行，高不变，见 heatGridForLayout）。 */
+     *  各主布局网格均为 4 行，高不变，见 heatGridForLayout）。 */
     internal val KEYBOARD_HEAT_HEIGHT: Float
         get() = 80f + 70f * InputStats.HEAT_GRID.size + 10f
 
@@ -171,7 +171,7 @@ object InputStatsImage {
                 StatModule.CATEGORY_HEAT -> drawCategoryHeat(canvas, y, context, paints, stats)
                 StatModule.SPEED -> drawSpeed(canvas, y, context, paints, stats, fastest)
                 StatModule.WORD_LEN -> drawWordLen(canvas, y, context, paints, stats)
-                StatModule.CODE_LEN -> drawCodeLen(canvas, y, context, paints)
+                StatModule.CODE_LEN -> drawCodeLen(canvas, y, context, paints, stats)
                 StatModule.KEYBOARD_HEAT -> drawKeyboardHeat(canvas, y, context, paints, stats)
                 StatModule.BY_SCHEME -> drawByScheme(canvas, y, context, paints, stats)
             }
@@ -291,15 +291,48 @@ object InputStatsImage {
         return y + WORD_LEN_HEIGHT
     }
 
-    /** 码长分布：无干净采集源，只留空态（标题基线 y+64，空态行基线 y+134）。 */
+    /**
+     * 码长分布五档计数（一至四码／五码以上，与屏上诊断卡收起态
+     * 同口径；纯函数可单测）。入参为十档原始计数，缺档按 0。
+     */
+    internal fun codeLenSegments(codeLen: List<Long>): List<Long> = listOf(
+        codeLen.getOrNull(0) ?: 0L,
+        codeLen.getOrNull(1) ?: 0L,
+        codeLen.getOrNull(2) ?: 0L,
+        codeLen.getOrNull(3) ?: 0L,
+        codeLen.drop(4).sum(),
+    )
+
+    /**
+     * 码长分布：标题基线 y+64，五档占比一行（基线 y+134）；
+     * 向前采集无数据时同位置显空态。
+     */
     private fun drawCodeLen(
         canvas: Canvas,
         y: Float,
         context: Context,
         paints: Paints,
+        stats: InputStats.PeriodStats,
     ): Float {
         canvas.drawText(context.getString(R.string.stats_code_len_dist), LEFT, y + 64f, paints.title)
-        canvas.drawText(context.getString(R.string.stats_no_data), LEFT, y + 134f, paints.text)
+        val segments = codeLenSegments(stats.total.codeLen)
+        val total = segments.sum()
+        val line = if (total <= 0L) {
+            context.getString(R.string.stats_no_data)
+        } else {
+            val labels = listOf(
+                R.string.stats_code_len_1,
+                R.string.stats_code_len_2,
+                R.string.stats_code_len_3,
+                R.string.stats_code_len_4,
+                R.string.stats_code_len_5plus,
+            )
+            labels.indices.joinToString(" · ") { i ->
+                "${context.getString(labels[i])} " +
+                    "%.0f%%".format(segments[i] * 100.0 / total)
+            }
+        }
+        canvas.drawText(line, LEFT, y + 134f, paints.text)
         return y + CODE_LEN_HEIGHT
     }
 
@@ -320,7 +353,7 @@ object InputStatsImage {
             val rowText = rowKeys.joinToString(" · ") { key ->
                 val n = stats.heat[key] ?: 0L
                 val pct = if (heatTotal > 0L) "%.0f%%".format(n * 100.0 / heatTotal) else "0%"
-                "$key $pct"
+                "${InputStats.heatDisplayLabel(key)} $pct"
             }
             canvas.drawText(rowText, LEFT, y + 80f + 70f * rowIndex + 44f, paints.text)
         }

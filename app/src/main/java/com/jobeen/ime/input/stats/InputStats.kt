@@ -8,6 +8,7 @@ import com.jobeen.ime.data.manager.KeyboardManager
 import com.jobeen.ime.input.keyboard.key.KeyDef
 import com.jobeen.ime.input.keyboard.key.KeyboardAction
 import com.jobeen.ime.skin.diag.DiagLog
+import com.jobeen.ime.skin.layout.CompactLayoutGenerator
 import com.jobeen.ime.skin.store.AtomicFiles
 import java.io.File
 import java.text.SimpleDateFormat
@@ -53,7 +54,7 @@ import kotlinx.serialization.json.put
  * - 词长按提交串 String.length 分档（非字素簇；表情等代理对占 2）。
  *   词长与误触均为向前采集：旧 stats.json 缺字段按 0 读入，不编
  *   历史数据。
- * - 最近一次主布局（lastLayout）：只跟 T9／Qwerty 两个主键盘
+ * - 最近一次主布局（lastLayout）：只跟主布局键盘（MAIN_LAYOUTS）
  *   的按键，数字／符号等过渡盘不带偏；清统计不清除，随
  *   stats.json 顶层落盘，旧文件缺失按未知读入（默认画 26 键网格）。
  * - 第 3 项（2026-12-10 施工单 16 第 3 项，对齐对端录屏）：
@@ -62,7 +63,7 @@ import kotlinx.serialization.json.put
  *   全部是已存逐日数据的纯函数聚合（summaryLast30Days 等），
  *   外加最小向前采集：爆发峰值（提交事件 60s 队列，15s／60s
  *   窗）、逐日
- *   布局按键数（T9／Qwerty，热力网格跟多数布局走，见
+ *   布局按键数（主布局，热力网格跟多数布局走，见
  *   dominantLayout）。旧文件缺新字段按空／0／无读入，不编历史。
  * - 候选点选／翻页向前采集（noteCandidateSelect／
  *   noteCandidatePageFlip）：只计 Rime 常规候选点选（type 为空），
@@ -147,7 +148,7 @@ object InputStats {
         val categories: Map<String, Long> = emptyMap(),
         /** 键盘热力：按键身份 → 次数（仅总量桶，不分方案桶）。 */
         val heat: Map<String, Long> = emptyMap(),
-        /** 逐日主布局按键数：T9／Qwerty → 次数（向前采集，热力网格跟多数布局走）。 */
+        /** 逐日主布局按键数：键盘名 → 次数（向前采集，热力网格跟多数布局走）。 */
         val layoutPresses: Map<String, Long> = emptyMap(),
     )
 
@@ -162,7 +163,7 @@ object InputStats {
         val accuracy: Double?,
         /** 键盘热力聚合（全局量；方案过滤快照返回空表，不误归属）。 */
         val heat: Map<String, Long> = emptyMap(),
-        /** 最近一次主布局按键的键盘名（"T9"／"Qwerty"，未知为 null；只作热力网格选择提示）。 */
+        /** 最近一次主布局按键的键盘名（未知为 null；只作热力网格选择提示）。 */
         val lastLayout: String? = null,
         /** 主布局按键数聚合（全局量；方案过滤快照返回空表，与热力同口径）。 */
         val layoutPresses: Map<String, Long> = emptyMap(),
@@ -221,7 +222,7 @@ object InputStats {
         val cumulativeScheme: String = "",
         /** 全量热力（全部逐日聚合，布局切换两套网格共用）。 */
         val heat: Map<String, Long> = emptyMap(),
-        /** 全量布局按键数（T9／Qwerty，热力选择器标注各自累计）。 */
+        /** 全量布局按键数（主布局，热力选择器标注各自累计）。 */
         val layoutPresses: Map<String, Long> = emptyMap(),
     )
 
@@ -319,13 +320,131 @@ object InputStats {
     /** 26 键键盘名（QwertyKeyboard.NAME）。 */
     const val LAYOUT_QWERTY = "Qwerty"
 
+    /** 14 键键盘名（T14Keyboard.NAME）。 */
+    const val LAYOUT_T14 = "T14"
+
+    /** 15 键键盘名（T15Keyboard.NAME）。 */
+    const val LAYOUT_T15 = "T15"
+
+    /** 18 键键盘名（T18Keyboard.NAME）。 */
+    const val LAYOUT_T18 = "T18"
+
+    /** 主布局集：热力网格与布局按键数只跟这些键盘，数字／符号等过渡盘不带偏。 */
+    val MAIN_LAYOUTS: List<String> =
+        listOf(LAYOUT_QWERTY, LAYOUT_T9, LAYOUT_T14, LAYOUT_T15, LAYOUT_T18)
+
     /**
-     * 按键盘名选热力网格：T9 画九宫格，其余（含 null、T14/T15/T18、
-     * 数字／符号盘等）一律回落 26 键网格。T14/T15/T18 排布与九宫格
-     * 不同，暂无自有网格，故回落（施工单 16 差距）。
+     * 紧凑布局热力身份：字母组标签带布局前缀（"T14:qw"），免得与
+     * 26 键单字母、其他紧凑布局的同名组串计数；展示时经
+     * [heatDisplayLabel] 去前缀。功能键（退格／空格／回车等）与
+     * 九宫格同口径跨布局共用身份。
      */
-    fun heatGridForLayout(layout: String?): List<List<String>> =
-        if (layout == LAYOUT_T9) HEAT_GRID_T9 else HEAT_GRID
+    private fun compactHeatId(layout: String, label: String): String = "$layout:$label"
+
+    /** 热力身份 → 展示标签（紧凑布局去前缀，其余原样）。 */
+    fun heatDisplayLabel(heatKey: String): String =
+        if (heatKey.startsWith("T14:") || heatKey.startsWith("T15:") ||
+            heatKey.startsWith("T18:")
+        ) {
+            heatKey.substring(4)
+        } else {
+            heatKey
+        }
+
+    /**
+     * 14／18 键字母组行：分组取 CompactLayoutGenerator（与
+     * T14Keyboard／T18Keyboard.buildLayout 同源），行内键数与
+     * buildLayout 的行切片一致（侧栏不入格）。
+     */
+    private fun compactHeatRows(
+        layout: String,
+        keyCount: Int,
+        rowSizes: List<Int>,
+    ): List<List<String>> {
+        val groups = CompactLayoutGenerator.groupingFor(keyCount)?.groups.orEmpty()
+        var index = 0
+        return rowSizes.map { size ->
+            List(size) { compactHeatId(layout, groups[index++].letters) }
+        }
+    }
+
+    /** 14 键热力网格（行切片 4／5／5＋功能键，底行与 buildLayout 同序）。 */
+    val HEAT_GRID_T14: List<List<String>> = compactHeatRows(LAYOUT_T14, 14, listOf(4, 5, 5))
+        .let { rows ->
+            listOf(
+                rows[0] + "退格",
+                rows[1] + "换行",
+                rows[2] + "回车",
+                listOf("123", ".", "空格", "中/英"),
+            )
+        }
+
+    /** 18 键热力网格（行切片 5／6／7＋功能键，底行与 buildLayout 同序）。 */
+    val HEAT_GRID_T18: List<List<String>> = compactHeatRows(LAYOUT_T18, 18, listOf(5, 6, 7))
+        .let { rows ->
+            listOf(
+                rows[0] + "退格",
+                rows[1] + "换行",
+                rows[2] + "回车",
+                listOf("123", ".", "空格", "中/英"),
+            )
+        }
+
+    /**
+     * 15 键热力网格：标签取 T15Keyboard.buildLayout 的键面文字
+     * （mixedAlphabetKey 的 letters），行序与 buildLayout 一致
+     * （侧栏不入格；清空／@／123／中英／空格／.／回车为功能键）。
+     */
+    val HEAT_GRID_T15: List<List<String>> = listOf(
+        listOf("b", "p", "m", "rf", "ẑz").map { compactHeatId(LAYOUT_T15, it) } + "退格",
+        listOf("d", "t", "n", "l", "ĉc").map { compactHeatId(LAYOUT_T15, it) } + "清空",
+        listOf("gj", "kq", "hx", "yw", "ŝs").map { compactHeatId(LAYOUT_T15, it) } + "@",
+        listOf("123", "中/英", "空格", ".", "回车"),
+    )
+
+    private val HEAT_KEYS_T14: Set<String> = HEAT_GRID_T14.flatten().toSet()
+    private val HEAT_KEYS_T15: Set<String> = HEAT_GRID_T15.flatten().toSet()
+    private val HEAT_KEYS_T18: Set<String> = HEAT_GRID_T18.flatten().toSet()
+
+    /** 14／18 键：字母（点按首字母／长按次字母）→ 所属组热力身份。 */
+    private fun compactLetterHeatIds(
+        layout: String,
+        keyCount: Int,
+    ): Map<String, String> = buildMap {
+        for (group in CompactLayoutGenerator.groupingFor(keyCount)?.groups.orEmpty()) {
+            for (letter in group.letters) {
+                put(letter.toString(), compactHeatId(layout, group.letters))
+            }
+        }
+    }
+
+    private val HEAT_LETTER_T14: Map<String, String> = compactLetterHeatIds(LAYOUT_T14, 14)
+    private val HEAT_LETTER_T18: Map<String, String> = compactLetterHeatIds(LAYOUT_T18, 18)
+
+    /**
+     * 15 键：发送字母（mixedAlphabetKey 的 send）与长按提交字符
+     * （digit）→ 键面标签热力身份，与 buildLayout 逐键对应。
+     */
+    private val HEAT_SEND_T15: Map<String, String> = mapOf(
+        "q" to "b", "w" to "p", "e" to "m", "r" to "rf", "t" to "ẑz",
+        "a" to "d", "s" to "t", "d" to "n", "f" to "l", "g" to "ĉc",
+        "z" to "gj", "x" to "kq", "c" to "hx", "v" to "yw", "b" to "ŝs",
+        "1" to "b", "2" to "p", "3" to "m", "4" to "rf", "5" to "ẑz",
+        "6" to "d", "7" to "t", "8" to "n", "9" to "l",
+        "&" to "gj", "*" to "kq", "^" to "hx", "#" to "yw", ";" to "ŝs",
+    ).mapValues { compactHeatId(LAYOUT_T15, it.value) }
+
+    /**
+     * 按键盘名选热力网格：主布局各画自有网格，其余（含 null、
+     * 数字／符号盘等过渡盘）回落 26 键网格。
+     */
+    fun heatGridForLayout(layout: String?): List<List<String>> = when (layout) {
+        LAYOUT_T9 -> HEAT_GRID_T9
+        LAYOUT_T14 -> HEAT_GRID_T14
+        LAYOUT_T15 -> HEAT_GRID_T15
+        LAYOUT_T18 -> HEAT_GRID_T18
+        else -> HEAT_GRID
+    }
 
     /**
      * 按键动作 → 热力身份（null＝不在网格集内，不记）。
@@ -339,6 +458,9 @@ object InputStats {
      */
     fun heatKeyOf(action: KeyboardAction, layout: String? = null): String? {
         if (layout == LAYOUT_T9) return heatKeyOfT9(action)
+        if (layout == LAYOUT_T14 || layout == LAYOUT_T15 || layout == LAYOUT_T18) {
+            return heatKeyOfCompact(action, layout)
+        }
         val raw: String = when (action) {
             is KeyboardAction.KeySequenceAction -> action.sequence
             is KeyboardAction.SpaceAction -> "空格"
@@ -393,6 +515,46 @@ object InputStats {
             else -> return null
         }
         return key.takeIf { it in HEAT_KEYS_T9 }
+    }
+
+    /**
+     * 紧凑布局（14／15／18 键）的按键动作 → 热力身份（只认各自
+     * 网格内的标签）：字母键按组／键面归集（点按与长按同键同格），
+     * 句号键发 "." 归 "."，换行键（CommitAction("\n")）归"换行"，
+     * 15 键清空键归"清空"、@ 键点按归"@"（长按 "0" 与 ĉc 键长按同发、动作不可区分，不归集），
+     * ?123 键归"123"，方案切换键（RotateSchema）归"中/英"；
+     * 其余动作不映射。
+     */
+    private fun heatKeyOfCompact(action: KeyboardAction, layout: String): String? {
+        val keys = when (layout) {
+            LAYOUT_T14 -> HEAT_KEYS_T14
+            LAYOUT_T15 -> HEAT_KEYS_T15
+            else -> HEAT_KEYS_T18
+        }
+        val key: String = when (action) {
+            is KeyboardAction.KeySequenceAction -> when (layout) {
+                LAYOUT_T14 -> HEAT_LETTER_T14[action.sequence]
+                LAYOUT_T15 -> HEAT_SEND_T15[action.sequence]
+                else -> HEAT_LETTER_T18[action.sequence]
+            } ?: if (action.sequence == ".") "." else return null
+            is KeyboardAction.CommitAction -> when {
+                action.text == "\n" -> "换行"
+                layout == LAYOUT_T15 && action.text == "@" -> "@"
+                layout == LAYOUT_T15 -> HEAT_SEND_T15[action.text] ?: return null
+                else -> return null
+            }
+            is KeyboardAction.ClearAction -> "清空"
+            is KeyboardAction.SpaceAction -> "空格"
+            is KeyboardAction.BackspaceAction,
+            is KeyboardAction.DeleteForwardAction -> "退格"
+            is KeyboardAction.ReturnAction,
+            is KeyboardAction.MultiReturnAction -> "回车"
+            is KeyboardAction.LayoutSwitchAction ->
+                if (action.target == "Number") "123" else return null
+            is KeyboardAction.RotateSchema -> "中/英"
+            else -> return null
+        }
+        return key.takeIf { it in keys }
     }
 
     /** 打字时长累计：单次按键间隔超过它视为空闲，不计入。 */
@@ -489,7 +651,7 @@ object InputStats {
     /** 清除极速记录的基线日（yyyyMMdd，可空＝无基线）；该日及之前不参评。 */
     private var fastestBaseline: String? = null
     private var currentScheme: String = ""
-    /** 最近一次主布局按键的键盘名（只跟 T9／Qwerty；过渡盘不带偏）。 */
+    /** 最近一次主布局按键的键盘名（只跟 MAIN_LAYOUTS；过渡盘不带偏）。 */
     private var lastLayout: String? = null
     /** 爆发峰值：提交事件队列（墙钟，字数），只留 60s 窗内。 */
     private var burstEvents: ArrayDeque<Pair<Long, Long>> = ArrayDeque()
@@ -532,7 +694,7 @@ object InputStats {
     /**
      * 按键计数（BaseKeyboard.onAction 入口）：每次分发记 1 次
      * 按键；语音拖动探针不算按键；删除类动作另记删除数。
-     * layout 为按键时的键盘名（BaseKeyboard.name()）：T9／Qwerty
+     * layout 为按键时的键盘名（BaseKeyboard.name()）：主布局
      * 时更新 lastLayout（热力网格选择提示），数字／符号等过渡盘
      * 不带偏；热力按该布局的网格归集（见 heatKeyOf）。
      */
@@ -567,7 +729,7 @@ object InputStats {
                     pendingDeleteMs = 0L
                 }
             }
-            if (layout == LAYOUT_T9 || layout == LAYOUT_QWERTY) {
+            if (layout in MAIN_LAYOUTS) {
                 lastLayout = layout
             }
             if (gap > TYPING_GAP_CAP_MS) keysSinceCommit = 0L
@@ -582,7 +744,7 @@ object InputStats {
                 category = cat,
                 correctionsAdd = correctionsAdd,
                 heatKey = heatKeyOf(action, layout),
-                layoutPress = if (layout == LAYOUT_T9 || layout == LAYOUT_QWERTY) layout else null,
+                layoutPress = if (layout in MAIN_LAYOUTS) layout else null,
             )
         }
         scheduleFlush()
@@ -739,12 +901,18 @@ object InputStats {
 
     /** 立即落盘（窗口 detach 与关机路径用）。 */
     fun flush() {
-        val dir = synchronized(lock) {
+        // 锁内只取快照（复制 days 表引用集＋标量），全量 JSON
+        // 序列化移到锁外：原先 serializeLocked 在锁内拼完整份
+        // 逐日 JSON，防抖落盘撞上恢复打字时按键在 noteKeyPress
+        // 同锁上排队。DayRecord 写入时整份替换、内部集合写前
+        // 复制，快照在锁外只读安全。
+        val (dir, snapshot) = synchronized(lock) {
             pendingFlush?.cancel(false)
             pendingFlush = null
-            statsDir
-        } ?: return
-        val text = synchronized(lock) { serializeLocked() }
+            statsDir to serializeSnapshotLocked()
+        }
+        if (dir == null) return
+        val text = serialize(snapshot)
         runCatching {
             AtomicFiles.writeAtomically(dir, STATS_FILE, text)
         }.onFailure {
@@ -996,11 +1164,11 @@ object InputStats {
      * （展示层按 26 键网格画，与 heatGridForLayout 的默认一致）。
      */
     fun dominantLayout(layoutPresses: Map<String, Long>, lastLayout: String?): String? {
-        val t9 = layoutPresses[LAYOUT_T9] ?: 0L
-        val qwerty = layoutPresses[LAYOUT_QWERTY] ?: 0L
-        if (t9 > qwerty) return LAYOUT_T9
-        if (qwerty > t9) return LAYOUT_QWERTY
-        return if (lastLayout == LAYOUT_T9 || lastLayout == LAYOUT_QWERTY) lastLayout else null
+        val max = MAIN_LAYOUTS.maxOf { layoutPresses[it] ?: 0L }
+        if (max <= 0L) return lastLayout?.takeIf { it in MAIN_LAYOUTS }
+        val winners = MAIN_LAYOUTS.filter { (layoutPresses[it] ?: 0L) == max }
+        if (winners.size == 1) return winners[0]
+        return lastLayout?.takeIf { it in winners }
     }
 
     /**
@@ -1021,6 +1189,17 @@ object InputStats {
         if (layout == LAYOUT_T9) {
             return when (label) {
                 "退格", "换行", "123", "。", "空格", "中/英" ->
+                    KeyDef.Appearance.Variant.Alternative
+                else -> KeyDef.Appearance.Variant.Normal
+            }
+        }
+        if (layout == LAYOUT_T14 || layout == LAYOUT_T15 || layout == LAYOUT_T18) {
+            // 紧凑布局字母组（compactAlphabetKey／mixedAlphabetKey 的
+            // AltText 无 variant 参数）是 Normal；功能键预设均为
+            // Alternative（backspaceKey／newlineKey／layoutSwitchKey／
+            // peroidKey／spaceKey／schemaSwitchKey／clearKey／zeroKey）。
+            return when (label) {
+                "退格", "换行", "123", ".", "空格", "中/英", "清空", "@" ->
                     KeyDef.Appearance.Variant.Alternative
                 else -> KeyDef.Appearance.Variant.Normal
             }
@@ -1229,6 +1408,7 @@ object InputStats {
         }
         statsEnabled = true
         passwordFieldActive = false
+        minuteCache = null
     }
 
     // ---- 内部 ----
@@ -1252,14 +1432,36 @@ object InputStats {
         else -> Category.FUNCTION
     }
 
-    private fun hourOfDay(): Int {
+    /**
+     * 分钟级日期缓存（按键热路径）：每键原先各建一个 Calendar
+     * （hourOfDay）与一个 SimpleDateFormat（dayKeyOf），两者构造
+     * 都不便宜；同一分钟内日期键与小时恒定，按分钟桶缓存。
+     * 时区在同一分钟内变更时至多滞后一分钟，与落盘防抖同量级。
+     */
+    @Volatile
+    private var minuteCache: Triple<Long, String, Int>? = null
+
+    private fun dayKeyAndHour(timeMs: Long): Pair<String, Int> {
+        val bucket = Math.floorDiv(timeMs, 60_000L)
+        minuteCache?.let { (cachedBucket, dayKey, hour) ->
+            if (cachedBucket == bucket) return dayKey to hour
+        }
         val cal = Calendar.getInstance()
-        cal.timeInMillis = wallMs()
-        return cal.get(Calendar.HOUR_OF_DAY)
+        cal.timeInMillis = timeMs
+        val dayKey = "%04d%02d%02d".format(
+            Locale.US,
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH) + 1,
+            cal.get(Calendar.DAY_OF_MONTH),
+        )
+        val hour = cal.get(Calendar.HOUR_OF_DAY)
+        minuteCache = Triple(bucket, dayKey, hour)
+        return dayKey to hour
     }
 
-    private fun dayKeyOf(timeMs: Long): String =
-        SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(timeMs))
+    private fun hourOfDay(): Int = dayKeyAndHour(wallMs()).second
+
+    private fun dayKeyOf(timeMs: Long): String = dayKeyAndHour(timeMs).first
 
     private fun parseDateKey(key: String): Calendar {
         val cal = Calendar.getInstance()
@@ -1332,7 +1534,7 @@ object InputStats {
         candidateSelectsAdd: Long = 0,
         firstChoiceSelectsAdd: Long = 0,
         candidatePageFlipsAdd: Long = 0,
-        /** 主布局按键：只认 T9／Qwerty，入当日布局按键数（不分方案）。 */
+        /** 主布局按键：只认 MAIN_LAYOUTS，入当日布局按键数（不分方案）。 */
         layoutPress: String? = null,
         /** 码长分档：-1＝不记，0..9＝1..9 码／10 码以上。 */
         codeLenBucket: Int = -1,
@@ -1353,8 +1555,13 @@ object InputStats {
             candidateSelects = day.total.candidateSelects + candidateSelectsAdd,
             firstChoiceSelects = day.total.firstChoiceSelects + firstChoiceSelectsAdd,
             candidatePageFlips = day.total.candidatePageFlips + candidatePageFlipsAdd,
-            codeLen = List(CODE_LEN_BUCKETS) { i ->
-                (day.total.codeLen.getOrNull(i) ?: 0L) + if (codeLenBucket == i) 1 else 0
+            // 未入档时复用原表（不可变，只读共享；每键新建十元表是纯分配）。
+            codeLen = if (codeLenBucket < 0 && day.total.codeLen.size == CODE_LEN_BUCKETS) {
+                day.total.codeLen
+            } else {
+                List(CODE_LEN_BUCKETS) { i ->
+                    (day.total.codeLen.getOrNull(i) ?: 0L) + if (codeLenBucket == i) 1 else 0
+                }
             },
         )
         val schemes = day.schemes.toMutableMap()
@@ -1370,23 +1577,42 @@ object InputStats {
             wordLen3 = prev.wordLen3 + if (wordLenBucket == 2) 1 else 0,
             wordLen4plus = prev.wordLen4plus + if (wordLenBucket == 3) 1 else 0,
             corrections = prev.corrections + correctionsAdd,
-            codeLen = List(CODE_LEN_BUCKETS) { i ->
-                (prev.codeLen.getOrNull(i) ?: 0L) + if (codeLenBucket == i) 1 else 0
+            codeLen = if (codeLenBucket < 0 && prev.codeLen.size == CODE_LEN_BUCKETS) {
+                prev.codeLen
+            } else {
+                List(CODE_LEN_BUCKETS) { i ->
+                    (prev.codeLen.getOrNull(i) ?: 0L) + if (codeLenBucket == i) 1 else 0
+                }
             },
         )
-        val hours = day.hours.toMutableList()
-        if (commitsAdd > 0 && hour in 0 until 24) hours[hour] += commitsAdd
-        val categories = day.categories.toMutableMap()
-        if (category != null) {
-            categories[category.name] = (categories[category.name] ?: 0L) + keypressesAdd
+        // 未改动的集合直接复用旧实例（写入前才复制，旧 DayRecord
+        // 永不原地改）：每键全量复制小时表／类别／热力／布局表
+        // 是按键热路径上的纯分配。
+        val hours = if (commitsAdd > 0 && hour in 0 until 24) {
+            day.hours.toMutableList().also { it[hour] += commitsAdd }
+        } else {
+            day.hours
         }
-        val heat = day.heat.toMutableMap()
-        if (heatKey != null && keypressesAdd > 0L) {
-            heat[heatKey] = (heat[heatKey] ?: 0L) + keypressesAdd
+        val categories = if (category != null) {
+            day.categories.toMutableMap().also {
+                it[category.name] = (it[category.name] ?: 0L) + keypressesAdd
+            }
+        } else {
+            day.categories
         }
-        val layoutPresses = day.layoutPresses.toMutableMap()
-        if (layoutPress != null && keypressesAdd > 0L) {
-            layoutPresses[layoutPress] = (layoutPresses[layoutPress] ?: 0L) + keypressesAdd
+        val heat = if (heatKey != null && keypressesAdd > 0L) {
+            day.heat.toMutableMap().also {
+                it[heatKey] = (it[heatKey] ?: 0L) + keypressesAdd
+            }
+        } else {
+            day.heat
+        }
+        val layoutPresses = if (layoutPress != null && keypressesAdd > 0L) {
+            day.layoutPresses.toMutableMap().also {
+                it[layoutPress] = (it[layoutPress] ?: 0L) + keypressesAdd
+            }
+        } else {
+            day.layoutPresses
         }
         // 保留最近 365 天，防止文件无限增长
         if (days.size >= 365 && key !in days) {
@@ -1439,21 +1665,48 @@ object InputStats {
         burstEvents.clear()
     }
 
-    private fun serializeLocked(): String = buildJsonObject {
+    /** 序列化快照：标量现值＋days 表的浅复制（DayRecord 只读共享）。 */
+    private data class SerializeSnapshot(
+        val lifetimeChars: Long,
+        val fastestBaseline: String?,
+        val lastLayout: String?,
+        val burstPeak15Chars: Long,
+        val burstPeak15Date: String?,
+        val burstPeak60Chars: Long,
+        val burstPeak60Date: String?,
+        val days: Map<String, DayRecord>,
+    )
+
+    /** 须在 lock 内调用。 */
+    private fun serializeSnapshotLocked(): SerializeSnapshot = SerializeSnapshot(
+        lifetimeChars = lifetimeChars,
+        fastestBaseline = fastestBaseline,
+        lastLayout = lastLayout,
+        burstPeak15Chars = burstPeak15Chars,
+        burstPeak15Date = burstPeak15Date,
+        burstPeak60Chars = burstPeak60Chars,
+        burstPeak60Date = burstPeak60Date,
+        days = HashMap(days),
+    )
+
+    /** 须在 lock 内调用（导出／校验路径；落盘走 flush 的锁外序列化）。 */
+    private fun serializeLocked(): String = serialize(serializeSnapshotLocked())
+
+    private fun serialize(snapshot: SerializeSnapshot): String = buildJsonObject {
         put("version", 1)
-        put("lifetimeChars", lifetimeChars)
-        val baseline = fastestBaseline
+        put("lifetimeChars", snapshot.lifetimeChars)
+        val baseline = snapshot.fastestBaseline
         if (baseline != null) put("fastestBaseline", baseline)
-        val layout = lastLayout
+        val layout = snapshot.lastLayout
         if (layout != null) put("lastLayout", layout)
-        put("burstPeak15Chars", burstPeak15Chars)
-        val peak15Date = burstPeak15Date
+        put("burstPeak15Chars", snapshot.burstPeak15Chars)
+        val peak15Date = snapshot.burstPeak15Date
         if (peak15Date != null) put("burstPeak15Date", peak15Date)
-        put("burstPeak60Chars", burstPeak60Chars)
-        val peak60Date = burstPeak60Date
+        put("burstPeak60Chars", snapshot.burstPeak60Chars)
+        val peak60Date = snapshot.burstPeak60Date
         if (peak60Date != null) put("burstPeak60Date", peak60Date)
         put("days", buildJsonObject {
-            for ((key, day) in days) {
+            for ((key, day) in snapshot.days) {
                 put(key, buildJsonObject {
                     put("commits", day.total.commits)
                     put("chars", day.total.chars)

@@ -4,6 +4,7 @@ package com.jobeen.ime.input.stats
 
 import com.jobeen.ime.input.keyboard.key.KeyDef
 import com.jobeen.ime.input.keyboard.key.KeyboardAction
+import com.jobeen.ime.ui.screen.InputStatsImage
 import java.util.Calendar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -312,6 +313,123 @@ class InputStatsItem3Test {
         assertEquals(10.0, line10[0], 0.001)
         assertEquals(55.0, line10[9], 0.001)
         assertEquals(75.0, line10[11], 0.001)
+    }
+
+    @Test
+    fun compactHeatGrids_followFactoryLayouts() {
+        // 14 键分组 qw/er/ty/ui/op/as/df/gh/jk/l/zx/cv/bn/m，行切片 4/5/5。
+        assertEquals(
+            listOf("T14:qw", "T14:er", "T14:ty", "T14:ui", "退格"),
+            InputStats.heatGridForLayout("T14")[0],
+        )
+        assertEquals(
+            listOf("T14:l", "T14:zx", "T14:cv", "T14:bn", "T14:m", "回车"),
+            InputStats.heatGridForLayout("T14")[2],
+        )
+        // 18 键分组 qw/er/ty/u/i/o/p/as/df/gh/j/k/l/zx/cv/b/n/m，行切片 5/6/7。
+        assertEquals(
+            listOf("T18:qw", "T18:er", "T18:ty", "T18:u", "T18:i", "退格"),
+            InputStats.heatGridForLayout("T18")[0],
+        )
+        assertEquals(
+            listOf("T18:k", "T18:l", "T18:zx", "T18:cv", "T18:b", "T18:n", "T18:m", "回车"),
+            InputStats.heatGridForLayout("T18")[2],
+        )
+        // 15 键键面标签与 buildLayout 同序。
+        assertEquals(
+            listOf("T15:b", "T15:p", "T15:m", "T15:rf", "T15:ẑz", "退格"),
+            InputStats.heatGridForLayout("T15")[0],
+        )
+        assertEquals(
+            listOf("123", "中/英", "空格", ".", "回车"),
+            InputStats.heatGridForLayout("T15")[3],
+        )
+        for (layout in listOf("T14", "T15", "T18")) {
+            assertEquals(4, InputStats.heatGridForLayout(layout).size)
+        }
+        // 展示标签去布局前缀，其余原样。
+        assertEquals("qw", InputStats.heatDisplayLabel("T14:qw"))
+        assertEquals("退格", InputStats.heatDisplayLabel("退格"))
+    }
+
+    @Test
+    fun compactHeatKeyOf_mapsPressLongPressAndFunctionKeys() {
+        // 14 键：点按首字母与长按次字母同格。
+        assertEquals(
+            "T14:qw",
+            InputStats.heatKeyOf(KeyboardAction.KeySequenceAction("q"), "T14"),
+        )
+        assertEquals(
+            "T14:qw",
+            InputStats.heatKeyOf(KeyboardAction.KeySequenceAction("w"), "T14"),
+        )
+        assertEquals(".", InputStats.heatKeyOf(KeyboardAction.KeySequenceAction("."), "T14"))
+        assertEquals("换行", InputStats.heatKeyOf(KeyboardAction.CommitAction("\n"), "T14"))
+        assertEquals(
+            "123",
+            InputStats.heatKeyOf(KeyboardAction.LayoutSwitchAction("Number"), "T18"),
+        )
+        assertEquals("中/英", InputStats.heatKeyOf(KeyboardAction.RotateSchema, "T18"))
+        assertEquals(
+            "T18:u",
+            InputStats.heatKeyOf(KeyboardAction.KeySequenceAction("u"), "T18"),
+        )
+        // 15 键：发送字母与长按提交字符归键面格；长按 "0" 两键同发不归集。
+        assertEquals(
+            "T15:b",
+            InputStats.heatKeyOf(KeyboardAction.KeySequenceAction("q"), "T15"),
+        )
+        assertEquals("T15:b", InputStats.heatKeyOf(KeyboardAction.CommitAction("1"), "T15"))
+        assertEquals(
+            "T15:ŝs",
+            InputStats.heatKeyOf(KeyboardAction.KeySequenceAction("b"), "T15"),
+        )
+        assertEquals("@", InputStats.heatKeyOf(KeyboardAction.CommitAction("@"), "T15"))
+        assertNull(InputStats.heatKeyOf(KeyboardAction.CommitAction("0"), "T15"))
+        assertEquals("清空", InputStats.heatKeyOf(KeyboardAction.ClearAction, "T15"))
+    }
+
+    @Test
+    fun compactLayoutPressesAndDominantLayout() {
+        setup(wallMs(2026, 12, 17, 12), 1000L)
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("q"), "T14")
+        clock = 2000L
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("w"), "T14")
+        clock = 3000L
+        InputStats.noteKeyPress(KeyboardAction.KeySequenceAction("2"), "T9")
+        val stats = InputStats.snapshot(InputStats.Period.DAY)
+        assertEquals(mapOf("T14" to 2L, "T9" to 1L), stats.layoutPresses)
+        assertEquals(2L, stats.heat["T14:qw"])
+        assertEquals("T9", stats.lastLayout)
+        assertEquals("T14", InputStats.dominantLayout(stats.layoutPresses, stats.lastLayout))
+        assertEquals(
+            "T15",
+            InputStats.dominantLayout(mapOf("T14" to 3, "T15" to 3), "T15"),
+        )
+        assertNull(InputStats.dominantLayout(mapOf("T14" to 3, "T15" to 3), "T9"))
+    }
+
+    @Test
+    fun heatKeyVariant_compactKeysFollowSkinVariants() {
+        val normal = KeyDef.Appearance.Variant.Normal
+        val alt = KeyDef.Appearance.Variant.Alternative
+        assertEquals(normal, InputStats.heatKeyVariant("T14:qw", "T14", normal))
+        assertEquals(alt, InputStats.heatKeyVariant("换行", "T14", normal))
+        assertEquals(alt, InputStats.heatKeyVariant("清空", "T15", normal))
+        assertEquals(alt, InputStats.heatKeyVariant("@", "T15", normal))
+        assertEquals(normal, InputStats.heatKeyVariant("T15:b", "T15", normal))
+    }
+
+    @Test
+    fun codeLenSegments_collapsesFivePlus() {
+        assertEquals(
+            listOf(1L, 2L, 3L, 4L, 5L + 6L + 7L + 8L + 9L + 10L),
+            InputStatsImage.codeLenSegments(listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)),
+        )
+        assertEquals(
+            listOf(0L, 0L, 0L, 0L, 0L),
+            InputStatsImage.codeLenSegments(emptyList()),
+        )
     }
 
     @Test

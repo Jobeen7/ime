@@ -76,7 +76,7 @@ import kotlinx.coroutines.withContext
  * 顶栏（分享＋⋮）＋渐变 hero 卡＋方案行＋今日／本周／本月／今年
  * ＋分段四项（上屏次数／输入字数／击键次数／误触率）＋输入速度
  * （极速／均速）＋效率诊断（12 项）＋词长分布（三档）＋码长分布
- * （空态）＋键盘热力＋本地统计脚注。
+ * （向前采集）＋键盘热力＋本地统计脚注。
  *
  * 口径说明（数据层与存储语义不动，除新增采集外）：
  * - 段位为五阶（2026-10-29 22:09 Lee 决定，取代图示凡键境／初识
@@ -89,8 +89,9 @@ import kotlinx.coroutines.withContext
  *   一用段位名，2026-10-31 定）。
  * - 词长显示三档：单字／双字词／多字词（多字词＝三字＋四字以上
  *   求和），存储四计数不动；总量 0 时行显 0% 并追加“暂无数据”。
- * - 码长分布：提交路径只有提交文本，引擎不回传码长／预编辑，
- *   无干净采集源，故只留“暂无数据”空态，不建脏近似采集。
+ * - 码长分布：上屏前有效击键数向前采集（InputStats 的
+ *   keysSinceCommit，提交时入档）；历史无数据时显“暂无数据”
+ *   空态，不编历史。
  * - 效率诊断（WO16 对齐对端录屏 12 项）：本期全局量，不受方案
  *   过滤影响；有效击键数＝输入＋空格＋选词三类按键数，键准＝
  *   有效击键数 ÷ 总击键数，实际码长＝总击键数 ÷ 输入字数，
@@ -1594,7 +1595,7 @@ private fun HeatCard(global: InputStats.GlobalStats) {
                         modifier = Modifier.fillMaxWidth()
                             // 26 键第二行错行缩进（键盘形态，录屏 10s）。
                             .padding(
-                                horizontal = if (layout != InputStats.LAYOUT_T9 && rowIndex == 1) {
+                                horizontal = if (layout == InputStats.LAYOUT_QWERTY && rowIndex == 1) {
                                     14.dp
                                 } else {
                                     0.dp
@@ -1618,7 +1619,7 @@ private fun HeatCard(global: InputStats.GlobalStats) {
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    key,
+                                    InputStats.heatDisplayLabel(key),
                                     fontSize = prismType.footnote.fontSize,
                                     color = if (fraction > 0.5f) {
                                         MaterialTheme.colorScheme.onPrimary
@@ -1694,6 +1695,22 @@ private fun HeatCard(global: InputStats.GlobalStats) {
                             showLayoutDialog = false
                         },
                     )
+                    // 紧凑布局（14／15／18 键）自有网格，与上方两行同式。
+                    for (compact in listOf(
+                        InputStats.LAYOUT_T14,
+                        InputStats.LAYOUT_T15,
+                        InputStats.LAYOUT_T18,
+                    )) {
+                        CheckRow(
+                            label = "${compact.removePrefix("T")}键布局" +
+                                "（${global.layoutPresses[compact] ?: 0L} 键）",
+                            selected = layout == compact,
+                            onClick = {
+                                layout = compact
+                                showLayoutDialog = false
+                            },
+                        )
+                    }
                 }
             },
             actions = listOf(

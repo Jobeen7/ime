@@ -192,7 +192,7 @@ fun longStatsReport(
         if (heatTotal > 0L) {
             append(
                 "键盘热力：" + topHeat.joinToString(" · ") { (k, n) ->
-                    "$k ${"%.0f%%".format(n * 100.0 / heatTotal)}"
+                    "${InputStats.heatDisplayLabel(k)} ${"%.0f%%".format(n * 100.0 / heatTotal)}"
                 },
             )
         } else {
