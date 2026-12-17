@@ -13,7 +13,6 @@ import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.Base64
 import javax.net.ssl.SNIHostName
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
@@ -172,7 +171,7 @@ internal class StreamingWssClient(
 
         private fun handshake(input: InputStream) {
             val keyBytes = ByteArray(16).also { random.nextBytes(it) }
-            val key = Base64.getEncoder().encodeToString(keyBytes)
+            val key = keyBytes.toByteString().base64()
             val request = buildString {
                 append("GET ").append(path).append(" HTTP/1.1\r\n")
                 append("Host: ").append(if (':' in host) "[$host]" else host)
@@ -204,10 +203,9 @@ internal class StreamingWssClient(
                 responseHeaders[line.substring(0, colon).trim().lowercase()] =
                     line.substring(colon + 1).trim()
             }
-            val expectedAccept = Base64.getEncoder().encodeToString(
-                MessageDigest.getInstance("SHA-1")
-                    .digest((key + WS_GUID).toByteArray(Charsets.US_ASCII)),
-            )
+            val expectedAccept = MessageDigest.getInstance("SHA-1")
+                .digest((key + WS_GUID).toByteArray(Charsets.US_ASCII))
+                .toByteString().base64()
             if (responseHeaders["sec-websocket-accept"] != expectedAccept) {
                 throw IOException("bad accept")
             }
