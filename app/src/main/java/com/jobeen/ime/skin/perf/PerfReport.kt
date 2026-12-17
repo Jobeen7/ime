@@ -407,7 +407,7 @@ return sections
 * [PerfSection] 列表逐行拼出，分区标题＋每行「标签 值（差值）」；
 * 首次采集（无上次快照）时标题下加一行说明；[summaryLine] 非空时
 * 放在全文第一行（`MEM: … | CPU: …` 摘要，面板上不显示）；
-* 说明文字（[PerfSection.note]）不跟进发送文本（待 Jobeen 定）；
+* 五段说明文字（[PerfSection.note]）跟进发送文本，排在各分区行后；
 * 子行在文本里平铺（值为空时只写标签，不留尾随空格）。
 */
 fun formatPerfReport(
@@ -431,6 +431,7 @@ if (row.delta!= null) out.append("（").append(row.delta).append('）')
 }
 out.append('\n')
 }
+section.note?.let { out.append(it).append('\n') }
 }
 return out.toString().trimEnd() + "\n"
 }

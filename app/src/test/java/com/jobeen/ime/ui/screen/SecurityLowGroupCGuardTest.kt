@@ -44,14 +44,18 @@ class SecurityLowGroupCGuardTest {
         )
     }
 
-    // F-0da9230056：debug 清单不把设置页导出。
+    // debug 清单：设置页导出供 adb 直启，但每条必须挂 DUMP 权限
+    // （普通应用拿不到），不许裸导出；ExternalAction 不得在此导出。
     @Test
-    fun debugManifest_exportsNothing() {
+    fun debugManifest_exportsOnlyBehindDumpPermission() {
         val manifest = textOf("app/src/debug/AndroidManifest.xml")
-        assertFalse(
-            "debug 清单不得有 exported=true",
-            manifest.contains("""android:exported="true""""),
+        val exportedLines = manifest.lines().filter { it.contains("android:exported=\"true\"") }
+        assertTrue("debug 清单应导出设置页供 adb 直启", exportedLines.isNotEmpty())
+        assertTrue(
+            "每条 debug 导出必须挂 DUMP 权限",
+            exportedLines.all { it.contains("android:permission=\"android.permission.DUMP\"") },
         )
+        assertFalse(manifest.contains("android:name=\".ui.ExternalActionActivity\""))
     }
 
     // F-a6cb73c54b：复制日志走敏感标记，不再裸写剪贴板。

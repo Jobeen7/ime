@@ -481,11 +481,12 @@ class KawaiiPanel(
         // 性能面板复制：报告文本进系统剪贴板，面板不关闭。
         performanceView.onCopyReport = { text ->
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? SystemClipboardManager
-            runCatching {
+            val copied = runCatching {
                 cm?.setPrimaryClip(
                     ClipData.newPlainText(context.getString(R.string.perf_panel_title), text),
                 )
-            }
+            }.isSuccess && cm != null
+            if (copied) showGroupToast(context.getString(R.string.copied))
         }
         performanceView.onClose = { returnToKeyboard() }
         commandPanelView.onInstructionClick = { onCommandInstructionClick(it) }

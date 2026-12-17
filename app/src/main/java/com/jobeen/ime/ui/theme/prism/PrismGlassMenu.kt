@@ -2,7 +2,6 @@ package com.jobeen.ime.ui.theme.prism
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -117,9 +116,6 @@ internal fun morphContentOffset(
 internal fun morphCornerRadius(progress: Float, currentWidth: Dp, finalRadius: Dp = 18.dp): Dp =
     lerp(currentWidth / 2, finalRadius, progress.coerceIn(0f, 1f))
 
-/** 遮罩透明度：跟形变进度，终值 0.28（与原来一致）。 */
-internal fun morphScrimAlpha(progress: Float): Float = 0.28f * progress.coerceIn(0f, 1f)
-
 @Composable
 fun PrismGlassMenu(
     expanded: Boolean,
@@ -194,7 +190,7 @@ fun PrismGlassMenu(
         androidx.compose.foundation.layout.Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = morphScrimAlpha(p)))
+                // 无遮罩（对端实测）：全屏层只接点按关闭，不压暗背景。
                 .clickable(onClick = onDismiss),
         )
         // 面板落点（与原来同一口径）＋形变偏移：右缘始终贴 16dp，

@@ -142,10 +142,11 @@ class TopBarButtonsTest {
     }
 
     @Test
-    fun morphScrimAlpha_followsProgress() {
-        assertEquals(0f, morphScrimAlpha(0f), 0.001f)
-        assertEquals(0.14f, morphScrimAlpha(0.5f), 0.001f)
-        assertEquals(0.28f, morphScrimAlpha(1f), 0.001f)
+    fun menu_hasNoScrim_sourceGuard() {
+        // 对端实测无遮罩：全屏层只接点按关闭，不许再压暗背景。
+        val text = sourceText("app/src/main/java/com/jobeen/ime/ui/theme/prism/PrismGlassMenu.kt")
+        assertFalse(text.contains("morphScrimAlpha"))
+        assertFalse(text.contains("Color.Black.copy(alpha"))
     }
 
     @Test

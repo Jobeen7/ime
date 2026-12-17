@@ -28,10 +28,10 @@ import kotlinx.serialization.json.put
  *   间隔＞60s 是后台挂起间隙，另记 FRAME_SUSPEND，不污染最大值）、
  *   MEMORY（进程 PSS，value 字段单位 KB，非耗时）。
  * - 细化探针（2026-12-09，按键全路径分段＋候选刷新＋帧迟到）：
- *   KEY_QUEUE（分发→reduce 执行，actions 通道等待）、
+ *   KEY_QUEUE（分发→reduce 执行，actions 通道等待，FIFO 逐键配对）、
  *   KEY_RIME_QUEUE（reduce→rime-main 执行，jobs 通道等待）、
  *   CANDIDATE_RESTORE（restoreCandidates job 耗时）、
- *   CANDIDATE_PANEL（setCandidates 同步耗时，面板刷新一次）、
+ *   CANDIDATE_PANEL（setCandidates 到下一帧回调，面板刷新一次）、
  *   FRAME_LAG（vsync 到回调执行的迟到，主线程忙的信号）、
  *   FRAME_SUSPEND（帧间隔＞60s 的挂起间隙计数）。
  *   排队与候选探针走诊断门控（同 P4）；帧探针与 SLOW_FRAME
@@ -73,6 +73,15 @@ object PerfMonitor {
     /** 排队配对窗口：与 KEY_COMMIT_WINDOW_MS 同口径，超窗视为无配对。 */
     const val KEY_QUEUE_WINDOW_MS = 2000L
 
+    /** 排队锚点队列上限（逐键配对；超限丢最旧）。 */
+    const val QUEUE_ANCHOR_CAP = 64
+
+    /** 常驻基础五项（诊断重开不清）；其余为探针项。 */
+    private val BASE_EVENTS = setOf(
+        Event.COLD_START, Event.KEY_TO_COMMIT, Event.SKIN_APPLY,
+        Event.SLOW_FRAME, Event.MEMORY,
+    )
+
     internal var clockMs: () -> Long = { SystemClock.elapsedRealtime() }
 
     /** uptime 时钟（Choreographer 的 frameTimeNanos 与它同基；elapsedRealtime 含深睡，不可混用）。 */
@@ -95,9 +104,13 @@ object PerfMonitor {
     private var processStartMs: Long = -1L
     private var coldStartRecorded = false
     private var lastPressMs: Long = 0L
-    /** 排队探针单槽锚点（与 lastPressMs 同口径：最新一次分发，快打下会被覆盖，近似值）。 */
-    private var lastKeyDispatchMs: Long = 0L
-    private var lastRimeDispatchMs: Long = 0L
+    /**
+     * 排队探针锚点队列（FIFO，快打下逐键配对，不再单槽覆盖）：
+     * 入队记分发时刻、出队取最旧一个配对；上限防诊断开着长跑时
+     * 无界增长，超限丢最旧（其等待已超配对窗口，无统计意义）。
+     */
+    private val keyDispatchQueue = ArrayDeque<Long>()
+    private val rimeDispatchQueue = ArrayDeque<Long>()
 
     /** 门控监听强持有（SharedPreferences 弱持有监听，不持有会被 GC 掉）。 */
     private var gateListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
@@ -112,6 +125,7 @@ object PerfMonitor {
                 postDelayed = { r, delayMs -> handler.postDelayed(r, delayMs) },
                 remove = { r -> handler.removeCallbacks(r) },
                 clockMs = { SystemClock.elapsedRealtime() },
+                freezeChecker = true,
                 onLag = onLag,
             )
         }.getOrNull()
@@ -125,6 +139,15 @@ object PerfMonitor {
      * 看门狗只在门控开时跑——关时主线程零附加 runnable。
      */
     fun setDiagnosticEnabled(enabled: Boolean) {
+        // 新开一轮诊断先清上一轮探针聚合与排队锚点，历史值不污染
+        // 本轮读数；基础五项常驻聚合不动。重复开（已开再开）不清。
+        if (enabled && !diagnosticEnabled) {
+            synchronized(lock) {
+                aggregates.keys.removeAll { it !in BASE_EVENTS }
+                keyDispatchQueue.clear()
+                rimeDispatchQueue.clear()
+            }
+        }
         diagnosticEnabled = enabled
         if (enabled) {
             if (watchdog == null) {
@@ -275,22 +298,26 @@ object PerfMonitor {
      */
     fun noteKeyQueued() {
         if (!diagnosticEnabled) return
-        synchronized(lock) { lastKeyDispatchMs = clockMs() }
+        synchronized(lock) { enqueueAnchor(keyDispatchQueue) }
     }
+
+    private fun enqueueAnchor(queue: ArrayDeque<Long>) {
+        queue.addLast(clockMs())
+        while (queue.size > QUEUE_ANCHOR_CAP) queue.removeFirst()
+    }
+
+    private fun dequeueAnchor(queue: ArrayDeque<Long>): Long =
+        synchronized(lock) { if (queue.isEmpty()) 0L else queue.removeFirst() }
 
     /**
      * 动作队列终点（reduce 的 ProcessKey 分支入口，诊断门控）：
      * 分发→reduce 执行的等待（actions 通道排队＋reduce 循环忙）。
-     * 单槽近似值（与 KEY_TO_COMMIT 同口径：快打下锚点会被后键覆盖）。
+     * FIFO 逐键配对（快打下每键各配自己的分发时刻）。
      */
     fun noteKeyDequeued() {
         if (!diagnosticEnabled) return
         val now = clockMs()
-        val dispatched = synchronized(lock) {
-            val d = lastKeyDispatchMs
-            lastKeyDispatchMs = 0L
-            d
-        }
+        val dispatched = dequeueAnchor(keyDispatchQueue)
         if (dispatched > 0L) {
             val duration = now - dispatched
             if (duration in 0..KEY_QUEUE_WINDOW_MS) record(Event.KEY_QUEUE, duration)
@@ -306,23 +333,19 @@ object PerfMonitor {
      */
     fun noteRimeQueued() {
         if (!diagnosticEnabled) return
-        synchronized(lock) { lastRimeDispatchMs = clockMs() }
+        synchronized(lock) { enqueueAnchor(rimeDispatchQueue) }
     }
 
     /**
      * rime 作业终点（InputKey／InputString 行为的 sendJob 体首行，
      * 以及邮箱后缀分支的 sendJob 体首行，rime-main 上，诊断门控）：
      * reduce→rime-main 执行的等待（jobs 通道排队＋rime-main 忙）。
-     * 单槽近似值（与 KEY_TO_COMMIT 同口径）。
+     * FIFO 逐键配对（同 KEY_QUEUE）。
      */
     fun noteRimeDequeued() {
         if (!diagnosticEnabled) return
         val now = clockMs()
-        val dispatched = synchronized(lock) {
-            val d = lastRimeDispatchMs
-            lastRimeDispatchMs = 0L
-            d
-        }
+        val dispatched = dequeueAnchor(rimeDispatchQueue)
         if (dispatched > 0L) {
             val duration = now - dispatched
             if (duration in 0..KEY_QUEUE_WINDOW_MS) record(Event.KEY_RIME_QUEUE, duration)
@@ -375,8 +398,8 @@ object PerfMonitor {
             aggregates.clear()
             coldStartRecorded = false
             lastPressMs = 0L
-            lastKeyDispatchMs = 0L
-            lastRimeDispatchMs = 0L
+            keyDispatchQueue.clear()
+            rimeDispatchQueue.clear()
             processStartMs = -1L
         }
         diagnosticEnabled = false

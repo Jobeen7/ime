@@ -103,6 +103,22 @@ class MainThreadWatchdogTest {
         assertTrue(h.delayedPosts.isEmpty())
     }
 
+    @Test
+    fun checkFreeze_reportsWhileMainFrozen_andTickDoesNotRepeat() {
+        val h = Harness()
+        h.watchdog.start()
+        h.now = 1500L
+        // 主线程冻住、tick 跑不了时，后台检查先报一次。
+        h.watchdog.checkFreeze()
+        assertEquals(listOf(1500L), h.lags)
+        h.watchdog.checkFreeze()
+        assertEquals(listOf(1500L), h.lags)
+        // 主线程恢复、tick 跑到时不重复报，照常重投。
+        h.runLastTick()
+        assertEquals(listOf(1500L), h.lags)
+        assertEquals(1, h.delayedPosts.size)
+    }
+
     /**
      * 回归：tick 重投必须走延时投递、不能无延时立即重投。
      * 无延时重投等于主线程空转死循环（诊断模式开着后台 1 小时 CPU 56 分钟，

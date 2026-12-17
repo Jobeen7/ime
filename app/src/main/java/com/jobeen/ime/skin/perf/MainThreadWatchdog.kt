@@ -15,6 +15,13 @@ package com.jobeen.ime.skin.perf
  * post/postDelayed/remove/clock 全部可注入：生产走主 Handler + elapsedRealtime，
  * 单测走手动调度。stop 后已投的 runnable 即使被跑到也是 no-op，
  * 且 onLag 里 stop 也不会再重投。
+ *
+ * 真卡死上报：主线程冻住时 tick 本身跑不了、恢复前无从上报（进程
+ * 被系统杀掉则永远丢）。[freezeChecker] 开时另起一条守护线程，
+ * 每 [CHECK_INTERVAL_MS] 看一次待跑 tick 的年龄，超阈值即从后台
+ * 线程上报一次（同一 tick 不重复报，主线程恢复后 tick 也不再补报）。
+ * 电池窗口：只在诊断门控开时存在，stop 即退出；250ms 一次醒转
+ * 只做一次减法比较，不持 wakelock、深睡时随进程一起睡。
  */
 class MainThreadWatchdog(
     private val post: (Runnable) -> Unit,
@@ -22,6 +29,7 @@ class MainThreadWatchdog(
     private val remove: (Runnable) -> Unit,
     private val clockMs: () -> Long,
     private val thresholdMs: Long = MAIN_LAG_THRESHOLD_MS,
+    private val freezeChecker: Boolean = false,
     private val onLag: (Long) -> Unit,
 ) {
     companion object {
@@ -30,31 +38,93 @@ class MainThreadWatchdog(
 
         /** tick 重投间隔：100ms（1000ms 阈值的十分之一，够密到不错过真阻塞、又不空转）。 */
         const val TICK_INTERVAL_MS = 100L
+
+        /** 后台冻结检查间隔：250ms（阈值的四分之一；诊断开时才有此线程）。 */
+        const val CHECK_INTERVAL_MS = 250L
     }
 
     private val tick = Runnable { onTick() }
 
+    @Volatile
     private var running = false
+
+    @Volatile
     private var postedAtMs = 0L
+
+    /** 已为哪个 postedAt 上报过（后台检查与主线程 tick 共用，防重复报）。 */
+    @Volatile
+    private var reportedForMs = -1L
+
+    private var checkerThread: Thread? = null
+
+    /** 上报认领锁：后台检查与主线程 tick 谁先认领谁报，另一个跳过。 */
+    private val reportLock = Any()
 
     fun start() {
         if (running) return
         running = true
+        reportedForMs = -1L
         postedAtMs = clockMs()
         post(tick)
+        if (freezeChecker) {
+            checkerThread = Thread({
+                while (running) {
+                    try {
+                        Thread.sleep(CHECK_INTERVAL_MS)
+                    } catch (ignored: InterruptedException) {
+                        break
+                    }
+                    checkFreeze()
+                }
+            }, "main-thread-watchdog").apply {
+                isDaemon = true
+                start()
+            }
+        }
     }
 
     fun stop() {
         if (!running) return
         running = false
+        checkerThread?.interrupt()
+        checkerThread = null
         remove(tick)
+    }
+
+    /**
+     * 后台冻结检查（守护线程周期调，单测可直调）：待跑 tick 年龄
+     * 超阈值且未报过即上报。注意 postedAt 是排程时刻、tick 本应
+     * 在 TICK_INTERVAL 后跑，故年龄含一个 tick 间隔基线，与主线程
+     * tick 自报的 lag 同口径。
+     */
+    internal fun checkFreeze() {
+        if (!running) return
+        val posted = postedAtMs
+        val lag = clockMs() - posted
+        val claim = synchronized(reportLock) {
+            if (lag > thresholdMs && reportedForMs != posted) {
+                reportedForMs = posted
+                true
+            } else {
+                false
+            }
+        }
+        if (claim) onLag(lag)
     }
 
     private fun onTick() {
         if (!running) return
         val now = clockMs()
         val lag = now - postedAtMs
-        if (lag > thresholdMs) onLag(lag)
+        val claim = synchronized(reportLock) {
+            if (lag > thresholdMs && reportedForMs != postedAtMs) {
+                reportedForMs = postedAtMs
+                true
+            } else {
+                false
+            }
+        }
+        if (claim) onLag(lag)
         if (!running) return
         postedAtMs = now
         postDelayed(tick, TICK_INTERVAL_MS)

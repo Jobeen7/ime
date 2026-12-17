@@ -106,9 +106,45 @@ class PerfMonitorTest {
         val agg = PerfMonitor.aggregates()[PerfMonitor.Event.KEY_QUEUE]!!
         assertEquals(1L, agg.count)
         assertEquals(5L, agg.max)
-        // 单槽已消费：再次出队不记
+        // 锚点已消费：再次出队不记
         PerfMonitor.noteKeyDequeued()
         assertEquals(1L, PerfMonitor.aggregates()[PerfMonitor.Event.KEY_QUEUE]!!.count)
+    }
+
+    @Test
+    fun keyQueueFifoPairsEachKey() {
+        PerfMonitor.resetForTest()
+        var now = 1000L
+        PerfMonitor.clockMs = { now }
+        PerfMonitor.setDiagnosticEnabled(true)
+        PerfMonitor.noteKeyQueued()
+        now = 1010L
+        PerfMonitor.noteKeyQueued()
+        now = 1030L
+        PerfMonitor.noteKeyDequeued()
+        PerfMonitor.noteKeyDequeued()
+        val agg = PerfMonitor.aggregates()[PerfMonitor.Event.KEY_QUEUE]!!
+        // FIFO：两键等待 30 与 20，均值 25（单槽覆盖只会剩一键 20）。
+        assertEquals(2L, agg.count)
+        assertEquals(25.0, agg.avg, 0.001)
+        assertEquals(30L, agg.max)
+    }
+
+    @Test
+    fun diagnosticReopen_clearsProbeHistoryKeepsBase() {
+        PerfMonitor.resetForTest()
+        var now = 1000L
+        PerfMonitor.clockMs = { now }
+        PerfMonitor.setDiagnosticEnabled(true)
+        PerfMonitor.noteKeyQueued()
+        now = 1050L
+        PerfMonitor.noteKeyDequeued()
+        PerfMonitor.record(PerfMonitor.Event.SKIN_APPLY, 123L)
+        PerfMonitor.setDiagnosticEnabled(false)
+        PerfMonitor.setDiagnosticEnabled(true)
+        // 上一轮探针值清掉，基础五项保留。
+        assertNull(PerfMonitor.aggregates()[PerfMonitor.Event.KEY_QUEUE])
+        assertEquals(1L, PerfMonitor.aggregates()[PerfMonitor.Event.SKIN_APPLY]!!.count)
     }
 
     @Test

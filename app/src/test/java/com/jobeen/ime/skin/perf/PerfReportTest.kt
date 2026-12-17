@@ -198,6 +198,10 @@ else -> "${row.label} ${row.value}"
 assertTrue("报告缺行：$expected", report.contains(expected))
 }
 }
+// 五段说明文字跟进分享文本（与面板同一份分区列表）。
+for (section in sections) {
+section.note?.let { assertTrue("报告缺说明：$it", report.contains(it)) }
+}
 // 存储位置末行是报告落盘路径。
 assertTrue(report.contains("/files/Logs/performance/memory-20261106-003000-123-command.log"))
 }

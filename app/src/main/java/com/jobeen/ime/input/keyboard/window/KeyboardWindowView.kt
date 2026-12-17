@@ -1731,9 +1731,20 @@ class KeyboardWindowView(
                 preeditPinner.show(context, wm, panel.view, hPad)
             }
         }
-        com.jobeen.ime.skin.perf.PerfMonitor.noteStage(
-            com.jobeen.ime.skin.perf.PerfMonitor.Event.CANDIDATE_PANEL, panelStart,
-        )
+        // 量到下一帧回调（布局/绘制排上帧后），不只量同步段：
+        // 同步段之外的面板重排开销此前全漏。未挂接时 postOnAnimation
+        // 会等挂接才跑、虚增耗时，此时退回同步记账。
+        if (panelStart >= 0L && isAttachedToWindow) {
+            postOnAnimation {
+                com.jobeen.ime.skin.perf.PerfMonitor.noteStage(
+                    com.jobeen.ime.skin.perf.PerfMonitor.Event.CANDIDATE_PANEL, panelStart,
+                )
+            }
+        } else {
+            com.jobeen.ime.skin.perf.PerfMonitor.noteStage(
+                com.jobeen.ime.skin.perf.PerfMonitor.Event.CANDIDATE_PANEL, panelStart,
+            )
+        }
     }
 
     /**

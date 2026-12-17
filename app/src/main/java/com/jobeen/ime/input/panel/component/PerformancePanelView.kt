@@ -54,8 +54,8 @@ import java.util.Locale
  *   每行带与上次采集的差值（上次快照只放进程内内存，跨进程不保留），
  *   系统可用内存／CPU／其他三行不带差值；精确为零写 (±0)。
  * - 报告文本与面板显示同一份分区列表拼出（见 PerfReport），
- *   发送文本开头加 `MEM: … | CPU: …` 摘要行；说明文字不跟进
- *   发送文本（待 Jobeen 定）。
+ *   发送文本开头加 `MEM: … | CPU: …` 摘要行；五段说明文字
+ *   跟进发送文本（与面板同一份分区列表）。
  * - 每次打开采集一次并写一份报告文件到
  *   Logs/performance/memory-<yyyyMMdd-HHmmss>-<毫秒三位>-command.log
  *   （对端命名格式），面板末行显示相对路径。
@@ -119,6 +119,12 @@ class PerformancePanelView(
         context.getString(R.string.close),
     ) { onClose?.invoke() }
 
+    /** 内容滚动区：标题点按回顶、长按跳底（不加新按钮，不改版式）。 */
+    private val scrollView = ScrollView(context).apply {
+        isVerticalScrollBarEnabled = true
+        isScrollbarFadingEnabled = false
+    }
+
     private val rowsContainer = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         val density = context.resources.displayMetrics.density
@@ -152,16 +158,20 @@ class PerformancePanelView(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ),
         )
+        scrollView.addView(
+            rowsContainer,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        titleView.setOnClickListener { scrollView.smoothScrollTo(0, 0) }
+        titleView.setOnLongClickListener {
+            scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
+            true
+        }
         root.addView(
-            ScrollView(context).apply {
-                addView(
-                    rowsContainer,
-                    LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                    ),
-                )
-            },
+            scrollView,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -239,21 +249,21 @@ class PerformancePanelView(
         val dark = SkinColorMode.isDark(context)
         rowsContainer.removeAllViews()
         for (section in sections) {
-            rowsContainer.addView(sectionHeaderView(section.title, dark))
+            rowsContainer.addView(sectionHeaderView(section.title))
             section.rows.forEachIndexed { index, row ->
                 // 行间分隔线：从标题 x 起、右留 16（容器左右各 16dp 内边距），
                 // 分区首行与子行前不画（子行附在主行下）。
                 if (index > 0 && !row.isSubRow) rowsContainer.addView(dividerView(dark))
-                rowsContainer.addView(buildRowView(row, dark))
+                rowsContainer.addView(buildRowView(row))
             }
-            section.note?.let { rowsContainer.addView(noteView(it, dark)) }
+            section.note?.let { rowsContainer.addView(noteView(it)) }
         }
     }
 
     // InlinedApi：LineBreaker.BREAK_STRATEGY_SIMPLE 是编译期内联常量（值 0，
     // 与 API 23 起的 Layout.BREAK_STRATEGY_SIMPLE 同值），minSdk 24 上运行安全。
     @SuppressLint("InlinedApi")
-    private fun buildRowView(row: PerfRow, dark: Boolean): LinearLayout {
+    private fun buildRowView(row: PerfRow): LinearLayout {
         val density = context.resources.displayMetrics.density
         // 路径行上下排布：标签一行、路径一行左对齐（换行后各行左缘都在 16）。
         if (row.isVertical) {
@@ -280,8 +290,9 @@ class PerformancePanelView(
             setPadding(startPad, vPad, 0, vPad)
         }
         // 子行灰色缩进，标签与值均为 13sp（设计图 .sub2）；主行标签 15sp、值 13sp。
+        // 灰色取皮肤候选注释/序号色，跟皮肤走，不写死深浅两套灰。
         val textColor = if (row.isSubRow) {
-            if (dark) SUBROW_TEXT_DARK else SUBROW_TEXT_LIGHT
+            colors.panel.candidateComment ?: colors.panel.candidateIndex
         } else {
             colors.panel.candidateText
         }
@@ -303,23 +314,23 @@ class PerformancePanelView(
             setTextColor(color)
         }
 
-    private fun sectionHeaderView(title: String, dark: Boolean): TextView =
+    private fun sectionHeaderView(title: String): TextView =
         TextView(context).apply {
             text = title
             setTextSize(15f)
             typeface = Typeface.DEFAULT_BOLD
-            // 组头灰白，不用蓝（已核实）。
-            setTextColor(if (dark) HEADER_TEXT_DARK else HEADER_TEXT_LIGHT)
+            // 组头灰白，不用蓝（已核实）；灰取皮肤候选注释/序号色。
+            setTextColor(colors.panel.candidateComment ?: colors.panel.candidateIndex)
             val density = context.resources.displayMetrics.density
             val vPad = (10 * density).toInt()
             setPadding(0, vPad, 0, vPad / 2)
         }
 
-    private fun noteView(text: String, dark: Boolean): TextView =
+    private fun noteView(text: String): TextView =
         TextView(context).apply {
             this.text = text
             setTextSize(12f)
-            setTextColor(if (dark) NOTE_TEXT_DARK else NOTE_TEXT_LIGHT)
+            setTextColor(colors.panel.candidateComment ?: colors.panel.candidateIndex)
             val density = context.resources.displayMetrics.density
             setPadding(0, (4 * density).toInt(), 0, (8 * density).toInt())
         }
@@ -331,7 +342,11 @@ class PerformancePanelView(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 (1 * density).toInt().coerceAtLeast(1),
             )
-            setBackgroundColor(if (dark) DIVIDER_DARK else DIVIDER_LIGHT)
+            // 分隔线＝皮肤正文色低透明（深白10%/浅黑8%同口径，跟皮肤走）。
+            setBackgroundColor(
+                (colors.panel.candidateText and 0x00FFFFFF) or
+                    ((if (dark) 0x1A else 0x14) shl 24),
+            )
         }
 
     /**
@@ -379,22 +394,6 @@ class PerformancePanelView(
         /** 行标签字号：主行 15sp、子行 13sp（设计图 .sub2）。 */
         internal const val MAIN_LABEL_SP = 15f
         internal const val SUBROW_LABEL_SP = 13f
-
-        /** 行间分隔线：深色白 10%／浅色黑 8%（设计图值）。 */
-        internal val DIVIDER_DARK = 0x1AFFFFFF.toInt()
-        internal val DIVIDER_LIGHT = 0x14000000
-
-        /** 组头灰白：深 #AEAEB2／浅 #6E6E73（设计图值）。 */
-        internal val HEADER_TEXT_DARK = 0xFFAEAEB2.toInt()
-        internal val HEADER_TEXT_LIGHT = 0xFF6E6E73.toInt()
-
-        /** 说明文字灰：深 #8E8E93／浅 #8A8A8E（设计图值）。 */
-        internal val NOTE_TEXT_DARK = 0xFF8E8E93.toInt()
-        internal val NOTE_TEXT_LIGHT = 0xFF8A8A8E.toInt()
-
-        /** 子行灰：深 #9C9CA1／浅 #8A8A8E（设计图值）。 */
-        internal val SUBROW_TEXT_DARK = 0xFF9C9CA1.toInt()
-        internal val SUBROW_TEXT_LIGHT = 0xFF8A8A8E.toInt()
 
         /** Linux USER_HZ：/proc/self/stat 的 utime/stime 单位是 1/100 秒。 */
         private const val CLK_TCK = 100L

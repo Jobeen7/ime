@@ -329,20 +329,18 @@ class CommandPanelView(
         // 换数据先回顶：不然上次滑到底的偏移会留下来，新列表初态直接露第五条。
         instructionsScrollView.scrollTo(0, 0)
         if (instructions.size > VISIBLE_ROWS) {
-            instructionsScrollView.post {
-                val firstRow = rowsContainer.getChildAt(0) ?: return@post
-                var rowH = firstRow.height
-                if (rowH <= 0) {
-                    // 尚未 layout：手动量一次（宽取滚动区实测宽，高不限）。
-                    val w = instructionsScrollView.width
-                    if (w > 0) {
-                        firstRow.measure(
-                            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-                        )
-                        rowH = firstRow.measuredHeight
-                    }
-                }
+            // 同步量高并定高，不 post 到下一帧：post 会让第一帧先满高
+            // 渲染、下一帧再缩到四行，高度跳变一帧。宽取滚动区实测宽，
+            // 未 layout 时取屏宽（行内边距在容器上，行宽近似足够定高）。
+            val firstRow = rowsContainer.getChildAt(0)
+            if (firstRow != null) {
+                val w = instructionsScrollView.width.takeIf { it > 0 }
+                    ?: context.resources.displayMetrics.widthPixels
+                firstRow.measure(
+                    View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                )
+                val rowH = firstRow.measuredHeight
                 if (rowH > 0) {
                     val targetH = rowH * VISIBLE_ROWS
                     val params = instructionsScrollView.layoutParams

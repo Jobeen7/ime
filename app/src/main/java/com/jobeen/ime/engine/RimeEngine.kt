@@ -2902,6 +2902,11 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                     )
                 }
             } catch (error: CancellationException) {
+                // 被新批次取消也记一次耗时：不记会系统性漏掉快打下的
+                // 恢复开销，聚合只剩跑完的批次（偏低）。
+                com.jobeen.ime.skin.perf.PerfMonitor.noteStage(
+                    com.jobeen.ime.skin.perf.PerfMonitor.Event.CANDIDATE_RESTORE, restoreStart,
+                )
                 throw error
             } catch (error: Exception) {
                 Timber.e(error, "Failed to restore candidates; using filtered list")
