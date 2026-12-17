@@ -303,8 +303,9 @@ class PluginHostTest {
         // 按 TIME 触发，测不到堆分因。
         val script = baseScript(
             "function audio(ctx) {} " +
-                "function start(ctx) { var keep = []; " +
-                "for (var i = 0; i < 40; i++) { keep.push('x'.repeat(4 * 1024 * 1024) + i); } }",
+                "function start(ctx) { var keep = []; var s = 0; " +
+                "for (var i = 0; i < 24; i++) { keep.push('x'.repeat(4 * 1024 * 1024) + i); " +
+                "for (var j = 0; j < 2000; j++) { s += j; } } }",
         )
         val listener = RecordingListener()
         val host = PluginHost(

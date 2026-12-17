@@ -399,9 +399,10 @@ class RhinoSession private constructor(
                     throw ScriptCancelled()
                 }
                 val deadline = cx.getThreadLocal(DEADLINE_KEY) as? Long ?: return
-                if (System.nanoTime() > deadline) throw ScriptBudgetExceeded()
-                val baseline = cx.getThreadLocal(HEAP_BASELINE_KEY) as? Long ?: return
-                if (usedHeapBytes() - baseline > MAX_HEAP_GROWTH_BYTES) {
+                // 堆先于时间判：堆增长已实证时归因 HEAP（只杀会话），
+                // 不因同轮也超时就升级成持久停用。
+                val baseline = cx.getThreadLocal(HEAP_BASELINE_KEY) as? Long
+                if (baseline != null && usedHeapBytes() - baseline > MAX_HEAP_GROWTH_BYTES) {
                     // 先 GC 复核再判：基线差含未回收垃圾与他线程的
                     // 瞬时分配，直接抛会误杀无辜会话。GC 后仍超才认
                     // 活对象增长。此分支只在超 64MiB 时走，罕见。
@@ -410,6 +411,7 @@ class RhinoSession private constructor(
                         throw ScriptBudgetExceeded(ScriptBudgetExceeded.Reason.HEAP)
                     }
                 }
+                if (System.nanoTime() > deadline) throw ScriptBudgetExceeded()
             }
         }
 
