@@ -109,6 +109,23 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     }
 
     var swipeEnabled = false
+
+    /**
+     * 空格手势共存（整套判据见 SpaceCursorGesture.kt）：位移超容差立即
+     * 取消长按计时（慢拖不误触语音），横向超容差且方向比 4:1 进移
+     * 光标，步进 18dp/格；长按到点进语音后横移不移光标；移光标后
+     * 200ms 内按下的空格不输入空格。仅空格键开启，其他键不变。
+     */
+    var spaceCursorEnabled = false
+    var spaceCursorTolerancePx = 0f
+    var spaceCursorStepPx = 0f
+    private var spaceGuarded = false
+    private var spaceMovedBeforeHold = false
+    private var spaceSwipeCursor = false
+    private var spaceCursorActive = false
+    private var spaceLastX = 0f
+    private var spaceLastY = 0f
+    private var spaceCursorSteps: CursorStepAccumulator? = null
     var keyboardGestureEnabled = false
     var swipeRepeatEnabled = false
     var swipeThresholdX = 24f
@@ -213,6 +230,16 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                 val y = event.getY(0)
                 downX = x
                 downY = y
+                if (spaceCursorEnabled) {
+                    // 刚移完光标的这一下不输入空格（按住照常进入移动光标/语音计时）。
+                    spaceGuarded = SpaceAfterCursorGuard.blocksSpace(event.eventTime)
+                    spaceMovedBeforeHold = false
+                    spaceSwipeCursor = false
+                    spaceCursorActive = false
+                    spaceLastX = x
+                    spaceLastY = y
+                    spaceCursorSteps = CursorStepAccumulator(spaceCursorStepPx)
+                }
                 drawableHotspotChanged(x, y)
                 isPressed = true
                 InputFeedbacks.hapticFeedback(this)
@@ -295,6 +322,37 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                         isPressed = false
                     }
                 }
+                if (spaceCursorEnabled) {
+                    val dx = x - spaceLastX
+                    spaceLastX = x
+                    spaceLastY = y
+                    // 位移超容差：取消长按计时，慢拖永远不会先开语音。
+                    if (!longPressTriggered &&
+                        (kotlin.math.abs(x - downX) > spaceCursorTolerancePx ||
+                            kotlin.math.abs(y - downY) > spaceCursorTolerancePx)) {
+                        spaceMovedBeforeHold = true
+                        repeatHandler.removeCallbacks(longPressRunnable)
+                    }
+                    // 只在长按还没到点时接：到点开了语音以后横移不移光标。
+                    val totalX = x - downX
+                    val startSwipe = !longPressTriggered && !spaceSwipeCursor &&
+                        spaceSwipeCursorStarts(totalX, y - downY, spaceCursorTolerancePx)
+                    if (startSwipe) {
+                        spaceSwipeCursor = true
+                        spaceCursorActive = true
+                    }
+                    if (spaceCursorActive) {
+                        // 首个越界事件也要移动，不能等下一帧（快速一拖可能直接抬手）。
+                        val steps = if (startSwipe) {
+                            spaceCursorSteps!!.startDrag(totalX, spaceCursorTolerancePx)
+                        } else {
+                            spaceCursorSteps!!.move(dx)
+                        }
+                        if (steps != 0) SpaceAfterCursorGuard.mark(event.eventTime)
+                        dispatchGestureEvent(GestureType.Move, x, y, steps, 0)
+                    }
+                    return true
+                }
                 if ((!swipeEnabled && !keyboardGestureEnabled) || (longPressTriggered && !keyboardGestureEnabled && !swipeEnabled) || (repeatStarted && !swipeEnabled && !keyboardGestureEnabled)) return true
                 val countX = consumeSwipe(x, SwipeAxis.X, x, y, event.eventTime, event.downTime)
                 val countY = consumeSwipe(y, SwipeAxis.Y, x, y, event.eventTime, event.downTime)
@@ -313,6 +371,10 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                 val y = if (idx >= 0) event.getY(idx) else 0f
                 activePointerId = -1
                 isPressed = false
+                if (spaceCursorEnabled && spaceCursorActive) {
+                    SpaceAfterCursorGuard.mark(android.os.SystemClock.uptimeMillis())
+                    spaceCursorActive = false
+                }
                 dispatchGestureEvent(GestureType.Cancel, x, y)
                 resetState()
                 // reset double tap state on cancel
@@ -334,8 +396,13 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
         onTouchUpListener?.invoke(this)
         onReleasePointListener?.invoke(this, x, y)
         dispatchGestureEvent(GestureType.Up, x, y)
+        if (spaceCursorEnabled && spaceCursorActive) {
+            SpaceAfterCursorGuard.mark(android.os.SystemClock.uptimeMillis())
+            spaceCursorActive = false
+        }
         val shouldPerformClick =
-            !(touchMovedOutside || longPressTriggered || repeatStarted || swipeRepeatTriggered || gestureConsumed)
+            !(touchMovedOutside || longPressTriggered || repeatStarted || swipeRepeatTriggered || gestureConsumed ||
+                (spaceCursorEnabled && (spaceMovedBeforeHold || spaceGuarded)))
         resetState()
         if (shouldPerformClick) {
             if (doubleTapEnabled) {

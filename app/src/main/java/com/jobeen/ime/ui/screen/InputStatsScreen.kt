@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -265,11 +267,11 @@ fun InputStatsScreen(onBack: () -> Unit) {
             item {
                 // 双卡并排（对端图顶部／录屏 0s）：近30天与累计各半宽。
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Summary30dCard(global.summary30d, Modifier.weight(1f))
-                    SummaryTotalCard(global.summaryTotal, Modifier.weight(1f))
+                    Summary30dCard(global.summary30d, Modifier.weight(1f).fillMaxHeight())
+                    SummaryTotalCard(global.summaryTotal, Modifier.weight(1f).fillMaxHeight())
                 }
             }
             item { PeakRecordsCard(global) }
@@ -416,7 +418,10 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 )
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                modifier = Modifier.height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                     for (p in InputStats.Period.entries) {
                         val label = segmentLabel(p)
                         // 2026-12-06：Material 的 Button + OutlinedButton 分段选择
@@ -971,6 +976,7 @@ private fun PeakRecordsCard(global: InputStats.GlobalStats) {
 private fun PeakCell(label: String, value: String, date: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
+            .fillMaxHeight()
             .background(
                 MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.10f),
                 MaterialTheme.shapes.medium,
@@ -982,17 +988,28 @@ private fun PeakCell(label: String, value: String, date: String, modifier: Modif
             label,
             fontSize = prismType.caption1.fontSize,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
         )
         Text(
             value,
-            fontSize = prismType.callout.fontSize,
+            // 长数值（如四位字/分）降一档，保证单行不折、不撑高本格。
+            fontSize = if (value.length > 7) {
+                prismType.footnote.fontSize
+            } else {
+                prismType.callout.fontSize
+            },
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            softWrap = false,
         )
         Text(
             date,
             fontSize = prismType.caption1.fontSize,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }

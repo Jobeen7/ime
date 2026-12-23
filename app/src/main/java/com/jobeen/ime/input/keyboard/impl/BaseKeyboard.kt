@@ -26,6 +26,8 @@ import com.jobeen.ime.input.keyboard.key.KeyboardPopup
 import com.jobeen.ime.input.keyboard.key.KeyView
 import com.jobeen.ime.input.keyboard.key.KeyboardRippleView
 import com.jobeen.ime.input.keyboard.window.KeyboardStateManager
+import com.jobeen.ime.input.keyboard.key.SPACE_CURSOR_STEP_DP
+import com.jobeen.ime.input.keyboard.key.SPACE_CURSOR_TOLERANCE_DP
 import com.jobeen.ime.input.keyboard.key.SidePanelKeyView
 import com.jobeen.ime.input.keyboard.key.SwipeThresholds
 import com.jobeen.ime.input.keyboard.key.TextKeyView
@@ -416,7 +418,6 @@ abstract class BaseKeyboard(
                 KeyboardManager.Keyboard.Gesture.getMinSwipeVelocityPxPerSec(context).toFloat()
             // 松开振动参与：按键面结构属性，实际发振由反馈缓存的开关 gating
             releaseFeedbackEnabled = true
-            val slideStepChars = KeyboardManager.Keyboard.Gesture.getSlideStepChars(context)
             // G1 前景多层叠加：视图建成后挂一次（文本/图标层压主文字之上）
             attachForegroundLayers()
             // 滑动方向指示：flag 为总闸，方向以合并后滑动行为为准
@@ -489,10 +490,6 @@ abstract class BaseKeyboard(
             // 手势 handler 只取 Event（不取 View）：合成核是纯函数，
             // 可 JVM 单测；安装点再包一层 OnGestureListener。
             val gestureHandlers = mutableListOf<(CustomGestureView.Event) -> Boolean>()
-            // Swipe 分支解出的纵向阈值（双声明时 SwipeMoveCursor 的
-            // 800dp 不得盖掉它，见文末阈值调和）。
-            var swipeThresholdYFromSwipe: Float? = null
-            var hasSwipeBehavior = false
             var hasMoveCursorBehavior = false
             def.popups?.forEach { popup ->
                 when (popup) {
@@ -621,12 +618,9 @@ abstract class BaseKeyboard(
                             // 时会提前 return，打乱手势状态（v1.0.972 删除 SwipeMoveCursor
                             // 后引入的问题）。这里只开 flag，不加光标移动逻辑。
                             swipeEnabled = true
-                            // 语音长按的取消改走位移判据（20dp）：默认的
-                            // 24px 步进/出界摘除会被拇指沉降漂移误触、
-                            // 把长按吃成普通空格（审计 G1）；慢滑移光标
-                            // 的大位移仍能自然摘除。只设这一个视图，
-                            // 其他键的长按口径不变。
-                            longPressCancelSlopPx = dp(20f)
+                            // 长按取消走空格共存判据：位移超 16dp 容差
+                            // 立即取消计时（见 CustomGestureView 空格分支），
+                            // 不再另设位移判据，避免双判据。
                             onTouchMoveListener = { pointerId, rawX, rawY ->
                                 onAction(KeyboardAction.VoiceDragPosition(pointerId, rawX, rawY))
                             }
@@ -656,8 +650,6 @@ abstract class BaseKeyboard(
                         )
                         swipeThresholdX = dp(if (hasHorizontal) threshold else 800f)
                         swipeThresholdY = dp(threshold)
-                        hasSwipeBehavior = true
-                        swipeThresholdYFromSwipe = swipeThresholdY
                         gestureHandlers += { event ->
                             when (event.type) {
                                 // 滑动方向前景色（审计 E）：滑动中按方向
@@ -713,14 +705,15 @@ abstract class BaseKeyboard(
                     is KeyDef.Behavior.SwipeMoveCursor -> {
                         swipeEnabled = true
                         hasMoveCursorBehavior = true
-                        swipeThresholdX = dp(32f)
-                        // 纵向滑动不处理，阈值设大等效禁用
-                        swipeThresholdY = dp(800f)
+                        // 空格共存判据：容差 16dp、步进 18dp/格（整套见
+                        // SpaceCursorGesture.kt），不走通用滑动阈值。
+                        spaceCursorEnabled = true
+                        spaceCursorTolerancePx = dp(SPACE_CURSOR_TOLERANCE_DP)
+                        spaceCursorStepPx = dp(SPACE_CURSOR_STEP_DP)
                         gestureHandlers += { event ->
                             if (event.type == CustomGestureView.GestureType.Move && event.countX != 0) {
                                 val direction = if (event.countX > 0) 1 else -1
-                                // 滑动步长：每步进移动 slideStepChars 个字符（默认 1）
-                                repeat(kotlin.math.abs(event.countX) * slideStepChars) {
+                                repeat(kotlin.math.abs(event.countX)) {
                                     onAction(KeyboardAction.CursorMoveAction(direction))
                                 }
                                 // 消费掉手势，抬手时不再触发按键点击（空格）
@@ -770,13 +763,8 @@ abstract class BaseKeyboard(
                     composedGestures(event)
                 }
             }
-            // 双声明阈值调和：SwipeMoveCursor 的 800dp 纵向禁用不得
-            // 盖掉 Swipe 的纵向阈值；横向取两者较小值（移光标 32dp
-            // 与滑动阈值谁更灵敏听谁的）。
-            if (hasSwipeBehavior && hasMoveCursorBehavior) {
-                swipeThresholdX = minOf(swipeThresholdX, dp(32f))
-                swipeThresholdYFromSwipe?.let { swipeThresholdY = it }
-            }
+            // 空格移光标不走通用滑动阈值（判据在 CustomGestureView
+            // 空格分支），与 Swipe 双声明时互不盖阈值。
             if (hasMomentaryShift) {
                 // 按住上档链式接线：popups/语音分支已占位时
                 // 不得覆盖（单槽位监听），一律追加在原监听之后；
