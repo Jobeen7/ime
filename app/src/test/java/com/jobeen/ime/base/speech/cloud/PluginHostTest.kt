@@ -301,10 +301,18 @@ class PluginHostTest {
         // 不走持久停用（budgetLatch 不触发）。
         // 走 start 的 500ms 后台预算：audio 的 50ms 事件预算会先
         // 按 TIME 触发，测不到堆分因。
+        // 基线先清干净：全量跑时他测垃圾计入基线、脚本运行中被回收，
+        // 净增长会被抵消到 64MiB 以下而误判 TIME（抖动根因）。
+        System.gc()
+        Thread.sleep(50)
+        System.gc()
         val script = baseScript(
             "function audio(ctx) {} " +
                 "function start(ctx) { var keep = []; var s = 0; " +
-                "for (var i = 0; i < 12; i++) { keep.push('x'.repeat(16 * 1024 * 1024) + i); " +
+                // ArrayBuffer 分配快且活对象确切：6 × 32MiB 远超 64MiB
+                // 门限，分配耗时不与 500ms 时间预算竞速（字符串 repeat
+                // 在全量负载下会先撞 TIME，抖动根因之二）。
+                "for (var i = 0; i < 6; i++) { keep.push(new ArrayBuffer(32 * 1024 * 1024)); " +
                 "for (var j = 0; j < 2000; j++) { s += j; } } }",
         )
         val listener = RecordingListener()

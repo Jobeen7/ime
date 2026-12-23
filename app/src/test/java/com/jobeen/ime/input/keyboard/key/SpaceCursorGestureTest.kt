@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 空格手势共存口径：容差 16dp、步进 18dp/格、方向比 4:1、
+ * 空格手势共存口径：容差 16dp、步进 18dp/格、方向占优、
  * 移光标后 200ms 抬手保护。语音时长沿用现行 250ms（长按计时不在本类）。
  */
 class SpaceCursorGestureTest {
@@ -25,9 +25,9 @@ class SpaceCursorGestureTest {
         assertFalse(spaceSwipeCursorStarts(16f, 0f, 16f))
         assertTrue(spaceSwipeCursorStarts(17f, 0f, 16f))
         assertTrue(spaceSwipeCursorStarts(-17f, 0f, 16f))
-        // 方向比 4:1：斜滑不进
-        assertFalse(spaceSwipeCursorStarts(40f, 11f, 16f))
-        assertTrue(spaceSwipeCursorStarts(45f, 11f, 16f))
+        // 方向占优：拇指弧线横移（横 40 纵 12）进光标，纵占优不进
+        assertTrue(spaceSwipeCursorStarts(40f, 12f, 16f))
+        assertFalse(spaceSwipeCursorStarts(40f, 41f, 16f))
         assertFalse(spaceSwipeCursorStarts(0f, 40f, 16f))
     }
 

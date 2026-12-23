@@ -43,8 +43,12 @@ internal class CursorStepAccumulator(stepPx: Float) {
     }
 }
 
-/** 这一下算横着滑：横向位移超过竖向的 4 倍（斜着划、上下划角标不算）。 */
-internal fun spaceSwipeHorizontal(dx: Float, dy: Float): Boolean = abs(dx) > abs(dy) * 4f
+/**
+ * 这一下算横着滑：横向位移占优即可（与 16dp 容差同源的方向判据）。
+ * 原 4:1 方向比配 24dp 容差时成立，容差降到 16dp 后拇指弧线横移
+ * 的纵向漂移必然超横向的四分之一，真机横移进不了光标（.33 实测）。
+ */
+internal fun spaceSwipeHorizontal(dx: Float, dy: Float): Boolean = abs(dx) > abs(dy)
 
 /** 空格从按下处横着滑过 [startPx] 就开始移光标。 */
 internal fun spaceSwipeCursorStarts(dx: Float, dy: Float, startPx: Float): Boolean =
