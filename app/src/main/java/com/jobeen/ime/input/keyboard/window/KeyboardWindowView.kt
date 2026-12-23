@@ -153,6 +153,15 @@ internal fun bottomInsetSource(ignoreInsets: Boolean, listenerKnown: Boolean): B
         else -> BottomInsetSource.COMPUTED
     }
 
+/**
+ * 底部条带高（纯函数，可单测）：手势导航上报的 inset 小于系统
+ * 底栏帧高，条带按上报值留高则太矮，系统切换/收起两图标贴
+ * 条带顶边偏上（2026-12-23 真机图）；上报大于 0 时垫到帧高，
+ * 图标回到条带居中。上报 0＝窗口未压导航栏，保持 0 防双垫。
+ */
+internal fun bottomInsetPx(reportedPx: Int, navBarFrameHeightPx: Int): Int =
+    if (reportedPx > 0) maxOf(reportedPx, navBarFrameHeightPx) else 0
+
 @SuppressLint("ViewConstructor")
 class KeyboardWindowView(
     context: Context,
@@ -871,10 +880,13 @@ class KeyboardWindowView(
     init {
         keyboardStateManager.setKeyboardFactory(keyboardFactory)
         ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
-            val bottom = maxOf(
-                insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom,
-                insets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures()).bottom,
-                insets.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom,
+            val bottom = bottomInsetPx(
+                maxOf(
+                    insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom,
+                    insets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures()).bottom,
+                    insets.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom,
+                ),
+                navBarFrameHeightPx(),
             )
             bottomInsetKnown = true
             if (bottom != cachedBottomInset) {
@@ -1942,10 +1954,26 @@ class KeyboardWindowView(
             val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
             val mandatory = insets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures())
             val systemGestures = insets.getInsets(WindowInsetsCompat.Type.systemGestures())
-            return maxOf(navBars.bottom, mandatory.bottom, systemGestures.bottom)
+            return bottomInsetPx(
+                maxOf(navBars.bottom, mandatory.bottom, systemGestures.bottom),
+                navBarFrameHeightPx(),
+            )
         }
         val resId = resources.getIdentifier("navigation_bar_height", "dimen", "android")
         return if (resId > 0) resources.getDimensionPixelSize(resId) else 0
+    }
+
+    /** 系统底栏帧高：两图标按帧高居中绘制，条带不得矮于帧高。 */
+    @SuppressLint("DiscouragedApi", "InternalInsetResource")
+    private fun navBarFrameHeightPx(): Int {
+        val resId = resources.getIdentifier(
+            "navigation_bar_frame_height", "dimen", "android",
+        )
+        return try {
+            if (resId > 0) resources.getDimensionPixelSize(resId) else dpToPx(16)
+        } catch (_: android.content.res.Resources.NotFoundException) {
+            dpToPx(16)
+        }
     }
 
     override fun onAttach() = keyboardStateManager.onAttach()

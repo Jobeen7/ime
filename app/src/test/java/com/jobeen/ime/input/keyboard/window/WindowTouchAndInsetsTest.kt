@@ -58,6 +58,21 @@ class WindowTouchAndInsetsTest {
     }
 
     @Test
+    fun bottomInset_flooredAtNavBarFrameHeight() {
+        // 手势导航上报的 inset 小于系统底栏帧高时，条带太矮、
+        // 系统两图标贴条带顶边偏上（2026-12-23 真机图）：
+        // 垫到帧高，图标回到条带居中。
+        assertEquals(126, bottomInsetPx(reportedPx = 89, navBarFrameHeightPx = 126))
+        assertEquals(150, bottomInsetPx(reportedPx = 150, navBarFrameHeightPx = 126))
+    }
+
+    @Test
+    fun bottomInset_zeroStaysZero() {
+        // 上报 0＝窗口未压导航栏，不垫层（防双垫）。
+        assertEquals(0, bottomInsetPx(reportedPx = 0, navBarFrameHeightPx = 126))
+    }
+
+    @Test
     fun bottomInset_listenerUnknownFallsBack() {
         assertEquals(
             BottomInsetSource.COMPUTED,
