@@ -119,13 +119,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     var spaceCursorEnabled = false
     var spaceCursorTolerancePx = 0f
     var spaceCursorStepPx = 0f
-    private var spaceGuarded = false
-    private var spaceMovedBeforeHold = false
-    private var spaceSwipeCursor = false
-    private var spaceCursorActive = false
-    private var spaceLastX = 0f
-    private var spaceLastY = 0f
-    private var spaceCursorSteps: CursorStepAccumulator? = null
+    private var spaceMachine: SpaceGestureMachine? = null
     var keyboardGestureEnabled = false
     var swipeRepeatEnabled = false
     var swipeThresholdX = 24f
@@ -232,13 +226,15 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                 downY = y
                 if (spaceCursorEnabled) {
                     // 刚移完光标的这一下不输入空格（按住照常进入移动光标/语音计时）。
-                    spaceGuarded = SpaceAfterCursorGuard.blocksSpace(event.eventTime)
-                    spaceMovedBeforeHold = false
-                    spaceSwipeCursor = false
-                    spaceCursorActive = false
-                    spaceLastX = x
-                    spaceLastY = y
-                    spaceCursorSteps = CursorStepAccumulator(spaceCursorStepPx)
+                    // 取消计时位移取系统 touchSlop（约 8dp）：慢拖先摘语音计时，
+                    // 再到 16dp 容差进光标，不与长按竞速。
+                    spaceMachine = SpaceGestureMachine(
+                        spaceCursorTolerancePx, spaceCursorStepPx, touchSlop,
+                    ).also { it.onDown(x, y, event.eventTime) }
+                    com.jobeen.ime.skin.diag.DiagLog.d(
+                        "space", "down",
+                        mapOf("tol" to spaceCursorTolerancePx.toInt(), "step" to spaceCursorStepPx.toInt()),
+                    )
                 }
                 drawableHotspotChanged(x, y)
                 isPressed = true
@@ -271,7 +267,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                 // 否则 handleRelease 以复位后的状态重算出 click，动作触发两次
                 if (activePointerId == event.getPointerId(0)) {
                     activePointerId = -1
-                    handleRelease(event.x, event.y)
+                    handleRelease(event.x, event.y, event.eventTime)
                 }
                 return true
             }
@@ -281,7 +277,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                 if (event.getPointerId(event.actionIndex) == activePointerId) {
                     val idx = event.actionIndex
                     activePointerId = -1
-                    handleRelease(event.getX(idx), event.getY(idx))
+                    handleRelease(event.getX(idx), event.getY(idx), event.eventTime)
                 }
                 return true
             }
@@ -323,33 +319,20 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                     }
                 }
                 if (spaceCursorEnabled) {
-                    val dx = x - spaceLastX
-                    spaceLastX = x
-                    spaceLastY = y
-                    // 位移超容差：取消长按计时，慢拖永远不会先开语音。
-                    if (!longPressTriggered &&
-                        (kotlin.math.abs(x - downX) > spaceCursorTolerancePx ||
-                            kotlin.math.abs(y - downY) > spaceCursorTolerancePx)) {
-                        spaceMovedBeforeHold = true
-                        repeatHandler.removeCallbacks(longPressRunnable)
-                    }
-                    // 只在长按还没到点时接：到点开了语音以后横移不移光标。
-                    val totalX = x - downX
-                    val startSwipe = !longPressTriggered && !spaceSwipeCursor &&
-                        spaceSwipeCursorStarts(totalX, y - downY, spaceCursorTolerancePx)
-                    if (startSwipe) {
-                        spaceSwipeCursor = true
-                        spaceCursorActive = true
-                    }
-                    if (spaceCursorActive) {
-                        // 首个越界事件也要移动，不能等下一帧（快速一拖可能直接抬手）。
-                        val steps = if (startSwipe) {
-                            spaceCursorSteps!!.startDrag(totalX, spaceCursorTolerancePx)
-                        } else {
-                            spaceCursorSteps!!.move(dx)
+                    val effect = spaceMachine?.onMove(x, y, event.eventTime, longPressTriggered)
+                    if (effect != null) {
+                        if (effect.cancelHoldTimer) {
+                            repeatHandler.removeCallbacks(longPressRunnable)
                         }
-                        if (steps != 0) SpaceAfterCursorGuard.mark(event.eventTime)
-                        dispatchGestureEvent(GestureType.Move, x, y, steps, 0)
+                        if (effect.cursorSteps != 0 || spaceMachine?.isCursorActive == true) {
+                            dispatchGestureEvent(GestureType.Move, x, y, effect.cursorSteps, 0)
+                        }
+                        if (effect.cursorSteps != 0) {
+                            com.jobeen.ime.skin.diag.DiagLog.d(
+                                "space", "cursor_steps",
+                                mapOf("steps" to effect.cursorSteps),
+                            )
+                        }
                     }
                     return true
                 }
@@ -371,9 +354,8 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                 val y = if (idx >= 0) event.getY(idx) else 0f
                 activePointerId = -1
                 isPressed = false
-                if (spaceCursorEnabled && spaceCursorActive) {
-                    SpaceAfterCursorGuard.mark(android.os.SystemClock.uptimeMillis())
-                    spaceCursorActive = false
+                if (spaceCursorEnabled) {
+                    spaceMachine?.onCancel(android.os.SystemClock.uptimeMillis())
                 }
                 dispatchGestureEvent(GestureType.Cancel, x, y)
                 resetState()
@@ -389,20 +371,30 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     }
 
     /** 主动抬起（UP / 追踪指针的 POINTER_UP）的统一收尾：触发抬起回调与点击判定 */
-    private fun handleRelease(x: Float, y: Float) {
+    private fun handleRelease(x: Float, y: Float, eventTimeMs: Long) {
         isPressed = false
         // 松开振动：仅按键面参与；CANCEL 不走此处（系统打断不算抬起）
         if (releaseFeedbackEnabled) InputFeedbacks.hapticFeedbackRelease(this)
         onTouchUpListener?.invoke(this)
         onReleasePointListener?.invoke(this, x, y)
-        dispatchGestureEvent(GestureType.Up, x, y)
-        if (spaceCursorEnabled && spaceCursorActive) {
-            SpaceAfterCursorGuard.mark(android.os.SystemClock.uptimeMillis())
-            spaceCursorActive = false
+        // 空格抬手最终位置参与判定（快速一拖位移只在抬手坐标时照样进光标）。
+        val spaceUp = if (spaceCursorEnabled) {
+            spaceMachine?.onUp(
+                x, y, eventTimeMs, longPressTriggered,
+                externalBlockers = touchMovedOutside || repeatStarted ||
+                    swipeRepeatTriggered || gestureConsumed,
+            )
+        } else null
+        if (spaceUp != null && spaceUp.cursorSteps != 0) {
+            dispatchGestureEvent(GestureType.Move, x, y, spaceUp.cursorSteps, 0)
+            com.jobeen.ime.skin.diag.DiagLog.d(
+                "space", "cursor_steps_up",
+                mapOf("steps" to spaceUp.cursorSteps),
+            )
         }
-        val shouldPerformClick =
-            !(touchMovedOutside || longPressTriggered || repeatStarted || swipeRepeatTriggered || gestureConsumed ||
-                (spaceCursorEnabled && (spaceMovedBeforeHold || spaceGuarded)))
+        dispatchGestureEvent(GestureType.Up, x, y)
+        val shouldPerformClick = spaceUp?.click
+            ?: !(touchMovedOutside || longPressTriggered || repeatStarted || swipeRepeatTriggered || gestureConsumed)
         resetState()
         if (shouldPerformClick) {
             if (doubleTapEnabled) {
