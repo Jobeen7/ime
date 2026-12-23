@@ -217,8 +217,14 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (!isEnabled) return false
-                // 已有手指在进行手势时，第二根手指的 DOWN 不重启手势
-                if (activePointerId != -1) return true
+                // ACTION_DOWN 只在无手指按下时到达：activePointerId 残留说明
+                // 上一手势的 UP/CANCEL 没送到本键（语音拖拽实测），先复位
+                // 再按新手势处理，否则 longPressTriggered 残留毒化这一次。
+                if (activePointerId != -1) {
+                    activePointerId = -1
+                    resetState()
+                    isPressed = false
+                }
                 activePointerId = event.getPointerId(0)
                 val x = event.getX(0)
                 val y = event.getY(0)
