@@ -127,7 +127,7 @@ fun PrismSectionHeader(
     }
 }
 
-/** 玻璃分组卡：一组行装一张 26dp 圆角的液态玻璃面板。 */
+/** 玻璃分组卡：一组行装一张 22dp 圆角的液态玻璃面板。 */
 @Composable
 fun PrismCard(
     modifier: Modifier = Modifier,
@@ -162,9 +162,9 @@ fun PrismRowDivider(startInset: Dp = PrismMetrics.listRowHorizontalPadding) {
 
 /**
  * 列表行：字形＋标题＋可选副标题＋尾随内容（默认 ›）。
- * 单行纵向 15.5dp、双行 10dp，最小高 54dp；整行可点。
+ * 单行纵向 15.5dp、双行 8dp，最小高 50dp；整行可点。
  */
-/** GroupCard 内部为 true 时，行自己画一张 26dp 玻璃卡（对齐参考图的逐行卡片）。 */
+/** GroupCard 内部为 true 时，行自己画一张 22dp 玻璃卡（对齐参考图的逐行卡片）。 */
 val LocalPrismRowCard = androidx.compose.runtime.compositionLocalOf { false }
 
 @Composable
@@ -207,7 +207,7 @@ fun PrismRow(
     val rowModifier = if (asCard) {
         Modifier
             .fillMaxWidth()
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
     } else {
         Modifier
     }
@@ -244,7 +244,7 @@ fun PrismRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = prismType.body,
+                style = prismType.callout,
                 color = titleColor,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -253,7 +253,7 @@ fun PrismRow(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = subtitle,
-                    style = prismType.subheadline,
+                    style = prismType.footnote,
                     color = colors.secondaryLabel,
                     maxLines = subtitleMaxLines,
                     overflow = TextOverflow.Ellipsis,
@@ -270,7 +270,7 @@ fun PrismRow(
     }
     }
     if (asCard) {
-        GlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 26.dp) { androidx.compose.foundation.layout.Column { row() } }
+        GlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 22.dp) { androidx.compose.foundation.layout.Column { row() } }
     } else {
         row()
     }

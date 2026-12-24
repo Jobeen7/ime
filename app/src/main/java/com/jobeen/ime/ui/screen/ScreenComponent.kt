@@ -82,18 +82,18 @@ import com.jobeen.ime.ui.theme.prism.prismType
  * rowAnchor，搜索定位与折叠分组行为不变。
  */
 object ScreenComponent {
-    /** 行标题字号（prism body 17/22）。 */
-    val rowFontSize = 17.sp
+    /** 行标题字号（prism callout 16/21）。 */
+    val rowFontSize = 16.sp
 
-    /** 行副标题字号（prism subheadline 15/20）。 */
-    val rowSubFontSize = 15.sp
+    /** 行副标题字号（prism footnote 13/18）。 */
+    val rowSubFontSize = 13.sp
 
     const val SWITCH_SCALE = 1f
 
     /**
      * 行间分隔线（prism 的 list_row_separator）：0.5dp 发丝线。
-     * 起点默认 16dp（行左侧无图标时）；组内行带行首图标时传 56dp，
-     * 与截图里「分隔线从文字列起」一致（16 边距 + 24 图标槽 + 16 间距）。
+     * 起点默认 24dp（行左侧无图标时，对齐文字边）；组内行带行首图标时传 40dp，
+     * 分隔线从文字列起（24 图标槽 + 16 间距，相对卡内列）。
      */
     @Composable
     fun GroupDivider(startInset: Dp = PrismMetrics.listRowHorizontalPadding) {
@@ -263,12 +263,12 @@ object ScreenComponent {
                     content()
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
         }
     }
 
     /**
-     * 分组卡片：一张 26dp 圆角的液态玻璃面板装多行；行之间由调用方插
+     * 分组卡片：一张 22dp 圆角的液态玻璃面板装多行；行之间由调用方插
      * [GroupDivider] 发丝线；卡内横向 16dp 由卡片提供。
      */
     @Composable
@@ -276,7 +276,7 @@ object ScreenComponent {
         modifier: Modifier = Modifier,
         content: @Composable ColumnScope.() -> Unit,
     ) {
-        // 2026-12-06 统一风格：原来这里是「每行一张 26dp 卡 + 16dp 间隔」，
+        // 2026-12-06 统一风格：原来这里是「每行一张 22dp 卡 + 16dp 间隔」，
         // 而主页/文件/工具/关于四个页签页用的是「一组一张卡 + 行间发丝线」，
         // 同一个应用出现两种列表形态，看起来就乱。现在统一成一组一张卡，
         // 行内横向 24dp 由 PrismRow 的默认内边距提供。
@@ -297,12 +297,30 @@ object ScreenComponent {
         icon: ImageVector? = null,
         titleColor: Color = MaterialTheme.colorScheme.onSurface,
         subtitle: String? = null,
+        /** 当前值灰字（标题行右侧、› 之前）；不用芯片。 */
+        value: String? = null,
     ) {
         PrismRow(
             title = title,
             subtitle = subtitle,
             titleColor = titleColor,
             onClick = onClick,
+            trailing = if (value == null) {
+                null
+            } else {
+                {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = value,
+                            fontSize = 15.sp,
+                            color = prismColors.secondaryLabel,
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        com.jobeen.ime.ui.theme.prism.PrismChevron()
+                    }
+                }
+            },
             modifier = Modifier.rowAnchor(title),
             leading = if (icon == null) {
                 null
@@ -396,7 +414,7 @@ object ScreenComponent {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = valueLabel,
-                        style = prismType.body,
+                        style = prismType.subheadline,
                         color = prismColors.secondaryLabel,
                         maxLines = 1,
                     )
@@ -542,7 +560,7 @@ object ScreenComponent {
                                     if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                                     else Color.Transparent,
                                 )
-                                .padding(vertical = 10.dp, horizontal = 4.dp),
+                                .padding(vertical = 12.dp, horizontal = 4.dp),
                         ) {
                             com.jobeen.ime.ui.theme.prism.PrismRadio(
                                 selected = isSelected,
@@ -551,7 +569,7 @@ object ScreenComponent {
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = option,
-                                style = prismType.body,
+                                style = prismType.callout,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (isSelected) MaterialTheme.colorScheme.primary
                                 else prismColors.label,

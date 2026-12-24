@@ -62,7 +62,7 @@ fun AppFilesScreen(onBack: () -> Unit) {
                             },
                         )
                         if (index != shown.lastIndex) {
-                            PrismRowDivider(startInset = 48.dp)
+                            PrismRowDivider(startInset = 40.dp)
                         }
                     }
                 }

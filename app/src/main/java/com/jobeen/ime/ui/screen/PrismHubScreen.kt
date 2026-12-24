@@ -39,7 +39,7 @@ data class HubRow(
 data class HubSection(val title: String, val rows: List<HubRow>)
 
 /**
- * 页签页骨架（对齐上游 2.2.0）：页标题居中、一张 26dp 玻璃卡装该页所有行，
+ * 页签页骨架（对齐上游 2.2.0）：页标题居中、玻璃卡（圆角 22dp）装该页所有行，
  * 行间 0.5dp 发丝线，分组标题 13sp 次级灰。
  */
 @Composable
@@ -124,15 +124,16 @@ fun PrismHubScreen(
         sections.forEach { section ->
             // 标题为空的 section 不画标题 Text：合卡后三页标题都是 ""，
             // 空 Text 上下各 8dp padding 会在卡片上方留白；标题非空时原样显示。
-            if (section.title.isNotEmpty()) {
-                Text(
-                    text = section.title,
-                    style = prismType.subheadline.copy(fontSize = prismType.footnote.fontSize),
-                    color = colors.secondaryLabel,
-                    modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 6.dp),
-                )
-            }
             PrismCard {
+                // 组标题在卡内顶部（17sp 半粗），与行标题左对齐（24dp）。
+                if (section.title.isNotEmpty()) {
+                    Text(
+                        text = section.title,
+                        style = prismType.headline,
+                        color = colors.label,
+                        modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp),
+                    )
+                }
                 section.rows.forEachIndexed { index, row ->
                     PrismRow(
                         title = row.title,
@@ -142,19 +143,19 @@ fun PrismHubScreen(
                                 imageVector = row.icon,
                                 contentDescription = null,
                                 tint = colors.secondaryLabel,
-                                modifier = Modifier.size(24.dp),
+                                modifier = Modifier.size(22.dp),
                             )
                         },
                         onClick = { onOpen(row.key) },
                     )
                     if (index != section.rows.lastIndex) {
                         com.jobeen.ime.ui.theme.prism.PrismHairline(
-                            modifier = Modifier.padding(start = 48.dp),
+                            modifier = Modifier.padding(start = 40.dp),
                         )
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
         }
         // 底栏 88dp + 安全区：两行副标题的末行不能被底栏压住。
         Spacer(Modifier.height(150.dp))

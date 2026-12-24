@@ -105,18 +105,16 @@ class HomeMergeTest {
         assertEquals("设置", sections[0].rows[3].title)
     }
 
-    /** 设置二级页六项齐全、顺序原样，深链键不变。 */
+    /** 设置二级页六项两卡（键盘类五项＋候选词），深链键不变。 */
     @Test
     fun settingsPage_sixRowsInOrder() {
         val sections = settingsPageSections()
-        assertEquals(1, sections.size)
+        assertEquals(2, sections.size)
         assertEquals(
-            listOf(
-                "keyboard", "keyboard_behavior", "candidates", "fonts",
-                "toolbar", "keyboardMenu",
-            ),
+            listOf("keyboard", "keyboard_behavior", "fonts", "toolbar", "keyboardMenu"),
             sections[0].rows.map { it.key },
         )
+        assertEquals(listOf("candidates"), sections[1].rows.map { it.key })
     }
 
     /**

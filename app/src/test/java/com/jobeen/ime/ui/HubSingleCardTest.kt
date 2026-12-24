@@ -20,7 +20,7 @@ import org.junit.Test
  */
 class HubSingleCardTest {
 
-    /** 主页：真合并四行一张卡；设置二级页六行一张卡，顺序不变。 */
+    /** 主页：真合并四行一张卡；设置二级页六行两卡。 */
     @Test
     fun mainPage_mergedFourRowsSettingsSixRows() {
         val sections = mainPageSections()
@@ -31,15 +31,13 @@ class HubSingleCardTest {
             sections[0].rows.map { it.key },
         )
         val settings = settingsPageSections()
-        assertEquals(1, settings.size)
+        assertEquals(2, settings.size)
         assertEquals("", settings[0].title)
         assertEquals(
-            listOf(
-                "keyboard", "keyboard_behavior", "candidates", "fonts",
-                "toolbar", "keyboardMenu",
-            ),
+            listOf("keyboard", "keyboard_behavior", "fonts", "toolbar", "keyboardMenu"),
             settings[0].rows.map { it.key },
         )
+        assertEquals(listOf("candidates"), settings[1].rows.map { it.key })
     }
 
     /** 主页：各行标题／副标题原样，未因合卡改动。 */
@@ -60,15 +58,16 @@ class HubSingleCardTest {
         assertEquals("皮肤库与自定义", byKey["skin"]?.subtitle)
     }
 
-    /** 文件页：一张卡，四行，顺序与合卡前一致。 */
+    /** 文件页：两组带标题卡，四行顺序不变。 */
     @Test
     fun filePage_singleSectionFourRowsInOrder() {
         val sections = filePageSections()
-        assertEquals(1, sections.size)
-        assertEquals("", sections[0].title)
+        assertEquals(2, sections.size)
+        assertEquals("文件与传输", sections[0].title)
+        assertEquals("数据管理", sections[1].title)
         assertEquals(
             listOf("files", "scheme_update", "userdict", "backup"),
-            sections[0].rows.map { it.key },
+            sections.flatMap { it.rows }.map { it.key },
         )
     }
 
@@ -135,12 +134,12 @@ class HubSingleCardTest {
         assertEquals(allKeys.size, allKeys.toSet().size)
     }
 
-    /** 无分组标题：主页／设置二级页／文件／工具全无标题。 */
+    /** 分组标题：仅文件两组有标题，主页／设置／工具无标题。 */
     @Test
     fun hubPages_noGroupTitles() {
         val titles = (mainPageSections() + settingsPageSections() +
             filePageSections() + toolPageSections()).map { it.title }
-        assertEquals(listOf("", "", "", ""), titles)
+        assertEquals(listOf("", "", "", "文件与传输", "数据管理", ""), titles)
     }
 
     /**

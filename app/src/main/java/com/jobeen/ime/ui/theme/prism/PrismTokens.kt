@@ -44,7 +44,7 @@ object PrismCorner {
     val xxl = 28.dp
 
     /** 分组列表（iOS 27 inset grouped）的卡片圆角。 */
-    val listGroup = 26.dp
+    val listGroup = 22.dp
 
     /** 对话框圆角，比分组卡片更圆。 */
     val alert = 34.dp
@@ -52,13 +52,13 @@ object PrismCorner {
 
 object PrismMetrics {
     /** 列表行最小高度（iOS 最小点按目标）。 */
-    val listRowMinHeight = 54.dp
+    val listRowMinHeight = 50.dp
 
     /** 单行行内纵向留白。 */
     val listRowVerticalPadding = 15.5.dp
 
     /** 双行（标题＋副标题）行内纵向留白。 */
-    val listTwoLineRowVerticalPadding = 10.dp
+    val listTwoLineRowVerticalPadding = 8.dp
 
     /** 行首字形槽宽：字形居中，标题自 40 起。 */
     val listLeadingSlotWidth = 24.dp
@@ -70,7 +70,7 @@ object PrismMetrics {
     val listRowHorizontalPadding = 24.dp
 
     /** 分组之间的间距（上一组卡片底到下一组标题顶）。 */
-    val listSectionGap = 16.dp
+    val listSectionGap = 12.dp
 
     /** 组标题与组卡片之间的间距。 */
     val listHeaderGap = 6.dp

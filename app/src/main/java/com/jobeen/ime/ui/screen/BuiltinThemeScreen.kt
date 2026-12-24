@@ -652,10 +652,11 @@ private fun BuiltinThemeCard(
     // 2026-12-06：Material 的 clip+background(LocalMonetCardColor)+border → 玻璃面。
     // LocalMonetCardColor 虽然是半透明，但它是「一块平色」，背后极光不会折射；
     // 换成 GlassSurface 后与页面其它卡片同材质，描边单独画在玻璃之上。
-    val cardShape = androidx.compose.foundation.shape.RoundedCornerShape(com.jobeen.ime.ui.theme.prism.PrismCorner.listGroup)
+    // 皮肤页不随二三级改版：卡圆角保持 26dp，不跟 listGroup 令牌走。
+    val cardShape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp)
     com.jobeen.ime.ui.theme.prism.GlassSurface(
         modifier = modifier.clickable(enabled = enabled, onClick = onClick),
-        cornerRadius = com.jobeen.ime.ui.theme.prism.PrismCorner.listGroup,
+        cornerRadius = 26.dp,
     ) {
         Column(modifier = Modifier.padding(8.dp)) {
             Box {

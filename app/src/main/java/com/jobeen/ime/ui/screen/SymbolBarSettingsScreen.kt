@@ -178,7 +178,7 @@ fun SymbolBarSettingsScreen(onBack: () -> Unit, kind: SymbolBarKind = SymbolBarK
                         onSymbolChange = { draft[index] = it },
                         onDelete = { draft.removeAt(index) },
                     )
-                    if (index < draft.lastIndex) GroupDivider(startInset = 48.dp)
+                    if (index < draft.lastIndex) GroupDivider(startInset = 40.dp)
                 }
             }
         }

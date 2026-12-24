@@ -69,22 +69,31 @@ internal fun mainPageSections(): List<HubSection> = listOf(
     ),
 )
 
-/** 设置二级页入口（纯数据，可单测）：设置六项，顺序原样；中文九键符号在输入行为页内（与数字键盘符号并列），不在此重复。 */
+/**
+ * 设置二级页入口（纯数据，可单测）：六项两卡无组标题——键盘类五项一卡、
+ * 候选词单独一卡（对标分类结构：候选与键盘类分卡）；中文九键符号在
+ * 输入行为页内（与数字键盘符号并列），不在此重复。入口零增减。
+ */
 internal fun settingsPageSections(): List<HubSection> = listOf(
     HubSection(
         "",
         listOf(
             HubRow("keyboard", "键盘设置", "候选栏与按键布局调整", Icons.Outlined.Tune),
             HubRow("keyboard_behavior", "输入行为", "符号成对与上屏行为", Icons.Outlined.Gesture),
-            HubRow("candidates", "候选词", "候选数量与联想纠错", Icons.Outlined.Spellcheck),
             HubRow("fonts", "键盘字体", "个性化键盘所使用的字体", Icons.Outlined.TextFormat),
             HubRow("toolbar", "工具栏", "工具栏按钮与排列顺序", Icons.Outlined.Dashboard),
             HubRow("keyboardMenu", "键盘菜单设置", "键盘菜单选项自定义", Icons.Outlined.Keyboard),
         ),
     ),
+    HubSection(
+        "",
+        listOf(
+            HubRow("candidates", "候选词", "候选数量与联想纠错", Icons.Outlined.Spellcheck),
+        ),
+    ),
 )
 
-/** 设置二级页：主页「设置」一行点进，六项一张卡，顶栏返回。 */
+/** 设置二级页：主页「设置」一行点进，六项两卡，顶栏返回。 */
 @Composable
 fun SettingsHubScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
     PrismHubScreen(
@@ -160,23 +169,28 @@ fun ReferenceSettingsScreen(
 }
 
 /**
- * 文件页入口（纯数据，可单测）：2026-12-08 去分组——分组标题全部删掉，
- * 不留作卡内小标题、不以任何形式保留；四行合成一张卡，顺序即呈现
- * 顺序（与合卡前一致）。各行标题、副标题、图标、点击目标一字未动。
+ * 文件页入口（纯数据，可单测）：两组带卡内组标题——「文件与传输」
+ * （应用文件／方案更新）、「数据管理」（用户词库／备份与还原）。
+ * 各行标题、副标题、图标、点击目标一字未动，入口零增减。
  */
 internal fun filePageSections(): List<HubSection> = listOf(
     HubSection(
-        "",
+        "文件与传输",
         listOf(
             HubRow("files", "应用文件", "浏览应用数据目录", Icons.Outlined.Folder),
             HubRow("scheme_update", "方案更新", "检查并同步方案更新", Icons.Outlined.Download),
+        ),
+    ),
+    HubSection(
+        "数据管理",
+        listOf(
             HubRow("userdict", "用户词库", "管理自造词与同步", Icons.Outlined.LibraryBooks),
             HubRow("backup", "备份与还原", "导出与还原全部设置", Icons.Outlined.CloudUpload),
         ),
     ),
 )
 
-/** 底栏「文件」页：一张卡装四行。 */
+/** 底栏「文件」页：两组带标题卡装四行。 */
 @Composable
 fun FileHubScreen(onOpen: (String) -> Unit) {
     PrismHubScreen(

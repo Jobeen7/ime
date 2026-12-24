@@ -117,7 +117,7 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
                             }
                         },
                     )
-                    if (index < ids.lastIndex) GroupDivider(startInset = 48.dp)
+                    if (index < ids.lastIndex) GroupDivider(startInset = 40.dp)
                 }
             }
         }
@@ -149,7 +149,7 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
                             }
                         },
                     )
-                    if (index < addable.lastIndex) GroupDivider(startInset = 48.dp)
+                    if (index < addable.lastIndex) GroupDivider(startInset = 40.dp)
                 }
             }
         }

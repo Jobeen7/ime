@@ -135,12 +135,12 @@ class RowStyleUnificationGuardTest {
         assertTrue(!text.contains("stringResource(R.string.schema_manage_all),\n            fontSize = 14.sp"))
     }
 
-    /** 统计总开关行已装进卡片；内置主题卡圆角 26dp。 */
+    /** 统计总开关行已装进卡片；皮肤页卡圆角保持 26dp 不随改版。 */
     @Test
     fun statsSwitchRowIsCardedAndThemeCardCorner() {
         assertTrue(countOf(screen("InputStatsScreen.kt"), "GroupCard") >= 1)
         assertTrue(
-            screen("BuiltinThemeScreen.kt").contains("PrismCorner.listGroup"),
+            screen("BuiltinThemeScreen.kt").contains("cornerRadius = 26.dp"),
         )
         assertEquals(
             0,
@@ -156,14 +156,14 @@ class RowStyleUnificationGuardTest {
         assertEquals(0, countOf(text, "112.dp"))
     }
 
-    /** GlassListCard 补了卡内纵向 6dp，与 PrismCard 一致；PrismRow 注释 44dp→54dp。 */
+    /** GlassListCard 补了卡内纵向 6dp，与 PrismCard 一致；PrismRow 最小高 50dp。 */
     @Test
     fun sharedComponents_matchStandard() {
         val components = textOf(
             "app/src/main/java/com/jobeen/ime/ui/theme/prism/PrismComponents.kt",
         )
         assertTrue(components.contains("padding(vertical = 6.dp)"))
-        assertTrue(components.contains("最小高 54dp"))
+        assertTrue(components.contains("最小高 50dp"))
         assertEquals(0, countOf(components, "最小高 44dp"))
         val hub = screen("PrismHubScreen.kt")
         assertEquals(0, countOf(hub, "0.67dp"))
