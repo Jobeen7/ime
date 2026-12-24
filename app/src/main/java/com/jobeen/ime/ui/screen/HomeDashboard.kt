@@ -145,8 +145,8 @@ fun HomeDashboard(
                     Modifier
                 },
             )
-            .padding(horizontal = 16.dp)
-            // 底部 reserve 104dp。
+            // 底部 reserve 104dp。横向 16dp 只给内容列：品牌顶栏自带
+            // 左 16 右 12（对端顶栏在内容列外），叠加会把左缘推到 32。
             .padding(bottom = 104.dp),
     ) {
         Spacer(
@@ -154,20 +154,24 @@ fun HomeDashboard(
                 WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
             ),
         )
-        // 品牌顶栏：左图标＋品牌名，右横三点（试打/搜索为新增功能，不加）。
+        // 品牌顶栏：左图标＋品牌名，右横三点（试打/搜索为新增功能，不加，
+        // 残余：对端右端为试打＋搜索两钮，此处保留横三点菜单）。
+        // padding 左 16 右 12 上 8 下 4、无固定高，图标 label 色。
         Row(
-            modifier = Modifier.fillMaxWidth().height(64.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = Icons.Outlined.AutoAwesome,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = colors.label,
                 modifier = Modifier.size(22.dp),
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                text = "Jime",
+                text = "Jime 输入法",
                 style = prismType.title3,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.label,
@@ -176,8 +180,9 @@ fun HomeDashboard(
             PrismMoreButton(contentDescription = "更多", onClick = onMenu)
         }
 
-        // 内容列 spacedBy 4dp＋顶 Spacer 4dp；段间 Spacer 12dp 与之合计 20dp。
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // 内容列横向 16dp、无 spacedBy 叠加：段间距即 Spacer 本身
+        // 12dp（皮肤区前 16dp），顶 Spacer 4dp。
+        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(4.dp))
 
         // 段1 方案卡：目录名＋部署/同步胶囊（与 FAB 同回调，重复入口）。
@@ -200,15 +205,15 @@ fun HomeDashboard(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.primaryContainer),
+                            // 固定浅蓝块＋深蓝箭头，不随配色走（对端同值）。
+                            .background(Color(0xFF9CC7F5), RoundedCornerShape(14.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = "→",
                             style = prismType.title3,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = Color(0xFF1B3A6B),
                         )
                     }
                     Spacer(Modifier.width(12.dp))
@@ -345,7 +350,7 @@ fun HomeDashboard(
             ) {
                 Text(
                     text = "我的键盘",
-                    style = prismType.headline,
+                    style = prismType.body,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.label,
                 )
@@ -470,12 +475,11 @@ fun HomeDashboard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                 ) { onOpen("skin") }
-                .padding(horizontal = 4.dp),
+                .padding(horizontal = 4.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -487,6 +491,7 @@ fun HomeDashboard(
             )
             PrismChevron()
         }
+        Spacer(Modifier.height(4.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

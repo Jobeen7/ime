@@ -21,6 +21,7 @@ import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
@@ -100,9 +101,11 @@ fun Modifier.flGlassChain(
         backdrop = backdrop,
         shape = { shape },
         effects = {
-            // 饱和度：上游 用 vec3 灰度混回原色的矩阵，等价 ColorMatrix.setSaturation。
-
-            // vibrancy() 已含饱和度提升，不再叠 ColorMatrix（避免 API 名字差异导致编译不过）
+            // 饱和度：上游 uOptics.y（regular 深 2.2／浅 2.08 等双值，
+            // 见 LiquidGlass GlassStyle）。Backdrop 的 colorControls
+            // saturation 即同一灰度混回矩阵；vibrancy() 是固定 1.5 式、
+            // 表达不了双值，故按值接 colorControls。
+            if (saturation != 1f) colorControls(saturation = saturation)
 
             if (blurDp > 0f) blur(blurDp.dp.toPx())
             // 边缘折射（frag 里的 refraction 60 / bevel 20）：玻璃最像玻璃的那一层。

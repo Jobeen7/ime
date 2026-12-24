@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import com.kyant.backdrop.backdrops.layerBackdrop
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -482,12 +483,13 @@ internal const val DialogExitRestoreGraceMs = 500L
  * 对话框面＝menu 档玻璃、圆角 34dp（PrismCorner.alert），宽＝屏宽-48dp、
  * 上限 360dp；分段子卡圆角 22dp（PrismCorner.listGroup）；
  * 操作字末位强调色、其余次级色（显式 color 优先）；
- * 3 个及以上操作字左右铺开，2 个及以下靠右。无黑遮罩（Jime 口径）。
+ * 3 个及以上操作字左右铺开，2 个及以下靠右。黑遮罩 0.18。
  * scrollable 为 false 时内容自身滚动（如单选列表自带滚动），默认整框滚动。
  *
  * 内边距分层：内纵 20dp；标题／说明横 24dp；标题后体距 16dp；
  * 正文由 bodyPadding 决定（外观编辑器传 12dp，其余 24dp）；
- * 操作行横 12dp、字间 16dp。containerColor 显式传色时以该色相做玻璃 tint。
+ * 操作行横 12dp、字间 16dp。containerColor 缺省＝menu 档玻璃；
+ * 显式传色时以该色相做 tinted 玻璃。
  */
 @Composable
 fun SettingsDialog(
@@ -587,7 +589,13 @@ fun SettingsDialog(
                 ),
         ) {
           PrismBackdrop()
-          // 无黑遮罩（Jime 口径）：极光全彩透出，靠玻璃自己压。
+          // 遮罩压到 0.18：太厚会把极光压成一块灰，弹窗里的玻璃
+          // 就只剩平色。
+          Box(
+              modifier = Modifier
+                  .matchParentSize()
+                  .background(Color.Black.copy(alpha = 0.18f)),
+          )
         }
         androidx.compose.runtime.CompositionLocalProvider(
             com.jobeen.ime.ui.theme.prism.LocalGlassBackdrop provides dialogBackdrop,
@@ -628,8 +636,10 @@ fun SettingsDialog(
                     scaleY = grow
                 },
             cornerRadius = PrismCorner.alert,
-            style = GlassStyle.menu(prismColors.isDark).let { base ->
-                containerColor?.let { base.copy(tint = it.copy(alpha = 0.94f)) } ?: base
+            style = if (containerColor != null) {
+                GlassStyle.tinted(containerColor, prismColors.isDark)
+            } else {
+                GlassStyle.menu(prismColors.isDark)
             },
         ) {
             val scroll = rememberScrollState()
@@ -641,7 +651,7 @@ fun SettingsDialog(
             ) {
                 Text(
                     text = title,
-                    style = prismType.title2,
+                    style = MaterialTheme.typography.headlineSmall,
                     color = prismColors.label,
                     modifier = Modifier.padding(horizontal = 24.dp),
                 )
@@ -649,7 +659,7 @@ fun SettingsDialog(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = description,
-                        style = prismType.footnote,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = prismColors.secondaryLabel,
                         modifier = Modifier.padding(horizontal = 24.dp),
                     )
@@ -659,9 +669,12 @@ fun SettingsDialog(
                 }
                 sections.forEach { (sectionTitle, sectionContent) ->
                     // 弹窗内分组也用玻璃卡，避免一块不透明 surface 压在糊底下。
-                    com.jobeen.ime.ui.theme.prism.GlassListCard(
+                    // 直用 GlassSurface regular 档：GlassListCard 自带卡内纵
+                    // 6dp，与内层纵 12dp 叠成 18dp；此处纵距只算内层 12dp。
+                    GlassSurface(
                         modifier = Modifier.padding(horizontal = 24.dp),
-                        cornerRadius = com.jobeen.ime.ui.theme.prism.PrismCorner.listGroup,
+                        cornerRadius = PrismCorner.listGroup,
+                        style = GlassStyle.regular(prismColors.isDark),
                     ) {
                         Column(
                             modifier = Modifier
@@ -670,7 +683,7 @@ fun SettingsDialog(
                         ) {
                             Text(
                                 text = sectionTitle,
-                                style = prismType.footnote,
+                                style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = prismColors.label,
                             )
@@ -762,7 +775,7 @@ fun SettingsConfirmDialog(
         body = {
             Text(
                 text = text,
-                style = prismType.footnote,
+                style = MaterialTheme.typography.bodyMedium,
                 color = prismColors.secondaryLabel,
             )
         },

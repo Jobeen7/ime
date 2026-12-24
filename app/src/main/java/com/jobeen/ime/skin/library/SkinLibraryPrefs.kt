@@ -35,5 +35,6 @@ object SkinLibraryPrefs {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
             putString(KEY_COLOR_MODE, mode.stored)
         }
+        com.jobeen.ime.ui.theme.AppAppearanceState.setModeFromSkin(context, mode)
     }
 }

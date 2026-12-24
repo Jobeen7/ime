@@ -111,24 +111,9 @@ class TopBarButtonsTest {
     }
 
     @Test
-    fun morphContentOffset_pinsTextToFinalPosition() {
-        // 顶栏菜单：终宽 200dp。progress 0 时板是 38dp 圆、偏移 (-5,-59)，
-        // 内容补偿 = (38-200+5, 59) = (-157, 59)：文字钉在终位置，
-        // 只被形变中的卡片裁剪露出，不随板宽重排。
-        val start = DpOffset((-5).dp, (-59).dp)
-        assertEquals(
-            DpOffset((-157).dp, 59.dp),
-            morphContentOffset(0f, start, morphPanelSize(0f, 38.dp, 200.dp), 200.dp),
-        )
-        assertEquals(
-            DpOffset(0.dp, 0.dp),
-            morphContentOffset(1f, start, morphPanelSize(1f, 38.dp, 200.dp), 200.dp),
-        )
-        // 锚点菜单（起点偏移为零）：内容右缘钉齐，补偿只剩宽差。
-        assertEquals(
-            DpOffset((-162).dp, 0.dp),
-            morphContentOffset(0f, DpOffset(0.dp, 0.dp), 38.dp, 200.dp),
-        )
+    fun menuPanelSizeAt_growsFromCircleToTarget() {
+        assertEquals(38.dp to 38.dp, menuPanelSizeAt(0f, 200.dp, 150.dp))
+        assertEquals(200.dp to 150.dp, menuPanelSizeAt(1f, 200.dp, 150.dp))
     }
 
     @Test
@@ -137,16 +122,16 @@ class TopBarButtonsTest {
         // clip 裁掉，退回「内容装进动画尺寸面板」即文字挤压重排复发。
         val text = sourceText("app/src/main/java/com/jobeen/ime/ui/theme/prism/PrismGlassMenu.kt")
         assertTrue(text.contains("requiredSize(targetW, targetH)"))
-        assertTrue(text.contains(".clip(RoundedCornerShape(corner))"))
-        assertTrue(text.contains("morphContentOffset(p, morphStart, currentW, targetW)"))
+        assertTrue(text.contains("cornerRadius = morphCornerRadius"))
+        assertTrue(text.contains("menuPanelSizeAt(p, targetW, targetH)"))
     }
 
     @Test
-    fun menu_hasNoScrim_sourceGuard() {
-        // 对端实测无遮罩：全屏层只接点按关闭，不许再压暗背景。
+    fun menu_hasScrim_sourceGuard() {
+        // 菜单黑遮罩 0.18 随形变进度，全屏层接点按关闭。
         val text = sourceText("app/src/main/java/com/jobeen/ime/ui/theme/prism/PrismGlassMenu.kt")
-        assertFalse(text.contains("morphScrimAlpha"))
-        assertFalse(text.contains("Color.Black.copy(alpha"))
+        assertTrue(text.contains("morphScrimAlpha(p)"))
+        assertTrue(text.contains("Color.Black.copy(alpha = morphScrimAlpha(p))"))
     }
 
     @Test

@@ -87,38 +87,43 @@ import androidx.compose.ui.draw.clip
  */
 
 /**
- * 分组头：组名＋可选字形，卡内 headline 17/22 半粗。
- * 横向留白由 GroupCard 提供（24dp），此处只给上 12／下 16，
- * 标题与行文字同线；图标 22dp＋间距 10dp，色随标题。
+ * 分组头：组名＋可选字形，footnote 13/18 半粗、次级文字色，
+ * 不做全大写。卡内组头（SettingsGroup）不走本组件，内联 headline
+ * 17 形态，见 ScreenComponent.SettingsGroup。
  */
 @Composable
 fun PrismSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    titleColor: Color = prismColors.label,
     trailing: @Composable (() -> Unit)? = null,
 ) {
+    val colors = prismColors
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 12.dp, bottom = 16.dp),
+            // 左侧多缩 8dp：与卡片内文字（24dp）对齐，组标题不贴卡片外沿。
+            .padding(
+                start = PrismMetrics.sectionHeaderStartInset,
+                top = PrismMetrics.listSectionGap,
+                bottom = PrismMetrics.listHeaderGap,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = titleColor,
-                modifier = Modifier.size(22.dp),
+                tint = colors.secondaryLabel,
+                modifier = Modifier.size(16.dp),
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(6.dp))
         }
         Text(
             text = title,
-            style = prismType.headline,
+            style = prismType.footnote,
             fontWeight = FontWeight.SemiBold,
-            color = titleColor,
+            color = colors.secondaryLabel,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -591,10 +596,7 @@ private fun PrismCircleButton(
         GlassSurface(
             modifier = Modifier.size(TopBarButtonVisualSize),
             cornerRadius = TopBarButtonVisualSize / 2,
-            // chrome 档＝pill tint＋边缘折射（lens 18）：pill 档 lens 为 0，
-            // 圆钮只有模糊没有折射，看着是磨砂圆片不是液态玻璃。tint 不变，
-            // 仍是 Jime 自有配色（prismColors 推导），不引入外来色。
-            style = GlassStyle.chrome(colors.isDark),
+            style = GlassStyle.pill(colors.isDark),
         ) {
             Box(
                 Modifier.fillMaxSize(),

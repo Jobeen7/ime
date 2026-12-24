@@ -3,18 +3,12 @@
 package com.jobeen.ime.ui.screen
 
 import android.content.Context
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -23,7 +17,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -39,10 +32,7 @@ import java.net.URLEncoder
 import com.jobeen.ime.engine.rime.data.userdict.UserDictPrefs
 import com.jobeen.ime.engine.rime.data.userdict.WebDavSync
 import com.jobeen.ime.error.DeepErrorMapper
-import com.jobeen.ime.ui.screen.ScreenComponent.GroupDivider
-import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.ResetConfirmDialogs
-import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
@@ -146,28 +136,33 @@ fun RimeScreen(
         title = stringResource(R.string.rime_title),
         onBack = onBack,
     ) {
-            ScreenComponent.SettingsGroup(title = "部署与同步") {
-                NavRow(
+            // 3 张无组标题裸卡、卡间 20dp、无分隔线无›：
+            // 部署/同步/重置、通知开关（无说明）、同步目录。
+            ScreenComponent.GroupCard {
+                com.jobeen.ime.ui.theme.prism.PrismRow(
+                    horizontalPadding = 0.dp,
                     title = stringResource(R.string.rime_deploy),
                     subtitle = if (deployRunning) {
                         stringResource(R.string.rime_deploy_running)
                     } else {
                         null
                     },
+                    showChevron = false,
                     onClick = { if (!deployRunning) onDeploy() },
                 )
-                GroupDivider()
-                NavRow(
+                com.jobeen.ime.ui.theme.prism.PrismRow(
+                    horizontalPadding = 0.dp,
                     title = stringResource(R.string.rime_sync),
                     subtitle = if (syncRunning) {
                         stringResource(R.string.rime_sync_running)
                     } else {
                         null
                     },
+                    showChevron = false,
                     onClick = { if (!syncRunning) onSync() },
                 )
-                GroupDivider()
-                NavRow(
+                com.jobeen.ime.ui.theme.prism.PrismRow(
+                    horizontalPadding = 0.dp,
                     title = stringResource(R.string.rime_reset),
                     subtitle = if (resetting) {
                         stringResource(R.string.about_reset_busy)
@@ -175,54 +170,42 @@ fun RimeScreen(
                         null
                     },
                     titleColor = MaterialTheme.colorScheme.error,
+                    showChevron = false,
                     onClick = { if (!resetting) resetStep = 1 },
                 )
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            ScreenComponent.SettingsGroup(title = "通知") {
-                SwitchRow(
-                    title = stringResource(R.string.rime_notice),
-                    subtitle = stringResource(R.string.rime_notice_desc),
-                    subtitleMaxLines = 2,
-                    checked = noticeEnabled,
-                    onCheckedChange = {
-                        noticeEnabled = it
-                        RimeSyncPrefs.setNoticeEnabled(context, it)
+            Spacer(modifier = Modifier.height(20.dp))
+            ScreenComponent.GroupCard {
+                val noticeTitle = stringResource(R.string.rime_notice)
+                val onNoticeChange: (Boolean) -> Unit = {
+                    noticeEnabled = it
+                    RimeSyncPrefs.setNoticeEnabled(context, it)
+                }
+                com.jobeen.ime.ui.theme.prism.PrismRow(
+                    horizontalPadding = 0.dp,
+                    title = noticeTitle,
+                    modifier = Modifier.rowAnchor(noticeTitle),
+                    onClick = { onNoticeChange(!noticeEnabled) },
+                    showChevron = false,
+                    trailing = {
+                        com.jobeen.ime.ui.theme.prism.PrismSwitch(
+                            checked = noticeEnabled,
+                            onCheckedChange = onNoticeChange,
+                        )
                     },
                 )
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            ScreenComponent.SettingsGroup(title = "同步目录") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowMinHeight)
-                        .clickable { uuidEdit = syncFolderUuid }
-                        .rowAnchor(stringResource(R.string.rime_sync_folder))
-                        .padding(vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowVerticalPadding),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.rime_sync_folder),
-                        style = com.jobeen.ime.ui.theme.prism.prismType.callout,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    // UUID 是 36 个字符，内联放右侧必然顶到卡片边缘。
-                    // 给它固定权重 + 单行省略，标题才不会被挤成 0 宽。
-                    Text(
-                        text = syncFolderUuid,
-                        style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
-                        color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1.4f),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    com.jobeen.ime.ui.theme.prism.PrismChevron()
-                }
-                GroupDivider()
+            Spacer(modifier = Modifier.height(20.dp))
+            ScreenComponent.GroupCard {
+                // UUID 走副标题整行换行，不挤标题、不省略。
+                com.jobeen.ime.ui.theme.prism.PrismRow(
+                    horizontalPadding = 0.dp,
+                    title = stringResource(R.string.rime_sync_folder),
+                    subtitle = syncFolderUuid,
+                    modifier = Modifier.rowAnchor(stringResource(R.string.rime_sync_folder)),
+                    onClick = { uuidEdit = syncFolderUuid },
+                    showChevron = false,
+                )
                 com.jobeen.ime.ui.theme.prism.PrismRow(
                     horizontalPadding = 0.dp,
                     title = stringResource(R.string.rime_sync_folder_path),
@@ -237,12 +220,13 @@ fun RimeScreen(
                     } else {
                         null
                     },
+                    showChevron = false,
                     modifier = Modifier.rowAnchor(stringResource(R.string.rime_sync_folder_path)),
                 )
-                GroupDivider()
                 com.jobeen.ime.ui.theme.prism.PrismRow(
                     horizontalPadding = 0.dp,
                     title = stringResource(R.string.rime_sync_cleanup_orphans),
+                    showChevron = false,
                     onClick = if (webdavConfigured && !cleanupBusy) {
                         {
                             scope.launch {
@@ -257,7 +241,6 @@ fun RimeScreen(
                                             cleanupEntries = entries
                                         }
                                     }.onFailure {
-                                        // 取消不是失败（S-M1）：不报失败提示。
                                         if (DeepErrorMapper.isCancellation(it)) return@onFailure
                                         Timber.w(it, "Rime sync cleanup list failed")
                                         toast(

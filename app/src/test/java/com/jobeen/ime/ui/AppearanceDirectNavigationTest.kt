@@ -69,7 +69,7 @@ class AppearanceDirectNavigationTest {
         assertTrue(!appearance.contains("handleBack"))
         assertTrue(appearance.contains("initialCategory: AppearanceCategory,"))
         assertTrue(!appearance.contains("initialCategory: AppearanceCategory?"))
-        assertTrue(appearance.contains("BackHandler { onBack() }"))
+        assertTrue(appearance.contains("BackHandler { if (showAddFonts)"))
     }
 
     /** 路由键直达：fonts 与 app_appearance 各带分类；旧 appearance 分支已删。 */

@@ -67,7 +67,11 @@ fun PrismHubScreen(
      * 本页卡片不给横向留白、行自带 24dp，故直接取实物位置。
      */
     dividerInset: Dp = 72.dp,
-    /** 卡间 Spacer：一级文件组间 16dp，设置两卡 12dp（另加列 spacedBy 4dp 两侧）。 */
+    /**
+     * 无标题卡间 Spacer：设置两卡 12dp（另加列 spacedBy 4dp）。
+     * 带标题组卡不用它：组外 top 16dp 即组上距（首卡亦然），
+     * 卡内尾 Spacer 8dp，组间合计 spacedBy 4＋16。
+     */
     sectionGap: Dp = 16.dp,
 ) {
     val colors = prismColors
@@ -141,8 +145,13 @@ fun PrismHubScreen(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Spacer(Modifier.height(4.dp))
         sections.forEachIndexed { sectionIndex, section ->
-            // 标题为空的 section 不画标题 Text：合卡后三页标题都是 ""，
-            // 空 Text 上下各 8dp padding 会在卡片上方留白；标题非空时原样显示。
+            // 带标题组卡照 SettingsGroup 形态：组外 top 16dp（含首卡组
+            // 上距）、标题行卡内 top 12 bottom 16、行后尾 Spacer 8dp。
+            // 标题为空的 section 不画标题 Text、不加组上距与尾距。
+            val titled = section.title.isNotEmpty()
+            Column(
+                modifier = if (titled) Modifier.padding(top = 16.dp) else Modifier,
+            ) {
             PrismCard {
                 // 组标题在卡内顶部（17sp 半粗），与行标题左对齐（24dp）。
                 if (section.title.isNotEmpty()) {
@@ -173,8 +182,15 @@ fun PrismHubScreen(
                         )
                     }
                 }
+                if (titled) {
+                    Spacer(Modifier.height(8.dp))
+                }
             }
-            if (sectionIndex != sections.lastIndex) {
+            }
+            // 下一组带标题时其组外 top 16dp 已是组间距，不再叠 Spacer。
+            if (sectionIndex != sections.lastIndex &&
+                sections[sectionIndex + 1].title.isEmpty()
+            ) {
                 Spacer(Modifier.height(sectionGap))
             }
         }

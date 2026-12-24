@@ -44,7 +44,6 @@ import com.jobeen.ime.base.speech.cloud.PluginStore
 import com.jobeen.ime.base.speech.cloud.SharedPrefsStore
 import com.jobeen.ime.base.util.ToastUtil
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
-import com.jobeen.ime.ui.screen.ScreenComponent.GroupDivider
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
 import java.io.File
@@ -239,13 +238,13 @@ fun VoiceSettingsScreen(
         // 语音页（2026-10-29 23:52 视频行结构，hub／细则替掉后）：
         // 单页行结构，顺序＝启用开关（裸行）→麦克风权限行→
         // 首选语音输入行→本地语音模型行→JS语音插件行。
-        // 行在同一张 GroupCard 内（标题＋副标题行式，行间插 GroupDivider
-        // 发丝线——GroupCard／PrismCard 本身不画线）；提示小字与用法说明保留在行间／页底。
+        // 行在同一张 GroupCard 内（标题＋副标题行式，不画分隔线，
+        // 行间空隙照参考：开关行后 12dp）；提示小字保留在行间。
 
         // 启用开关：原来是一行「裸行」（无卡片）直接放在页面背景上，
         // 而这一页其余所有行都在 GroupCard 里，全应用也只有这一处这样。
         // 收进卡片，和其它设置页统一。
-        ScreenComponent.SettingsGroup(title = "语音输入") {
+        ScreenComponent.SettingsGroup(title = stringResource(R.string.voice_settings)) {
             SwitchRow(
                 title = stringResource(R.string.voice_input_enable),
                 checked = voiceEnabled,
@@ -264,7 +263,7 @@ fun VoiceSettingsScreen(
                     voiceEnabled = voiceSwitchStore.enabled
                 },
             )
-            GroupDivider()
+            Spacer(Modifier.height(12.dp))
             // 麦克风权限行（2026-10-29 23:37 推导）：无副标题，状态进标题
             // 文字；未授权点行进权限页，已授权不点按；回来刷新不变
             // （ON_RESUME 的 refreshProviderState 已覆盖）。
@@ -283,7 +282,7 @@ fun VoiceSettingsScreen(
                 )
             }
         }
-        ScreenComponent.SettingsGroup(title = "识别服务商") {
+        ScreenComponent.SettingsGroup(title = stringResource(R.string.voice_provider)) {
             NavRow(
                 title = stringResource(R.string.voice_preferred_input),
                 subtitle = providerDisplay,
@@ -320,14 +319,13 @@ fun VoiceSettingsScreen(
                 modifier = Modifier.padding(vertical = 2.dp),
             )
         }
-        GroupDivider()
         NavRow(
             title = stringResource(R.string.cloud_voice_plugins),
             subtitle = stringResource(R.string.cloud_voice_plugins_desc),
             onClick = { onOpenCloudVoicePlugins(null) },
         )
         }
-        ScreenComponent.SettingsGroup(title = "本地模型") {
+        ScreenComponent.SettingsGroup(title = stringResource(R.string.voice_local_model)) {
         // 本地语音模型行：点按即原模型卡动作（未下载／有新版→下载，
         // 未设值／检查失败／未验证→检查更新，下载中／检查中／已是最新
         // →无动作）；状态放副标题。

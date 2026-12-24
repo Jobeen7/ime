@@ -94,8 +94,8 @@ class AuditFix20261216Test {
         assertTrue("数字键盘符号行不在 BEHAVIOR 分支", numberAt >= 0)
         assertTrue("中文九键符号行不在 BEHAVIOR 分支", t9At >= 0)
         assertTrue("顺序须数字键盘在前、中文九键在后", numberAt < t9At)
-        // 每行标题与种类 extra 同属一行 NavRow 块，配错种类红。
-        val rows = branch.split("NavRow(").drop(1)
+        // 每行标题与种类 extra 同属一行双行卡块，配错种类红。
+        val rows = branch.split("HcTwoLineRowCard(").drop(1)
         val numberRow = rows.single { it.contains("symbol_bar_number_title") }
         assertTrue(numberRow.contains("SymbolBarKind.NUMBER.name"))
         assertFalse(numberRow.contains("SymbolBarKind.T9"))
@@ -207,9 +207,9 @@ class AuditFix20261216Test {
         assertEquals(
             listOf(
                 "输入方案", "RIME", "键盘皮肤", "设置",
-                "键盘设置", "输入行为", "键盘字体", "工具栏", "键盘菜单设置", "候选词",
-                "应用文件", "方案更新", "用户词库", "备份与还原",
-                "常用语", "剪切板", "命令面板", "语音输入", "输入统计",
+                "键盘设置", "输入行为", "键盘字体", "工具栏设置", "键盘菜单设置", "候选与预测",
+                "文件管理", "方案更新", "备份与恢复", "用户词库",
+                "常用语", "剪贴板", "命令面板", "语音输入", "输入统计",
             ),
             rows.map { it.title },
         )

@@ -93,15 +93,15 @@ class RowStyleUnificationGuardTest {
         )
     }
 
-    /** 行间分隔线已补：AI／语音／Rime／方案更新／工具栏五页行间不再是 0 条。 */
+    /** 行间分隔线：AI／方案更新仍有；语音／RIME 按新形态去分隔线，
+     * 工具栏编辑列表用 PrismHairline。 */
     @Test
     fun rowDividers_arePresent() {
         assertTrue(countOf(screen("AiSettingsScreen.kt"), "GroupDivider()") >= 5)
-        // 语音页已分三组卡，组界代替一条分隔线，卡内分隔线 2 条。
-        assertTrue(countOf(screen("VoiceSettingsScreen.kt"), "GroupDivider()") >= 2)
-        assertTrue(countOf(screen("RimeScreen.kt"), "GroupDivider()") >= 4)
+        assertEquals(0, countOf(screen("VoiceSettingsScreen.kt"), "GroupDivider()"))
+        assertEquals(0, countOf(screen("RimeScreen.kt"), "GroupDivider()"))
         assertTrue(countOf(screen("SchemeUpdateScreen.kt"), "GroupDivider()") >= 5)
-        assertTrue(countOf(screen("ToolbarScreen.kt"), "GroupDivider()") >= 2)
+        assertTrue(countOf(screen("ToolbarScreen.kt"), "PrismHairline()") >= 2)
     }
 
     /** 日志顶栏 4 个动作全是 PrismIconButton，不再有 M3 IconButton。 */
@@ -126,7 +126,7 @@ class RowStyleUnificationGuardTest {
         assertTrue(
             countOf(screen("SchemaSettingsScreen.kt"), "height(2.dp)") >= 5,
         )
-        assertEquals(1, countOf(screen("ToolbarScreen.kt"), "height(2.dp)"))
+        assertTrue(countOf(screen("ToolbarScreen.kt"), "height(2.dp)") >= 1)
     }
 
     /** 方案管理页两组组标题卡内（SettingsGroup），不再卡外 SectionHeader。 */

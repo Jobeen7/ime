@@ -234,7 +234,7 @@ fun ImeTheme(
                     androidx.compose.material3.LocalContentColor provides prismColors.label,
                 ) {
                     com.jobeen.ime.ui.theme.prism.PrismThemeCrossFade(
-                        fadeKey = darkTheme to palette.key,
+                        fadeKey = Triple(darkTheme, palette.key, pureBlack),
                         scrimColor = pageScheme.background,
                     ) { content() }
                 }

@@ -4,10 +4,32 @@ package com.jobeen.ime.ui.screen
 
 import android.content.Context
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.zIndex
+import com.jobeen.ime.ui.theme.prism.PrismChevron
+import com.jobeen.ime.ui.theme.prism.PrismGlassMenu
+import com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem
+import com.jobeen.ime.ui.theme.prism.PrismHairline
+import com.jobeen.ime.ui.theme.prism.PrismIconButton
+import com.jobeen.ime.ui.theme.prism.PrismMetrics
+import com.jobeen.ime.ui.theme.prism.PrismMoreButton
+import com.jobeen.ime.ui.theme.prism.topBarMenuOffset
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
@@ -58,7 +81,6 @@ import com.jobeen.ime.input.panel.toolbar.ToolbarUserData
 import com.jobeen.ime.input.panel.toolbar.ToolbarUserStore
 import com.jobeen.ime.skin.icon.MaterialSymbols
 import com.jobeen.ime.skin.model.WhitelistAction
-import com.jobeen.ime.skin.diag.DiagLog
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupDivider
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
@@ -85,9 +107,6 @@ import com.jobeen.ime.ui.theme.prism.prismColors
  * 切换行为只走选择自定义工具栏对话框（管理页只做新建／编辑
  * ／删除，不留行内切换入口，避免双入口歧义）。
  */
-private enum class ToolbarPage {
-    MAIN, EDIT, TOOLBARS,
-}
 
 /**
  * 编辑草稿列的保存器（U-M1）：ToolbarButtonEntry 只有 ref＋enabled，
@@ -135,8 +154,11 @@ fun ToolbarScreen(onBack: () -> Unit) {
     var data by remember { mutableStateOf(ToolbarUserStore.load(storeFile).data) }
     // U-M1：页内导航与编辑草稿随页内态保存——旋转不再丢编辑页与未保存
     // 的草稿（data 本身由防抖盘＋退出刷盘覆盖，不进 rememberSaveable）。
-    // ToolbarPage 是枚举（Serializable），直接保存；草稿列用上方的保存器。
-    var page by rememberSaveable { mutableStateOf(ToolbarPage.MAIN) }
+    // 页签下标直接保存；草稿列用上方的保存器。
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var editReady by rememberSaveable { mutableStateOf(false) }
+    var moreOpen by remember { mutableStateOf(false) }
+    var deleteConfirmRef by rememberSaveable { mutableStateOf<String?>(null) }
     // 编辑目标列：null＝当前皮肤默认列；toolbarId＝该自定义栏的列。
     var editToolbarId by rememberSaveable { mutableStateOf<String?>(null) }
     // 编辑草稿（仅皮肤默认列起步情形）：seed == null 表示非起步
@@ -178,15 +200,6 @@ fun ToolbarScreen(onBack: () -> Unit) {
         onDispose { ToolbarUserStore.flush() }
     }
 
-    fun backToMain() {
-        editToolbarId = null
-        editSeed = null
-        editDraft = emptyList()
-        editIconDraft = emptyMap()
-        iconPickerRef = null
-        page = ToolbarPage.MAIN
-    }
-    BackHandler(enabled = page != ToolbarPage.MAIN) { backToMain() }
 
     fun currentSkinState(): ToolbarSkinState =
         data.skins[skinId] ?: ToolbarSkinState()
@@ -247,7 +260,12 @@ fun ToolbarScreen(onBack: () -> Unit) {
             editSeed = null
             editDraft = currentList()
         }
-        page = ToolbarPage.EDIT
+        editReady = true
+        tab = 0
+    }
+    // 首次进页（默认「工具栏项」页签）：自动按当前工具栏起步草稿。
+    LaunchedEffect(Unit) {
+        if (!editReady) enterEdit()
     }
 
     /** 草稿提交：非起步情形、或草稿与起步列不同时才写盘。 */
@@ -271,7 +289,11 @@ fun ToolbarScreen(onBack: () -> Unit) {
     }
 
     SettingsPageScaffold(
-        title = stringResource(R.string.toolbar_title),
+        title = when (tab) {
+            0 -> "工具栏项"
+            1 -> "键盘工具栏"
+            else -> "设置"
+        },
         onBack = {
             if (customFormOpen) customFormOpen = false
             else if (toolbarFormOpen) toolbarFormOpen = false
@@ -279,49 +301,156 @@ fun ToolbarScreen(onBack: () -> Unit) {
             else if (addDialog) addDialog = false
             else if (iconPickerRef != null) iconPickerRef = null
             else if (selectDialog) selectDialog = false
-            else if (page != ToolbarPage.MAIN) backToMain()
             else onBack()
         },
+        actions = {
+            // 「工具栏项」页：右上「添加」＋横三点（选择/新建自定义工具栏）。
+            if (tab == 0) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PrismIconButton(
+                        icon = Icons.Filled.Add,
+                        contentDescription = stringResource(R.string.toolbar_add_button),
+                        onClick = { addDialog = true },
+                    )
+                    PrismMoreButton(
+                        contentDescription = stringResource(R.string.more),
+                        onClick = { moreOpen = true },
+                    )
+                }
+            }
+        },
+        overlay = {
+            if (tab == 0) {
+                PrismGlassMenu(
+                    expanded = moreOpen,
+                    onDismiss = { moreOpen = false },
+                    offset = topBarMenuOffset(),
+                    items = buildList {
+                        add(
+                            PrismGlassMenuItem(stringResource(R.string.toolbar_select_toolbar)) {
+                                moreOpen = false
+                                selectDialog = true
+                            },
+                        )
+                        add(
+                            PrismGlassMenuItem(stringResource(R.string.toolbar_new_toolbar)) {
+                                moreOpen = false
+                                toolbarFormId = null
+                                toolbarFormOpen = true
+                            },
+                        )
+                    },
+                )
+            }
+        },
     ) {
-        when (page) {
-            ToolbarPage.MAIN -> ToolbarMainPage(
-                data = data,
-                skinId = skinId,
-                activeToolbar = activeToolbar(),
-                hideToolbar = data.hideToolbar,
-                onHideChange = { persist(data.copy(hideToolbar = it)) },
-                onEditCurrent = { enterEdit() },
-                onOpenToolbars = { page = ToolbarPage.TOOLBARS },
-            )
-            ToolbarPage.EDIT -> ToolbarEditPage(
-                title = editTitle(),
-                list = editDraft,
-                icons = editIconDraft,
-                onListChange = ::applyEditList,
-                defOf = { data.customButtons[it] },
-                onAdd = { addDialog = true },
-                onEditCustom = { id ->
-                    customFormId = id
-                    customFormOpen = true
-                },
-                onIconPick = { iconPickerRef = it },
-            )
-            // 添加／自定义按钮表单／自定义栏表单均为对话框（见 when 后的对话框挂载），
-            // 此处不再有页分支。
-            ToolbarPage.TOOLBARS -> ToolbarToolbarsPage(
-                data = data,
-                activeId = currentSkinState().activeToolbarId,
-                skinId = skinId,
-                onSelect = { selectDialog = true },
-                onOpenForm = { id ->
-                    toolbarFormId = id
-                    toolbarFormOpen = true
-                },
-                onNew = {
-                    toolbarFormId = null
-                    toolbarFormOpen = true
-                },
-            )
+        Spacer(Modifier.height(12.dp))
+        HcTabRow(
+            titles = listOf("工具栏项", "键盘工具栏", "设置"),
+            selectedIndex = tab,
+            onSelect = { tab = it },
+        )
+        Spacer(Modifier.height(12.dp))
+        when (tab) {
+            0 -> if (editReady) {
+                ToolbarEditPage(
+                    title = editTitle(),
+                    list = editDraft,
+                    icons = editIconDraft,
+                    onListChange = ::applyEditList,
+                    defOf = { data.customButtons[it] },
+                    onAdd = { addDialog = true },
+                    onEditCustom = { id ->
+                        customFormId = id
+                        customFormOpen = true
+                    },
+                    onIconPick = { iconPickerRef = it },
+                )
+            }
+            1 -> {
+                // 当前工具栏（原主页行）：名称＋按钮数，点按进选择对话框。
+                val active = activeToolbar()
+                val currentCount = ToolbarUserStore.mainPageCount(skinId, data, null)
+                HcCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 54.dp)
+                            .clickable { selectDialog = true },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = active?.name ?: stringResource(R.string.toolbar_default),
+                                style = prismType.callout,
+                                color = prismColors.label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.toolbar_button_count, currentCount),
+                                style = prismType.footnote,
+                                color = prismColors.secondaryLabel,
+                            )
+                        }
+                        PrismChevron()
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                ToolbarToolbarsPage(
+                    data = data,
+                    activeId = currentSkinState().activeToolbarId,
+                    skinId = skinId,
+                    onSelect = { selectDialog = true },
+                    onOpenForm = { id ->
+                        toolbarFormId = id
+                        toolbarFormOpen = true
+                    },
+                    onNew = {
+                        toolbarFormId = null
+                        toolbarFormOpen = true
+                    },
+                )
+            }
+            else -> {
+                // 设置：一张 Hc 卡＝隐藏工具栏开关＋新建自定义工具栏行，
+                // 卡下灰色说明。
+                HcCard {
+                    HcSwitchRow(
+                        title = stringResource(R.string.toolbar_hide_toolbar),
+                        checked = data.hideToolbar,
+                        onCheckedChange = { persist(data.copy(hideToolbar = it)) },
+                    )
+                    PrismHairline()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .clickable {
+                                toolbarFormId = null
+                                toolbarFormOpen = true
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.toolbar_new_toolbar),
+                            style = prismType.callout,
+                            color = prismColors.label,
+                            modifier = Modifier.weight(1f),
+                        )
+                        PrismChevron()
+                    }
+                }
+                Text(
+                    text = "换皮肤后各存各的，互不干扰；列表为空时回落皮肤或默认工具栏；" +
+                        "改动在工具栏下次刷新时生效。",
+                    style = prismType.footnote,
+                    color = prismColors.secondaryLabel,
+                    modifier = Modifier.padding(start = 4.dp, top = 10.dp),
+                )
+                Spacer(Modifier.height(20.dp))
+            }
         }
         if (addDialog) {
             ToolbarAddDialog(
@@ -355,6 +484,12 @@ fun ToolbarScreen(onBack: () -> Unit) {
                     applyEditIcons(next)
                     iconPickerRef = null
                 },
+                onRemove = {
+                    // 删除收进图标选择（行尾按新形态为 ✓＋手柄＋›）：
+                    // 先确认，确认后从当前列移除。
+                    deleteConfirmRef = iconPickerRef
+                    iconPickerRef = null
+                },
                 onDismiss = { iconPickerRef = null },
             )
         }
@@ -370,7 +505,7 @@ fun ToolbarScreen(onBack: () -> Unit) {
                     // 新建保存后进当前列（列表未满时；满则只存定义）。
                     // 编辑页内新建走草稿：追加到草稿，草稿与起步列不同
                     // 才连同列写盘（加钮恒不同；只看不改不写盘）。
-                    if (isNew && page == ToolbarPage.EDIT &&
+                    if (isNew && tab == 0 && editReady &&
                         editDraft.size < ToolbarUserStore.MAX_BUTTONS
                     ) {
                         val draftNext = editDraft + ToolbarButtonEntry(def.id)
@@ -499,14 +634,16 @@ fun ToolbarScreen(onBack: () -> Unit) {
                         editToolbarId = config.id
                         editSeed = null
                         editDraft = currentList()
-                        page = ToolbarPage.EDIT
+                        editReady = true
+                        tab = 0
                     }
                 },
                 onEditButtons = { id ->
                     editToolbarId = id
                     editSeed = null
                     editDraft = currentList()
-                    page = ToolbarPage.EDIT
+                    editReady = true
+                    tab = 0
                     toolbarFormOpen = false
                 },
                 onDelete = { config ->
@@ -542,6 +679,9 @@ fun ToolbarScreen(onBack: () -> Unit) {
                         ),
                     )
                     selectDialog = false
+                    val keepTab = tab
+                    enterEdit()
+                    tab = keepTab
                 },
                 onUseDefault = {
                     persist(
@@ -551,118 +691,36 @@ fun ToolbarScreen(onBack: () -> Unit) {
                         ),
                     )
                     selectDialog = false
+                    val keepTab = tab
+                    enterEdit()
+                    tab = keepTab
                 },
                 onDismiss = { selectDialog = false },
             )
         }
-    }
-}
-
-@Composable
-private fun ToolbarMainPage(
-    data: ToolbarUserData,
-    skinId: String,
-    activeToolbar: ToolbarCustomConfig?,
-    hideToolbar: Boolean,
-    onHideChange: (Boolean) -> Unit,
-    onEditCurrent: () -> Unit,
-    onOpenToolbars: () -> Unit,
-) {
-    val state = data.skins[skinId] ?: ToolbarSkinState()
-    val context = LocalContext.current
-    // 无皮肤栏按钮 id，主页计数恒回落默认 5 项。
-    val currentCount = ToolbarUserStore.mainPageCount(
-        skinId,
-        data,
-        null,
-    )
-    // 主页计数诊断（2026-11-02 修复批，2026-11-06 改与 resolve 同口径）：
-    // 只在生效列变化时记一次，来源列按 resolve 抉择判定——栏 id 悬空
-    // 时 resolve 直接回落皮肤／默认、不看用户列，便于下次主页与键盘
-    // 实际渲染计数不一致时直接定位是哪一列胜出。
-    LaunchedEffect(state, activeToolbar, data.customButtons) {
-        val source = when {
-            ToolbarUserStore.resolve(skinId, data) == null -> "default"
-            state.activeToolbarId != null -> "active"
-            else -> "user"
+        val doomedRef = deleteConfirmRef
+        if (doomedRef != null) {
+            SettingsDialog(
+                onDismissRequest = { deleteConfirmRef = null },
+                title = stringResource(R.string.toolbar_delete_button_title),
+                description = stringResource(R.string.toolbar_delete_button_note),
+                actions = listOf(
+                    SettingsDialogAction(
+                        text = stringResource(R.string.cancel),
+                        onClick = { deleteConfirmRef = null },
+                    ),
+                    SettingsDialogAction(
+                        text = stringResource(R.string.toolbar_delete),
+                        color = MaterialTheme.colorScheme.error,
+                        onClick = {
+                            applyEditList(editDraft.filter { it.ref != doomedRef })
+                            deleteConfirmRef = null
+                        },
+                    ),
+                ),
+            )
         }
-        DiagLog.d(
-            "toolbar", "main_page_count",
-            mapOf(
-                "count" to currentCount,
-                "source" to source,
-                "activeEnabled" to (activeToolbar?.buttons?.count { it.enabled } ?: -1),
-                "userEnabled" to state.buttons.count { it.enabled },
-            ),
-        )
     }
-    // 2026-12-07 重做：原来 3 组 7 行铺满近三屏，其中「当前工具栏（默认工具栏）」
-    // 与「自定义工具栏」两行的 onClick 都指向同一个管理页，属重复入口。
-    // 现在压成两张卡：①当前工具栏／编辑按钮／隐藏工具栏 ②命名功能（新建收进
-    // 组标题右侧的 ＋）。每行从两行行高（标题＋副标题）改成单行（标题＋行尾灰字）。
-    SettingsGroup(title = stringResource(R.string.toolbar_current)) {
-        ToolbarValueRow(
-            title = activeToolbar?.name ?: stringResource(R.string.toolbar_default),
-            value = stringResource(R.string.toolbar_button_count, currentCount),
-            onClick = onOpenToolbars,
-        )
-        com.jobeen.ime.ui.theme.prism.PrismRowDivider(startInset = 0.dp)
-        ToolbarValueRow(
-            title = stringResource(R.string.toolbar_edit_buttons),
-            onClick = onEditCurrent,
-        )
-        com.jobeen.ime.ui.theme.prism.PrismRowDivider(startInset = 0.dp)
-        // 隐藏工具栏：全局开关（不分皮肤），开＝只藏中间按钮区
-        // （首尾固定槽与候选不受影响，条高不变），改动在工具栏
-        // 下次刷新时生效（与工具栏编辑同口径）。
-        SwitchRow(
-            title = stringResource(R.string.toolbar_hide_toolbar),
-            checked = hideToolbar,
-            onCheckedChange = onHideChange,
-        )
-    }
-    // 2026-12-07：命名功能整组从主页移除（用户：「这个应该是没有用的，可以删除」）。
-    // 一组只有一个「暂无命名功能」空卡＋一个新建按钮，却占掉半屏，收益不抵成本。
-    // 功能本体（ToolbarUserStore.namedFunctions／命名功能表单与动作选择对话框）
-    // 一行代码没删：已绑定到自定义按钮上的命名功能照常工作，只是主页不再给
-    // 新建／编辑入口。若要恢复，把这个 SettingsGroup 块贴回此处即可。
-    Spacer(Modifier.height(20.dp))
-}
-
-/**
- * 紧凑单行：标题在左、值在右（灰字）＋›。
- * 工具栏主页用它替掉「标题＋副标题」两行行高的 NavRow——选项没几条，
- * 两行行高会让页面凭空长出一倍。
- */
-@Composable
-private fun ToolbarValueRow(
-    title: String,
-    onClick: () -> Unit,
-    value: String? = null,
-) {
-    com.jobeen.ime.ui.theme.prism.PrismRow(
-        horizontalPadding = 0.dp,
-        title = title,
-        onClick = onClick,
-        trailing = if (value == null) {
-            null
-        } else {
-            {
-                androidx.compose.foundation.layout.Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = value,
-                        style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
-                        color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
-                        maxLines = 1,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    com.jobeen.ime.ui.theme.prism.PrismChevron()
-                }
-            }
-        },
-    )
 }
 
 @Composable
@@ -676,8 +734,15 @@ private fun ToolbarEditPage(
     onEditCustom: (String) -> Unit,
     onIconPick: (String) -> Unit,
 ) {
-    var deleteIndex by remember { mutableStateOf<Int?>(null) }
-    SettingsGroup(title = title) {
+    // 编辑列表：一张卡，每行＝名称＋副标题＋✓（启用开关）＋拖动手柄＋›；
+    // 长按整行拖动排序（DragReorderState），点行进编辑/选图标，
+    // 删除收进图标选择/自定义表单。标题为当前栏名（卡上灰字）。
+    Text(
+        text = title,
+        style = prismType.footnote,
+        color = prismColors.secondaryLabel,
+        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+    )
     if (list.isEmpty()) {
         Text(
             text = stringResource(R.string.toolbar_empty_note),
@@ -686,189 +751,154 @@ private fun ToolbarEditPage(
             modifier = Modifier.padding(vertical = 12.dp),
         )
     }
-    // 每钮一张卡：名·id 在上、图标行在中、控件行（开关＋上移＋下移＋删除）在下右对齐。
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        list.forEachIndexed { index, entry ->
-            val customDef = if (ToolbarUserStore.isCustomRef(entry.ref)) {
-                defOf(entry.ref)
-            } else null
-            val label = if (customDef != null) {
-                when {
-                    customDef.kind == CustomDisplayKind.IMAGE ->
-                        stringResource(R.string.toolbar_image_button)
-                    else -> customDef.display
+    GroupCard {
+        val dragState = remember { DragReorderState() }
+        Column {
+            list.forEachIndexed { index, entry ->
+                val customDef = if (ToolbarUserStore.isCustomRef(entry.ref)) {
+                    defOf(entry.ref)
+                } else null
+                val label = if (customDef != null) {
+                    when {
+                        customDef.kind == CustomDisplayKind.IMAGE ->
+                            stringResource(R.string.toolbar_image_button)
+                        else -> customDef.display.ifBlank { entry.ref }
+                    }
+                } else if (ToolbarUserStore.isCustomRef(entry.ref)) {
+                    entry.ref
+                } else {
+                    ToolbarConfig.item(entry.ref)?.label ?: entry.ref
                 }
-            } else if (ToolbarUserStore.isCustomRef(entry.ref)) {
-                entry.ref
-            } else {
-                ToolbarConfig.item(entry.ref)?.label ?: entry.ref
-            }
-            GroupCard {
-                // 编辑行：名·id 在上（名上 id 下）；自定义钮
-                // 的 id 行用内部标识（custom:xxxxxxxx），同名钮可区分。
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        // 卡内横向 24dp 由 GroupCard 提供，行只给纵向留白。
-                        // 否则名/id 会直接贴在卡片左边框上（2026-12-07 实测截图）。
-                        .padding(vertical = 10.dp)
-                        .then(
-                            if (customDef != null) {
-                                Modifier.clickable { onEditCustom(entry.ref) }
-                            } else Modifier,
-                        ),
-                ) {
-                    Text(
-                        text = label,
-                        style = com.jobeen.ime.ui.theme.prism.prismType.callout,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = entry.ref,
-                        style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
-                        color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                val subtitle = if (customDef != null) {
+                    entry.ref
+                } else {
+                    iconOverrideSummary(icons[entry.ref], null)
                 }
-                GroupDivider()
-                // 图标行：当前图标灰色摘要在右；池钮点开选图标，
-                // 自定义钮点开按钮表单（图标即其显示形态，在表单里改）。
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                val isDragging = dragState.dragIndex == index
+                val dragScale by animateFloatAsState(
+                    targetValue = if (isDragging) 1.03f else 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                    label = "toolbarDragScale",
+                )
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowMinHeight)
-                        .clickable {
-                            if (customDef != null) onEditCustom(entry.ref)
-                            else onIconPick(entry.ref)
+                        .zIndex(if (isDragging) 1f else 0f)
+                        .offset {
+                            IntOffset(
+                                0,
+                                if (isDragging) dragState.dragOffset.roundToInt() else 0,
+                            )
                         }
-                        .padding(vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowVerticalPadding),
+                        .scale(dragScale)
+                        .graphicsLayer {
+                            this.shadowElevation = if (isDragging) 8f else 0f
+                        }
+                        .onGloballyPositioned {
+                            if (dragState.itemHeight == 0f) {
+                                dragState.itemHeight = it.size.height.toFloat()
+                            }
+                        }
+                        .pointerInput(index, list.size) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { dragState.onDragStart(index) },
+                                onDragEnd = {
+                                    dragState.onDragEnd(list.size)?.let { (from, target) ->
+                                        if (from != target && from in list.indices &&
+                                            target in list.indices
+                                        ) {
+                                            val next = list.toMutableList()
+                                            val item = next.removeAt(from)
+                                            next.add(target, item)
+                                            onListChange(next)
+                                        }
+                                    }
+                                },
+                                onDragCancel = { dragState.onDragCancel() },
+                                onDrag = { change, amount ->
+                                    if (!dragState.isDragging) {
+                                        return@detectDragGesturesAfterLongPress
+                                    }
+                                    change.consume()
+                                    dragState.onDrag(amount.y)
+                                },
+                            )
+                        },
                 ) {
-                    Text(
-                        text = stringResource(R.string.toolbar_icon),
-                        style = com.jobeen.ime.ui.theme.prism.prismType.callout,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = iconOverrideSummary(icons[entry.ref], customDef),
-                        style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
-                        color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = PrismMetrics.listRowMinHeight)
+                            .clickable {
+                                if (customDef != null) onEditCustom(entry.ref)
+                                else onIconPick(entry.ref)
+                            }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = label,
+                                style = prismType.callout,
+                                color = prismColors.label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = subtitle,
+                                style = prismType.footnote,
+                                color = prismColors.secondaryLabel,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        // ✓＝启用开关：点按切换，启用时主题色勾、停用时淡勾占位。
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clickable {
+                                    val next = list.toMutableList()
+                                    next[index] = entry.copy(enabled = !entry.enabled)
+                                    onListChange(next)
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = label,
+                                tint = if (entry.enabled) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    prismColors.tertiaryLabel.copy(alpha = 0.35f)
+                                },
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        DragHandle()
+                        Spacer(Modifier.width(6.dp))
+                        PrismChevron()
+                    }
                 }
-                GroupDivider()
-                Row(
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(end = 12.dp, top = 4.dp, bottom = 4.dp),
-                ) {
-                    com.jobeen.ime.ui.theme.prism.PrismSwitch(
-                        checked = entry.enabled,
-                        onCheckedChange = { checked ->
-                            val next = list.toMutableList()
-                            next[index] = entry.copy(enabled = checked)
-                            onListChange(next)
-                        },
-                    )
-                    IconButton(
-                        onClick = {
-                            if (index > 0) {
-                                val next = list.toMutableList()
-                                next[index] = next[index - 1].also { next[index - 1] = next[index] }
-                                onListChange(next)
-                            }
-                        },
-                        enabled = index > 0,
-                    ) {
-                        com.jobeen.ime.ui.theme.prism.PrismStrokeArrow(
-                            direction = com.jobeen.ime.ui.theme.prism.ArrowDirection.Up,
-                            size = 22.dp,
-                            tint = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
-                            contentDescription = stringResource(R.string.toolbar_move_up),
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            if (index < list.size - 1) {
-                                val next = list.toMutableList()
-                                next[index] = next[index + 1].also { next[index + 1] = next[index] }
-                                onListChange(next)
-                            }
-                        },
-                        enabled = index < list.size - 1,
-                    ) {
-                        com.jobeen.ime.ui.theme.prism.PrismStrokeArrow(
-                            direction = com.jobeen.ime.ui.theme.prism.ArrowDirection.Down,
-                            size = 22.dp,
-                            tint = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
-                            contentDescription = stringResource(R.string.toolbar_move_down),
-                        )
-                    }
-                    IconButton(onClick = { deleteIndex = index }) {
-                        Icon(
-                            imageVector = Icons.Filled.Delete,
-                            contentDescription = stringResource(R.string.toolbar_delete),
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
+                if (index < list.lastIndex) {
+                    PrismHairline()
                 }
             }
         }
     }
     Spacer(Modifier.height(12.dp))
     val full = list.size >= ToolbarUserStore.MAX_BUTTONS
-    // 添加钮：居中药丸（与参考底部悬浮药丸同形；页内居中，不做真悬浮）。
-    Row(
-        horizontalArrangement = Arrangement.Center,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        com.jobeen.ime.ui.theme.prism.PrismSmallButton(
-            text = stringResource(R.string.toolbar_add_button),
-            leadingIcon = Icons.Filled.Add,
-            onClick = onAdd,
-            enabled = !full,
-        )
-    }
     if (full) {
         Text(
             text = stringResource(R.string.toolbar_full_note, ToolbarUserStore.MAX_BUTTONS),
             style = prismType.footnote,
             color = prismColors.secondaryLabel,
-            modifier = Modifier.padding(top = 4.dp),
+            modifier = Modifier.padding(start = 4.dp, top = 4.dp),
         )
     }
     Spacer(Modifier.height(20.dp))
-    }
-    val doomed = deleteIndex?.let { list.getOrNull(it) }
-    if (doomed != null) {
-        SettingsDialog(
-            onDismissRequest = { deleteIndex = null },
-            title = stringResource(R.string.toolbar_delete_button_title),
-            description = stringResource(R.string.toolbar_delete_button_note),
-            actions = listOf(
-                SettingsDialogAction(
-                    text = stringResource(R.string.cancel),
-                    onClick = { deleteIndex = null },
-                ),
-                SettingsDialogAction(
-                    text = stringResource(R.string.toolbar_delete),
-                    color = MaterialTheme.colorScheme.error,
-                    onClick = {
-                        val next = list.toMutableList()
-                        next.removeAt(deleteIndex!!)
-                        onListChange(next)
-                        deleteIndex = null
-                    },
-                ),
-            ),
-        )
-    }
 }
 
 /**
@@ -911,6 +941,7 @@ private fun ToolbarIconPickerDialog(
     current: String?,
     imageDir: File,
     onSelect: (String?) -> Unit,
+    onRemove: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -973,6 +1004,20 @@ private fun ToolbarIconPickerDialog(
                     onClick = { imagePicker.launch(arrayOf("image/*")) },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable(onClick = onRemove),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.toolbar_delete),
+                        style = prismType.callout,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 if (imageError) {
                     Text(
                         text = stringResource(R.string.toolbar_image_error),

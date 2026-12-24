@@ -120,13 +120,29 @@ fun PrismThemePage(
             )
         }
 
-        // ---- _PureBlackItem ----
+        // ---- _PureBlackItem ---- 预览选择行（标准／纯黑两态）
         ChoiceGroup("深色模式") {
-            ScreenComponent.SwitchRow(
-                title = "纯黑",
-                checked = PrismThemeSettings.pureBlack,
-                onCheckedChange = { PrismThemeSettings.setPureBlack(context, it) },
-                subtitle = "深色模式下背景用纯黑",
+            ChoiceRow(
+                label = "标准",
+                selected = !PrismThemeSettings.pureBlack,
+                onClick = { PrismThemeSettings.setPureBlack(context, false) },
+                thumb = {
+                    MiniScreenThumb(
+                        dark = true, accent = accent,
+                        selectedIndex = 1, modifier = Modifier.height(30.dp),
+                    )
+                },
+            )
+            ChoiceRow(
+                label = "纯黑",
+                selected = PrismThemeSettings.pureBlack,
+                onClick = { PrismThemeSettings.setPureBlack(context, true) },
+                thumb = {
+                    MiniScreenThumb(
+                        dark = true, accent = accent, pureBlack = true,
+                        selectedIndex = 1, modifier = Modifier.height(30.dp),
+                    )
+                },
             )
         }
 
@@ -135,13 +151,29 @@ fun PrismThemePage(
             PaletteRow()
         }
 
-        // ---- _NavigationBarItem ----
+        // ---- _NavigationBarItem ---- 预览选择行（悬浮／停靠两态）
         ChoiceGroup("导航栏") {
-            ScreenComponent.SwitchRow(
-                title = "悬浮导航栏",
-                checked = PrismThemeSettings.floatingBar,
-                onCheckedChange = { PrismThemeSettings.setFloatingBar(context, it) },
-                subtitle = "底栏悬浮显示，关为停靠",
+            ChoiceRow(
+                label = "悬浮",
+                selected = PrismThemeSettings.floatingBar,
+                onClick = { PrismThemeSettings.setFloatingBar(context, true) },
+                thumb = {
+                    MiniScreenThumb(
+                        dark = colors.isDark, accent = accent, floatingBar = true,
+                        selectedIndex = 1, modifier = Modifier.height(30.dp),
+                    )
+                },
+            )
+            ChoiceRow(
+                label = "停靠",
+                selected = !PrismThemeSettings.floatingBar,
+                onClick = { PrismThemeSettings.setFloatingBar(context, false) },
+                thumb = {
+                    MiniScreenThumb(
+                        dark = colors.isDark, accent = accent, floatingBar = false,
+                        selectedIndex = 1, modifier = Modifier.height(30.dp),
+                    )
+                },
             )
         }
 

@@ -50,7 +50,7 @@ class ThemeFontEntryGuardTest {
             "app/src/main/java/com/jobeen/ime/ui/screen/AppearanceScreen.kt",
         )
         assertTrue(appearance.contains("AppearanceCategory.FONTS"))
-        assertTrue(appearance.contains("R.string.fonts_title"))
+        assertTrue(appearance.contains("R.string.keyboard_fonts_title"))
         assertTrue(!appearance.contains("AppearanceCategoryStack"))
         assertTrue(!appearance.contains("categoryStack"))
         assertTrue(!appearance.contains("R.string.app_appearance"))

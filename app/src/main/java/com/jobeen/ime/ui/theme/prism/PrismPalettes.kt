@@ -11,11 +11,13 @@ import androidx.compose.ui.graphics.lerp
  * 十套外观配色（唯一数据源）。
  *
  * 选中即改应用强调色并落盘，冷启动/切换页面后仍然生效。
- * 下标兼容：持久化只存下标（palette_index），0–8 号位不挪动——
- * 7 号位由旧金色换为经典蓝 #0A84FF（key 同步改 blue，key 不落盘）；
- * 品牌色（深 #5FD3C4／浅 #00897B，即 Color.kt 的 PrimaryDark／
- * PrimaryLight）追加在末尾 9 号位，与 1 号位松石绿 #5FC7B8 分开，
- * 已存下标不串格，默认（下标 0 莫奈）不变。
+ * 默认下标 0＝品牌色（深 #5FD3C4／浅 #00897B，即 Color.kt 的
+ * PrimaryDark／PrimaryLight），等于不加任何覆盖；莫奈在 1 号位，
+ * 经典蓝 #0A84FF 在 7 号位，松石绿 #5FC7B8 在末尾 9 号位。
+ * 持久化按 key 存（palette_key）；旧版只存下标（palette_index，
+ * 旧顺序莫奈 0／松石绿 1／…／品牌色 9），首次加载按同色映射到
+ * 新下标并补写 key，已选颜色不串格；从未选过（无旧下标）走
+ * 默认品牌色，不按旧默认莫奈迁移。
  */
 data class PrismPalette(
     val key: String,
@@ -37,8 +39,13 @@ data class PrismPalette(
 )
 
 val PrismPalettes: List<PrismPalette> = listOf(
+    PrismPalette(
+        key = "brand",
+        label = "品牌色",
+        accent = Color(0xFF5FD3C4),
+        accentLight = Color(0xFF00897B),
+    ),
     PrismPalette("monet", "莫奈", Color(0xFF9C8CF5), dynamic = true),
-    PrismPalette("turquoise", "松石绿", Color(0xFF5FC7B8)),
     PrismPalette("iris", "鸢尾紫", Color(0xFFB49BF2)),
     PrismPalette("clay", "暖陶棕", Color(0xFFD8A47F)),
     PrismPalette("graphite", "石墨灰", Color(0xFF8E9698)),
@@ -46,12 +53,7 @@ val PrismPalettes: List<PrismPalette> = listOf(
     PrismPalette("rose", "玫瑰粉", Color(0xFFF0A7BE)),
     PrismPalette("blue", "经典蓝", Color(0xFF0A84FF)),
     PrismPalette("midnight", "午夜靛", Color(0xFF6E7BD6)),
-    PrismPalette(
-        key = "brand",
-        label = "品牌色",
-        accent = Color(0xFF5FD3C4),
-        accentLight = Color(0xFF00897B),
-    ),
+    PrismPalette("turquoise", "松石绿", Color(0xFF5FC7B8)),
 )
 
 /**
@@ -63,27 +65,48 @@ val PrismPalettes: List<PrismPalette> = listOf(
  */
 object PrismPaletteStore {
     private const val PREFS = "prism_appearance"
-    private const val KEY = "palette_index"
+    private const val KEY_INDEX = "palette_index"
+    private const val KEY_KEY = "palette_key"
 
     var index by mutableIntStateOf(0)
         private set
 
     private var loaded = false
 
+    /**
+     * 旧下标→新下标（同色映射）：旧顺序莫奈 0／松石绿 1／鸢尾紫 2／
+     * 暖陶棕 3／石墨灰 4／海盐青 5／玫瑰粉 6／经典蓝 7／午夜靛 8／
+     * 品牌色 9，新顺序见 [PrismPalettes]。
+     */
+    internal fun migratedIndex(oldIndex: Int): Int =
+        listOf(1, 9, 2, 3, 4, 5, 6, 7, 8, 0)
+            .getOrElse(oldIndex.coerceIn(0, PrismPalettes.lastIndex)) { 0 }
+
     fun ensureLoaded(context: Context) {
         if (loaded) return
-        index = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getInt(KEY, 0)
-            .coerceIn(0, PrismPalettes.lastIndex)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val storedKey = prefs.getString(KEY_KEY, null)
+        val byKey = PrismPalettes.indexOfFirst { it.key == storedKey }
+        index = when {
+            byKey >= 0 -> byKey
+            prefs.contains(KEY_INDEX) -> migratedIndex(prefs.getInt(KEY_INDEX, 0))
+                .also { persist(context, it) }
+            else -> 0
+        }
         loaded = true
     }
 
     fun select(context: Context, i: Int) {
         val clamped = i.coerceIn(0, PrismPalettes.lastIndex)
         index = clamped
+        persist(context, clamped)
+    }
+
+    private fun persist(context: Context, i: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
-            .putInt(KEY, clamped)
+            .putInt(KEY_INDEX, i)
+            .putString(KEY_KEY, PrismPalettes[i].key)
             .apply()
     }
 

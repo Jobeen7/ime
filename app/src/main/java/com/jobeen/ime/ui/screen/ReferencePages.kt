@@ -81,14 +81,14 @@ internal fun settingsPageSections(): List<HubSection> = listOf(
             HubRow("keyboard", "键盘设置", "候选栏与按键布局调整", Icons.Outlined.Tune),
             HubRow("keyboard_behavior", "输入行为", "符号成对与上屏行为", Icons.Outlined.Gesture),
             HubRow("fonts", "键盘字体", "个性化键盘所使用的字体", Icons.Outlined.TextFormat),
-            HubRow("toolbar", "工具栏", "工具栏按钮与排列顺序", Icons.Outlined.Dashboard),
+            HubRow("toolbar", "工具栏设置", "自定义皮肤工具栏选项", Icons.Outlined.Dashboard),
             HubRow("keyboardMenu", "键盘菜单设置", "键盘菜单选项自定义", Icons.Outlined.Keyboard),
         ),
     ),
     HubSection(
         "",
         listOf(
-            HubRow("candidates", "候选词", "候选数量与联想纠错", Icons.Outlined.Spellcheck),
+            HubRow("candidates", "候选与预测", "候选内容、窗口显示与纠错", Icons.Outlined.Spellcheck),
         ),
     ),
 )
@@ -190,22 +190,23 @@ fun ReferenceSettingsScreen(
 
 /**
  * 文件页入口（纯数据，可单测）：两组带卡内组标题——「文件与传输」
- * （应用文件／方案更新）、「数据管理」（用户词库／备份与还原）。
- * 各行标题、副标题、图标、点击目标一字未动，入口零增减。
+ * （文件管理／方案更新）、「数据管理」（备份与恢复／用户词库，
+ * 备份在用户词库前）。行名与副标题照对端共同行，独有行不加，
+ * 入口零增减。
  */
 internal fun filePageSections(): List<HubSection> = listOf(
     HubSection(
         "文件与传输",
         listOf(
-            HubRow("files", "应用文件", "浏览应用数据目录", Icons.Outlined.Folder),
+            HubRow("files", "文件管理", "对文件进行浏览、编辑、删除等操作", Icons.Outlined.Folder),
             HubRow("scheme_update", "方案更新", "检查并同步方案更新", Icons.Outlined.Download),
         ),
     ),
     HubSection(
         "数据管理",
         listOf(
-            HubRow("userdict", "用户词库", "管理自造词与同步", Icons.Outlined.LibraryBooks),
-            HubRow("backup", "备份与还原", "导出与还原全部设置", Icons.Outlined.CloudUpload),
+            HubRow("backup", "备份与恢复", "应用的备份与恢复", Icons.Outlined.CloudUpload),
+            HubRow("userdict", "用户词库", "管理用户词库与同步", Icons.Outlined.LibraryBooks),
         ),
     ),
 )
@@ -221,19 +222,19 @@ fun FileHubScreen(onOpen: (String) -> Unit) {
 }
 
 /**
- * 工具页入口（纯数据，可单测）：2026-12-08 去分组——分组标题全部删掉，
- * 不留作卡内小标题、不以任何形式保留；五行合成一张卡，顺序即呈现
- * 顺序（与合卡前一致）。各行标题、副标题、图标、点击目标一字未动。
+ * 工具页入口（纯数据，可单测）：五行合成一张卡，顺序即呈现顺序。
+ * 行名与副标题照对端共同行（剪贴板）；命令面板保留名，副标题照
+ * 对端同类行。入口零增减。
  */
 internal fun toolPageSections(): List<HubSection> = listOf(
     HubSection(
         "",
         listOf(
-            HubRow("phrase", "常用语", "快捷短语与分组", Icons.Outlined.TextFields),
-            HubRow("clipboard", "剪切板", "历史记录与固定项", Icons.Outlined.ContentPaste),
-            HubRow("ai", "命令面板", "模型与接口配置", Icons.Outlined.AutoAwesome),
-            HubRow("voice", "语音输入", "语音引擎与权限设置", Icons.Outlined.VolumeUp),
-            HubRow("stats", "输入统计", "速度字数与热力图", Icons.Outlined.BarChart),
+            HubRow("phrase", "常用语", "常用语及变量、标签、分类管理", Icons.Outlined.TextFields),
+            HubRow("clipboard", "剪贴板", "剪贴板监听、历史与规则", Icons.Outlined.ContentPaste),
+            HubRow("ai", "命令面板", "AI 服务商、指令与离线翻译", Icons.Outlined.AutoAwesome),
+            HubRow("voice", "语音输入", "语音输入、识别服务商与插件", Icons.Outlined.VolumeUp),
+            HubRow("stats", "输入统计", "查看输入字数、速度与准确率", Icons.Outlined.BarChart),
         ),
     ),
 )

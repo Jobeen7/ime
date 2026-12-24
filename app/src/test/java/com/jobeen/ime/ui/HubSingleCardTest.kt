@@ -52,8 +52,8 @@ class HubSingleCardTest {
         assertEquals("候选栏与按键布局调整", byKey["keyboard"]?.subtitle)
         assertEquals("键盘字体", byKey["fonts"]?.title)
         assertEquals("个性化键盘所使用的字体", byKey["fonts"]?.subtitle)
-        assertEquals("工具栏", byKey["toolbar"]?.title)
-        assertEquals("工具栏按钮与排列顺序", byKey["toolbar"]?.subtitle)
+        assertEquals("工具栏设置", byKey["toolbar"]?.title)
+        assertEquals("自定义皮肤工具栏选项", byKey["toolbar"]?.subtitle)
         assertEquals("键盘皮肤", byKey["skin"]?.title)
         assertEquals("皮肤库与自定义", byKey["skin"]?.subtitle)
     }
@@ -66,7 +66,7 @@ class HubSingleCardTest {
         assertEquals("文件与传输", sections[0].title)
         assertEquals("数据管理", sections[1].title)
         assertEquals(
-            listOf("files", "scheme_update", "userdict", "backup"),
+            listOf("files", "scheme_update", "backup", "userdict"),
             sections.flatMap { it.rows }.map { it.key },
         )
     }
@@ -79,12 +79,12 @@ class HubSingleCardTest {
         val byKey = rows.associateBy { it.key }
         assertEquals("方案更新", byKey["scheme_update"]?.title)
         assertEquals("检查并同步方案更新", byKey["scheme_update"]?.subtitle)
-        assertEquals("应用文件", byKey["files"]?.title)
-        assertEquals("浏览应用数据目录", byKey["files"]?.subtitle)
-        assertEquals("备份与还原", byKey["backup"]?.title)
-        assertEquals("导出与还原全部设置", byKey["backup"]?.subtitle)
+        assertEquals("文件管理", byKey["files"]?.title)
+        assertEquals("对文件进行浏览、编辑、删除等操作", byKey["files"]?.subtitle)
+        assertEquals("备份与恢复", byKey["backup"]?.title)
+        assertEquals("应用的备份与恢复", byKey["backup"]?.subtitle)
         assertEquals("用户词库", byKey["userdict"]?.title)
-        assertEquals("管理自造词与同步", byKey["userdict"]?.subtitle)
+        assertEquals("管理用户词库与同步", byKey["userdict"]?.subtitle)
     }
 
     /** 工具页：一张卡，五行，分类重排后顺序。 */
@@ -106,15 +106,15 @@ class HubSingleCardTest {
         assertEquals(rows.size, rows.map { it.key }.toSet().size)
         val byKey = rows.associateBy { it.key }
         assertEquals("常用语", byKey["phrase"]?.title)
-        assertEquals("快捷短语与分组", byKey["phrase"]?.subtitle)
-        assertEquals("剪切板", byKey["clipboard"]?.title)
-        assertEquals("历史记录与固定项", byKey["clipboard"]?.subtitle)
+        assertEquals("常用语及变量、标签、分类管理", byKey["phrase"]?.subtitle)
+        assertEquals("剪贴板", byKey["clipboard"]?.title)
+        assertEquals("剪贴板监听、历史与规则", byKey["clipboard"]?.subtitle)
         assertEquals("输入统计", byKey["stats"]?.title)
-        assertEquals("速度字数与热力图", byKey["stats"]?.subtitle)
+        assertEquals("查看输入字数、速度与准确率", byKey["stats"]?.subtitle)
         assertEquals("命令面板", byKey["ai"]?.title)
-        assertEquals("模型与接口配置", byKey["ai"]?.subtitle)
+        assertEquals("AI 服务商、指令与离线翻译", byKey["ai"]?.subtitle)
         assertEquals("语音输入", byKey["voice"]?.title)
-        assertEquals("语音引擎与权限设置", byKey["voice"]?.subtitle)
+        assertEquals("语音输入、识别服务商与插件", byKey["voice"]?.subtitle)
     }
 
     /** 四页行键各自无重复，跨页亦无重复（2026-12-16 核查 D2 补设置二级）。 */
@@ -196,8 +196,8 @@ class HubSingleCardTest {
         val markers = listOf(
             "title = \"应用信息\"",
             "title = \"RIME 版本\"",
-            "title = \"外观与主题\"",
-            "title = stringResource(R.string.open_source_licenses)",
+            "title = \"主题\"",
+            "title = \"使用开源库列表\"",
             "title = stringResource(R.string.app_logs)",
             "title = stringResource(R.string.about_diag_mode)",
             "title = stringResource(R.string.about_diag_export)",

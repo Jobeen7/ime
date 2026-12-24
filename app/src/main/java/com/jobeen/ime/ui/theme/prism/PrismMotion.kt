@@ -56,6 +56,9 @@ object PrismMotion {
     /** 上游 的 easeOutCubic；Compose 的对应曲线。 */
     val EaseOutCubic: Easing = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)
 
+    /** `Curves.easeIn` = Cubic(0.42, 0.0, 1.0, 1.0)；退场用，与进场 EaseOutCubic 配对（退场先慢后快，不瞬间塌陷）。 */
+    val EaseIn: Easing = CubicBezierEasing(0.42f, 0f, 1f, 1f)
+
     /** `Curves.easeOut` = Cubic(0.0, 0.0, 0.58, 1.0)。2026-12-08 前页签滑动档用的就是它，之后两档统一用 [TabEasing]；本常量保留为上游 token（测试仍断言其曲线）。 */
     val EaseOut: Easing = CubicBezierEasing(0f, 0f, 0.58f, 1f)
 

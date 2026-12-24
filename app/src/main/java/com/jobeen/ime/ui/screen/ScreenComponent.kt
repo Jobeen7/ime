@@ -3,6 +3,7 @@
 package com.jobeen.ime.ui.screen
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -76,7 +77,6 @@ import com.jobeen.ime.ui.theme.prism.PrismMotion
 import com.jobeen.ime.ui.theme.prism.PrismRadio
 import com.jobeen.ime.ui.theme.prism.PrismRow
 import com.jobeen.ime.ui.theme.prism.PrismRowDivider
-import com.jobeen.ime.ui.theme.prism.PrismSectionHeader
 import com.jobeen.ime.ui.theme.prism.PrismSlider
 import com.jobeen.ime.ui.theme.prism.PrismSwitch
 import com.jobeen.ime.ui.theme.prism.prismColors
@@ -86,8 +86,8 @@ import com.jobeen.ime.ui.theme.prism.prismType
  * 设置页统一组件层（表现层）。
  *
  * 形态对齐 Hime v0.0.1.34 共享组件：组标题卡内 headline 17/22 半粗；
- * 分组＝22dp 圆角液态玻璃卡（卡内纵 6／横 24）；行＝16/21 标题＋
- * 13/18 副标题、最小高 50dp；开关＝iOS 51×31；尾随箭头 16dp。
+ * 分组＝液态玻璃卡（卡内纵 6／横 24）；行标题 17sp＋
+ * 副标题 15sp；开关＝iOS 51×31；尾随箭头 16dp。
  *
  * 对外 API（SettingsGroup / GroupCard / NavRow / SwitchRow / ActionRow /
  * SliderRow / ProgressButton / 两个对话框）签名单一不变，
@@ -107,7 +107,7 @@ internal fun Modifier.pressScaleClickable(
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
         targetValue = if (pressed && enabled) 0.96f else 1f,
-        animationSpec = tween(durationMillis = 150, easing = PrismMotion.EaseOutCubic),
+        animationSpec = tween(durationMillis = 150, easing = EaseOutCubic),
         label = "row-press-scale",
     )
     return this
@@ -127,11 +127,11 @@ object ScreenComponent {
     /** 顶栏页标题：居中小标题 17sp 半粗（页签页与子页脚手架同值）。 */
     val barFontSize = 17.sp
 
-    /** 行标题字号（prism callout 16/21）。 */
-    val rowFontSize = 16.sp
+    /** 行标题：prism body 17sp。 */
+    val rowFontSize = 17.sp
 
-    /** 行副标题字号（prism footnote 13/18）。 */
-    val rowSubFontSize = 13.sp
+    /** 行副标题：prism subheadline 15sp。 */
+    val rowSubFontSize = 15.sp
 
     const val SWITCH_SCALE = 1f
 
@@ -234,11 +234,12 @@ object ScreenComponent {
                 .padding(top = PrismMetrics.listSectionGap),
         ) {
           GroupCard {
-            PrismSectionHeader(
-                title = title,
-                icon = icon,
-                titleColor = titleColor,
+            // 卡内组头内联 headline 17 形态（上 12／下 16、图标 22＋
+            // 间距 10、标题色 titleColor），不经 PrismSectionHeader
+            // （那是卡外 footnote 13 次级色形态）。
+            Row(
                 modifier = Modifier
+                    .fillMaxWidth()
                     .rowAnchor(title)
                     .then(
                         if (!defaultExpanded) {
@@ -246,20 +247,35 @@ object ScreenComponent {
                         } else {
                             Modifier
                         },
-                    ),
-                trailing = if (headerAction != null) {
-                    headerAction
+                    )
+                    .padding(top = 12.dp, bottom = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (icon != null) {
+                    Icon(
+                        icon,
+                        contentDescription = null,
+                        tint = titleColor,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                }
+                Text(
+                    text = title,
+                    style = prismType.headline,
+                    fontWeight = FontWeight.SemiBold,
+                    color = titleColor,
+                    modifier = Modifier.weight(1f),
+                )
+                if (headerAction != null) {
+                    headerAction()
                 } else if (!defaultExpanded) {
-                    {
-                        PrismChevron(
-                            modifier = Modifier.rotate(arrow),
-                            size = 16.dp,
-                        )
-                    }
-                } else {
-                    null
-                },
-            )
+                    PrismChevron(
+                        modifier = Modifier.rotate(arrow),
+                        size = 16.dp,
+                    )
+                }
+            }
             // P7：进出显式分开——进场 300ms 淡入＋展开，退出 150ms 淡出＋收缩，
             // 比进场短小（原来未指定 enter／exit，默认进出同规格）。
             // G-RM：减弱动效时只淡入淡出，不展开／收缩（位移只在无偏好时出现）。
@@ -486,7 +502,7 @@ object ScreenComponent {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
-                        style = prismType.callout,
+                        style = prismType.body,
                         color = titleColor,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -495,7 +511,7 @@ object ScreenComponent {
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = subtitle,
-                            style = prismType.footnote,
+                            style = prismType.subheadline,
                             fontFamily = subtitleFontFamily,
                             color = prismColors.secondaryLabel,
                             maxLines = 1,
@@ -772,7 +788,7 @@ object ScreenComponent {
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = option,
-                                style = prismType.callout,
+                                style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
                                 color = if (isSelected) MaterialTheme.colorScheme.primary
                                 else prismColors.label,

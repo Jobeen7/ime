@@ -3,8 +3,18 @@ package com.jobeen.ime.ui.screen
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Gesture
@@ -28,11 +38,6 @@ import androidx.compose.ui.unit.dp
 import com.jobeen.ime.R
 import com.jobeen.ime.base.feedback.InputFeedbacks
 import com.jobeen.ime.data.manager.KeyboardManager
-import com.jobeen.ime.ui.screen.ScreenComponent.ActionRow
-import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
-import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
-import com.jobeen.ime.ui.screen.ScreenComponent.SliderRow
-import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.Gesture
@@ -42,12 +47,17 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.FormatQuote
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import com.jobeen.ime.ui.theme.prism.prismColors
 import android.content.Intent
 import com.jobeen.ime.ui.SymbolBarSettingsActivity
 import com.jobeen.ime.ui.theme.prism.prismType
 
-/** 键盘设置内部分类（2026-10-29 批量第 3 项）：原“按键设置”大组按
- * 参考分类拆为 6 类，先列分类、点进分类页；偏好键与回调一律不动。 */
+/** 键盘设置内部分类：长页按类分卡（不再先列分类、点进分类页）；
+ * 直达某类时只渲染该类卡，输入行为直达单行卡阵列页。
+ * 偏好键与回调一律不动。 */
 internal enum class KeyboardCategory {
     SOUND, HAPTICS, GESTURE, DISPLAY, LAYOUT, BEHAVIOR,
 }
@@ -210,455 +220,648 @@ fun KeyboardSettingsScreen(onBack: () -> Unit, initialCategory: String? = null) 
         }
     }
 
-    // 支持从设置页直接落到某个分类（输入行为 / 按键音与震动），避免直达行都停在列表页。
-    var category by remember(initialCategory) {
-        mutableStateOf(
-            initialCategory?.let { name -> KeyboardCategory.entries.firstOrNull { it.name == name } },
-        )
+    // 直达分类（initialCategory 非空）：输入行为落单行卡阵列页，
+    // 其余类只渲染该类卡；无直达时五类卡长页一次铺开，无分类列表层。
+    val directCategory = initialCategory?.let { name ->
+        KeyboardCategory.entries.firstOrNull { it.name == name }
     }
-    // 直达分类（initialCategory 非空，如设置页「输入行为」）返回直接
-    // 回来路，不先落从未访问过的列表页（2026-12-16 真机核查）。
-    val directCategory = initialCategory != null
-    BackHandler(enabled = category != null) {
-        if (directCategory) onBack() else category = null
+    BackHandler(enabled = directCategory != null) { onBack() }
+
+    @Composable
+    fun SoundCard() {
+        HcCard {
+            HcHeaderRow(
+                title = categoryTitle(KeyboardCategory.SOUND),
+                icon = categoryIcon(KeyboardCategory.SOUND),
+            )
+            HcSwitchRow(
+                title = stringResource(R.string.key_sound),
+                checked = keySoundEnabled,
+                onCheckedChange = {
+                    keySoundEnabled = it
+                    KeyboardManager.Keyboard.Feedback.setSoundEnabled(context, it)
+                },
+            )
+            HcValueSlider(
+                title = stringResource(R.string.key_sound_volume),
+                valueLabel = "${soundVolume.toInt()}%",
+                value = soundVolume,
+                range = 0f..100f,
+                enabled = keySoundEnabled,
+                onValueChange = {
+                    soundVolume = it
+                    KeyboardManager.Keyboard.Feedback.setSoundVolume(context, it.toInt())
+                },
+            )
+            HcSwitchRow(
+                title = stringResource(R.string.key_custom_sound),
+                checked = customSoundEnabled,
+                enabled = keySoundEnabled,
+                onCheckedChange = {
+                    customSoundEnabled = it
+                    KeyboardManager.Keyboard.Feedback.setCustomSoundEnabled(context, it)
+                },
+            )
+            HcActionRow(
+                title = stringResource(R.string.key_custom_sound_pick),
+                subtitle = if (customSoundPath.isNotEmpty()) {
+                    java.io.File(customSoundPath).name
+                } else {
+                    stringResource(R.string.key_custom_sound_none)
+                },
+                actionText = stringResource(R.string.key_custom_sound_pick),
+                enabled = keySoundEnabled && customSoundEnabled,
+                onAction = { soundPicker.launch(arrayOf("audio/*")) },
+            )
+            if (customSoundPath.isNotEmpty()) {
+                HcActionRow(
+                    title = stringResource(R.string.key_custom_sound_clear),
+                    subtitle = null,
+                    actionText = stringResource(R.string.key_custom_sound_clear),
+                    enabled = true,
+                    onAction = {
+                        runCatching { java.io.File(customSoundPath).delete() }
+                        customSoundPath = ""
+                        KeyboardManager.Keyboard.Feedback.setCustomSoundPath(context, "")
+                    },
+                )
+            }
+            HcActionRow(
+                title = stringResource(R.string.key_sound_preview),
+                subtitle = null,
+                actionText = stringResource(R.string.key_sound_preview),
+                enabled = keySoundEnabled,
+                onAction = { InputFeedbacks.previewSoundEffect(context) },
+            )
+            if (customSoundError) {
+                Text(
+                    text = stringResource(R.string.key_custom_sound_error),
+                    style = prismType.footnote,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
     }
 
-    SettingsPageScaffold(
-        // 标题跟随所开分类：直达「输入行为」落页标题即输入行为，
-        // 不再顶着键盘设置（2026-12-16 核查 D）；列表态仍键盘设置。
-        title = category?.let { categoryTitle(it) }
-            ?: stringResource(R.string.keyboard_settings),
-        onBack = {
-            if (category != null && !directCategory) category = null else onBack()
-        },
-    ) {
-        val open = category
-        if (open == null) {
-            SettingsGroup(title = stringResource(R.string.keyboard_settings)) {
-                keyboardSettingsListCategories().forEach { cat ->
-                    NavRow(
-                        title = categoryTitle(cat),
-                        subtitle = categorySubtitle(cat),
-                        onClick = { category = cat },
-                        icon = categoryIcon(cat),
-                    )
-                }
-                // 键盘菜单设置已是设置二级页的一级行，不再在本页重复
-                // （2026-12-16 真机核查，撤 2026-12-06 收进本页的行）。
-            }
-            Spacer(Modifier.height(20.dp))
-        } else {
-            SettingsGroup(title = categoryTitle(open)) {
-                when (open) {
-                        KeyboardCategory.SOUND -> {
-                            SwitchRow(
-                                title = stringResource(R.string.key_sound),
-                                checked = keySoundEnabled,
-                                onCheckedChange = {
-                                    keySoundEnabled = it
-                                    KeyboardManager.Keyboard.Feedback.setSoundEnabled(context, it)
-                                },
+    @Composable
+    fun HapticsCard() {
+        HcCard {
+            HcHeaderRow(
+                title = categoryTitle(KeyboardCategory.HAPTICS),
+                icon = categoryIcon(KeyboardCategory.HAPTICS),
+            )
+            HcSwitchRow(
+                title = stringResource(R.string.key_vibration),
+                checked = keyVibrationEnabled,
+                onCheckedChange = {
+                    keyVibrationEnabled = it
+                    KeyboardManager.Keyboard.Feedback.setVibrationEnabled(context, it)
+                },
+            )
+            HcSwitchRow(
+                title = stringResource(R.string.key_vibration_follow_system),
+                checked = vibrationFollowSystem,
+                enabled = keyVibrationEnabled,
+                onCheckedChange = {
+                    vibrationFollowSystem = it
+                    KeyboardManager.Keyboard.Feedback.setVibrationFollowSystem(context, it)
+                },
+            )
+            HcValueSlider(
+                title = stringResource(R.string.key_vibration_amplitude),
+                valueLabel = "${vibrationAmplitude.toInt()}%",
+                value = vibrationAmplitude,
+                range = 1f..100f,
+                enabled = keyVibrationEnabled && !vibrationFollowSystem,
+                onValueChange = {
+                    vibrationAmplitude = it
+                    KeyboardManager.Keyboard.Feedback.setVibrationAmplitude(context, it.toInt())
+                },
+            )
+            HcValueSlider(
+                title = stringResource(R.string.key_vibration_duration),
+                valueLabel = "${vibrationDurationMs.toInt()} ms",
+                value = vibrationDurationMs,
+                range = 5f..100f,
+                enabled = keyVibrationEnabled,
+                onValueChange = {
+                    vibrationDurationMs = it
+                    KeyboardManager.Keyboard.Feedback.setVibrationDurationMs(context, it.toInt())
+                },
+            )
+            HcSwitchRow(
+                title = stringResource(R.string.key_release_vibration),
+                checked = releaseVibrationEnabled,
+                enabled = keyVibrationEnabled,
+                onCheckedChange = {
+                    releaseVibrationEnabled = it
+                    KeyboardManager.Keyboard.Feedback.setReleaseVibrationEnabled(context, it)
+                },
+            )
+        }
+    }
+
+    @Composable
+    fun GestureCard() {
+        HcCard {
+            HcHeaderRow(
+                title = categoryTitle(KeyboardCategory.GESTURE),
+                icon = categoryIcon(KeyboardCategory.GESTURE),
+            )
+            HcValueSlider(
+                title = stringResource(R.string.swipe_trigger_distance),
+                valueLabel = "${swipeThreshold.toInt()}dp",
+                value = swipeThreshold,
+                range = 16f..80f,
+                onValueChange = {
+                    swipeThreshold = it
+                    KeyboardManager.Keyboard.SwipeThreshold.setDp(context, it)
+                },
+            )
+            HcValueSlider(
+                title = stringResource(R.string.gesture_swipe_velocity),
+                valueLabel = if (swipeVelocity.toInt() == 0) {
+                    stringResource(R.string.gesture_swipe_velocity_unlimited)
+                } else {
+                    "${swipeVelocity.toInt()} px/s"
+                },
+                value = swipeVelocity,
+                range = 0f..5000f,
+                onValueChange = {
+                    swipeVelocity = it
+                    KeyboardManager.Keyboard.Gesture.setMinSwipeVelocityPxPerSec(context, it.toInt())
+                },
+            )
+            HcValueSlider(
+                title = stringResource(R.string.gesture_long_press_timeout),
+                valueLabel = "${longPressTimeoutMs.toInt()} ms",
+                value = longPressTimeoutMs,
+                range = 100f..1000f,
+                onValueChange = {
+                    longPressTimeoutMs = it
+                    KeyboardManager.Keyboard.Gesture.setLongPressTimeoutMs(context, it.toInt())
+                },
+            )
+            HcValueSlider(
+                title = stringResource(R.string.gesture_repeat_interval),
+                valueLabel = "${repeatIntervalMs.toInt()} ms",
+                value = repeatIntervalMs,
+                range = 50f..500f,
+                onValueChange = {
+                    repeatIntervalMs = it
+                    KeyboardManager.Keyboard.Gesture.setRepeatIntervalMs(context, it.toInt())
+                },
+            )
+            HcValueSlider(
+                title = stringResource(R.string.gesture_double_tap_timeout),
+                valueLabel = "${doubleTapTimeoutMs.toInt()} ms",
+                value = doubleTapTimeoutMs,
+                range = 100f..1000f,
+                onValueChange = {
+                    doubleTapTimeoutMs = it
+                    KeyboardManager.Keyboard.Gesture.setDoubleTapTimeoutMs(context, it.toInt())
+                },
+            )
+            HcValueSlider(
+                title = stringResource(R.string.gesture_slide_step),
+                valueLabel = "${slideStepChars.toInt()} 字/步",
+                value = slideStepChars,
+                range = 1f..5f,
+                onValueChange = {
+                    slideStepChars = it
+                    KeyboardManager.Keyboard.Gesture.setSlideStepChars(context, it.toInt())
+                },
+            )
+        }
+    }
+
+    @Composable
+    fun DisplayCard() {
+        HcCard {
+            HcHeaderRow(
+                title = categoryTitle(KeyboardCategory.DISPLAY),
+                icon = categoryIcon(KeyboardCategory.DISPLAY),
+            )
+            Spacer(Modifier.height(8.dp))
+            // 预览框：键帽圆角/横间距/符号与提示显隐都取当前值现画，
+            // 拖滑块或拨开关即时反映。
+            HcPreviewBox {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(keyXGap.dp),
+                ) {
+                    listOf("q" to "1", "w" to "2", "e" to "3").forEach { (label, hint) ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(keyRadius.dp))
+                                .background(prismColors.block),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = prismType.callout,
+                                color = prismColors.label,
                             )
-                            SliderRow(
-                                title = stringResource(R.string.key_sound_volume),
-                                value = soundVolume,
-                                defaultValue = 100f,
-                                valueLabel = "${soundVolume.toInt()}%",
-                                range = 0f..100f,
-                                enabled = keySoundEnabled,
-                                onValueChange = {
-                                    soundVolume = it
-                                    KeyboardManager.Keyboard.Feedback.setSoundVolume(context, it.toInt())
-                                },
-                            )
-                            SwitchRow(
-                                title = stringResource(R.string.key_custom_sound),
-                                checked = customSoundEnabled,
-                                enabled = keySoundEnabled,
-                                onCheckedChange = {
-                                    customSoundEnabled = it
-                                    KeyboardManager.Keyboard.Feedback.setCustomSoundEnabled(context, it)
-                                },
-                            )
-                            ActionRow(
-                                title = stringResource(R.string.key_custom_sound_pick),
-                                subtitle = if (customSoundPath.isNotEmpty()) {
-                                    java.io.File(customSoundPath).name
-                                } else {
-                                    stringResource(R.string.key_custom_sound_none)
-                                },
-                                trailing = {
-                                    com.jobeen.ime.ui.theme.prism.PrismSmallButton(
-                                        text = stringResource(R.string.key_custom_sound_pick),
-                                        onClick = { soundPicker.launch(arrayOf("audio/*")) },
-                                        enabled = keySoundEnabled && customSoundEnabled,
-                                    )
-                                },
-                            )
-                            if (customSoundPath.isNotEmpty()) {
-                                ActionRow(
-                                    title = stringResource(R.string.key_custom_sound_clear),
-                                    trailing = {
-                                        com.jobeen.ime.ui.theme.prism.PrismSmallButton(
-                                            text = stringResource(R.string.key_custom_sound_clear),
-                                            onClick = {
-                                                runCatching { java.io.File(customSoundPath).delete() }
-                                                customSoundPath = ""
-                                                KeyboardManager.Keyboard.Feedback.setCustomSoundPath(context, "")
-                                            },
-                                        )
-                                    },
-                                )
-                            }
-                            ActionRow(
-                                title = stringResource(R.string.key_sound_preview),
-                                trailing = {
-                                    com.jobeen.ime.ui.theme.prism.PrismSmallButton(
-                                        text = stringResource(R.string.key_sound_preview),
-                                        onClick = { InputFeedbacks.previewSoundEffect(context) },
-                                        enabled = keySoundEnabled,
-                                    )
-                                },
-                            )
-                            if (customSoundError) {
+                            if (!hideSymbol && !hideHint) {
                                 Text(
-                                    text = stringResource(R.string.key_custom_sound_error),
-                                    style = prismType.footnote,
-                                    color = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier,
+                                    text = hint,
+                                    style = prismType.caption2,
+                                    color = prismColors.secondaryLabel,
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(end = 6.dp, top = 3.dp),
                                 )
                             }
-                        }
-                        KeyboardCategory.HAPTICS -> {
-                            SwitchRow(
-                                title = stringResource(R.string.key_vibration),
-                                checked = keyVibrationEnabled,
-                                onCheckedChange = {
-                                    keyVibrationEnabled = it
-                                    KeyboardManager.Keyboard.Feedback.setVibrationEnabled(context, it)
-                                },
-                            )
-                            SwitchRow(
-                                title = stringResource(R.string.key_vibration_follow_system),
-                                checked = vibrationFollowSystem,
-                                enabled = keyVibrationEnabled,
-                                onCheckedChange = {
-                                    vibrationFollowSystem = it
-                                    KeyboardManager.Keyboard.Feedback.setVibrationFollowSystem(context, it)
-                                },
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.key_vibration_amplitude),
-                                value = vibrationAmplitude,
-                                defaultValue = 100f,
-                                valueLabel = "${vibrationAmplitude.toInt()}%",
-                                range = 1f..100f,
-                                enabled = keyVibrationEnabled && !vibrationFollowSystem,
-                                onValueChange = {
-                                    vibrationAmplitude = it
-                                    KeyboardManager.Keyboard.Feedback.setVibrationAmplitude(context, it.toInt())
-                                },
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.key_vibration_duration),
-                                value = vibrationDurationMs,
-                                defaultValue = 15f,
-                                valueLabel = "${vibrationDurationMs.toInt()} ms",
-                                range = 5f..100f,
-                                enabled = keyVibrationEnabled,
-                                onValueChange = {
-                                    vibrationDurationMs = it
-                                    KeyboardManager.Keyboard.Feedback.setVibrationDurationMs(context, it.toInt())
-                                },
-                            )
-                            SwitchRow(
-                                title = stringResource(R.string.key_release_vibration),
-                                checked = releaseVibrationEnabled,
-                                enabled = keyVibrationEnabled,
-                                onCheckedChange = {
-                                    releaseVibrationEnabled = it
-                                    KeyboardManager.Keyboard.Feedback.setReleaseVibrationEnabled(context, it)
-                                },
-                            )
-                        }
-                        KeyboardCategory.GESTURE -> {
-                            SliderRow(
-                                title = stringResource(R.string.swipe_trigger_distance),
-                                value = swipeThreshold,
-                                defaultValue = 36f,
-                                valueLabel = "${swipeThreshold.toInt()}dp",
-                                range = 16f..80f,
-                                onValueChange = {
-                                    swipeThreshold = it
-                                    KeyboardManager.Keyboard.SwipeThreshold.setDp(context, it)
-                                },
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.gesture_swipe_velocity),
-                                value = swipeVelocity,
-                                defaultValue = 0f,
-                                valueLabel = if (swipeVelocity.toInt() == 0) {
-                                    stringResource(R.string.gesture_swipe_velocity_unlimited)
-                                } else {
-                                    "${swipeVelocity.toInt()} px/s"
-                                },
-                                range = 0f..5000f,
-                                onValueChange = {
-                                    swipeVelocity = it
-                                    KeyboardManager.Keyboard.Gesture.setMinSwipeVelocityPxPerSec(context, it.toInt())
-                                },
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.gesture_long_press_timeout),
-                                value = longPressTimeoutMs,
-                                defaultValue = 250f,
-                                valueLabel = "${longPressTimeoutMs.toInt()} ms",
-                                range = 100f..1000f,
-                                onValueChange = {
-                                    longPressTimeoutMs = it
-                                    KeyboardManager.Keyboard.Gesture.setLongPressTimeoutMs(context, it.toInt())
-                                },
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.gesture_repeat_interval),
-                                value = repeatIntervalMs,
-                                defaultValue = 100f,
-                                valueLabel = "${repeatIntervalMs.toInt()} ms",
-                                range = 50f..500f,
-                                onValueChange = {
-                                    repeatIntervalMs = it
-                                    KeyboardManager.Keyboard.Gesture.setRepeatIntervalMs(context, it.toInt())
-                                },
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.gesture_double_tap_timeout),
-                                value = doubleTapTimeoutMs,
-                                defaultValue = 250f,
-                                valueLabel = "${doubleTapTimeoutMs.toInt()} ms",
-                                range = 100f..1000f,
-                                onValueChange = {
-                                    doubleTapTimeoutMs = it
-                                    KeyboardManager.Keyboard.Gesture.setDoubleTapTimeoutMs(context, it.toInt())
-                                },
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.gesture_slide_step),
-                                value = slideStepChars,
-                                defaultValue = 1f,
-                                valueLabel = "${slideStepChars.toInt()} 字/步",
-                                range = 1f..5f,
-                                onValueChange = {
-                                    slideStepChars = it
-                                    KeyboardManager.Keyboard.Gesture.setSlideStepChars(context, it.toInt())
-                                },
-                            )
-                        }
-                        KeyboardCategory.DISPLAY -> {
-                            SwitchRow(
-                                title = stringResource(R.string.mnemonic_hints),
-                                checked = mnemonicEnabled,
-                                onCheckedChange = {
-                                    mnemonicEnabled = it
-                                    KeyboardManager.Keyboard.Mnemonic.setEnabled(context, it)
-                                },
-                            )
-                            SwitchRow(
-                                title = stringResource(R.string.decoration_effects),
-                                checked = decorationEnabled,
-                                onCheckedChange = {
-                                    decorationEnabled = it
-                                    KeyboardManager.Keyboard.Decoration.setEnabled(context, it)
-                                },
-                            )
-                            SwitchRow(
-                                title = stringResource(R.string.key_ripple_effect),
-                                checked = rippleEnabled,
-                                onCheckedChange = {
-                                    rippleEnabled = it
-                                    KeyboardManager.Keyboard.RippleEffect.setEnabled(context, it)
-                                },
-                            )
-                            SwitchRow(
-                                title = stringResource(R.string.key_border_show),
-                                checked = keyBorderEnabled,
-                                onCheckedChange = {
-                                    keyBorderEnabled = it
-                                    KeyboardManager.Keyboard.KeyBorderStroke.setEnabled(context, it)
-                                },
-                            )
-                            SwitchRow(
-                                title = stringResource(R.string.expand_border),
-                                checked = expandBorder,
-                                onCheckedChange = {
-                                    expandBorder = it
-                                    KeyboardManager.Keyboard.ExpandBorder.setEnabled(context, it)
-                                },
-                            )
-                            SwitchRow(
-                                title = stringResource(R.string.display_hide_symbol),
-                                checked = hideSymbol,
-                                onCheckedChange = {
-                                    hideSymbol = it
-                                    KeyboardManager.Keyboard.Display.setHideSymbol(context, it)
-                                },
-                                // 说明原来是一段裸 Text：没有横向内边距，贴着卡片左边缘
-                                // 被裁切，两句还挤在一起。改成开关自己的副标题。
-                                subtitle = stringResource(R.string.display_hide_symbol_note),
-                                subtitleMaxLines = 2,
-                            )
-                            SwitchRow(
-                                title = stringResource(R.string.display_hide_hint),
-                                checked = hideHint,
-                                onCheckedChange = {
-                                    hideHint = it
-                                    KeyboardManager.Keyboard.Display.setHideHint(context, it)
-                                },
-                                subtitle = stringResource(R.string.display_hide_hint_note),
-                                subtitleMaxLines = 2,
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.key_corner_radius),
-                                value = keyRadius,
-                                defaultValue = 9f,
-                                valueLabel = "${keyRadius.toInt()} dp",
-                                range = 0f..32f,
-                                onValueChange = {
-                                    keyRadius = it
-                                    KeyboardManager.Keyboard.KeyRadius.setDp(context, it.toInt())
-                                },
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.key_x_gap),
-                                value = keyXGap,
-                                defaultValue = 4f,
-                                valueLabel = "${keyXGap.toInt()} dp",
-                                range = 0f..16f,
-                                onValueChange = {
-                                    keyXGap = it
-                                    KeyboardManager.Keyboard.Gap.setHorizontalDp(context, it.toInt())
-                                },
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.key_y_gap),
-                                value = keyYGap,
-                                defaultValue = 3f,
-                                valueLabel = "${keyYGap.toInt()} dp",
-                                range = 0f..16f,
-                                onValueChange = {
-                                    keyYGap = it
-                                    KeyboardManager.Keyboard.Gap.setVerticalDp(context, it.toInt())
-                                },
-                            )
-                        }
-                        KeyboardCategory.LAYOUT -> {
-                            SliderRow(
-                                title = stringResource(R.string.keyboard_height),
-                                value = keyboardHeight,
-                                defaultValue = 24f,
-                                valueLabel = "${keyboardHeight.toInt()}%",
-                                range = 20f..50f,
-                                onValueChange = {
-                                    keyboardHeight = it
-                                    KeyboardManager.Keyboard.setHeightPercent(context, it.toInt())
-                                },
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.keyboard_height_landscape),
-                                value = keyboardHeightLandscape,
-                                defaultValue = 44f,
-                                valueLabel = "${keyboardHeightLandscape.toInt()}%",
-                                range = 30f..70f,
-                                onValueChange = {
-                                    keyboardHeightLandscape = it
-                                    KeyboardManager.Keyboard.setHeightPercentLandscape(context, it.toInt())
-                                },
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.horizontal_padding),
-                                value = horizontalPadding,
-                                defaultValue = 4f,
-                                valueLabel = "${horizontalPadding.toInt()} dp",
-                                range = 0f..20f,
-                                onValueChange = {
-                                    horizontalPadding = it
-                                    KeyboardManager.Keyboard.Padding.setHorizontalDp(context, it.toInt())
-                                },
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.bottom_padding),
-                                value = bottomPadding,
-                                defaultValue = 4f,
-                                valueLabel = "${bottomPadding.toInt()} dp",
-                                range = 0f..40f,
-                                onValueChange = {
-                                    bottomPadding = it
-                                    KeyboardManager.Keyboard.Padding.setBottomDp(context, it.toInt())
-                                },
-                            )
-                            SwitchRow(
-                                title = stringResource(R.string.ignore_system_insets),
-                                checked = ignoreInsets,
-                                onCheckedChange = {
-                                    ignoreInsets = it
-                                    KeyboardManager.Keyboard.setIgnoreInsets(context, it)
-                                },
-                            )
-                        }
-                        KeyboardCategory.BEHAVIOR -> {
-                            SwitchRow(
-                                title = stringResource(R.string.symbol_pairing),
-                                checked = symbolPairingEnabled,
-                                onCheckedChange = {
-                                    symbolPairingEnabled = it
-                                    KeyboardManager.Keyboard.SymbolPairing.setEnabled(context, it)
-                                },
-                            )
-                            ScreenComponent.GroupDivider()
-                            NavRow(
-                                title = stringResource(R.string.symbol_bar_number_title),
-                                subtitle = stringResource(R.string.symbol_bar_number_subtitle),
-                                onClick = {
-                                    context.startActivity(
-                                        Intent(context, SymbolBarSettingsActivity::class.java)
-                                            .putExtra(
-                                                SymbolBarSettingsActivity.EXTRA_KIND,
-                                                SymbolBarKind.NUMBER.name,
-                                            )
-                                            .addFlags(
-                                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                                                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
-                                            ),
-                                    )
-                                },
-                                icon = Icons.Outlined.Dialpad,
-                            )
-                            ScreenComponent.GroupDivider()
-                            NavRow(
-                                title = stringResource(R.string.symbol_bar_t9_title),
-                                subtitle = stringResource(R.string.symbol_bar_t9_subtitle),
-                                onClick = {
-                                    context.startActivity(
-                                        Intent(context, SymbolBarSettingsActivity::class.java)
-                                            .putExtra(
-                                                SymbolBarSettingsActivity.EXTRA_KIND,
-                                                SymbolBarKind.T9.name,
-                                            )
-                                            .addFlags(
-                                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                                                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
-                                            ),
-                                    )
-                                },
-                                icon = Icons.Outlined.GridView,
-                            )
                         }
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                HcCandidateChip(text = stringResource(R.string.keyboard_settings))
             }
+            HcSwitchRow(
+                title = stringResource(R.string.mnemonic_hints),
+                checked = mnemonicEnabled,
+                onCheckedChange = {
+                    mnemonicEnabled = it
+                    KeyboardManager.Keyboard.Mnemonic.setEnabled(context, it)
+                },
+            )
+            HcSwitchRow(
+                title = stringResource(R.string.decoration_effects),
+                checked = decorationEnabled,
+                onCheckedChange = {
+                    decorationEnabled = it
+                    KeyboardManager.Keyboard.Decoration.setEnabled(context, it)
+                },
+            )
+            HcSwitchRow(
+                title = stringResource(R.string.key_border_show),
+                checked = keyBorderEnabled,
+                onCheckedChange = {
+                    keyBorderEnabled = it
+                    KeyboardManager.Keyboard.KeyBorderStroke.setEnabled(context, it)
+                },
+            )
+            HcSwitchRow(
+                title = stringResource(R.string.display_hide_symbol),
+                checked = hideSymbol,
+                onCheckedChange = {
+                    hideSymbol = it
+                    KeyboardManager.Keyboard.Display.setHideSymbol(context, it)
+                },
+                subtitle = stringResource(R.string.display_hide_symbol_note),
+            )
+            HcSwitchRow(
+                title = stringResource(R.string.display_hide_hint),
+                checked = hideHint,
+                onCheckedChange = {
+                    hideHint = it
+                    KeyboardManager.Keyboard.Display.setHideHint(context, it)
+                },
+                subtitle = stringResource(R.string.display_hide_hint_note),
+            )
+            HcValueSlider(
+                title = stringResource(R.string.key_corner_radius),
+                valueLabel = "${keyRadius.toInt()} dp",
+                value = keyRadius,
+                range = 0f..32f,
+                onValueChange = {
+                    keyRadius = it
+                    KeyboardManager.Keyboard.KeyRadius.setDp(context, it.toInt())
+                },
+            )
+            HcValueSlider(
+                title = stringResource(R.string.key_x_gap),
+                valueLabel = "${keyXGap.toInt()} dp",
+                value = keyXGap,
+                range = 0f..16f,
+                onValueChange = {
+                    keyXGap = it
+                    KeyboardManager.Keyboard.Gap.setHorizontalDp(context, it.toInt())
+                },
+            )
+            HcValueSlider(
+                title = stringResource(R.string.key_y_gap),
+                valueLabel = "${keyYGap.toInt()} dp",
+                value = keyYGap,
+                range = 0f..16f,
+                onValueChange = {
+                    keyYGap = it
+                    KeyboardManager.Keyboard.Gap.setVerticalDp(context, it.toInt())
+                },
+            )
+        }
+    }
+
+    @Composable
+    fun LayoutCard() {
+        HcCard {
+            HcHeaderRow(
+                title = categoryTitle(KeyboardCategory.LAYOUT),
+                icon = categoryIcon(KeyboardCategory.LAYOUT),
+            )
+            HcValueSlider(
+                title = stringResource(R.string.keyboard_height),
+                valueLabel = "${keyboardHeight.toInt()}%",
+                value = keyboardHeight,
+                range = 20f..50f,
+                onValueChange = {
+                    keyboardHeight = it
+                    KeyboardManager.Keyboard.setHeightPercent(context, it.toInt())
+                },
+            )
+            HcValueSlider(
+                title = stringResource(R.string.keyboard_height_landscape),
+                valueLabel = "${keyboardHeightLandscape.toInt()}%",
+                value = keyboardHeightLandscape,
+                range = 30f..70f,
+                onValueChange = {
+                    keyboardHeightLandscape = it
+                    KeyboardManager.Keyboard.setHeightPercentLandscape(context, it.toInt())
+                },
+            )
+            HcValueSlider(
+                title = stringResource(R.string.horizontal_padding),
+                valueLabel = "${horizontalPadding.toInt()} dp",
+                value = horizontalPadding,
+                range = 0f..20f,
+                onValueChange = {
+                    horizontalPadding = it
+                    KeyboardManager.Keyboard.Padding.setHorizontalDp(context, it.toInt())
+                },
+            )
+            HcValueSlider(
+                title = stringResource(R.string.bottom_padding),
+                valueLabel = "${bottomPadding.toInt()} dp",
+                value = bottomPadding,
+                range = 0f..40f,
+                onValueChange = {
+                    bottomPadding = it
+                    KeyboardManager.Keyboard.Padding.setBottomDp(context, it.toInt())
+                },
+            )
+        }
+    }
+
+    // 独立单行卡阵列：无滑块的开关项各占一张单行卡（卡间 10dp）。
+    @Composable
+    fun SingleRowArray(showDisplay: Boolean = true, showLayout: Boolean = true) {
+        if (showDisplay) {
+        HcSingleRowCard(
+            title = stringResource(R.string.key_ripple_effect),
+            icon = Icons.Outlined.Palette,
+            checked = rippleEnabled,
+            onCheckedChange = {
+                rippleEnabled = it
+                KeyboardManager.Keyboard.RippleEffect.setEnabled(context, it)
+            },
+        )
+        Spacer(Modifier.height(10.dp))
+        HcSingleRowCard(
+            title = stringResource(R.string.expand_border),
+            icon = Icons.Outlined.AspectRatio,
+            checked = expandBorder,
+            onCheckedChange = {
+                expandBorder = it
+                KeyboardManager.Keyboard.ExpandBorder.setEnabled(context, it)
+            },
+        )
+        Spacer(Modifier.height(10.dp))
+        }
+        if (showLayout) {
+        HcSingleRowCard(
+            title = stringResource(R.string.ignore_system_insets),
+            icon = Icons.Outlined.Keyboard,
+            checked = ignoreInsets,
+            onCheckedChange = {
+                ignoreInsets = it
+                KeyboardManager.Keyboard.setIgnoreInsets(context, it)
+            },
+        )
+        }
+    }
+
+    SettingsPageScaffold(
+        // 标题跟随直达分类：直达「输入行为」落页标题即输入行为；
+        // 长页态仍键盘设置。
+        title = directCategory?.let { categoryTitle(it) }
+            ?: stringResource(R.string.keyboard_settings),
+        onBack = onBack,
+    ) {
+        when (directCategory) {
+            KeyboardCategory.BEHAVIOR -> {
+                // 输入行为：独立单行卡阵列（卡间 10dp、20dp 主题色图标、
+                // 无副标题、尾开关/设置药丸）；符号入口保留双行形态入卡。
+                HcSingleRowCard(
+                    title = stringResource(R.string.symbol_pairing),
+                    icon = Icons.Outlined.FormatQuote,
+                    checked = symbolPairingEnabled,
+                    onCheckedChange = {
+                        symbolPairingEnabled = it
+                        KeyboardManager.Keyboard.SymbolPairing.setEnabled(context, it)
+                    },
+                )
+                Spacer(Modifier.height(10.dp))
+                HcTwoLineRowCard(
+                    title = stringResource(R.string.symbol_bar_number_title),
+                    subtitle = stringResource(R.string.symbol_bar_number_subtitle),
+                    icon = Icons.Outlined.Dialpad,
+                    onClick = {
+                        context.startActivity(
+                            Intent(context, SymbolBarSettingsActivity::class.java)
+                                .putExtra(
+                                    SymbolBarSettingsActivity.EXTRA_KIND,
+                                    SymbolBarKind.NUMBER.name,
+                                )
+                                .addFlags(
+                                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                                ),
+                        )
+                    },
+                    trailing = {
+                        HcPillAction(
+                            text = "设置",
+                            onClick = {
+                                context.startActivity(
+                                    Intent(context, SymbolBarSettingsActivity::class.java)
+                                        .putExtra(
+                                            SymbolBarSettingsActivity.EXTRA_KIND,
+                                            SymbolBarKind.NUMBER.name,
+                                        )
+                                        .addFlags(
+                                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                                Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                                        ),
+                                )
+                            },
+                        )
+                    },
+                )
+                Spacer(Modifier.height(10.dp))
+                HcTwoLineRowCard(
+                    title = stringResource(R.string.symbol_bar_t9_title),
+                    subtitle = stringResource(R.string.symbol_bar_t9_subtitle),
+                    icon = Icons.Outlined.GridView,
+                    onClick = {
+                        context.startActivity(
+                            Intent(context, SymbolBarSettingsActivity::class.java)
+                                .putExtra(
+                                    SymbolBarSettingsActivity.EXTRA_KIND,
+                                    SymbolBarKind.T9.name,
+                                )
+                                .addFlags(
+                                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                                ),
+                        )
+                    },
+                    trailing = {
+                        HcPillAction(
+                            text = "设置",
+                            onClick = {
+                                context.startActivity(
+                                    Intent(context, SymbolBarSettingsActivity::class.java)
+                                        .putExtra(
+                                            SymbolBarSettingsActivity.EXTRA_KIND,
+                                            SymbolBarKind.T9.name,
+                                        )
+                                        .addFlags(
+                                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                                Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                                        ),
+                                )
+                            },
+                        )
+                    },
+                )
+                Spacer(Modifier.height(20.dp))
+            }
+            KeyboardCategory.SOUND -> {
+                SoundCard()
+                Spacer(Modifier.height(20.dp))
+            }
+            KeyboardCategory.HAPTICS -> {
+                HapticsCard()
+                Spacer(Modifier.height(20.dp))
+            }
+            KeyboardCategory.GESTURE -> {
+                GestureCard()
+                Spacer(Modifier.height(20.dp))
+            }
+            KeyboardCategory.DISPLAY -> {
+                DisplayCard()
+                Spacer(Modifier.height(14.dp))
+                SingleRowArray(showLayout = false)
+                Spacer(Modifier.height(20.dp))
+            }
+            KeyboardCategory.LAYOUT -> {
+                LayoutCard()
+                Spacer(Modifier.height(14.dp))
+                SingleRowArray(showDisplay = false)
+                Spacer(Modifier.height(20.dp))
+            }
+            null -> {
+                SoundCard()
+                Spacer(Modifier.height(14.dp))
+                HapticsCard()
+                Spacer(Modifier.height(14.dp))
+                GestureCard()
+                Spacer(Modifier.height(14.dp))
+                DisplayCard()
+                Spacer(Modifier.height(14.dp))
+                LayoutCard()
+                Spacer(Modifier.height(14.dp))
+                SingleRowArray()
+                Spacer(Modifier.height(20.dp))
+            }
+        }
     }
 }
 
-/** 键盘分类的标题／副标题／图标：m12——原来是三个平行的 when(category)，加一类要改三处；现为一次分发。 */
+/** 行内滑块：标题＋右侧当前值＋[HcSliderBlock] 常驻滑块（不弹窗）。 */
+@Composable
+private fun HcValueSlider(
+    title: String,
+    valueLabel: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    enabled: Boolean = true,
+    onValueChange: (Float) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp)
+            .rowAnchor(title),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                style = prismType.callout,
+                color = if (enabled) prismColors.label else prismColors.tertiaryLabel,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = valueLabel,
+                style = prismType.subheadline,
+                color = prismColors.secondaryLabel,
+            )
+        }
+        HcSliderBlock(
+            title = null,
+            value = value,
+            range = range,
+            enabled = enabled,
+            startLabel = "",
+            endLabel = "",
+            onValueChange = onValueChange,
+        )
+    }
+}
+
+/** 卡内动作行：标题（＋副标题）＋右侧设置药丸。 */
+@Composable
+private fun HcActionRow(
+    title: String,
+    subtitle: String?,
+    actionText: String,
+    enabled: Boolean,
+    onAction: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .rowAnchor(title),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = prismType.callout,
+                color = prismColors.label,
+            )
+            if (subtitle != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = prismType.footnote,
+                    color = prismColors.secondaryLabel,
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        HcPillAction(text = actionText, onClick = onAction, enabled = enabled)
+    }
+}
+
+/** 键盘分类的标题／副标题／图标：一次分发，加一类只改此处。 */
 private data class CategoryMeta(
     val titleRes: Int,
     val subtitleRes: Int,
@@ -689,10 +892,6 @@ private fun categoryMeta(category: KeyboardCategory): CategoryMeta = when (categ
 @Composable
 private fun categoryTitle(category: KeyboardCategory): String =
     stringResource(categoryMeta(category).titleRes)
-
-@Composable
-private fun categorySubtitle(category: KeyboardCategory): String =
-    stringResource(categoryMeta(category).subtitleRes)
 
 private fun categoryIcon(category: KeyboardCategory): ImageVector =
     categoryMeta(category).icon

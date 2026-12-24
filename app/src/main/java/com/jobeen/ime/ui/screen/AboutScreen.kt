@@ -1,16 +1,12 @@
 package com.jobeen.ime.ui.screen
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.clickable
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,18 +16,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.jobeen.ime.ui.theme.prism.PrismCorner
 import com.jobeen.ime.ui.theme.prism.prismColors
-import com.jobeen.ime.ui.theme.prism.prismType
 import com.jobeen.ime.BuildConfig
 import com.jobeen.ime.R
 import com.jobeen.ime.base.log.AppLogBuffer
@@ -328,88 +318,14 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
         showBack = false,
     ) {
 
-            // 2026-12-06 统一风格：这里原来是一张 Material Card（半透明实色 +
-            // 硬描边），压在极光上是一块不采样背景的板；改成 PrismCard 后
-            // 与设置页所有卡同一套玻璃链（tint/rim/hairline 都一致）。
-            com.jobeen.ime.ui.theme.prism.PrismCard(
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        // m11：与标准 GroupCard 同一套卡内边距——卡片本身已是
-                        // PrismCard（与各页同款），纵向 28dp 改为 18dp，对齐
-                        // GroupCard 的有效行内边距（卡 6dp＋行 12dp）；横向
-                        // 24dp 本就与行内边距一致，不动。logo／标题／版本／
-                        // 简介一行未动，只收卡内留白。
-                        .padding(horizontal = 24.dp, vertical = 18.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(100.dp)
-                            .clip(RoundedCornerShape(PrismCorner.xs))
-                            .clickable(onClick = onOpenLogs),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        androidx.compose.foundation.Image(
-                            painter = painterResource(R.drawable.ic_about_logo),
-                            contentDescription = stringResource(R.string.app_name),
-                            modifier = Modifier.size(100.dp),
-                        )
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        text = stringResource(R.string.hero_app_name),
-                        style = prismType.title2,
-                        fontWeight = FontWeight.Bold,
-                        color = prismColors.label,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
-                            .clickable(
-                                enabled = !checkingUpdate && !BuildConfig.DEBUG,
-                            ) { checkUpdate() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(
-                                R.string.about_version_pill,
-                                versionName,
-                                versionCode,
-                            ),
-                            fontSize = prismType.footnote.fontSize,
-                            color = prismColors.secondaryLabel,
-                        )
-                    }
-                    // 顶部：简介行；版本号点按检查更新（2026-11-16 定，检查更新按钮已删）。
-                    // logo 保持现有透明底（ic_about_logo 本身无底卡，不加实色底）。
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.about_description_text),
-                        style = prismType.footnote,
-                        color = prismColors.secondaryLabel,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
-                    if (BuildConfig.DEBUG) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = msgDebugUnsupported,
-                            fontSize = rowSubFontSize,
-                            color = prismColors.secondaryLabel,
-                        )
-                    }
-                }
-            }
+            // 无 hero 卡：首卡即 8 行单卡。脚手架顶距 12dp＋此处 8dp，
+            // 顶部合计 20dp；更新卡条件出现时占首卡位、其后隔 16dp。
+            Spacer(Modifier.height(8.dp))
 
             // 查到新版后在行内内联展开（随版本号点按触发，逻辑不变）：
             // 一行版本信息 + 操作按钮，下载中时下方再出一行进度条。
             // 只有点「检查更新」才会走到这里。
             updateInfo?.let { info ->
-                Spacer(Modifier.height(12.dp))
                 GroupCard {
                     ActionRow(
                         title = stringResource(R.string.update_found_version, info.version),
@@ -456,15 +372,20 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            if (updateInfo != null) {
+                Spacer(Modifier.height(16.dp))
+            }
 
-            // 单卡无分隔线，行序：版本／RIME／外观／许可／日志／
-            // 诊断开关／导出／重置。版本行点按检查更新、尾灰字 15sp；
-            // 日志行与 hero logo 点按同入口，功能零增减。
+            // 单卡无分隔线无副标题，行序：应用信息／RIME 版本／主题／
+            // 使用开源库列表／运行日志／诊断模式／导出诊断日志／
+            // 重置应用设置。应用信息行点按检查更新、尾灰字 15sp；
+            // 功能入口全保留（原 hero 的版本点按与 logo 点按分别由
+            // 应用信息行与运行日志行承接）。
             GroupCard {
                 NavRow(
                     title = "应用信息",
                     value = "$versionName($versionCode)",
+                    enabled = !checkingUpdate && !BuildConfig.DEBUG,
                     onClick = { checkUpdate() },
                 )
                 ActionRow(
@@ -477,24 +398,23 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                         )
                     },
                 )
-                // 主题入口归关于页（与参照版一致：关于 → 主题 → 配色列表）。
+                // 主题入口归关于页（关于 → 主题 → 配色列表）。
                 NavRow(
-                    title = "外观与主题",
+                    title = "主题",
                     onClick = { SettingsRoutes.open(context, "app_appearance") },
                 )
                 NavRow(
-                    title = stringResource(R.string.open_source_licenses),
+                    title = "使用开源库列表",
                     onClick = { showLicenses = true },
                 )
                 NavRow(
                     title = stringResource(R.string.app_logs),
                     onClick = onOpenLogs,
                 )
-                // 诊断模式开关：标题＋一行说明＋右侧 Switch（标准开关行）。
+                // 诊断模式开关：无说明，标题＋右侧 Switch。
                 // PerfMonitor 监听同一偏好键，开关即时生效、无需重启。
                 SwitchRow(
                     title = stringResource(R.string.about_diag_mode),
-                    subtitle = stringResource(R.string.about_diag_mode_desc),
                     checked = diagMode,
                     onCheckedChange = { checked ->
                         diagMode = checked
