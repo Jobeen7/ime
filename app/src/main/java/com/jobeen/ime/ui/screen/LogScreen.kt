@@ -52,6 +52,7 @@ import com.jobeen.ime.data.manager.takeCodePoints
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.jobeen.ime.ui.theme.prism.prismColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -189,7 +190,7 @@ fun LogScreen(onBack: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
-            cornerRadius = 22.dp,
+            cornerRadius = com.jobeen.ime.ui.theme.prism.PrismCorner.listGroup,
         ) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -218,7 +219,7 @@ fun LogScreen(onBack: () -> Unit) {
             if (entries.isEmpty() && pendingCrash == null) {
                 Text(
                     text = "暂无日志",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = prismColors.secondaryLabel,
                     fontSize = com.jobeen.ime.ui.theme.prism.prismType.footnote.fontSize,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -265,7 +266,7 @@ private fun LogLine(entry: AppLogEntry) {
         android.util.Log.ERROR, android.util.Log.ASSERT -> MaterialTheme.colorScheme.error
         android.util.Log.WARN -> MaterialTheme.colorScheme.tertiary
         android.util.Log.INFO -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> prismColors.secondaryLabel
     }
     Text(
         text = "${entry.time} ${entry.tag}: ${entry.message}",

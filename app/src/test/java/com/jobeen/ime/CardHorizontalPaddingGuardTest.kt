@@ -8,11 +8,11 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 /**
- * 卡片横向内边距守卫（2026-12-08 用户实拍：命令面板润色结果贴到卡片左边缘）：
- * GroupCard（PrismCard）只给纵向 6dp，卡内 24dp 横向必须每段自带；
- * 直接挂在卡片下的多行结果／提示文字缺了这段内边距，文字就贴到卡片
- * 左边框上。本测试读源码断言：下列位置的 Text／文本框调用里必须出现
- * listRowHorizontalPadding（24dp 令牌），删掉即失败。
+ * 卡片横向内边距守卫（2026-12-08 用户实拍：命令面板润色结果贴到卡片左边缘；
+ * 2026-12-24 全改后口径更新）：GroupCard 统一给卡内横向 24dp
+ * （listRowHorizontalPadding），卡内各段不再自带，重复自带会叠成 48dp。
+ * 本测试读源码断言：GroupCard 提供该内边距，且下列位置的 Text／文本框
+ * 调用里不再出现 listRowHorizontalPadding。
  * （主机无 Robolectric，Compose 布局断言不到，守卫读源码是现有做法，
  * 见 PinYinT9SchemaGuardTest。）
  */
@@ -72,8 +72,8 @@ class CardHorizontalPaddingGuardTest {
         for (anchorLine in anchorLines) {
             val span = callSpan(lines, anchorLine, callStart)
             assertTrue(
-                "$what（第 ${anchorLine + 1} 行）必须带 listRowHorizontalPadding（24dp），否则文字贴到卡片左边缘",
-                span.any { it.contains("listRowHorizontalPadding") },
+                "$what（第 ${anchorLine + 1} 行）不许再自带 listRowHorizontalPadding，GroupCard 已统一给 24dp，重复会叠成 48dp",
+                span.none { it.contains("listRowHorizontalPadding") },
             )
         }
     }
@@ -114,14 +114,15 @@ class CardHorizontalPaddingGuardTest {
         for (start in fieldStarts) {
             val span = callSpan(lines, start, "PrismTextField(")
             assertTrue(
-                "编辑器文本框必须带 listRowHorizontalPadding（24dp），否则框边贴到卡片边框",
-                span.any { it.contains("listRowHorizontalPadding") },
+                "编辑器文本框不许再自带 listRowHorizontalPadding，GroupCard 已统一给 24dp",
+                span.none { it.contains("listRowHorizontalPadding") },
             )
         }
-        // 编辑器 3 个按钮行：不许再出现无内边距的满宽 Row（保存钮会贴到卡片右边缘）。
+        // 编辑器按钮行在 GroupCard 内，卡已给横向 24dp，满宽 Row 不贴边。
+        val component = linesOf("app/src/main/java/com/jobeen/ime/ui/screen/ScreenComponent.kt")
         assertTrue(
-            "编辑器按钮行必须带 listRowHorizontalPadding，不许用无内边距的满宽 Row",
-            lines.none { it.contains("Row(modifier = Modifier.fillMaxWidth())") },
+            "GroupCard 必须统一提供横向 listRowHorizontalPadding（24dp）",
+            component.any { it.contains(".padding(horizontal = PrismMetrics.listRowHorizontalPadding)") },
         )
     }
 

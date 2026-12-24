@@ -197,7 +197,7 @@ fun PrismThemePage(
         // ---- _TextScaleFactorItem ----
         ChoiceGroup("字号") {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = PrismMetrics.listRowHorizontalPadding, vertical = 4.dp),
+                Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -238,7 +238,7 @@ private fun ChoiceRow(
         Modifier.fillMaxWidth()
             .heightIn(min = 50.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = PrismMetrics.listRowHorizontalPadding, vertical = 8.dp),
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(56.dp)) { thumb() }
@@ -260,14 +260,14 @@ private fun ChoiceRow(
     }
 }
 
-/** 九套配色（上游 的 primaryColors 色板）。 */
+/** 十套配色（上游 的 primaryColors 色板）。 */
 @Composable
 private fun PaletteRow() {
     val context = LocalContext.current
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = PrismMetrics.listRowHorizontalPadding, vertical = 14.dp),
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth().padding(vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         PrismPalettes.forEachIndexed { index, palette ->
             PaletteDot(

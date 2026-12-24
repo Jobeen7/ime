@@ -164,6 +164,62 @@ class HubSingleCardTest {
         )
     }
 
+    /**
+     * 一级页骨架数值：内容横 16、spacedBy 4、顶 Spacer 4、底 reserve 104；
+     * 一级图标 24、分隔线距卡边 72、文件组间 Spacer 16；
+     * 设置二级图标 22、分隔线 64、两卡间 Spacer 12。
+     */
+    @Test
+    fun hubScreen_skeletonMetrics() {
+        val hub = hubScreenSourceLines().joinToString("\n")
+        assertTrue(hub.contains("padding(horizontal = 16.dp)"))
+        assertTrue(hub.contains("Arrangement.spacedBy(4.dp)"))
+        assertTrue(hub.contains("Spacer(Modifier.height(4.dp))"))
+        assertTrue(hub.contains("padding(bottom = 104.dp)"))
+        assertTrue(hub.contains("iconSize: Dp = 24.dp"))
+        assertTrue(hub.contains("dividerInset: Dp = 72.dp"))
+        assertTrue(hub.contains("sectionGap: Dp = 16.dp"))
+        val reference = sourceText(
+            "app/src/main/java/com/jobeen/ime/ui/screen/ReferencePages.kt",
+        )
+        assertTrue(reference.contains("iconSize = 22.dp"))
+        assertTrue(reference.contains("dividerInset = 64.dp"))
+        assertTrue(reference.contains("sectionGap = 12.dp"))
+    }
+
+    /** 关于页单卡行序：版本／RIME／外观／许可／日志／诊断／导出／重置。 */
+    @Test
+    fun aboutScreen_rowOrder() {
+        val about = sourceText(
+            "app/src/main/java/com/jobeen/ime/ui/screen/AboutScreen.kt",
+        )
+        val markers = listOf(
+            "title = \"应用信息\"",
+            "title = \"RIME 版本\"",
+            "title = \"外观与主题\"",
+            "title = stringResource(R.string.open_source_licenses)",
+            "title = stringResource(R.string.app_logs)",
+            "title = stringResource(R.string.about_diag_mode)",
+            "title = stringResource(R.string.about_diag_export)",
+            "title = stringResource(R.string.about_reset)",
+        )
+        val positions = markers.map { about.indexOf(it) }
+        assertTrue(positions.all { it >= 0 })
+        assertEquals(positions.sorted(), positions)
+    }
+
+    private fun sourceText(relative: String): String {
+        var dir: File? = File(System.getProperty("user.dir"))
+        repeat(6) {
+            val current = dir ?: return@repeat
+            val candidate = File(current, relative)
+            if (candidate.isFile) return candidate.readText()
+            dir = current.parentFile
+        }
+        fail("找不到源码：$relative")
+        error("unreachable")
+    }
+
     private fun hubScreenSourceLines(): List<String> {
         var dir: File? = File(System.getProperty("user.dir"))
         repeat(6) {

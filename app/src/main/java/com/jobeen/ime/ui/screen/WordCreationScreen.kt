@@ -25,6 +25,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import com.jobeen.ime.ui.theme.prism.PrismRow
 import com.jobeen.ime.ui.theme.prism.prismType
+import com.jobeen.ime.ui.theme.prism.prismColors
 
 /** 独立造词页状态（2026-10-29 批量第 5 项）：词语＋编码 → 导入当前词库 */
 class WordCreationUiState {
@@ -51,11 +52,7 @@ fun WordCreationScreen(
         onBack = onBack,
     ) {
             ScreenComponent.SettingsGroup(title = stringResource(R.string.word_creation_title)) {
-                // GroupCard（PrismCard）本身只有纵向 6dp，卡内横向 24dp 要由每行自己给
-                // （PrismRow 的默认内边距）。这里两个输入框和一个按钮原来只写了
-                // vertical，结果横向直接顶到卡片边框上：输入框比下面的词库行宽一截，
-                // 按钮更是压出边框、底边还被卡片圆角切掉。
-                val rowPad = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding
+                // 卡内横向 24dp 由 GroupCard 提供，输入框/按钮只给纵向留白。
                 com.jobeen.ime.ui.theme.prism.PrismTextField(
                     value = state.word,
                     onValueChange = { state.word = it },
@@ -63,7 +60,7 @@ fun WordCreationScreen(
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = rowPad, vertical = 8.dp),
+                        .padding(vertical = 8.dp),
                 )
                 com.jobeen.ime.ui.theme.prism.PrismTextField(
                     value = state.code,
@@ -72,7 +69,7 @@ fun WordCreationScreen(
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = rowPad, vertical = 8.dp),
+                        .padding(vertical = 8.dp),
                 )
                 when (val dicts = state.dicts) {
                     null -> CircularProgressIndicator(
@@ -84,8 +81,8 @@ fun WordCreationScreen(
                         Text(
                             text = stringResource(R.string.word_creation_no_dict),
                             style = prismType.footnote,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical =  10.dp),
+                            color = prismColors.secondaryLabel,
+                            modifier = Modifier.padding(vertical = 10.dp),
                         )
                     } else if (dicts.size > 1) {
                         NavRow(
@@ -97,6 +94,7 @@ fun WordCreationScreen(
                         // 只有一个词库时无切换动作：标准单行（无 ›），不用
                         // NavRow——它要求 onClick 且必画 ›，空点击是假入口。
                         PrismRow(
+                            horizontalPadding = 0.dp,
                             title = state.selectedDict.orEmpty(),
                             showChevron = false,
                         )
@@ -111,7 +109,7 @@ fun WordCreationScreen(
                         state.selectedDict != null,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = rowPad, vertical = 12.dp),
+                        .padding(vertical = 12.dp),
                 )
             }
             state.error?.let { error ->
@@ -128,7 +126,7 @@ fun WordCreationScreen(
                 Text(
                     text = result,
                     style = prismType.footnote,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = prismColors.secondaryLabel,
                     modifier = Modifier.padding(horizontal = 24.dp),
                 )
             }

@@ -14,6 +14,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -26,6 +28,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,7 +47,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
@@ -50,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,10 +70,14 @@ import com.jobeen.ime.ui.theme.prism.GlassStyle
 import com.jobeen.ime.ui.theme.prism.GlassSurface
 import com.jobeen.ime.ui.theme.prism.PrismCard
 import com.jobeen.ime.ui.theme.prism.PrismChevron
+import com.jobeen.ime.ui.theme.prism.PrismCorner
 import com.jobeen.ime.ui.theme.prism.PrismMetrics
 import com.jobeen.ime.ui.theme.prism.PrismMotion
+import com.jobeen.ime.ui.theme.prism.PrismRadio
 import com.jobeen.ime.ui.theme.prism.PrismRow
+import com.jobeen.ime.ui.theme.prism.PrismRowDivider
 import com.jobeen.ime.ui.theme.prism.PrismSectionHeader
+import com.jobeen.ime.ui.theme.prism.PrismSlider
 import com.jobeen.ime.ui.theme.prism.PrismSwitch
 import com.jobeen.ime.ui.theme.prism.prismColors
 import com.jobeen.ime.ui.theme.prism.prismType
@@ -72,16 +85,48 @@ import com.jobeen.ime.ui.theme.prism.prismType
 /**
  * 设置页统一组件层（表现层）。
  *
- * 2026-12 起整层改用 上游 / prism_ui 的视觉规格重写：
- * 组标题＝13/18 半粗次级色；分组＝26dp 圆角液态玻璃卡；行＝17pt 标题＋
- * 15pt 副标题、最小高 44dp；开关＝iOS 51×31 圆角开关；尾随箭头 18dp。
+ * 形态对齐 Hime v0.0.1.34 共享组件：组标题卡内 headline 17/22 半粗；
+ * 分组＝22dp 圆角液态玻璃卡（卡内纵 6／横 24）；行＝16/21 标题＋
+ * 13/18 副标题、最小高 50dp；开关＝iOS 51×31；尾随箭头 16dp。
  *
  * 对外 API（SettingsGroup / GroupCard / NavRow / SwitchRow / ActionRow /
  * SliderRow / ProgressButton / 两个对话框）签名单一不变，
  * 因此 20 多个设置页无需改调用点即可整体换风格；行标题仍逐行登记
  * rowAnchor，搜索定位与折叠分组行为不变。
  */
+/**
+ * 行按压反馈：缩放 0.96 / 150ms / EaseOutCubic，无 Material 水波。
+ * 与 PrismRow 同一手感，供页面自绘行（非 PrismRow 形态）复用。
+ */
+@Composable
+internal fun Modifier.pressScaleClickable(
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+): Modifier {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.96f else 1f,
+        animationSpec = tween(durationMillis = 150, easing = PrismMotion.EaseOutCubic),
+        label = "row-press-scale",
+    )
+    return this
+        .graphicsLayer {
+            scaleX = pressScale
+            scaleY = pressScale
+        }
+        .clickable(
+            interactionSource = interaction,
+            indication = null,
+            enabled = enabled,
+            onClick = onClick,
+        )
+}
+
 object ScreenComponent {
+    /** 顶栏页标题：居中小标题 17sp 半粗（页签页与子页脚手架同值）。 */
+    val barFontSize = 17.sp
+
     /** 行标题字号（prism callout 16/21）。 */
     val rowFontSize = 16.sp
 
@@ -91,19 +136,14 @@ object ScreenComponent {
     const val SWITCH_SCALE = 1f
 
     /**
-     * 行间分隔线（prism 的 list_row_separator）：0.5dp 发丝线。
-     * 起点默认 24dp（行左侧无图标时，对齐文字边）；组内行带行首图标时传 64dp，
-     * 分隔线从文字列起（24 行边距 + 24 图标槽 + 16 间距，相对卡）。
+     * 行间发丝线：0.5dp、separator 色，委托 PrismRowDivider（唯一实现）。
+     * [startInset] 相对卡内内容列左缘：GroupCard 已提供 24dp 横向留白、
+     * 行文字从列左缘起，故默认 0 与行文字对齐；带图标槽的行传 40dp
+     * （24 图标槽 + 16 间距），线从文字列起、与文字齐。
      */
     @Composable
-    fun GroupDivider(startInset: Dp = PrismMetrics.listRowHorizontalPadding) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = startInset)
-                .height(0.5.dp)
-                .background(prismColors.separator),
-        )
+    fun GroupDivider(startInset: Dp = 0.dp) {
+        PrismRowDivider(startInset = startInset)
     }
 
     @Composable
@@ -135,10 +175,11 @@ object ScreenComponent {
                     },
                 contentAlignment = Alignment.Center,
             ) {
+                // 文字走 label：底是 accent 玻璃，硬白字浅色未填充段对比度不足。
                 Text(
                     text = "${(fraction * 100).toInt()}%",
-                    color = Color.White,
-                    fontSize = prismType.footnote.fontSize,
+                    style = prismType.footnote,
+                    color = colors.label,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -154,7 +195,7 @@ object ScreenComponent {
     fun SettingsGroup(
         title: String,
         icon: ImageVector? = null,
-        titleColor: Color = MaterialTheme.colorScheme.onSurface,
+        titleColor: Color = prismColors.label,
         defaultExpanded: Boolean = true,
         focusTitles: Set<String> = emptySet(),
         /**
@@ -186,11 +227,17 @@ object ScreenComponent {
             },
             label = "prism-group-arrow",
         )
-        Column(modifier = Modifier.fillMaxWidth()) {
+        // 组外距 16dp 由组头上间距承担，卡后不再留尾距。
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = PrismMetrics.listSectionGap),
+        ) {
           GroupCard {
             PrismSectionHeader(
                 title = title,
                 icon = icon,
+                titleColor = titleColor,
                 modifier = Modifier
                     .rowAnchor(title)
                     .then(
@@ -262,84 +309,212 @@ object ScreenComponent {
             ) {
                 Column {
                     content()
+                    // 内容后 8dp（组头下 16 已给，卡内纵 6 之外再补尾距）。
+                    Spacer(Modifier.height(8.dp))
                 }
             }
           }
-            Spacer(Modifier.height(16.dp))
         }
     }
 
     /**
-     * 分组卡片：一张 22dp 圆角的液态玻璃面板装多行；行之间由调用方插
-     * [GroupDivider] 发丝线；卡内横向 16dp 由卡片提供。
+     * 分组卡片：一张 22dp 圆角液态玻璃卡装多行（PrismCard，regular 档），
+     * 卡内纵向 6dp 由 PrismCard 提供，横向 24dp 由本卡提供——行自身传
+     * horizontalPadding = 0，内缩只算一次；卡内非行内容（文本、输入框、
+     * 按钮）也靠这 24dp 不贴边。行之间由调用方插 [GroupDivider]。
+     * 裸卡跟在另一张卡后时调用方须先留组间间距 16dp
+     * （PrismMetrics.listSectionGap）：组间距由组头承担，裸卡不补。
      */
     @Composable
     fun GroupCard(
         modifier: Modifier = Modifier,
         content: @Composable ColumnScope.() -> Unit,
     ) {
-        // 2026-12-06 统一风格：原来这里是「每行一张 22dp 卡 + 16dp 间隔」，
-        // 而主页/文件/工具/关于四个页签页用的是「一组一张卡 + 行间发丝线」，
-        // 同一个应用出现两种列表形态，看起来就乱。现在统一成一组一张卡，
-        // 行内横向 24dp 由 PrismRow 的默认内边距提供。
-        com.jobeen.ime.ui.theme.prism.PrismCard(modifier = modifier.fillMaxWidth()) {
-            androidx.compose.runtime.CompositionLocalProvider(
-                com.jobeen.ime.ui.theme.prism.LocalPrismRowCard provides false,
+        PrismCard(modifier = modifier) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PrismMetrics.listRowHorizontalPadding),
+                content = content,
+            )
+        }
+    }
+
+    /** 警告卡（内容流中的 Inline Alert）：tertiaryContainer 色相 tinted 玻璃。 */
+    @Composable
+    fun WarningCard(
+        modifier: Modifier = Modifier,
+        content: @Composable ColumnScope.() -> Unit,
+    ) {
+        val dark = prismColors.isDark
+        GlassSurface(
+            modifier = modifier.fillMaxWidth(),
+            cornerRadius = PrismCorner.listGroup,
+            style = GlassStyle.tinted(MaterialTheme.colorScheme.tertiaryContainer, dark).copy(
+                tint = MaterialTheme.colorScheme.tertiaryContainer
+                    .copy(alpha = if (dark) 0.55f else 0.72f),
+            ),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PrismMetrics.listRowHorizontalPadding, vertical = 12.dp),
             ) {
                 content()
             }
         }
     }
 
-    /** 导航行：字形＋标题＋副标题＋›，整行可点。 */
+    /** 错误／失败卡：errorContainer 色相 tinted 玻璃（与 [WarningCard] 同构）。 */
+    @Composable
+    fun ErrorCard(
+        modifier: Modifier = Modifier,
+        content: @Composable ColumnScope.() -> Unit,
+    ) {
+        val dark = prismColors.isDark
+        GlassSurface(
+            modifier = modifier.fillMaxWidth(),
+            cornerRadius = PrismCorner.listGroup,
+            style = GlassStyle.tinted(MaterialTheme.colorScheme.errorContainer, dark).copy(
+                tint = MaterialTheme.colorScheme.errorContainer
+                    .copy(alpha = if (dark) 0.55f else 0.72f),
+            ),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PrismMetrics.listRowHorizontalPadding, vertical = 12.dp),
+            ) {
+                content()
+            }
+        }
+    }
+
+    /**
+     * 导航行：图标（可选，默认 22dp）＋标题＋副标题＋尾随 ›（PrismRow：
+     * 图标槽 24＋间距 16、单行纵向 15.5／双行 8、最小高 50、按压 0.96/150ms）。
+     * 须放在卡片内：横向留白由卡片提供（行传 horizontalPadding = 0）。
+     * [value]＝当前值 15sp 次级色灰字（› 前 8dp）；[trailing] 非空时替代
+     * value 与 ›。图标 tint 由调用方传（子页 primary、一级 secondary）。
+     * [subtitleFontFamily] 非空时（等宽副标题）走同尺寸自绘行。
+     */
     @Composable
     fun NavRow(
         title: String,
         onClick: () -> Unit,
         icon: ImageVector? = null,
-        titleColor: Color = MaterialTheme.colorScheme.onSurface,
+        titleColor: Color = prismColors.label,
         subtitle: String? = null,
         /** 当前值灰字（标题行右侧、› 之前）；不用芯片。 */
         value: String? = null,
+        enabled: Boolean = true,
+        subtitleFontFamily: FontFamily? = null,
+        trailing: (@Composable () -> Unit)? = null,
+        iconTint: Color = MaterialTheme.colorScheme.primary,
+        iconSize: Dp = 22.dp,
     ) {
-        PrismRow(
-            title = title,
-            subtitle = subtitle,
-            titleColor = titleColor,
-            onClick = onClick,
-            trailing = if (value == null) {
-                null
-            } else {
-                {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+        val trailingContent: (@Composable () -> Unit)? = trailing ?: value?.let { current ->
+            {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = current,
+                        fontSize = 15.sp,
+                        color = prismColors.secondaryLabel,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    PrismChevron()
+                }
+            }
+        }
+        if (subtitleFontFamily == null) {
+            PrismRow(
+                title = title,
+                subtitle = subtitle,
+                titleColor = titleColor,
+                onClick = onClick,
+                enabled = enabled,
+                trailing = trailingContent,
+                horizontalPadding = 0.dp,
+                modifier = Modifier.rowAnchor(title),
+                leading = icon?.let { vector ->
+                    {
+                        Icon(
+                            imageVector = vector,
+                            contentDescription = null,
+                            tint = if (enabled) iconTint else prismColors.tertiaryLabel,
+                            modifier = Modifier.size(iconSize),
+                        )
+                    }
+                },
+            )
+        } else {
+            // 与 PrismRow 同尺寸的自绘行，只差副标题字体。
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .rowAnchor(title)
+                    .heightIn(min = PrismMetrics.listRowMinHeight)
+                    .then(
+                        if (enabled) Modifier.pressScaleClickable(onClick = onClick)
+                        else Modifier,
+                    )
+                    .padding(
+                        vertical = if (subtitle == null) {
+                            PrismMetrics.listRowVerticalPadding
+                        } else {
+                            PrismMetrics.listTwoLineRowVerticalPadding
+                        },
+                    )
+                    .alpha(if (enabled) 1f else 0.4f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (icon != null) {
+                    Box(
+                        modifier = Modifier.width(PrismMetrics.listLeadingSlotWidth),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = if (enabled) iconTint else prismColors.tertiaryLabel,
+                            modifier = Modifier.size(iconSize),
+                        )
+                    }
+                    Spacer(Modifier.width(PrismMetrics.listLeadingTitleGap))
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = prismType.callout,
+                        color = titleColor,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (subtitle != null) {
+                        Spacer(Modifier.height(2.dp))
                         Text(
-                            text = value,
-                            fontSize = 15.sp,
+                            text = subtitle,
+                            style = prismType.footnote,
+                            fontFamily = subtitleFontFamily,
                             color = prismColors.secondaryLabel,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(Modifier.width(6.dp))
-                        com.jobeen.ime.ui.theme.prism.PrismChevron()
                     }
                 }
-            },
-            modifier = Modifier.rowAnchor(title),
-            leading = if (icon == null) {
-                null
-            } else {
-                {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp),
-                    )
+                if (trailingContent != null) {
+                    Spacer(Modifier.width(12.dp))
+                    trailingContent()
+                } else {
+                    Spacer(Modifier.width(8.dp))
+                    PrismChevron()
                 }
-            },
-        )
+            }
+        }
     }
 
-    /** 开关行：标题＋副标题＋iOS 开关；整行可点即切换。 */
+    /** 开关行：标题＋一行说明＋右侧 iOS 开关；须在卡内，整行可点即切换。 */
     @Composable
     fun SwitchRow(
         title: String,
@@ -347,7 +522,7 @@ object ScreenComponent {
         onCheckedChange: (Boolean) -> Unit,
         enabled: Boolean = true,
         subtitle: String? = null,
-        subtitleMaxLines: Int = 1,
+        subtitleMaxLines: Int = Int.MAX_VALUE,
     ) {
         PrismRow(
             title = title,
@@ -356,6 +531,7 @@ object ScreenComponent {
             onClick = { onCheckedChange(!checked) },
             showChevron = false,
             enabled = enabled,
+            horizontalPadding = 0.dp,
             modifier = Modifier.rowAnchor(title),
             trailing = {
                 PrismSwitch(
@@ -367,17 +543,22 @@ object ScreenComponent {
         )
     }
 
-    /** 操作行：标题／副标题＋尾随控件（按钮、状态字等），行本身不可点。 */
+    /**
+     * 操作行：标题／副标题＋尾随控件，行本身不可点、无箭头；须在卡内。
+     * [trailing] 可为 null：纯只读信息行不传尾随，免白留 12dp 槽位。
+     */
     @Composable
     fun ActionRow(
         title: String,
         subtitle: String? = null,
-        trailing: @Composable () -> Unit,
+        trailing: (@Composable () -> Unit)? = null,
     ) {
         PrismRow(
             title = title,
             subtitle = subtitle,
+            onClick = null,
             showChevron = false,
+            horizontalPadding = 0.dp,
             modifier = Modifier.rowAnchor(title),
             trailing = trailing,
         )
@@ -411,6 +592,8 @@ object ScreenComponent {
                 dialogOriginal = value
                 showDialog = true
             },
+            showChevron = false,
+            horizontalPadding = 0.dp,
             modifier = Modifier.rowAnchor(title),
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -420,7 +603,7 @@ object ScreenComponent {
                         color = prismColors.secondaryLabel,
                         maxLines = 1,
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(8.dp))
                     PrismChevron()
                 }
             },
@@ -444,7 +627,7 @@ object ScreenComponent {
                             textAlign = TextAlign.Center,
                         )
                         Spacer(Modifier.height(8.dp))
-                        com.jobeen.ime.ui.theme.prism.PrismSlider(
+                        PrismSlider(
                             value = dialogDraft,
                             onValueChange = {
                                 dialogDraft = it
@@ -532,6 +715,24 @@ object ScreenComponent {
         }
     }
 
+    /** 选中标记：20dp 圆底对勾（皮肤卡／图标行／下拉菜单共用）。 */
+    @Composable
+    fun SelectedCheckBadge(modifier: Modifier = Modifier) {
+        Box(
+            modifier = modifier
+                .size(20.dp)
+                .background(MaterialTheme.colorScheme.primary, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Filled.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(14.dp),
+            )
+        }
+    }
+
     @Composable
     fun SingleChoiceDialog(
         title: String,
@@ -556,15 +757,15 @@ object ScreenComponent {
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(MaterialTheme.shapes.small)
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable { onSelect(index) }
                                 .background(
-                                    if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                    if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
                                     else Color.Transparent,
                                 )
-                                .padding(vertical = 12.dp, horizontal = 4.dp),
+                                .padding(vertical = 10.dp, horizontal = 4.dp),
                         ) {
-                            com.jobeen.ime.ui.theme.prism.PrismRadio(
+                            PrismRadio(
                                 selected = isSelected,
                                 onClick = { onSelect(index) },
                             )
@@ -572,11 +773,9 @@ object ScreenComponent {
                             Text(
                                 text = option,
                                 style = prismType.callout,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
                                 color = if (isSelected) MaterialTheme.colorScheme.primary
                                 else prismColors.label,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }

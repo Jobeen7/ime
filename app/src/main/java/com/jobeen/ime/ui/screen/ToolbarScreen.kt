@@ -68,6 +68,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
 import java.io.File
 import java.util.UUID
 import com.jobeen.ime.ui.theme.prism.prismType
+import com.jobeen.ime.ui.theme.prism.prismColors
 
 /**
  * App 内工具栏编辑页（2026-10-29 工具栏编辑轮）。
@@ -605,12 +606,12 @@ private fun ToolbarMainPage(
             value = stringResource(R.string.toolbar_button_count, currentCount),
             onClick = onOpenToolbars,
         )
-        com.jobeen.ime.ui.theme.prism.PrismRowDivider()
+        com.jobeen.ime.ui.theme.prism.PrismRowDivider(startInset = 0.dp)
         ToolbarValueRow(
             title = stringResource(R.string.toolbar_edit_buttons),
             onClick = onEditCurrent,
         )
-        com.jobeen.ime.ui.theme.prism.PrismRowDivider()
+        com.jobeen.ime.ui.theme.prism.PrismRowDivider(startInset = 0.dp)
         // 隐藏工具栏：全局开关（不分皮肤），开＝只藏中间按钮区
         // （首尾固定槽与候选不受影响，条高不变），改动在工具栏
         // 下次刷新时生效（与工具栏编辑同口径）。
@@ -640,6 +641,7 @@ private fun ToolbarValueRow(
     value: String? = null,
 ) {
     com.jobeen.ime.ui.theme.prism.PrismRow(
+        horizontalPadding = 0.dp,
         title = title,
         onClick = onClick,
         trailing = if (value == null) {
@@ -680,8 +682,8 @@ private fun ToolbarEditPage(
         Text(
             text = stringResource(R.string.toolbar_empty_note),
             style = prismType.footnote,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical =  12.dp),
+            color = prismColors.secondaryLabel,
+            modifier = Modifier.padding(vertical = 12.dp),
         )
     }
     // 每钮一张卡：名·id 在上、图标行在中、控件行（开关＋上移＋下移＋删除）在下右对齐。
@@ -707,13 +709,9 @@ private fun ToolbarEditPage(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        // 卡内 24dp 横向必须每行自带（PrismCard 只给纵向 6dp），
+                        // 卡内横向 24dp 由 GroupCard 提供，行只给纵向留白。
                         // 否则名/id 会直接贴在卡片左边框上（2026-12-07 实测截图）。
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                            vertical = 10.dp,
-                        )
+                        .padding(vertical = 10.dp)
                         .then(
                             if (customDef != null) {
                                 Modifier.clickable { onEditCustom(entry.ref) }
@@ -747,11 +745,7 @@ private fun ToolbarEditPage(
                             if (customDef != null) onEditCustom(entry.ref)
                             else onIconPick(entry.ref)
                         }
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                            vertical = 15.5.dp,
-                        ),
+                        .padding(vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowVerticalPadding),
                 ) {
                     Text(
                         text = stringResource(R.string.toolbar_icon),
@@ -772,16 +766,7 @@ private fun ToolbarEditPage(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(
-                            // 右侧只给 12dp：行尾是 Material IconButton，它自带
-                            // 12dp 触控内边距（48dp 盒套 24dp 图标），补到 24dp
-                            // 之后垃圾桶图标的右缘才和上面「默认」的右缘同线。
-                            start = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                            end = 12.dp,
-                            top = 4.dp,
-                            bottom = 4.dp,
-                        ),
+                        .padding(end = 12.dp, top = 4.dp, bottom = 4.dp),
                 ) {
                     com.jobeen.ime.ui.theme.prism.PrismSwitch(
                         checked = entry.enabled,
@@ -854,8 +839,8 @@ private fun ToolbarEditPage(
         Text(
             text = stringResource(R.string.toolbar_full_note, ToolbarUserStore.MAX_BUTTONS),
             style = prismType.footnote,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 24.dp, top = 4.dp),
+            color = prismColors.secondaryLabel,
+            modifier = Modifier.padding(top = 4.dp),
         )
     }
     Spacer(Modifier.height(20.dp))
@@ -956,7 +941,7 @@ private fun ToolbarIconPickerDialog(
                 Text(
                     text = ToolbarConfig.item(ref)?.label ?: ref,
                     style = prismType.footnote,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = prismColors.secondaryLabel,
                     modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
                 )
                 if (current != null) {
@@ -1013,7 +998,7 @@ private fun ToolbarIconSectionHeader(text: String) {
         text = text,
         fontSize = prismType.footnote.fontSize,
         fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurface,
+        color = prismColors.label,
         modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 6.dp),
     )
 }
@@ -1046,7 +1031,7 @@ private fun ToolbarIconPickRow(
             Text(
                 text = stringResource(R.string.toolbar_icon_selected),
                 style = prismType.footnote,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = prismColors.secondaryLabel,
             )
         }
     }
@@ -1327,8 +1312,8 @@ private fun ToolbarToolbarsPage(
             Text(
                 text = stringResource(R.string.toolbar_no_toolbars),
                 style = prismType.footnote,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical =  12.dp),
+                color = prismColors.secondaryLabel,
+                modifier = Modifier.padding(vertical = 12.dp),
             )
         }
         data.customToolbars.values.forEachIndexed { index, config ->
@@ -1337,11 +1322,7 @@ private fun ToolbarToolbarsPage(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    // 卡内 24dp 横向每行自带（PrismCard 只给纵向 6dp）。
-                    .padding(
-                        horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                            .listRowHorizontalPadding,
-                    ),
+                    // 卡内横向 24dp 由 GroupCard 提供，行只给纵向留白。
             ) {
                 Column(
                     modifier = Modifier
@@ -1415,7 +1396,7 @@ private fun ToolbarSelectDialog(
                     Text(
                         text = stringResource(R.string.toolbar_no_toolbars),
                         style = prismType.footnote,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = prismColors.secondaryLabel,
                         modifier = Modifier.padding(horizontal = 24.dp, vertical =  12.dp),
                     )
                 }
@@ -1451,7 +1432,7 @@ private fun ToolbarSelectDialog(
                                     toolbarBackgroundSummary(config.background),
                                 ),
                                 style = prismType.footnote,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = prismColors.secondaryLabel,
                             )
                         }
                         if (isActive) {
@@ -1540,7 +1521,7 @@ private fun ToolbarAddDialog(
                                 Text(
                                     text = stringResource(R.string.toolbar_added),
                                     style = prismType.footnote,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = prismColors.secondaryLabel,
                                 )
                             }
                         }
@@ -1688,7 +1669,7 @@ private fun ToolbarActionSelectDialog(
                                         fn.actions.size,
                                     ),
                                     style = prismType.footnote,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = prismColors.secondaryLabel,
                                 )
                             }
                             if (current?.namedFunctionId == fn.id) {
@@ -1725,7 +1706,7 @@ private fun ToolbarActionSelectDialog(
                                 Text(
                                     text = stringResource(R.string.toolbar_voice_long_only),
                                     style = prismType.footnote,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = prismColors.secondaryLabel,
                                 )
                             }
                         }
@@ -2154,7 +2135,7 @@ private fun ToolbarCustomFormDialog(
                     Text(
                         text = if (moreExpanded) "▼" else "▶",
                         style = prismType.footnote,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = prismColors.secondaryLabel,
                     )
                 }
                 if (moreExpanded) {

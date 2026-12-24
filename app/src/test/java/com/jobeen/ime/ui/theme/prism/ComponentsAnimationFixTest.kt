@@ -92,11 +92,11 @@ class ComponentsAnimationFixTest {
     fun pressScale_unified_096_150ms_easeOut() {
         val text = mainSrc("theme/prism/PrismComponents.kt")
         // P5：行／胶囊按钮／图标按钮／通栏按钮四处统一 0.96＋150ms＋EaseOutCubic
-        // （行是多行 tween 写法，单行串只计 3 处，故按时长与缓动分别计数）。
-        assertEquals(3, countOf(text, "durationMillis = 150"))
-        assertEquals(4, countOf(text, "easing = PrismMotion.EaseOutCubic"))
+        // （按时长与缓动分别计数）。
+        assertEquals(4, countOf(text, "durationMillis = 150")) // 行/胶囊/通栏/顶栏圆钮
+        assertEquals(5, countOf(text, "easing = PrismMotion.EaseOutCubic")) // 上四处＋开关轨道变色
         assertEquals(0, countOf(text, "0.985f"))
-        assertEquals(1, countOf(text, "0.92f")) // 顶栏圆钮果冻按压横向 0.92（弹簧），其余仍统一 0.96
+        assertEquals(0, countOf(text, "0.92f")) // 顶栏圆钮已与行统一 0.96/150ms，无果冻 0.92
         assertEquals(0, countOf(text, "0.97f"))
         // 行不再用 200ms 的 PopupShrinkMs 档（代码引用为零；注释里的“偏离上游”
         // 说明有意保留，不计入）。

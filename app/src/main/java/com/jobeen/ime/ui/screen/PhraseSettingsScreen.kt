@@ -43,6 +43,7 @@ import com.jobeen.ime.R
 import com.jobeen.ime.data.database.PhraseVariable
 import com.jobeen.ime.data.manager.PhraseManager
 import com.jobeen.ime.ui.theme.prism.prismType
+import com.jobeen.ime.ui.theme.prism.prismColors
 import kotlinx.coroutines.launch
 
 /**
@@ -117,7 +118,6 @@ fun PhraseSettingsScreen(
             },
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(16.dp))
         ScreenComponent.SettingsGroup(title = "设置") {
             ScreenComponent.SwitchRow(
                 title = stringResource(R.string.phrase_shortcut_title),
@@ -155,7 +155,7 @@ fun PhraseSettingsScreen(
                     if (query.isBlank()) R.string.phrase_empty else R.string.phrase_no_match,
                 ),
                 style = prismType.footnote,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = prismColors.secondaryLabel,
                 modifier = Modifier.padding(start = 24.dp, top = 8.dp),
             )
         } else {
@@ -164,6 +164,7 @@ fun PhraseSettingsScreen(
                     // 标准行（PrismRow）：双行纵向 10dp、标题与副标题间距 2dp、
                     // 最小高 54dp、横向 24dp，尾随位与标题列之间 12dp。
                     com.jobeen.ime.ui.theme.prism.PrismRow(
+                        horizontalPadding = 0.dp,
                         title = phrase.label,
                         subtitle = buildString {
                             append(phrase.text)
@@ -318,7 +319,7 @@ private fun PhraseEditPage(
                 )
             },
             minLines = 2,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         )
         Spacer(Modifier.height(12.dp))
         com.jobeen.ime.ui.theme.prism.PrismTextField(
@@ -331,7 +332,7 @@ private fun PhraseEditPage(
                 )
             },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         )
         }
         ScreenComponent.SettingsGroup(title = "输入码与分类") {
@@ -357,7 +358,7 @@ private fun PhraseEditPage(
             isError = shortcutError != null,
             supportingText = shortcutError?.let { { Text(stringResource(it)) } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         )
         Spacer(Modifier.height(12.dp))
         com.jobeen.ime.ui.theme.prism.PrismTextField(
@@ -370,7 +371,7 @@ private fun PhraseEditPage(
                 )
             },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         )
         Spacer(Modifier.height(12.dp))
         com.jobeen.ime.ui.theme.prism.PrismTextField(
@@ -389,15 +390,15 @@ private fun PhraseEditPage(
                 )
             },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         )
         }
         ScreenComponent.SettingsGroup(title = stringResource(R.string.phrase_variables_label)) {
             Text(
                 text = stringResource(R.string.phrase_variables_hint),
                 style = prismType.footnote,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                color = prismColors.secondaryLabel,
+                modifier = Modifier.padding(vertical = 4.dp),
             )
             variables.forEachIndexed { index, draft ->
                 VariableRow(
@@ -406,7 +407,7 @@ private fun PhraseEditPage(
                 )
                 Spacer(Modifier.height(8.dp))
             }
-            Row(modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)) {
+            Row(modifier = Modifier.padding(vertical = 4.dp)) {
                 com.jobeen.ime.ui.theme.prism.PrismSmallButton(
                     text = stringResource(R.string.phrase_add),
                     leadingIcon = Icons.Filled.Add,
@@ -475,12 +476,8 @@ private fun VariableRow(
                 .heightIn(
                     min = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowMinHeight,
                 )
-                .padding(
-                    horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                        .listRowHorizontalPadding,
-                    vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                        .listTwoLineRowVerticalPadding,
-                ),
+                .padding(vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                        .listTwoLineRowVerticalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             com.jobeen.ime.ui.theme.prism.PrismTextField(

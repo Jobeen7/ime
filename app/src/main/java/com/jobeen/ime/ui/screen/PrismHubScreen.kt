@@ -1,6 +1,7 @@
 package com.jobeen.ime.ui.screen
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -21,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.jobeen.ime.ui.theme.prism.PrismCard
 import com.jobeen.ime.ui.theme.prism.PrismRow
@@ -56,6 +58,17 @@ fun PrismHubScreen(
      * 只挂在无子项消费的位置，设置行点按、列表拖动滚动都不受影响。
      */
     onContentTap: (() -> Unit)? = null,
+    /** 行首图标尺寸：一级页 24dp，设置二级页 22dp。 */
+    iconSize: Dp = 24.dp,
+    /**
+     * 分隔线距卡片左缘：一级页 72dp，设置二级页 64dp。
+     * 参照版 GroupCard 先给卡内 24dp 横向留白，线 inset 再叠 48dp（一级）
+     * 或 40dp（设置二级），实物位置即 24+48=72 / 24+40=64；
+     * 本页卡片不给横向留白、行自带 24dp，故直接取实物位置。
+     */
+    dividerInset: Dp = 72.dp,
+    /** 卡间 Spacer：一级文件组间 16dp，设置两卡 12dp（另加列 spacedBy 4dp 两侧）。 */
+    sectionGap: Dp = 16.dp,
 ) {
     val colors = prismColors
     val contentTapSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -74,7 +87,9 @@ fun PrismHubScreen(
                     Modifier
                 },
             )
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp)
+            // 底部 reserve 104dp：滚到底末行露在底栏之上。
+            .padding(bottom = 104.dp),
     ) {
         // 顶栏与 CenterAlignedTopAppBar 对齐（关于页是参照）：
         // 上方吃 statusBars inset，标题行高 64dp（与顶栏内容区同高），
@@ -121,7 +136,11 @@ fun PrismHubScreen(
                 headerAction?.invoke()
             }
         }
-        sections.forEach { section ->
+        // 内容列：spacedBy 4dp＋顶 Spacer 4dp（顶栏下合计 8dp）；
+        // spacedBy 只挂内容列，不推顶栏（与关于页顶栏中心对齐）。
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Spacer(Modifier.height(4.dp))
+        sections.forEachIndexed { sectionIndex, section ->
             // 标题为空的 section 不画标题 Text：合卡后三页标题都是 ""，
             // 空 Text 上下各 8dp padding 会在卡片上方留白；标题非空时原样显示。
             PrismCard {
@@ -143,21 +162,22 @@ fun PrismHubScreen(
                                 imageVector = row.icon,
                                 contentDescription = null,
                                 tint = colors.secondaryLabel,
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(iconSize),
                             )
                         },
                         onClick = { onOpen(row.key) },
                     )
                     if (index != section.rows.lastIndex) {
                         com.jobeen.ime.ui.theme.prism.PrismHairline(
-                            modifier = Modifier.padding(start = 64.dp),
+                            modifier = Modifier.padding(start = dividerInset),
                         )
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            if (sectionIndex != sections.lastIndex) {
+                Spacer(Modifier.height(sectionGap))
+            }
         }
-        // 底栏 88dp + 安全区：两行副标题的末行不能被底栏压住。
-        Spacer(Modifier.height(150.dp))
+        }
     }
 }

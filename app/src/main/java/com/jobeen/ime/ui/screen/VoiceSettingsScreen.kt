@@ -54,6 +54,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import com.jobeen.ime.ui.theme.prism.prismType
+import com.jobeen.ime.ui.theme.prism.prismColors
 
 sealed interface DownloadUiState {
     data object Idle : DownloadUiState
@@ -309,18 +310,14 @@ fun VoiceSettingsScreen(
                 ),
                 fontSize = rowSubFontSize,
                 color = if (providerHint == VoiceProviderHint.CLOUD_NOT_ENABLED) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                    prismColors.secondaryLabel
                 } else {
                     MaterialTheme.colorScheme.error
                 },
                 // 这行提示原来连 modifier 都没有：没有横向内边距，
                 // 文字从卡片左边框一直铺到右边框（截图实测顶出边界）。
-                // GroupCard 只给纵向 6dp，卡内 24dp 必须每行自带。
-                modifier = Modifier.padding(
-                    horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                        .listRowHorizontalPadding,
-                    vertical = 2.dp,
-                ),
+                // 卡内横向 24dp 由 GroupCard 提供，行只给纵向留白。
+                modifier = Modifier.padding(vertical = 2.dp),
             )
         }
         GroupDivider()
@@ -375,10 +372,7 @@ fun VoiceSettingsScreen(
                 stringResource(R.string.voice_model_download_failed),
                 fontSize = rowSubFontSize,
                 color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(
-                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                        .listRowHorizontalPadding,
-                ),
+                modifier = Modifier,
             )
         }
         if (updateCheckState is UpdateCheckState.CheckFailed) {
@@ -387,10 +381,7 @@ fun VoiceSettingsScreen(
                 stringResource(R.string.update_check_failed),
                 fontSize = rowSubFontSize,
                 color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(
-                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                        .listRowHorizontalPadding,
-                ),
+                modifier = Modifier,
             )
         }
         if (updateCheckState is UpdateCheckState.Unverified) {
@@ -398,11 +389,8 @@ fun VoiceSettingsScreen(
             Text(
                 stringResource(R.string.voice_model_update_unverified),
                 fontSize = rowSubFontSize,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(
-                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                        .listRowHorizontalPadding,
-                ),
+                color = prismColors.secondaryLabel,
+                modifier = Modifier,
             )
         }
         }
@@ -494,7 +482,7 @@ fun VoiceSettingsScreen(
                                                 },
                                             ) + " · " + tagText,
                                             style = prismType.footnote,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = prismColors.secondaryLabel,
                                         )
                                     }
                                     if (row.selected) {
@@ -512,7 +500,7 @@ fun VoiceSettingsScreen(
                                     text = stringResource(R.string.voice_tag_online),
                                     fontSize = prismType.footnote.fontSize,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = prismColors.label,
                                     modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
                                 )
                                 onlineProviderRows.forEach { ProviderRow(it) }
@@ -522,7 +510,7 @@ fun VoiceSettingsScreen(
                                     text = stringResource(R.string.voice_dialog_group_local),
                                     fontSize = prismType.footnote.fontSize,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = prismColors.label,
                                     modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
                                 )
                                 localProviderRows.forEach { ProviderRow(it) }
@@ -571,6 +559,7 @@ private fun VoiceStaticRow(
     subtitle: String? = null,
 ) {
     com.jobeen.ime.ui.theme.prism.PrismRow(
+        horizontalPadding = 0.dp,
         title = title,
         subtitle = subtitle,
         modifier = Modifier.rowAnchor(title),

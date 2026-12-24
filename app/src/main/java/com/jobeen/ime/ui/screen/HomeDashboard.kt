@@ -66,7 +66,11 @@ import com.jobeen.ime.skin.library.SkinMiniPreview
 import com.jobeen.ime.skin.library.builtinPreviewRows
 import com.jobeen.ime.skin.library.miniPreviewPalette
 import com.jobeen.ime.skin.library.previewLayoutForName
+import com.jobeen.ime.ui.theme.prism.GlassStyle
+import com.jobeen.ime.ui.theme.prism.GlassSurface
 import com.jobeen.ime.ui.theme.prism.PrismCard
+import com.jobeen.ime.ui.theme.prism.PrismChevron
+import com.jobeen.ime.ui.theme.prism.PrismCorner
 import com.jobeen.ime.ui.theme.prism.PrismHairline
 import com.jobeen.ime.ui.theme.prism.PrismMoreButton
 import com.jobeen.ime.ui.theme.prism.PrismRow
@@ -141,7 +145,9 @@ fun HomeDashboard(
                     Modifier
                 },
             )
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp)
+            // 底部 reserve 104dp。
+            .padding(bottom = 104.dp),
     ) {
         Spacer(
             Modifier.height(
@@ -170,6 +176,10 @@ fun HomeDashboard(
             PrismMoreButton(contentDescription = "更多", onClick = onMenu)
         }
 
+        // 内容列 spacedBy 4dp＋顶 Spacer 4dp；段间 Spacer 12dp 与之合计 20dp。
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Spacer(Modifier.height(4.dp))
+
         // 段1 方案卡：目录名＋部署/同步胶囊（与 FAB 同回调，重复入口）。
         PrismCard {
             Row(
@@ -191,26 +201,27 @@ fun HomeDashboard(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xFF9CC7F5)),
+                            .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = "→",
                             style = prismType.title3,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1B3A6B),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     }
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(
                             text = dirName,
-                            style = prismType.headline,
+                            style = prismType.body,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.label,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             text = "当前方案目录 ›",
                             style = prismType.subheadline,
@@ -218,6 +229,7 @@ fun HomeDashboard(
                         )
                     }
                 }
+                Spacer(Modifier.width(8.dp))
                 HomePill(
                     text = if (deployRunning) "正在部署…" else "部署",
                     enabled = !deployRunning && !syncRunning,
@@ -242,12 +254,12 @@ fun HomeDashboard(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                     ) { onOpen("stats") }
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                    .padding(horizontal = 24.dp, vertical = 14.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "输入统计 · 今日输入",
-                        style = prismType.footnote,
+                        style = prismType.subheadline,
                         color = colors.secondaryLabel,
                         modifier = Modifier.weight(1f),
                     )
@@ -255,33 +267,30 @@ fun HomeDashboard(
                         "有效 ${stats.total.typingMs / 1000} 秒 · 连续 $streak 天",
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "›",
-                        style = prismType.subheadline,
-                        color = colors.tertiaryLabel,
-                    )
+                    PrismChevron()
                 }
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.Bottom) {
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "${stats.total.chars}",
                         style = prismType.largeTitle,
                         fontWeight = FontWeight.Bold,
                         color = colors.label,
                     )
-                    Spacer(Modifier.width(4.dp))
                     Text(
                         text = "字",
                         style = prismType.body,
-                        color = colors.secondaryLabel,
+                        color = colors.label,
+                        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
                     )
                     Spacer(Modifier.width(10.dp))
                     HomeBadge("共 ${stats.total.commits} 次上屏")
                 }
                 Spacer(Modifier.height(12.dp))
                 PrismHairline()
-                Spacer(Modifier.height(12.dp))
-                Row(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+                ) {
                     HomeMetric(
                         "均速",
                         stats.avgSpeed?.roundToLong()?.toString() ?: "—",
@@ -332,7 +341,7 @@ fun HomeDashboard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                    .padding(horizontal = 24.dp, vertical = 14.dp),
             ) {
                 Text(
                     text = "我的键盘",
@@ -340,11 +349,11 @@ fun HomeDashboard(
                     fontWeight = FontWeight.SemiBold,
                     color = colors.label,
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(PrismCorner.md))
                         .background(palette.background)
                         .padding(8.dp),
                 ) {
@@ -419,7 +428,7 @@ fun HomeDashboard(
                     )
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50.dp))
+                            .clip(RoundedCornerShape(50))
                             .background(colors.fill)
                             .padding(4.dp),
                     ) {
@@ -476,15 +485,16 @@ fun HomeDashboard(
                 color = colors.label,
                 modifier = Modifier.weight(1f),
             )
-            Text(text = "›", style = prismType.body, color = colors.tertiaryLabel)
+            PrismChevron()
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            PrismCard(
+            GlassSurface(
                 modifier = Modifier.weight(1f),
-                cornerRadius = 18.dp,
+                cornerRadius = PrismCorner.menu,
+                style = GlassStyle.regular(colors.isDark),
             ) {
                 Column(
                     modifier = Modifier
@@ -493,7 +503,7 @@ fun HomeDashboard(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) { onOpen("skin") }
-                        .padding(12.dp),
+                        .padding(10.dp),
                 ) {
                     SkinMiniPreview(palette = palette)
                     Spacer(Modifier.height(8.dp))
@@ -507,9 +517,10 @@ fun HomeDashboard(
                     )
                 }
             }
-            PrismCard(
+            GlassSurface(
                 modifier = Modifier.weight(1f),
-                cornerRadius = 18.dp,
+                cornerRadius = PrismCorner.menu,
+                style = GlassStyle.regular(colors.isDark),
             ) {
                 Column(
                     modifier = Modifier
@@ -519,7 +530,7 @@ fun HomeDashboard(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) { onOpen("skin") }
-                        .padding(12.dp),
+                        .padding(10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -554,17 +565,17 @@ fun HomeDashboard(
                             imageVector = row.icon,
                             contentDescription = null,
                             tint = colors.secondaryLabel,
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier.size(24.dp),
                         )
                     },
                     onClick = { onOpen(row.key) },
                 )
                 if (index != rows.lastIndex) {
-                    PrismHairline(modifier = Modifier.padding(start = 64.dp))
+                    PrismHairline(modifier = Modifier.padding(start = 72.dp))
                 }
             }
         }
-        Spacer(Modifier.height(150.dp))
+        }
     }
 }
 
@@ -585,7 +596,7 @@ private fun HomePill(text: String, enabled: Boolean, onClick: () -> Unit) {
     ) {
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(PrismCorner.lg))
                 .background(colors.fill)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
@@ -605,7 +616,7 @@ private fun HomeBadge(text: String) {
     val colors = prismColors
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(50.dp))
+            .clip(RoundedCornerShape(50))
             .background(colors.fill)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
@@ -621,25 +632,25 @@ private fun HomeBadge(text: String) {
 @Composable
 private fun HomeMetric(title: String, value: String, unit: String, modifier: Modifier) {
     val colors = prismColors
-    Column(modifier = modifier) {
-        Text(text = title, style = prismType.footnote, color = colors.secondaryLabel)
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                text = value,
-                style = prismType.title3,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.label,
-                maxLines = 1,
-            )
-            Spacer(Modifier.width(2.dp))
-            Text(
-                text = unit,
-                style = prismType.caption1,
-                color = colors.secondaryLabel,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+    // 四指标居中列：题 footnote 13、值 title3 20 半粗、单位 caption1。
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(text = title, style = prismType.footnote, color = colors.secondaryLabel, maxLines = 1)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = value,
+            style = prismType.title3,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.label,
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = unit,
+            style = prismType.caption1,
+            color = colors.secondaryLabel,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

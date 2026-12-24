@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.jobeen.ime.R
 import com.jobeen.ime.ui.theme.prism.prismType
+import com.jobeen.ime.ui.theme.prism.prismColors
 
 /**
  * 中断还原横幅主文案是否提回滚（D-L1，WO36）：回滚入口禁用时
@@ -130,8 +131,8 @@ fun BackupScreen(
                 Text(
                     text = stringResource(R.string.backup_intro),
                     style = prismType.footnote,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                    color = prismColors.secondaryLabel,
+                    modifier = Modifier.padding(vertical = 8.dp),
                 )
                 ScreenComponent.NavRow(
                     title = stringResource(R.string.backup_create),
@@ -145,14 +146,14 @@ fun BackupScreen(
                 Text(
                     text = stringResource(R.string.backup_restore_warning),
                     style = prismType.footnote,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                    color = prismColors.secondaryLabel,
+                    modifier = Modifier.padding(vertical = 8.dp),
                 )
                 state.busyText?.let {
                     Text(
                         text = it,
                         style = prismType.footnote,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(vertical = 8.dp),
                     )
                 }
             }

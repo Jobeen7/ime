@@ -49,6 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.jobeen.ime.ui.theme.prism.prismColors
 
 /**
  * 方案更新独立页：语法模型下载 + 万象更新检查 + 本地/远程信息。
@@ -304,12 +305,8 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                         .heightIn(
                             min = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowMinHeight,
                         )
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                            vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listTwoLineRowVerticalPadding,
-                        ),
+                        .padding(vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listTwoLineRowVerticalPadding),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -386,7 +383,7 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
             if (info != null) {
                 val local = localInfo
                 val diffColor = MaterialTheme.colorScheme.primary
-                val darkColor = MaterialTheme.colorScheme.onSurface
+                val darkColor = prismColors.label
                 val schemaDiff = local != null && local.schemaVersion != info.schemaRemoteVersion
                 val dictDiff = info.dictRemoteFingerprint != null &&
                     local?.dictFingerprint?.isNotEmpty() == true &&
@@ -423,12 +420,8 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(
-                        horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                            .listRowHorizontalPadding,
-                        vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                            .listRowVerticalPadding,
-                    ),
+                    .padding(vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                            .listRowVerticalPadding),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -530,7 +523,7 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
 private fun UpdateInfoRow(
     label: String,
     value: String,
-    valueColor: Color = MaterialTheme.colorScheme.onSurface,
+    valueColor: Color = prismColors.label,
 ) {
     Row(
         modifier = Modifier
@@ -539,14 +532,10 @@ private fun UpdateInfoRow(
             .heightIn(
                 min = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowMinHeight,
             )
-            // 卡内 24dp 横向必须每行自带（GroupCard 只给纵向 6dp）。
+            // 卡内横向 24dp 由 GroupCard 提供，行只给纵向留白。
             // 少了它标签贴左边框、右侧的值顶到右边框。
-            .padding(
-                horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                    .listRowHorizontalPadding,
-                vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                    .listRowVerticalPadding,
-            ),
+            .padding(vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                    .listRowVerticalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

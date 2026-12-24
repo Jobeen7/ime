@@ -59,6 +59,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
 import com.jobeen.ime.ui.screen.ScreenComponent.rowFontSize
 import com.jobeen.ime.ui.screen.ScreenComponent.rowSubFontSize
 import com.jobeen.ime.ui.theme.prism.PrismMetrics
+import com.jobeen.ime.ui.theme.prism.prismColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
@@ -332,7 +333,7 @@ fun CloudVoicePluginsScreen(
                         detail.hosts.joinToString("、") +
                         " · " + detail.version,
                     fontSize = rowSubFontSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = prismColors.secondaryLabel,
                     modifier = Modifier.padding(start = 24.dp),
                 )
                 Spacer(Modifier.height(8.dp))
@@ -467,7 +468,7 @@ fun CloudVoicePluginsScreen(
                             } else {
                                 MaterialTheme.colorScheme.error
                             },
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical =  4.dp),
+                            modifier = Modifier.padding(vertical = 4.dp),
                         )
                     }
                     if (!isPreferred) {
@@ -541,8 +542,8 @@ fun CloudVoicePluginsScreen(
                 Text(
                     text = stringResource(R.string.cloud_voice_opt_in_desc),
                     fontSize = rowSubFontSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical =  6.dp),
+                    color = prismColors.secondaryLabel,
+                    modifier = Modifier.padding(vertical = 6.dp),
                 )
                 NavRow(
                     title = stringResource(R.string.cloud_voice_import),
@@ -575,17 +576,17 @@ fun CloudVoicePluginsScreen(
                         color = if (failed || statusIsError) {
                             MaterialTheme.colorScheme.error
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            prismColors.secondaryLabel
                         },
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical =  4.dp),
+                        modifier = Modifier.padding(vertical = 4.dp),
                     )
                 }
                 if (plugins.isEmpty()) {
                     Text(
                         text = stringResource(R.string.cloud_voice_no_plugins),
                         fontSize = rowSubFontSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical =  6.dp),
+                        color = prismColors.secondaryLabel,
+                        modifier = Modifier.padding(vertical = 6.dp),
                     )
                 }
                 // 插件列表顶一条发丝线：列表从卡片中部起（前面是开关行／说明／导入行），
@@ -612,10 +613,7 @@ fun CloudVoicePluginsScreen(
                             // 上批已与同卡片里的 NavRow 对齐。
                             .heightIn(min = PrismMetrics.listRowMinHeight)
                             .clickable { openDetail(plugin) }
-                            .padding(
-                                horizontal = PrismMetrics.listRowHorizontalPadding,
-                                vertical = PrismMetrics.listRowVerticalPadding,
-                            ),
+                            .padding(vertical = PrismMetrics.listRowVerticalPadding),
                     ) {
                         // 2026-12-08 域名隐藏：列表行只留名／版本／状态；
                         // 域名仍在 PluginMeta.hosts 里（详情页、导入确认、接口调用都用它），
@@ -642,7 +640,7 @@ fun CloudVoicePluginsScreen(
                             Text(
                                 text = row.version,
                                 fontSize = rowSubFontSize,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = prismColors.secondaryLabel,
                                 modifier = Modifier.padding(horizontal = 4.dp),
                             )
                             if (row.isBuiltin) {

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -154,7 +153,7 @@ fun SymbolBarSettingsScreen(onBack: () -> Unit, kind: SymbolBarKind = SymbolBarK
                     text = stringResource(R.string.symbol_bar_empty),
                     fontSize = prismType.footnote.fontSize,
                     color = colors.secondaryLabel,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+                    modifier = Modifier.padding(vertical = 20.dp),
                 )
             } else {
                 draft.forEachIndexed { index, symbol ->
@@ -163,7 +162,7 @@ fun SymbolBarSettingsScreen(onBack: () -> Unit, kind: SymbolBarKind = SymbolBarK
                         onSymbolChange = { draft[index] = it },
                         onDelete = { draft.removeAt(index) },
                     )
-                    if (index < draft.lastIndex) GroupDivider(startInset = 64.dp)
+                    if (index < draft.lastIndex) GroupDivider(startInset = 40.dp)
                 }
             }
         }
@@ -177,7 +176,6 @@ fun SymbolBarSettingsScreen(onBack: () -> Unit, kind: SymbolBarKind = SymbolBarK
 
         // ---- 恢复默认 ----
         // 删光/改乱后的回退路径：入卡成行，行尾共享小钮。
-        Spacer(Modifier.height(16.dp))
         SettingsGroup(title = "其他") {
             ScreenComponent.ActionRow(
                 title = stringResource(R.string.symbol_bar_restore),
@@ -217,8 +215,7 @@ private fun EditableSymbolRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 50.dp)
-            .padding(start = 24.dp, end = 24.dp),
+            .heightIn(min = 50.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -255,7 +252,7 @@ private fun EditableSymbolRow(
                 contentDescription = stringResource(R.string.symbol_bar_delete),
                 // 基准里删除就是红色，这里保留语义色。
                 tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
     }

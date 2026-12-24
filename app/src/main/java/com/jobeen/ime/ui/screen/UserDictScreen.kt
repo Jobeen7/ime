@@ -35,6 +35,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
 import com.jobeen.ime.ui.theme.prism.prismType
+import com.jobeen.ime.ui.theme.prism.prismColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -122,11 +123,11 @@ fun UserDictScreen(
                 Text(
                     text = state.busyMessage,
                     style = prismType.footnote,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                    color = prismColors.secondaryLabel,
+                    modifier = Modifier.padding(vertical = 8.dp),
                 )
                 LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 )
             }
             Spacer(Modifier.height(16.dp))
@@ -144,7 +145,7 @@ fun UserDictScreen(
                         Text(
                             text = stringResource(R.string.user_dict_load_failed),
                             style = prismType.footnote,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = prismColors.secondaryLabel,
                         )
                         Spacer(Modifier.height(12.dp))
                         com.jobeen.ime.ui.theme.prism.PrismSmallButton(
@@ -164,7 +165,7 @@ fun UserDictScreen(
                     Text(
                         text = stringResource(R.string.user_dict_no_dict),
                         style = prismType.footnote,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = prismColors.secondaryLabel,
                         modifier = Modifier.padding(16.dp),
                     )
                 }
@@ -205,11 +206,7 @@ fun UserDictScreen(
                         // 横向 24dp 必须自己给：GroupCard（PrismCard）只有纵向 6dp，
                         // 少了这一项输入框会直接压在卡片边框上（实测）。
                         Column(
-                            Modifier.padding(
-                                horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                    .listRowHorizontalPadding,
-                                vertical = 12.dp,
-                            ),
+                            Modifier.padding(vertical = 12.dp),
                         ) {
                             com.jobeen.ime.ui.theme.prism.PrismTextField(
                                 shape = MaterialTheme.shapes.medium,
@@ -312,9 +309,9 @@ fun UserDictScreen(
                                 R.string.user_dict_periodic_last_sync,
                                 lastSyncText,
                             ),
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical =  10.dp),
+                            modifier = Modifier.padding(vertical = 10.dp),
                             style = prismType.footnote,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = prismColors.secondaryLabel,
                         )
                     }
 
@@ -333,14 +330,10 @@ fun UserDictScreen(
                             Text(
                                 text = stringResource(R.string.user_dict_allow_http_desc),
                                 style = prismType.footnote,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                // 卡内 24dp 横向每行自带（PrismCard 只给纵向），
+                                color = prismColors.secondaryLabel,
+                                // 卡内横向 24dp 由 GroupCard 提供，行只给纵向留白。
                                 // 否则说明文字会贴到卡片左边框上。
-                                modifier = Modifier.padding(
-                                    start = 24.dp,
-                                    end = 24.dp,
-                                    bottom = 6.dp,
-                                ),
+                                modifier = Modifier.padding(bottom = 6.dp),
                             )
                         }
                         NavRow(

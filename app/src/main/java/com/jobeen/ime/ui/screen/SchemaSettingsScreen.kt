@@ -1,6 +1,7 @@
 package com.jobeen.ime.ui.screen
 
 import com.jobeen.ime.ui.theme.prism.prismType
+import com.jobeen.ime.ui.theme.prism.prismColors
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
@@ -969,7 +970,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 Text(
                     stringResource(R.string.schema_import_installing),
                     fontSize = rowSubFontSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = prismColors.secondaryLabel,
                 )
                 Spacer(Modifier.height(8.dp))
                 LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -994,7 +995,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 ScreenComponent.GroupCard(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Column(Modifier.padding(vertical = 12.dp)) {
                         InCardTextField(
                             label = stringResource(R.string.schema_download_name),
                             value = downloadFormName,
@@ -1015,7 +1016,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 ScreenComponent.GroupCard(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Column(Modifier.padding(vertical = 12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 stringResource(R.string.schema_download_header),
@@ -1071,7 +1072,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                                             R.string.schema_download_header_remove,
                                         ),
                                         modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = prismColors.secondaryLabel,
                                     )
                                 }
                             }
@@ -1123,7 +1124,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 Text(
                     stringResource(R.string.schema_download_downloading),
                     fontSize = rowSubFontSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = prismColors.secondaryLabel,
                 )
                 Spacer(Modifier.height(8.dp))
                 if (downloadProgressTotal > 0) {
@@ -1139,7 +1140,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                         formatSize(downloadProgressBytes) + " / " +
                             formatSize(downloadProgressTotal),
                         fontSize = rowSubFontSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = prismColors.secondaryLabel,
                     )
                 } else {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -1147,7 +1148,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     Text(
                         formatSize(downloadProgressBytes),
                         fontSize = rowSubFontSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = prismColors.secondaryLabel,
                     )
                 }
                 Spacer(Modifier.height(16.dp))
@@ -1196,7 +1197,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     Text(
                         stringResource(R.string.schema_download_empty),
                         fontSize = rowSubFontSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = prismColors.secondaryLabel,
                     )
                 } else {
                     // 下载列表：一张分组卡片，行 = 名 + 中间截断 URL +
@@ -1211,7 +1212,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable { openDownloadForm(entry) }
-                                        .padding(horizontal = 24.dp, vertical = 10.dp),
+                                        .padding(vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Column(Modifier.weight(1f)) {
@@ -1253,7 +1254,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                                             Icons.Filled.Delete,
                                             contentDescription = null,
                                             modifier = Modifier.size(22.dp),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            tint = prismColors.secondaryLabel,
                                         )
                                     }
                                 }
@@ -1303,7 +1304,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                         com.jobeen.ime.ui.theme.prism.prismColors.isDark,
                     ).copy(tint = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f)),
                 ) {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
                         Text(
                             stringResource(R.string.schema_dir_migration_failed),
                             fontSize = prismType.footnote.fontSize,
@@ -1336,7 +1337,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 Text(
                     stringResource(R.string.schema_dir_empty_schemes),
                     style = prismType.footnote,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = prismColors.secondaryLabel,
                 )
             }
             if (editMode) {
@@ -1459,7 +1460,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                                             stateDescription = schemaCurrentText
                                         }
                                     }
-                                    .padding(horizontal = 24.dp, vertical = 10.dp),
+                                    .padding(vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
@@ -1468,7 +1469,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                                         style = com.jobeen.ime.ui.theme.prism.prismType.callout,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = prismColors.label,
                                     )
                                     if (schema.name.isNotBlank()) {
                                         Spacer(Modifier.height(2.dp))
@@ -1493,7 +1494,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     stringResource(R.string.schema_enabled_only_footnote),
                     fontSize = prismType.footnote.fontSize,
                     lineHeight = 17.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = prismColors.secondaryLabel,
                 )
             }
 
@@ -1556,7 +1557,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     Text(
                         stringResource(R.string.schema_manage_deploying),
                         fontSize = rowSubFontSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = prismColors.secondaryLabel,
                     )
                     Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -1589,7 +1590,7 @@ private fun InCardTextField(
             text = label,
             fontSize = prismType.footnote.fontSize,
             lineHeight = 17.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = prismColors.secondaryLabel,
         )
         Spacer(Modifier.height(2.dp))
         BasicTextField(
@@ -1600,7 +1601,7 @@ private fun InCardTextField(
             textStyle = TextStyle(
                 fontSize = prismType.callout.fontSize,
                 lineHeight = 21.sp,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = prismColors.label,
             ),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             modifier = Modifier.fillMaxWidth(),
@@ -1657,7 +1658,7 @@ private fun SchemaManageContent(
                             .fillMaxWidth()
                             .heightIn(min = 50.dp)
                             .clickable { draftEnabled.add(item) }
-                            .padding(horizontal = 24.dp, vertical = 10.dp),
+                            .padding(vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
@@ -1666,7 +1667,7 @@ private fun SchemaManageContent(
                                 .clip(CircleShape)
                                 .border(
                                     1.5.dp,
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    prismColors.secondaryLabel.copy(alpha = 0.6f),
                                     CircleShape,
                                 ),
                         )
@@ -1701,7 +1702,7 @@ private fun SchemaManageContent(
             text = stringResource(R.string.schema_manage_footnote),
             fontSize = prismType.footnote.fontSize,
             lineHeight = 17.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = prismColors.secondaryLabel,
         )
     }
 }
@@ -1769,7 +1770,7 @@ private fun ManageEnabledList(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 10.dp),
+                            .padding(vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         com.jobeen.ime.ui.theme.prism.PrismRadio(
@@ -1809,7 +1810,7 @@ private fun ManageEnabledList(
                                 Icons.Default.DragHandle,
                                 contentDescription = null,
                                 modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = prismColors.secondaryLabel,
                             )
                         }
                     }
@@ -1935,7 +1936,7 @@ private fun SchemeDirBrowserContent(
                     Text(
                         stringResource(R.string.schema_dir_empty),
                         fontSize = rowSubFontSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = prismColors.secondaryLabel,
                     )
                 } else {
                     ScreenComponent.GroupCard(
@@ -1949,7 +1950,7 @@ private fun SchemeDirBrowserContent(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable { onOpenDetail(name) }
-                                        .padding(horizontal = 24.dp, vertical = 10.dp),
+                                        .padding(vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(
@@ -1984,7 +1985,7 @@ private fun SchemeDirBrowserContent(
                                     com.jobeen.ime.ui.theme.prism.PrismChevron()
                                 }
                                 if (index < dirs.lastIndex) {
-                                    GroupDivider(startInset = 64.dp)
+                                    GroupDivider(startInset = 40.dp)
                                 }
                             }
                         }
@@ -1995,7 +1996,7 @@ private fun SchemeDirBrowserContent(
                 Text(
                     stringResource(R.string.schema_dir_breadcrumb, dirDisplayName(detailDir)),
                     style = prismType.footnote,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = prismColors.secondaryLabel,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
                 Spacer(Modifier.height(8.dp))
@@ -2003,7 +2004,7 @@ private fun SchemeDirBrowserContent(
                     Text(
                         stringResource(R.string.schema_dir_empty_schemes),
                         fontSize = rowSubFontSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = prismColors.secondaryLabel,
                     )
                 } else {
                     ScreenComponent.GroupCard(
@@ -2019,7 +2020,7 @@ private fun SchemeDirBrowserContent(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowMinHeight)
-                                        .padding(horizontal = 24.dp, vertical = 15.5.dp),
+                                        .padding(vertical = 15.5.dp),
                                 )
                                 if (index < schemes.lastIndex) {
                                     GroupDivider()
@@ -2036,7 +2037,7 @@ private fun SchemeDirBrowserContent(
             Text(
                 stringResource(R.string.schema_dir_switching),
                 style = prismType.footnote,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = prismColors.secondaryLabel,
             )
             Spacer(Modifier.height(4.dp))
             LinearProgressIndicator(Modifier.fillMaxWidth())

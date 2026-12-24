@@ -5,7 +5,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Gesture
@@ -326,10 +325,7 @@ fun KeyboardSettingsScreen(onBack: () -> Unit, initialCategory: String? = null) 
                                     text = stringResource(R.string.key_custom_sound_error),
                                     style = prismType.footnote,
                                     color = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.padding(
-                                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                            .listRowHorizontalPadding,
-                                    ),
+                                    modifier = Modifier,
                                 )
                             }
                         }

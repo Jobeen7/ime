@@ -152,8 +152,8 @@ class CloudVoicePluginsRowTest {
             span.none { it.contains("vertical = 6.dp") },
         )
         assertTrue(
-            "插件行横向内边距仍须是 listRowHorizontalPadding（24dp）",
-            span.any { it.contains("listRowHorizontalPadding") },
+            "插件行在 GroupCard 内，横向 24dp 由卡统一提供，行不许再自带 listRowHorizontalPadding",
+            span.none { it.contains("listRowHorizontalPadding") },
         )
     }
 

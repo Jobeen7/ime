@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 
 /**
  * 主页（原设置页改名，2026-12-08）：旧主页的「输入方案」「键盘皮肤」
@@ -100,6 +101,10 @@ fun SettingsHubScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
         sections = settingsPageSections(),
         onOpen = onOpen,
         onBack = onBack,
+        // 设置二级页：图标 22dp、分隔线距卡边 64dp、两卡间 Spacer 12dp。
+        iconSize = 22.dp,
+        dividerInset = 64.dp,
+        sectionGap = 12.dp,
     )
 }
 

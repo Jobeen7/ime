@@ -10,10 +10,11 @@ import org.junit.Assert.fail
 
 /**
  * 设置行风格统一守卫（2026-12-08 全 app 一次全量）。
- * 标准口径：行最小高 54dp、单行纵向 15.5dp、双行 10dp、行横向 24dp、
- * 标题 body 17sp/22 label、副标题 subheadline 15sp/20 secondaryLabel、
- * 标题副标题间距 2dp、行间分隔线 0.5dp（无图标行起自 24dp、有图标行 48dp）、
- * 组标题 PrismSectionHeader、通栏按钮默认 48dp、底部留白 150dp。
+ * 标准口径（Hime v0.0.1.34 共享组件）：行最小高 50dp、单行纵向 15.5dp、
+ * 双行 8dp、卡内横向 24dp（GroupCard 提供、行传 0）、标题 callout 16sp/21、
+ * 副标题 footnote 13sp/18 secondaryLabel、标题副标题间距 2dp、
+ * 行间分隔线 0.5dp（相对内容列：无图标行 0、有图标行 40dp）、
+ * 组标题卡内 headline 17/22、通栏按钮默认 48dp、底部 reserve 104dp。
  * 钉死本批改到的 109 项偏离不再回潮；主机无 Robolectric，守卫读源码是现有做法。
  * 故意未钉：三路在改文件里的偏离（PrismThemePage、CloudVoice、Candidate、
  * Clipboard、KeyboardSettings、UserDict、AboutScreen、ScreenComponent），
@@ -151,12 +152,13 @@ class RowStyleUnificationGuardTest {
         )
     }
 
-    /** 脚手架底部留白 112dp→150dp，与 HubScreen／LazyScaffold 一致。 */
+    /** 脚手架底部 reserve 104dp（21+62+21），通用/懒列两脚手架同值。 */
     @Test
-    fun dockClearance_is150dp() {
+    fun dockReserve_is104dp() {
         val text = screen("SettingsPage.kt")
-        assertTrue(text.contains("dockClearance = 150.dp"))
-        assertEquals(0, countOf(text, "112.dp"))
+        assertTrue(text.contains("ScaffoldDockReserve = 104.dp"))
+        assertEquals(2, countOf(text, "bottom = ScaffoldDockReserve"))
+        assertEquals(0, countOf(text, "150.dp"))
     }
 
     /** GlassListCard 补了卡内纵向 6dp，与 PrismCard 一致；PrismRow 最小高 50dp。 */
@@ -167,6 +169,10 @@ class RowStyleUnificationGuardTest {
         )
         assertTrue(components.contains("padding(vertical = 6.dp)"))
         assertTrue(components.contains("最小高 50dp"))
+        // 尾随 chevron 16dp、单选触区 48dp、分隔线唯一实现委托。
+        assertTrue(components.contains("size: Dp = 16.dp"))
+        assertTrue(components.contains("minimumInteractiveComponentSize()"))
+        assertTrue(components.contains("PrismRowDivider(startInset = startInset, modifier = modifier)"))
         assertEquals(0, countOf(components, "最小高 44dp"))
         val hub = screen("PrismHubScreen.kt")
         assertEquals(0, countOf(hub, "0.67dp"))

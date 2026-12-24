@@ -27,8 +27,8 @@ import androidx.compose.ui.unit.dp
  *
  * 数值直接取自 上游 `prism_ui@cae9a435` 的 `lib/liquid_glass.dart`：
  * - `LiquidGlassStyle.regular`：浅色 tint 0x8AFDFDFD / 饱和 2.08 / rim 0.28 /
- *   rimWidth 1.2 / hairline 0.25；深色 tint＝surfaceContainer 提亮 7 阶 @0.62 /
- *   饱和 2.84 / rim 0.28。
+ *   rimWidth 1.2 / hairline 0.25；深色 tint 0x9E34465C（板岩蓝灰
+ *   #34465C @0.62）/ 饱和 2.2 / rim 0.28。
  * - `LiquidGlassStyle.pill`（底栏）：浅色 tint 0x93F4F4F4 / 饱和 2.1 /
  *   hairline 0.35 / 无 blur 走 haze；深色 tint @0.48 / 饱和 1.925 / rim 0.35。
  * - `LiquidGlassStyle.menu`（弹窗）：blur 12，浅色 surfaceBright@0.55 / 深色 @0.63。
@@ -55,11 +55,10 @@ data class GlassStyle(
         /** 分组卡／列表卡：上游 regular 档。 */
         fun regular(dark: Boolean) = if (dark) {
             GlassStyle(
-                // _darkGlassTint = surfaceContainer.shiftTone(7)，再压 0.62。
-                tint = Color(0xA02E3841),
+                tint = Color(0x9E34465C),
                 blur = 2.5f,
                 lens = 26f,
-                saturation = 2.84f,
+                saturation = 2.2f,
             )
         } else {
             GlassStyle(
@@ -134,13 +133,15 @@ val LocalPrismAmbient = staticCompositionLocalOf<PrismAmbient?> { null }
  */
 fun defaultAmbient(colors: PrismColors, accent: Color): PrismAmbient = if (colors.isDark) {
     PrismAmbient(
-        base = Color(0xFF0B1016),
-        topWash = Color(0xFF14212E),
+        base = Color(0xFF1E2E45),
+        topWash = Color(0xFF24374F),
         blobs = listOf(
-            AmbientBlob(0.10f, 0.02f, 1.10f, accent.copy(alpha = 0.38f)),
-            AmbientBlob(0.98f, 0.16f, 1.00f, Color(0xFF2E7BB8).copy(alpha = 0.34f)),
-            AmbientBlob(0.45f, 0.62f, 1.05f, Color(0xFF2A6E63).copy(alpha = 0.26f)),
-            AmbientBlob(0.72f, 1.06f, 1.15f, Color(0xFF5A3E8C).copy(alpha = 0.30f)),
+            AmbientBlob(0.08f, 0.10f, 0.95f, Color(0xFF3C5A8A).copy(alpha = 0.50f)),
+            AmbientBlob(0.95f, 0.10f, 0.90f, Color(0xFF2C4763).copy(alpha = 0.45f)),
+            AmbientBlob(0.10f, 0.46f, 1.00f, Color(0xFF4B5CA8).copy(alpha = 0.58f)),
+            AmbientBlob(0.96f, 0.44f, 0.95f, Color(0xFF3E6B84).copy(alpha = 0.48f)),
+            AmbientBlob(0.16f, 0.99f, 1.05f, Color(0xFF5B4CA8).copy(alpha = 0.62f)),
+            AmbientBlob(0.84f, 0.97f, 1.10f, Color(0xFF4E5CA8).copy(alpha = 0.55f)),
         ),
     )
 } else {

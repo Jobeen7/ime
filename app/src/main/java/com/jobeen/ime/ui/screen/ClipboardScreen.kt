@@ -37,6 +37,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SliderRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
 import com.jobeen.ime.ui.theme.prism.prismType
+import com.jobeen.ime.ui.theme.prism.prismColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -135,11 +136,8 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                     Text(
                         text = stringResource(R.string.clipboard_banner_requires_listener),
                         style = prismType.footnote,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(
-                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                            .listRowHorizontalPadding,
-                    ),
+                        color = prismColors.secondaryLabel,
+                        modifier = Modifier,
                     )
                 }
             }
@@ -215,30 +213,21 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                         text = stringResource(R.string.clipboard_sms_code_denied),
                         style = prismType.footnote,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(
-                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                            .listRowHorizontalPadding,
-                    ),
+                        modifier = Modifier,
                     )
                 } else if (!listeningEnabled) {
                     Text(
                         text = stringResource(R.string.clipboard_banner_requires_listener),
                         style = prismType.footnote,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(
-                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                            .listRowHorizontalPadding,
-                    ),
+                        color = prismColors.secondaryLabel,
+                        modifier = Modifier,
                     )
                 } else if (!promptEnabled) {
                     Text(
                         text = stringResource(R.string.clipboard_auto_extract_code_requires_banner),
                         style = prismType.footnote,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(
-                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                            .listRowHorizontalPadding,
-                    ),
+                        color = prismColors.secondaryLabel,
+                        modifier = Modifier,
                     )
                 }
             }
@@ -256,11 +245,8 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                             Text(
                                 text = stringResource(R.string.clipboard_entry_not_found),
                                 style = prismType.footnote,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(
-                                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                        .listRowHorizontalPadding,
-                                ),
+                                color = prismColors.secondaryLabel,
+                                modifier = Modifier,
                             )
                         } else {
                             entries.forEachIndexed { index, entry ->
@@ -282,7 +268,7 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                                     } else {
                                         Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 24.dp, vertical = 6.dp)
+                                            .padding(vertical = 6.dp)
                                     },
                                 )
                             }

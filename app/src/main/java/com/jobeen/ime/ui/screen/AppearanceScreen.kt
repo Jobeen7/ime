@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -40,6 +39,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import com.jobeen.ime.ui.screen.SettingsPageScaffold
 import com.jobeen.ime.ui.theme.AppAppearanceMode
 import com.jobeen.ime.ui.theme.prism.prismType
+import com.jobeen.ime.ui.theme.prism.prismColors
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.launch
 
@@ -146,10 +146,7 @@ fun AppearanceScreen(
                             text = stringResource(R.string.font_import_failed),
                             style = prismType.footnote,
                             color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(
-                                start = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                    .listRowHorizontalPadding,
-                            ),
+                            modifier = Modifier,
                         )
                     }
                     for (role in FontRole.entries) {
@@ -194,7 +191,7 @@ fun AppearanceScreen(
                         Text(
                             text = stringResource(R.string.font_manage_empty),
                             style = prismType.footnote,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = prismColors.secondaryLabel,
                         )
                     } else {
                         for (font in managedFonts) {
@@ -224,7 +221,7 @@ fun AppearanceScreen(
                                                 )
                                             },
                                         style = prismType.footnote,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = prismColors.secondaryLabel,
                                     )
                                 }
                                 IconButton(modifier = Modifier.size(40.dp), onClick = { fontDeleteTarget = font }) {

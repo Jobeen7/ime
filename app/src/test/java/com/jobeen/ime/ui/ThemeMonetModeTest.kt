@@ -95,6 +95,7 @@ class ThemeMonetModeTest {
         val theme = textOf(
             "app/src/main/java/com/jobeen/ime/ui/theme/Theme.kt",
         )
-        assertTrue(theme.contains("val colorScheme = if (palette.dynamic || dynamicColor) {"))
+        assertTrue(theme.contains("val useDynamic = (dynamicColor || palette.dynamic) &&"))
+        assertTrue(theme.contains("val colorScheme = if (useDynamic) {"))
     }
 }

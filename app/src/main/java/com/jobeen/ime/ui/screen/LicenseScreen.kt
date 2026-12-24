@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +25,7 @@ import com.jobeen.ime.R
 import com.jobeen.ime.ui.theme.prism.PrismRow
 import com.jobeen.ime.ui.theme.prism.PrismRowDivider
 import com.jobeen.ime.ui.theme.prism.prismType
+import com.jobeen.ime.ui.theme.prism.prismColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -79,6 +79,7 @@ fun LicenseScreen(onBack: () -> Unit) {
                         ScreenComponent.SettingsGroup(title = stringResource(R.string.open_source_licenses)) {
                             files.forEachIndexed { index, name ->
                                 PrismRow(
+                                    horizontalPadding = 0.dp,
                                     title = if (name == INDEX_FILE) {
                                         stringResource(R.string.licenses_index)
                                     } else {
@@ -88,7 +89,7 @@ fun LicenseScreen(onBack: () -> Unit) {
                                     onClick = { selected = name },
                                 )
                                 if (index != files.lastIndex) {
-                                    PrismRowDivider()
+                                    PrismRowDivider(startInset = 0.dp)
                                 }
                             }
                         }
@@ -107,7 +108,7 @@ fun LicenseScreen(onBack: () -> Unit) {
                     fontFamily = FontFamily.Monospace,
                     fontSize = prismType.caption1.fontSize,
                     lineHeight = 17.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = prismColors.label,
                 )
             }
         }

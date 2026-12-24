@@ -17,9 +17,11 @@ import androidx.compose.ui.unit.sp
  * 上游 / prism_ui 设计令牌的 Compose 移植。
  *
  * 来源（上游 仓库 concord-net/上游，2026-12 快照）：
- * - `plugins/prism_ui/lib/shape.dart`：AppCorner 圆角阶梯，listGroup＝26、alert＝34；
- * - `plugins/prism_ui/lib/metrics.dart`：列表行高 44、单行纵向 15.5、双行 10、
- *   行首字形槽 24、行内文字起点 40、分组间距 35、组标题下间距 6、页面左右边距 16/20；
+ * - `plugins/prism_ui/lib/shape.dart`：AppCorner 圆角阶梯，listGroup＝22、alert＝34、
+ *   menu＝18、sheet＝28；
+ * - `plugins/prism_ui/lib/metrics.dart`：列表行高 50、单行纵向 15.5、双行 8、
+ *   行首字形槽 24、行首字形与标题间距 16、行左右内边距 24、分组间距 16、
+ *   组标题下间距 6、页面左右边距 16/20、卡内纵向留白 6、组标题缩进 8；
  * - `plugins/prism_ui/lib/typography.dart`：AppTextStyle（iOS Dynamic Type）
  *   display40 / largeTitle34 / title1 28 / pageTitle24·600 / title2 22 / title3 20 /
  *   headline17·600 / body17 / callout16 / subheadline15 / footnote13 / caption1 12 / caption2 11
@@ -48,6 +50,12 @@ object PrismCorner {
 
     /** 对话框圆角，比分组卡片更圆。 */
     val alert = 34.dp
+
+    /** 菜单圆角。 */
+    val menu = 18.dp
+
+    /** sheet 圆角。 */
+    val sheet = 28.dp
 }
 
 object PrismMetrics {
@@ -73,7 +81,7 @@ object PrismMetrics {
     val listSectionGap = 16.dp
 
     /** 组标题与组卡片之间的间距。 */
-    val listHeaderGap = 16.dp
+    val listHeaderGap = 6.dp
 
     /** 页面左右边距：窄屏 16，宽屏 20。 */
     val listMarginCompact = 16.dp
@@ -81,6 +89,12 @@ object PrismMetrics {
 
     /** 页面内容在顶栏之下的起始间距。 */
     val appBarContentGap = 12.dp
+
+    /** 分组卡内纵向留白（行纵向留白之外只算一次）。 */
+    val cardVerticalPadding = 6.dp
+
+    /** 组标题相对卡片左沿的缩进。 */
+    val sectionHeaderStartInset = 8.dp
 }
 
 /** prism_ui 的 AppTextStyle 阶梯（sp 直取 pt，行高按 leading 折算）。 */
@@ -204,8 +218,8 @@ fun prismFallbackColors(): PrismColors = PrismColors(
     block = Color(0xFFE3EDEB),
     inset = Color(0xFFD7E4E2),
     label = Color(0xFF121C1B),
-    secondaryLabel = Color(0xFF5E6C69),
-    tertiaryLabel = Color(0xFF606E6B),
+    secondaryLabel = Color(0xFF303837),
+    tertiaryLabel = Color(0xFF3B4443),
     separator = Color(0x2E0B1F1C),
     fill = Color(0x140B1F1C),
     isDark = false,
@@ -236,7 +250,7 @@ fun prismColorsOf(scheme: androidx.compose.material3.ColorScheme): PrismColors {
         label = scheme.onSurface,
         // 参考图的说明字更亮：提亮次级/三级文字，改善可读性。
         // 浅色下 onSurfaceVariant@0.92 实测只有 3.13:1（符号栏设置页），
-        // 改成不透明再压深 22%。
+        // 改成不透明再压深 38%。
         secondaryLabel = if (dark) scheme.onSurfaceVariant.copy(alpha = 0.92f)
             else androidx.compose.ui.graphics.lerp(scheme.onSurfaceVariant, androidx.compose.ui.graphics.Color.Black, 0.38f),
         // 浅色下 0.82 的实际对比度只有 ~3.2:1，低于正文门槛；
@@ -244,7 +258,10 @@ fun prismColorsOf(scheme: androidx.compose.material3.ColorScheme): PrismColors {
         tertiaryLabel = if (dark) scheme.onSurfaceVariant.copy(alpha = 0.82f)
             // 浅色 0.90 透明度实测只有 3.12:1（符号栏设置页），改成不透明再压深 25%
             else androidx.compose.ui.graphics.lerp(scheme.onSurfaceVariant, androidx.compose.ui.graphics.Color.Black, 0.25f),
-        separator = scheme.outlineVariant.copy(alpha = if (dark) 0.55f else 0.75f),
+        // 深色行间发丝线用白色低透明（白 @0x29），深色 outlineVariant
+        // 叠在深色玻璃上几乎看不见；浅色仍用 outlineVariant @0.75。
+        separator = if (dark) Color(0x29FFFFFF)
+            else scheme.outlineVariant.copy(alpha = 0.75f),
         fill = scheme.onSurface.copy(alpha = if (dark) 0.16f else 0.07f),
         isDark = dark,
     )

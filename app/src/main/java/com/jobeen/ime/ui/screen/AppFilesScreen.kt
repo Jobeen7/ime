@@ -4,7 +4,6 @@ package com.jobeen.ime.ui.screen
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -41,11 +40,12 @@ fun AppFilesScreen(onBack: () -> Unit) {
             // 行间发丝线」。同一个应用里出现两种列表形态，看起来就是乱的。
             ScreenComponent.SettingsGroup(title = "应用数据目录") {
                 if (entries.isEmpty()) {
-                    PrismRow(title = "目录为空", subtitle = "首次启动后会生成方案与词库")
+                    PrismRow(title = "目录为空", subtitle = "首次启动后会生成方案与词库", horizontalPadding = 0.dp)
                 } else {
                     val shown = entries.take(24)
                     shown.forEachIndexed { index, file ->
                         PrismRow(
+                            horizontalPadding = 0.dp,
                             title = file.name,
                             subtitle = if (file.isDirectory) "文件夹" else readableSize(file),
                             leading = {
@@ -59,13 +59,11 @@ fun AppFilesScreen(onBack: () -> Unit) {
                             },
                         )
                         if (index != shown.lastIndex) {
-                            PrismRowDivider(startInset = 64.dp)
+                            PrismRowDivider(startInset = 40.dp)
                         }
                     }
                 }
             }
-            // 底栏浮在内容之上：留出等高的空位，最后一条不会被压住。
-            Spacer(Modifier.height(180.dp))
         }
     }
 }

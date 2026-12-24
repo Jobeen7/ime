@@ -85,7 +85,7 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
                     text = stringResource(R.string.keyboard_menu_empty),
                     fontSize = prismType.footnote.fontSize,
                     color = colors.secondaryLabel,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+                    modifier = Modifier.padding(vertical = 20.dp),
                 )
             } else {
                 ids.forEachIndexed { index, id ->
@@ -118,7 +118,7 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
                             }
                         },
                     )
-                    if (index < ids.lastIndex) GroupDivider(startInset = 64.dp)
+                    if (index < ids.lastIndex) GroupDivider(startInset = 40.dp)
                 }
             }
         }
@@ -150,7 +150,7 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
                             }
                         },
                     )
-                    if (index < addable.lastIndex) GroupDivider(startInset = 64.dp)
+                    if (index < addable.lastIndex) GroupDivider(startInset = 40.dp)
                 }
             }
         }
@@ -191,8 +191,7 @@ private fun MenuEntryRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 50.dp)
-            .padding(start = 24.dp, end = 24.dp),
+            .heightIn(min = 50.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(

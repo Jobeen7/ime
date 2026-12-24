@@ -38,6 +38,7 @@ import com.jobeen.ime.R
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.skin.runtime.EnterKeyVariant
 import com.jobeen.ime.ui.theme.prism.prismType
+import com.jobeen.ime.ui.theme.prism.prismColors
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -440,7 +441,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 val t = stats.total
                 com.jobeen.ime.ui.theme.prism.PrismCard {
                     Column(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(segmentLabel(period), fontWeight = FontWeight.Bold)
@@ -476,7 +477,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 // 不受方案过滤影响，与 hero 同口径）。
                 com.jobeen.ime.ui.theme.prism.PrismCard {
                     Column(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(stringResource(R.string.stats_input_speed), fontWeight = FontWeight.Bold)
@@ -499,7 +500,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 Text(
                     stringResource(R.string.stats_privacy_note),
                     fontSize = prismType.caption1.fontSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = prismColors.secondaryLabel,
                 )
             }
         }
@@ -514,7 +515,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                 Text(
                     stringResource(R.string.stats_clear_message),
                     style = prismType.footnote,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = prismColors.secondaryLabel,
                 )
             },
             actions = listOf(
@@ -819,7 +820,7 @@ private fun StatMetric(label: String, value: String, modifier: Modifier = Modifi
         Text(
             label,
             fontSize = prismType.caption1.fontSize,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = prismColors.secondaryLabel,
         )
     }
 }
@@ -835,7 +836,7 @@ private fun CapsuleLabel(text: String, onClick: (() -> Unit)? = null) {
         text,
         style = prismType.headline,
         fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurface,
+        color = prismColors.label,
         modifier = if (onClick != null) Modifier.clickable { onClick() } else Modifier,
     )
 }
@@ -852,7 +853,7 @@ private fun Summary30dCard(summary: InputStats.Summary30d, modifier: Modifier = 
             CapsuleLabel(stringResource(R.string.stats_summary_30d))
             Text(
                 if (summary.chars == 0L) "—" else "${formatThousands(summary.chars)} 字",
-                fontSize = prismType.title2.fontSize,
+                fontSize = prismType.title3.fontSize,
                 fontWeight = FontWeight.Bold,
             )
             Text(
@@ -863,10 +864,6 @@ private fun Summary30dCard(summary: InputStats.Summary30d, modifier: Modifier = 
                 ),
                 fontSize = prismType.footnote.fontSize,
             )
-            Box(
-                Modifier.fillMaxWidth().height(1.dp)
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f)),
-            )
             Text(
                 stringResource(
                     R.string.stats_summary_30d_detail,
@@ -874,8 +871,8 @@ private fun Summary30dCard(summary: InputStats.Summary30d, modifier: Modifier = 
                     formatAccuracy(summary.accuracy),
                     summary.corrections,
                 ),
-                fontSize = prismType.caption1.fontSize,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = prismType.footnote.fontSize,
+                color = prismColors.secondaryLabel,
             )
         }
     }
@@ -891,7 +888,7 @@ private fun SummaryTotalCard(summary: InputStats.SummaryTotal, modifier: Modifie
             CapsuleLabel(stringResource(R.string.stats_summary_total))
             Text(
                 if (summary.chars == 0L) "—" else "${formatThousands(summary.chars)} 字",
-                fontSize = prismType.title2.fontSize,
+                fontSize = prismType.title3.fontSize,
                 fontWeight = FontWeight.Bold,
             )
             Text(
@@ -902,18 +899,14 @@ private fun SummaryTotalCard(summary: InputStats.SummaryTotal, modifier: Modifie
                 ),
                 fontSize = prismType.footnote.fontSize,
             )
-            Box(
-                Modifier.fillMaxWidth().height(1.dp)
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f)),
-            )
             Text(
                 stringResource(
                     R.string.stats_summary_total_detail,
                     formatTypingMinutes(summary.typingMs),
                     summary.longestStreakDays,
                 ),
-                fontSize = prismType.caption1.fontSize,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = prismType.footnote.fontSize,
+                color = prismColors.secondaryLabel,
             )
         }
     }
@@ -969,7 +962,7 @@ private fun PeakCell(label: String, value: String, date: String, modifier: Modif
         modifier = modifier
             .fillMaxHeight()
             .background(
-                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.10f),
+                prismColors.secondaryLabel.copy(alpha = 0.10f),
                 MaterialTheme.shapes.medium,
             )
             .padding(horizontal = 10.dp, vertical = 10.dp),
@@ -978,7 +971,7 @@ private fun PeakCell(label: String, value: String, date: String, modifier: Modif
         Text(
             label,
             fontSize = prismType.caption1.fontSize,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = prismColors.secondaryLabel,
             maxLines = 1,
             softWrap = false,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -999,7 +992,7 @@ private fun PeakCell(label: String, value: String, date: String, modifier: Modif
         Text(
             date,
             fontSize = prismType.caption1.fontSize,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = prismColors.secondaryLabel,
             maxLines = 1,
             softWrap = false,
         )
@@ -1010,7 +1003,7 @@ private fun PeakCell(label: String, value: String, date: String, modifier: Modif
 @Composable
 private fun ActivityCalendarCard(calendar: List<List<InputStats.ActivityDay>>) {
     val levelColors = listOf(
-        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.10f),
+        prismColors.secondaryLabel.copy(alpha = 0.10f),
         MaterialTheme.colorScheme.primary.copy(alpha = 0.30f),
         MaterialTheme.colorScheme.primary.copy(alpha = 0.50f),
         MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
@@ -1034,7 +1027,7 @@ private fun ActivityCalendarCard(calendar: List<List<InputStats.ActivityDay>>) {
                     Text(
                         stringResource(R.string.stats_calendar_less),
                         fontSize = prismType.caption1.fontSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = prismColors.secondaryLabel,
                     )
                     for (level in 0..4) {
                         Box(
@@ -1045,14 +1038,14 @@ private fun ActivityCalendarCard(calendar: List<List<InputStats.ActivityDay>>) {
                     Text(
                         stringResource(R.string.stats_calendar_more),
                         fontSize = prismType.caption1.fontSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = prismColors.secondaryLabel,
                     )
                 }
             }
             Text(
                 stringResource(R.string.stats_calendar_note),
                 fontSize = prismType.caption1.fontSize,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = prismColors.secondaryLabel,
             )
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val labelW = 18.dp
@@ -1067,7 +1060,7 @@ private fun ActivityCalendarCard(calendar: List<List<InputStats.ActivityDay>>) {
                                     Text(
                                         listOf("一", "三", "五", "日")[i / 2],
                                         fontSize = prismType.caption2.fontSize,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = prismColors.secondaryLabel,
                                     )
                                 }
                             }
@@ -1088,7 +1081,7 @@ private fun ActivityCalendarCard(calendar: List<List<InputStats.ActivityDay>>) {
                                         Text(
                                             "${monthDay.dateKey.substring(4, 6).toInt()}月",
                                             fontSize = prismType.caption2.fontSize,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = prismColors.secondaryLabel,
                                             maxLines = 1,
                                         )
                                     }
@@ -1130,7 +1123,7 @@ private fun TrendLegendSwatch(color: Color, label: String) {
         Text(
             label,
             fontSize = prismType.caption1.fontSize,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = prismColors.secondaryLabel,
         )
     }
 }
@@ -1155,14 +1148,14 @@ private fun SpeedTrendCard(samples: List<InputStats.SpeedSample>) {
                 Text(
                     stringResource(R.string.stats_trend_unit),
                     fontSize = prismType.caption1.fontSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = prismColors.secondaryLabel,
                 )
             }
             if (samples.isEmpty()) {
                 Text(
                     stringResource(R.string.stats_no_data),
                     fontSize = prismType.footnote.fontSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = prismColors.secondaryLabel,
                 )
             } else {
                 val (avg10, avg50) = InputStats.speedTrendAverages(samples)
@@ -1197,13 +1190,13 @@ private fun SpeedTrendCard(samples: List<InputStats.SpeedSample>) {
                             Text(
                                 "${v.toInt()}",
                                 fontSize = prismType.caption2.fontSize,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = prismColors.secondaryLabel,
                                 modifier = Modifier.offset(y = yDp),
                             )
                             v += 40.0
                         }
                     }
-                    val gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                    val gridColor = prismColors.secondaryLabel.copy(alpha = 0.35f)
                     val primary = MaterialTheme.colorScheme.primary
                     val tertiary = MaterialTheme.colorScheme.tertiary
                     Canvas(Modifier.weight(1f).height(chartH)) {
@@ -1278,7 +1271,7 @@ private fun SpeedTrendCard(samples: List<InputStats.SpeedSample>) {
                     Text(
                         formatMonthDay(samples.first().dateKey),
                         fontSize = prismType.caption1.fontSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = prismColors.secondaryLabel,
                     )
                     Text(
                         if (samples.last().dateKey ==
@@ -1290,7 +1283,7 @@ private fun SpeedTrendCard(samples: List<InputStats.SpeedSample>) {
                             formatMonthDay(samples.last().dateKey)
                         },
                         fontSize = prismType.caption1.fontSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = prismColors.secondaryLabel,
                     )
                 }
             }
@@ -1322,7 +1315,7 @@ private fun SpeedDistributionCard(samples: List<InputStats.SpeedSample>) {
                 Text(
                     stringResource(R.string.stats_no_data),
                     fontSize = prismType.footnote.fontSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = prismColors.secondaryLabel,
                 )
             } else {
                 Row(
@@ -1341,7 +1334,7 @@ private fun SpeedDistributionCard(samples: List<InputStats.SpeedSample>) {
                                             .height(barMaxH * count / max)
                                             .background(
                                                 MaterialTheme.colorScheme.primary,
-                                                RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp),
+                                                RoundedCornerShape(topStart = com.jobeen.ime.ui.theme.prism.PrismCorner.xs, topEnd = com.jobeen.ime.ui.theme.prism.PrismCorner.xs),
                                             ),
                                     )
                                 }
@@ -1410,7 +1403,7 @@ private fun DiagnosisCard(global: InputStats.GlobalStats) {
                         },
                     ),
                     fontSize = prismType.caption1.fontSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = prismColors.secondaryLabel,
                 )
             }
             for (row in tiles.chunked(4)) {
@@ -1419,7 +1412,7 @@ private fun DiagnosisCard(global: InputStats.GlobalStats) {
                         Column(
                             modifier = Modifier.weight(1f)
                                 .background(
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.10f),
+                                    prismColors.secondaryLabel.copy(alpha = 0.10f),
                                     MaterialTheme.shapes.medium,
                                 )
                                 .padding(horizontal = 8.dp, vertical = 8.dp),
@@ -1428,7 +1421,7 @@ private fun DiagnosisCard(global: InputStats.GlobalStats) {
                             Text(
                                 label,
                                 fontSize = prismType.caption2.fontSize,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = prismColors.secondaryLabel,
                                 maxLines = 1,
                             )
                             Text(
@@ -1438,7 +1431,7 @@ private fun DiagnosisCard(global: InputStats.GlobalStats) {
                                 color = if (label == stringResource(R.string.stats_key_accuracy)) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
-                                    MaterialTheme.colorScheme.onSurface
+                                    prismColors.label
                                 },
                                 maxLines = 1,
                             )
@@ -1513,7 +1506,7 @@ private fun DistributionStack(
             Text(
                 stringResource(R.string.stats_no_data),
                 fontSize = prismType.footnote.fontSize,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = prismColors.secondaryLabel,
             )
         } else {
             Row(
@@ -1538,7 +1531,7 @@ private fun DistributionStack(
                     "$label ${"%.0f%%".format(count * 100.0 / totalCount)}"
                 },
                 fontSize = prismType.caption1.fontSize,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = prismColors.secondaryLabel,
             )
         }
     }
@@ -1587,7 +1580,7 @@ private fun HeatCard(global: InputStats.GlobalStats) {
                         heat["空格"] ?: 0L,
                     ),
                     fontSize = prismType.caption1.fontSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = prismColors.secondaryLabel,
                 )
             }
             Column(
@@ -1662,7 +1655,7 @@ private fun HeatCard(global: InputStats.GlobalStats) {
                         Text(
                             label,
                             fontSize = prismType.caption1.fontSize,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = prismColors.secondaryLabel,
                         )
                     }
                 }
@@ -1671,7 +1664,7 @@ private fun HeatCard(global: InputStats.GlobalStats) {
                 Text(
                     stringResource(R.string.stats_no_data),
                     fontSize = prismType.footnote.fontSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = prismColors.secondaryLabel,
                 )
             }
         }

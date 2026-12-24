@@ -98,14 +98,14 @@ class TopBarButtonsTest {
 
     @Test
     fun moreDotsBounds_isCenteredOnOrigin() {
-        // 三圆心 (-6,0)/(0,0)/(6,0)、半径 2dp：包围盒 x ±8、y ±2，
+        // 三圆心 (-7,0)/(0,0)/(7,0)、点径 4.5dp：包围盒 x ±9.25、y ±2.25，
         // 中心 (0,0)——横三点恒居中，与返回箭头同一口径。
         val bounds = moreDotsBounds()
         assertEquals(Offset.Zero, bounds.center)
-        assertEquals(16f, bounds.width, 0.001f)
-        assertEquals(4f, bounds.height, 0.001f)
+        assertEquals(18.5f, bounds.width, 0.001f)
+        assertEquals(4.5f, bounds.height, 0.001f)
         assertEquals(
-            listOf(Offset(-6f, 0f), Offset(0f, 0f), Offset(6f, 0f)),
+            listOf(Offset(-7f, 0f), Offset(0f, 0f), Offset(7f, 0f)),
             moreDotsCenters(),
         )
     }

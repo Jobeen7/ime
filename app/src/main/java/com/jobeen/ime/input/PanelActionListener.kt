@@ -70,7 +70,7 @@ class PanelActionListener(
             PanelAction.Paste ->
                 service.activeInputConnection()?.performContextMenuAction(android.R.id.paste)
 
-            // 调色板：调设置页外观颜色（应用强调色，九套配色在应用外观页）；
+            // 调色板：调设置页外观颜色（应用强调色，十套配色在应用外观页）；
             // 外观分类列表页已删（2026-12-08），直达应用外观页。
             PanelAction.Palette -> service.startActivity(
                 Intent(service, com.jobeen.ime.ui.AppearanceActivity::class.java).apply {

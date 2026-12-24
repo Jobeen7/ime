@@ -63,6 +63,7 @@ import com.jobeen.ime.data.database.JevHistory
 import com.jobeen.ime.data.database.JevNote
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.theme.prism.prismType
+import com.jobeen.ime.ui.theme.prism.prismColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -213,6 +214,7 @@ fun AiSettingsScreen(
             for ((index, provider) in providers.withIndex()) {
                 if (index > 0) ScreenComponent.GroupDivider()
                 com.jobeen.ime.ui.theme.prism.PrismRow(
+                    horizontalPadding = 0.dp,
                     title = provider.name,
                     subtitle = models[provider.id]?.modelID ?: provider.baseURL,
                     trailing = {
@@ -244,11 +246,8 @@ fun AiSettingsScreen(
                 text = stringResource(R.string.ai_provider_add),
                 leadingIcon = Icons.Filled.Add,
                 contentColor = MaterialTheme.colorScheme.primary,
-                // 与卡内其它行同一条左边缘（PrismCard 只给纵向 6dp，
-                // 24dp 横向必须每行自带）。
-                modifier = Modifier.padding(
-                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
-                ),
+                // 卡内横向 24dp 由 GroupCard 提供，行只给纵向留白。
+                modifier = Modifier,
                 onClick = {
                 val fresh = AIProvider(
                     id = UUID.randomUUID().toString(),
@@ -281,11 +280,7 @@ fun AiSettingsScreen(
                     value = name, onValueChange = { name = it },
                     label = { Text(stringResource(R.string.ai_provider_name)) },
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        .fillMaxWidth(),
                 )
                 com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
@@ -293,21 +288,14 @@ fun AiSettingsScreen(
                     label = { Text(stringResource(R.string.ai_provider_base_url)) },
                     isError = baseUrlError,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        .fillMaxWidth(),
                 )
                 if (baseUrlError) {
                     Text(
                         text = stringResource(R.string.ai_base_url_scheme_error),
                         color = MaterialTheme.colorScheme.error,
                         style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
-                        modifier = Modifier.padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        modifier = Modifier,
                     )
                 }
                 com.jobeen.ime.ui.theme.prism.PrismTextField(
@@ -315,11 +303,7 @@ fun AiSettingsScreen(
                     value = apiPath, onValueChange = { apiPath = it },
                     label = { Text(stringResource(R.string.ai_provider_api_path)) },
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        .fillMaxWidth(),
                 )
                 com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
@@ -328,31 +312,20 @@ fun AiSettingsScreen(
                     placeholder = { Text(stringResource(R.string.ai_provider_token_hint)) },
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        .fillMaxWidth(),
                 )
                 Text(
                     text = stringResource(R.string.ai_provider_token_info),
                     style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(
-                        horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                    ),
+                    color = prismColors.secondaryLabel,
+                    modifier = Modifier,
                 )
                 com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
                     value = modelId, onValueChange = { modelId = it },
                     label = { Text(stringResource(R.string.ai_provider_model)) },
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        .fillMaxWidth(),
                 )
                 com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
@@ -360,11 +333,7 @@ fun AiSettingsScreen(
                     label = { Text(stringResource(R.string.ai_provider_timeout)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        .fillMaxWidth(),
                 )
                 com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
@@ -372,11 +341,7 @@ fun AiSettingsScreen(
                     label = { Text(stringResource(R.string.ai_provider_temperature)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        .fillMaxWidth(),
                 )
                 ScreenComponent.SwitchRow(
                     title = stringResource(R.string.ai_provider_enabled),
@@ -385,11 +350,7 @@ fun AiSettingsScreen(
                 )
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        .fillMaxWidth(),
                 ) {
                     Spacer(modifier = Modifier.weight(1f))
                     com.jobeen.ime.ui.theme.prism.PrismTextButton(
@@ -459,6 +420,7 @@ fun AiSettingsScreen(
                 // 过长的副标题文案本身收短（见 AiSeeds.instructions），
                 // 左列 weight(1f) 就不会被长服务商名压到只剩省略号。
                 com.jobeen.ime.ui.theme.prism.PrismRow(
+                    horizontalPadding = 0.dp,
                     title = instruction.name,
                     subtitle = instruction.detail,
                     modifier = Modifier
@@ -516,19 +478,12 @@ fun AiSettingsScreen(
                 )
             }
             if (runName.isNotEmpty()) {
-                // 结果区与指令行同一条左边缘：GroupCard（PrismCard）只给纵向 6dp，
-                // 24dp 横向必须每段自带；原来只有 top，标题与结果贴到卡片左边缘
+                // 卡内横向 24dp 由 GroupCard 提供，行只给纵向留白。
                 // （2026-12-08 用户实拍：润色结果快超出卡片左侧）。
                 Text(
                     text = runName,
                     style = prismType.footnote,
-                    modifier = Modifier.padding(
-                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                            .listRowHorizontalPadding,
-                        end = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                            .listRowHorizontalPadding,
-                        top = 8.dp,
-                    ),
+                    modifier = Modifier.padding(top = 8.dp),
                 )
                 // 错误文案在组合作用域派生（collect 体内调不了 stringResource）。
                 val runErrorText = runErrorEvent?.let { ev ->
@@ -540,27 +495,18 @@ fun AiSettingsScreen(
                         text = runErrorText,
                         style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        modifier = Modifier,
                     )
                 } else if (runResult.isNotEmpty()) {
                     Text(
                         text = runResult,
                         style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
-                        modifier = Modifier.padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        modifier = Modifier,
                     )
                     com.jobeen.ime.ui.theme.prism.PrismTextButton(
                         text = stringResource(R.string.ai_copy_result),
                         contentColor = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(
-                            start = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        modifier = Modifier,
                         onClick = {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                         cm?.setPrimaryClip(ClipData.newPlainText("ai", runResult))
@@ -569,20 +515,15 @@ fun AiSettingsScreen(
                     Text(
                         text = stringResource(R.string.ai_running),
                         style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        color = prismColors.secondaryLabel,
+                        modifier = Modifier,
                     )
                 }
             }
             com.jobeen.ime.ui.theme.prism.PrismTextButton(
                 text = stringResource(R.string.ai_speed_test),
                 contentColor = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(
-                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
-                ),
+                modifier = Modifier,
                 enabled = !speedTestRunning && !running,
                 onClick = speedTest@{
                     if (speedTestRunning || running) return@speedTest
@@ -649,54 +590,41 @@ fun AiSettingsScreen(
             Text(
                 text = stringResource(R.string.ai_speed_test_note),
                 style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(
-                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
-                ),
+                color = prismColors.secondaryLabel,
+                modifier = Modifier,
             )
             if (speedTestRunning) {
                 Text(
                     text = stringResource(R.string.ai_speed_testing),
                     style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(
-                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
-                    ),
+                    color = prismColors.secondaryLabel,
+                    modifier = Modifier,
                 )
             } else if (speedTestLine.isNotEmpty()) {
                 Text(
                     text = speedTestLine,
                     style = prismType.footnote,
-                    modifier = Modifier.padding(
-                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
-                        top = 8.dp,
-                    ),
+                    modifier = Modifier.padding(top = 8.dp),
                 )
                 if (speedTestError.isNotEmpty()) {
                     Text(
                         text = speedTestError,
                         style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(
-                            start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
-                        ),
+                        modifier = Modifier,
                     )
                 } else if (speedTestResult.isNotEmpty()) {
                     Text(
                         text = speedTestResult,
                         style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
-                        modifier = Modifier.padding(
-                            start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
-                        ),
+                        modifier = Modifier,
                     )
                 }
             }
             com.jobeen.ime.ui.theme.prism.PrismTextButton(
                 text = stringResource(R.string.ai_reset_instructions),
                 contentColor = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(
-                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
-                ),
+                modifier = Modifier,
                 onClick = { confirmReset = true },
             )
         }
@@ -711,11 +639,8 @@ fun AiSettingsScreen(
                     memoryCounts.notes, memoryCounts.contacts, memoryCounts.history,
                 ),
                 style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(
-                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
-                    top = 8.dp,
-                ),
+                color = prismColors.secondaryLabel,
+                modifier = Modifier.padding(top = 8.dp),
             )
             // 历史开关：标题＋一行说明＋右侧 Switch（默认关）。
             ScreenComponent.SwitchRow(
@@ -737,6 +662,7 @@ fun AiSettingsScreen(
                     .filter { it.isNotBlank() }
                     .joinToString(" · ")
                 com.jobeen.ime.ui.theme.prism.PrismRow(
+                    horizontalPadding = 0.dp,
                     title = note.title.ifBlank { untitledText },
                     subtitle = noteSubtitle.takeIf { it.isNotEmpty() },
                     trailing = {
@@ -765,9 +691,7 @@ fun AiSettingsScreen(
                 text = stringResource(R.string.ai_memory_add_note),
                 leadingIcon = Icons.Filled.Add,
                 contentColor = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(
-                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
-                ),
+                modifier = Modifier,
                 onClick = {
                     scope.launch {
                         val now = System.currentTimeMillis()
@@ -789,6 +713,7 @@ fun AiSettingsScreen(
                     contact.aliases.split("\n").filter { it.isNotBlank() }.joinToString("、"),
                 ).filter { it.isNotBlank() }.joinToString(" · ")
                 com.jobeen.ime.ui.theme.prism.PrismRow(
+                    horizontalPadding = 0.dp,
                     title = contact.name.ifBlank { untitledText },
                     subtitle = contactSubtitle.takeIf { it.isNotEmpty() },
                     trailing = {
@@ -817,9 +742,7 @@ fun AiSettingsScreen(
                 text = stringResource(R.string.ai_memory_add_contact),
                 leadingIcon = Icons.Filled.Add,
                 contentColor = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(
-                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
-                ),
+                modifier = Modifier,
                 onClick = {
                     scope.launch {
                         val now = System.currentTimeMillis()
@@ -837,6 +760,7 @@ fun AiSettingsScreen(
             for ((index, record) in memoryHistory.withIndex()) {
                 if (index > 0) ScreenComponent.GroupDivider()
                 com.jobeen.ime.ui.theme.prism.PrismRow(
+                    horizontalPadding = 0.dp,
                     title = record.speaker,
                     subtitle = record.text.replace("\n", " ").takeIf { it.isNotEmpty() },
                     trailing = {
@@ -855,21 +779,14 @@ fun AiSettingsScreen(
                 Text(
                     text = stringResource(R.string.ai_memory_empty),
                     style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(
-                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                            .listRowHorizontalPadding,
-                        top = 8.dp,
-                        bottom = 8.dp,
-                    ),
+                    color = prismColors.secondaryLabel,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
                 )
             }
             com.jobeen.ime.ui.theme.prism.PrismTextButton(
                 text = stringResource(R.string.ai_memory_clear),
                 contentColor = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(
-                    start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
-                ),
+                modifier = Modifier,
                 onClick = { confirmClearMemory = true },
             )
         }
@@ -894,11 +811,7 @@ fun AiSettingsScreen(
                     onValueChange = { title = it },
                     label = { Text(stringResource(R.string.ai_memory_note_title)) },
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        .fillMaxWidth(),
                 )
                 com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
@@ -906,11 +819,7 @@ fun AiSettingsScreen(
                     onValueChange = { tags = it },
                     label = { Text(stringResource(R.string.ai_memory_note_tags)) },
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        .fillMaxWidth(),
                 )
                 com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
@@ -919,19 +828,11 @@ fun AiSettingsScreen(
                     label = { Text(stringResource(R.string.ai_memory_note_content)) },
                     minLines = 3,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        .fillMaxWidth(),
                 )
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        .fillMaxWidth(),
                 ) {
                     Spacer(modifier = Modifier.weight(1f))
                     com.jobeen.ime.ui.theme.prism.PrismTextButton(
@@ -984,11 +885,7 @@ fun AiSettingsScreen(
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.ai_memory_contact_name)) },
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        .fillMaxWidth(),
                 )
                 com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
@@ -997,11 +894,7 @@ fun AiSettingsScreen(
                     label = { Text(stringResource(R.string.ai_memory_contact_aliases)) },
                     minLines = 2,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        .fillMaxWidth(),
                 )
                 com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
@@ -1009,11 +902,7 @@ fun AiSettingsScreen(
                     onValueChange = { relationship = it },
                     label = { Text(stringResource(R.string.ai_memory_contact_relationship)) },
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        .fillMaxWidth(),
                 )
                 com.jobeen.ime.ui.theme.prism.PrismTextField(
                     shape = MaterialTheme.shapes.medium,
@@ -1022,19 +911,11 @@ fun AiSettingsScreen(
                     label = { Text(stringResource(R.string.ai_memory_contact_note)) },
                     minLines = 2,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        .fillMaxWidth(),
                 )
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                        ),
+                        .fillMaxWidth(),
                 ) {
                     Spacer(modifier = Modifier.weight(1f))
                     com.jobeen.ime.ui.theme.prism.PrismTextButton(

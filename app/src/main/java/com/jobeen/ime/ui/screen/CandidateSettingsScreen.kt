@@ -5,10 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +29,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import com.jobeen.ime.ui.screen.ScreenComponent.SliderRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
 import com.jobeen.ime.ui.theme.prism.prismType
+import com.jobeen.ime.ui.theme.prism.prismColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -258,13 +257,13 @@ fun CandidateSettingsScreen(onBack: () -> Unit, focusTitle: String? = null) {
                                     text = stringResource(fillModeLabelRes(fillMode)),
                                     fontSize = prismType.footnote.fontSize,
                                     lineHeight = 20.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = prismColors.secondaryLabel,
                                     maxLines = 1,
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 com.jobeen.ime.ui.theme.prism.PrismChevron(
                                     size = 20.dp,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = prismColors.secondaryLabel,
                                 )
                             }
                         },
@@ -314,11 +313,8 @@ fun CandidateSettingsScreen(onBack: () -> Unit, focusTitle: String? = null) {
                 Text(
                     text = stringResource(R.string.candidate_inline_suggestion_note),
                     style = prismType.footnote,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(
-                        start = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                            .listRowHorizontalPadding,
-                    ),
+                    color = prismColors.secondaryLabel,
+                    modifier = Modifier,
                 )
             }
     }

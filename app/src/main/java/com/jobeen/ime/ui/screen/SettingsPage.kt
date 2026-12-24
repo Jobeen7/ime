@@ -3,6 +3,8 @@
 package com.jobeen.ime.ui.screen
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,19 +19,17 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import com.kyant.backdrop.backdrops.layerBackdrop
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -53,13 +54,19 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.jobeen.ime.R
 import com.jobeen.ime.ui.theme.prism.GlassStyle
 import com.jobeen.ime.ui.theme.prism.GlassSurface
 import com.jobeen.ime.ui.theme.prism.PrismCorner
+import com.jobeen.ime.ui.theme.prism.LocalGlassBackdrop
 import com.jobeen.ime.ui.theme.prism.PrismBackButton
+import com.jobeen.ime.ui.theme.prism.PrismBackdrop
+import com.jobeen.ime.ui.theme.prism.PrismMetrics
+import com.jobeen.ime.ui.theme.prism.rememberLifecycleGatedLayerBackdrop
 import com.jobeen.ime.ui.theme.prism.PrismMotion
 import com.jobeen.ime.ui.theme.prism.prismColors
 import com.jobeen.ime.ui.theme.prism.prismType
@@ -72,11 +79,19 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * 行定位注册表：通用渲染器的搜索定位用。
  * 行组件在布局时把标题→根坐标 Y 登记进来；页脚手架按标题滚动到该行。
- * 标题重复时后登记的覆盖先登记的；标题不在本页时定位静默放弃。
+ * 标题重复时取最靠上的一行（最小 Y，即同页第一行）：每行布局变化
+ * （如滚动）都会重登记，只比大小、不比先后，滚动时仍跟住第一行；
+ * 标题不在本页时定位静默放弃。
  */
 class RowAnchorRegistry {
     val offsets = mutableStateMapOf<String, Float>()
     var columnY by mutableStateOf(0f)
+
+    /** 登记一行：同标题只留最小 Y（第一行），后登记的重名行不覆盖。 */
+    fun record(title: String, y: Float) {
+        val prev = offsets[title]
+        if (prev == null || y < prev) offsets[title] = y
+    }
 }
 
 val LocalRowAnchors = compositionLocalOf<RowAnchorRegistry?> { null }
@@ -94,15 +109,67 @@ fun Modifier.rowAnchor(title: String): Modifier = composed {
         this
     } else {
         onGloballyPositioned { coords: LayoutCoordinates ->
-            registry.offsets[title] = coords.positionInRoot().y
+            registry.record(title, coords.positionInRoot().y)
+        }
+    }
+}
+
+/**
+ * 跨页定位请求：搜索页设置后打开目标页，目标页脚手架首次组合时消费一次。
+ * 尽力而为：进程重建、标题不在本页时静默放弃。隐藏项的键也要消费掉，
+ * 否则下次进页会误滚。
+ */
+object PendingFocus {
+    var title: String? = null
+
+    /** 目标行所在分段标题：目标行不显示时退而定位到分段；与 title 一起消费。 */
+    var sectionTitle: String? = null
+
+    /** 一次取走标题与分段（两者一起清掉，不残留）。 */
+    fun consume(): Pair<String?, String?> =
+        (title to sectionTitle).also { title = null; sectionTitle = null }
+}
+
+/**
+ * 底栏占位高度：悬浮 21 + 62 + 21＝104，内容列表按它留底部安全区，
+ * 滚到底时最后一行能露在浮动底栏之上。底栏高度若改，两处须同步。
+ */
+private val ScaffoldDockReserve = 104.dp
+
+/**
+ * 页面玻璃根：极光背景 + 背板录制 + 向下提供 [LocalGlassBackdrop]。
+ * 录制子树只含极光（与内容同层兄弟节点）：录到玻璃面板会自引用崩溃。
+ * 已在外层玻璃根里就复用外层背板；结构恒定、只条件性多一个极光
+ * 兄弟节点，避免条件翻转时整棵页面子树销毁重建（滚动/页签归零）。
+ */
+@Composable
+fun GlassPageRoot(content: @Composable () -> Unit) {
+    val outer = LocalGlassBackdrop.current
+    val own = if (outer == null) rememberLifecycleGatedLayerBackdrop() else null
+    val effective = outer ?: own
+    Box(Modifier.fillMaxSize()) {
+        if (own != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(own),
+            ) {
+                PrismBackdrop()
+            }
+        }
+        CompositionLocalProvider(LocalGlassBackdrop provides effective) {
+            content()
         }
     }
 }
 
 /**
  * 通用设置页脚手架：所有设置页共用同一结构，不再各写 Scaffold。
- * 顶栏＝返回＋标题＋可选操作；内容＝纵向滚动列，左右 16dp 页边距；
- * focusTitle 命中时滚动定位到该标题行。
+ * 顶栏＝居中 17sp 半粗标题＋返回＋可选操作；内容＝纵向滚动列，
+ * 左右 16dp 页边距、顶距 12dp、底 reserve 104dp；
+ * focusTitle（或 PendingFocus）命中时滚动定位到该标题行，目标行
+ * 不显示时退而定位到 focusSectionTitle 所在分段；折叠分组据
+ * LocalFocusTitle 自展开。
  *
  * @param showBack 是否画左上角返回。底栏四个页签页（主页/文件/工具/关于）
  *   本身就是根页，返回无处可回，只有二级页才需要箭头——关于页因此传 false，
@@ -115,30 +182,40 @@ fun SettingsPageScaffold(
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
     focusTitle: String? = null,
+    focusSectionTitle: String? = null,
     showBack: Boolean = true,
+    /** 页根浮层（玻璃菜单铺满整页）：挂页面根 Box、Scaffold 之上。 */
+    overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // 底部留白 150dp，与 PrismHubScreen、SettingsPageLazyScaffold 一致：
-    // 末行滚到底栏之上完整露出。
-    val dockClearance = 150.dp
     val scrollState = rememberScrollState()
+    var scrollPageTitle by rememberSaveable { mutableStateOf(title) }
+    LaunchedEffect(title) {
+        if (scrollPageTitle != title) {
+            scrollState.scrollTo(0)
+            scrollPageTitle = title
+        }
+    }
     val registry = remember { RowAnchorRegistry() }
-    // m7：PendingFocus 已随目录搜索系统删除（生产代码从不写入）——
-    // 定位只剩 focusTitle 参数（剪贴板深链在用，仍保留）。
-    val targetTitle = focusTitle
-    Scaffold(
+    val (pendingTitle, pendingSection) = remember { PendingFocus.consume() }
+    val targetTitle = focusTitle ?: pendingTitle
+    val targetSection = focusSectionTitle ?: pendingSection
+    GlassPageRoot {
+      Box(Modifier.fillMaxSize()) {
+        Scaffold(
         // 页面底色由 Activity 根的极光场提供，脚手架透明才能透出玻璃背景。
         containerColor = Color.Transparent,
         topBar = {
             CenterAlignedTopAppBar(
                 title = {
-                    // iOS 上游录屏（2026-12-05）顶栏是「居中小标题」：17sp 半粗，
-                    // 不是安卓常见的大标题；照基准把 pageTitle 收成 subheadline 尺寸。
+                    // 居中小标题 17sp 半粗，不是安卓式大标题。
                     Text(
                         text = title,
-                        style = prismType.pageTitle.copy(fontSize = prismType.headline.fontSize),
+                        fontSize = ScreenComponent.barFontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = prismColors.label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 navigationIcon = {
@@ -160,8 +237,9 @@ fun SettingsPageScaffold(
                 actions = {
                     // 与 SettingsPageLazyScaffold 同理：补到 16dp，
                     // 让 ⋯ 按钮右缘、卡片右边框、玻璃菜单右缘三者同线。
-                    androidx.compose.foundation.layout.Row(
+                    Row(
                         modifier = Modifier.padding(end = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) { actions() }
                 },
                 // 顶栏不设背景，透出窗口底色；
@@ -174,34 +252,45 @@ fun SettingsPageScaffold(
             )
         },
     ) { padding ->
+        // 透明 Scaffold 推导不出内容色，钉 label，免深色底上裸 Text 全黑。
         CompositionLocalProvider(
             LocalRowAnchors provides registry,
             LocalFocusTitle provides targetTitle,
+            LocalContentColor provides prismColors.label,
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
+                    .imePadding()
                     .verticalScroll(scrollState)
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = PrismMetrics.listMarginCompact)
+                    // 顶距 12、底 reserve 104（底栏浮在内容之上）。
+                    .padding(top = PrismMetrics.appBarContentGap, bottom = ScaffoldDockReserve)
                     .onGloballyPositioned { coords: LayoutCoordinates ->
                         registry.columnY = coords.positionInRoot().y
                     },
-            ) {
-                content()
-                // 末尾留出底栏高度：内容自己滚动时，最后一行（用户词库页的
-                // 「同步路径」输入框就是这个位置）也能滚到底栏之上完整露出。
-                Spacer(Modifier.height(dockClearance))
-            }
+                content = content,
+            )
         }
         LaunchedEffect(targetTitle) {
             val wanted = targetTitle ?: return@LaunchedEffect
-            val absoluteY = withTimeoutOrNull(3000) {
+            val absoluteY = withTimeoutOrNull(2000) {
                 snapshotFlow { registry.offsets[wanted] }.filterNotNull().first()
+            } ?: run {
+                // 目标行不显示（被条件隐藏）：退而定位到所在分段。
+                val section = targetSection?.takeIf { it != wanted }
+                    ?: return@LaunchedEffect
+                withTimeoutOrNull(1000) {
+                    snapshotFlow { registry.offsets[section] }.filterNotNull().first()
+                }
             } ?: return@LaunchedEffect
             val top = (absoluteY - registry.columnY).toInt().coerceAtLeast(0)
             scrollState.animateScrollTo(top)
         }
+        }
+        overlay()
+      }
     }
 }
 
@@ -228,10 +317,14 @@ fun SettingsPageLazyScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     showBack: Boolean = true,
     backEnabled: Boolean = true,
-    horizontalPadding: androidx.compose.ui.unit.Dp = 16.dp,
+    /** 页根浮层（玻璃菜单铺满整页，见 [SettingsPageScaffold]）。 */
+    overlay: @Composable BoxScope.() -> Unit = {},
+    horizontalPadding: Dp = PrismMetrics.listMarginCompact,
     content: @Composable () -> Unit,
 ) {
-    Scaffold(
+    GlassPageRoot {
+      Box(Modifier.fillMaxSize()) {
+        Scaffold(
         // 页面底色由 Activity 根的极光场提供，脚手架透明才能透出玻璃背景。
         containerColor = Color.Transparent,
         topBar = {
@@ -239,9 +332,11 @@ fun SettingsPageLazyScaffold(
                 title = {
                     Text(
                         text = title,
-                        style = prismType.pageTitle.copy(fontSize = prismType.headline.fontSize),
+                        fontSize = ScreenComponent.barFontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = prismColors.label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 navigationIcon = {
@@ -263,8 +358,9 @@ fun SettingsPageLazyScaffold(
                     // 原来这里是裸的 actions（右缘只到 4dp）：于是 ⋯ 按钮在 4dp、
                     // 卡片边框在 16dp、玻璃菜单右缘对齐卡片边框 —— 三者差 12dp，
                     // 用户看就是「菜单没挂在按钮上」（2026-12-06）。
-                    androidx.compose.foundation.layout.Row(
+                    Row(
                         modifier = Modifier.padding(end = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) { actions() }
                 },
                 // 顶栏不设背景，透出窗口底色；
@@ -277,18 +373,56 @@ fun SettingsPageLazyScaffold(
             )
         },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = horizontalPadding),
-            content = {
-                content()
-                // 内容滚动到底栏下方（底栏玻璃要采样到真实的行），
-                // 这里补出等高的手指可达区，避免末行被底栏挡住。
-                Spacer(Modifier.height(150.dp))
-            },
-        )
+        CompositionLocalProvider(
+            LocalContentColor provides prismColors.label,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .imePadding()
+                    .padding(horizontal = horizontalPadding)
+                    // 顶距 12、底 reserve 104（与通用脚手架同口径）。
+                    .padding(top = PrismMetrics.appBarContentGap, bottom = ScaffoldDockReserve),
+                content = { content() },
+            )
+        }
+        }
+        overlay()
+      }
+    }
+}
+
+/**
+ * 父页分类列表：合并后的父页共用的一层列表——一组 GroupCard 内
+ * NavRow，点行开子页；子页自带脚手架，返回即回列表。
+ */
+data class ParentSectionRow(
+    val title: String,
+    val subtitle: String? = null,
+    val onClick: () -> Unit,
+)
+
+@Composable
+fun ParentSectionList(
+    title: String,
+    onBack: () -> Unit,
+    rows: List<ParentSectionRow>,
+) {
+    SettingsPageScaffold(
+        title = title,
+        onBack = onBack,
+    ) {
+        ScreenComponent.GroupCard {
+            rows.forEachIndexed { index, row ->
+                ScreenComponent.NavRow(
+                    title = row.title,
+                    subtitle = row.subtitle,
+                    onClick = row.onClick,
+                )
+                if (index < rows.lastIndex) ScreenComponent.GroupDivider(startInset = 0.dp)
+            }
+        }
     }
 }
 
@@ -344,17 +478,16 @@ internal const val DialogExitMs = 150
 internal const val DialogExitRestoreGraceMs = 500L
 
 /**
- * 通用设置对话框：对话框＋子卡分段＋操作字（参考对话框结构，颜色用 Jime 主题）。
- * 对话框底＝莫奈卡片色 圆角 28dp；分段子卡＝ surface 圆角 20dp；
- * 操作字默认主题强调色；3 个及以上操作字左右铺开，2 个及以下靠右。
+ * 通用设置对话框：玻璃对话框＋玻璃子卡分段＋操作字。
+ * 对话框面＝menu 档玻璃、圆角 34dp（PrismCorner.alert），宽＝屏宽-48dp、
+ * 上限 360dp；分段子卡圆角 22dp（PrismCorner.listGroup）；
+ * 操作字末位强调色、其余次级色（显式 color 优先）；
+ * 3 个及以上操作字左右铺开，2 个及以下靠右。无黑遮罩（Jime 口径）。
  * scrollable 为 false 时内容自身滚动（如单选列表自带滚动），默认整框滚动。
  *
- * 内边距分层（对齐 MaterialAlertDialogBuilder）：标题／说明 24dp；
- * 正文由 bodyPadding 决定——外观编辑器按
- * 内边距（左右 12dp，上 4dp，下 12dp）传 12dp，
- * 其余对话框保持 24dp；操作字外层 12dp，叠加 TextButton 自带 12dp 后文字对齐 24dp。
- * containerColor 缺省＝surfaceContainerHigh；框内分区卡 surface，恢复色阶区分。
- * 调用方可显式覆盖。
+ * 内边距分层：内纵 20dp；标题／说明横 24dp；标题后体距 16dp；
+ * 正文由 bodyPadding 决定（外观编辑器传 12dp，其余 24dp）；
+ * 操作行横 12dp、字间 16dp。containerColor 显式传色时以该色相做玻璃 tint。
  */
 @Composable
 fun SettingsDialog(
@@ -414,7 +547,11 @@ fun SettingsDialog(
     Dialog(
         onDismissRequest = { requestDismiss() },
         // 弹窗自绘整屏，才能在弹窗窗口里自己铺一层「可采样的背板」。
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        properties = androidx.compose.ui.window.DialogProperties(
+            usePlatformDefaultWidth = false,
+            // 弹窗窗口铺满状态栏区域，极光在状态栏底不留接缝。
+            decorFitsSystemWindows = false,
+        ),
     ) {
       // 同一窗口里重画一份极光并录成 LayerBackdrop：玻璃面板与录制子树是
       // 兄弟节点，能真的 drawBackdrop 采样（跨窗口的 Dialog 采不到主窗口背板，
@@ -425,6 +562,7 @@ fun SettingsDialog(
       Box(
           modifier = androidx.compose.ui.Modifier
               .fillMaxSize()
+              .imePadding()
               // 点框外空白区关闭（2026-12-10 施工单 18 第 3 项）：内容根
               // Box 铺满整个 Dialog 窗口，Dialog 自带的点框外检测永远
               // 触发不了，须自己在外层接点按；与返回键共用同一
@@ -448,14 +586,8 @@ fun SettingsDialog(
                     },
                 ),
         ) {
-          com.jobeen.ime.ui.theme.prism.PrismBackdrop()
-          // 遮罩压到 0.18：太厚会把极光压成一块灰，弹窗里的玻璃就只剩
-          // 一层平色（上游 的 alert 背后是全彩壁纸，靠玻璃自己去压）。
-          Box(
-              modifier = androidx.compose.ui.Modifier
-                  .matchParentSize()
-                  .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.18f)),
-          )
+          PrismBackdrop()
+          // 无黑遮罩（Jime 口径）：极光全彩透出，靠玻璃自己压。
         }
         androidx.compose.runtime.CompositionLocalProvider(
             com.jobeen.ime.ui.theme.prism.LocalGlassBackdrop provides dialogBackdrop,
@@ -478,6 +610,8 @@ fun SettingsDialog(
         // 保证文字压在任意背景上都可读；调用方显式传色时以它的色相为准。
         GlassSurface(
             modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
                 .widthIn(max = 360.dp)
                 // 卡内点按只消费、不关闭（不冒泡到外层 Box 的关闭点按；
                 // 卡内按钮／输入框仍由各自的点按处理先行消费）。
@@ -516,7 +650,7 @@ fun SettingsDialog(
                     Text(
                         text = description,
                         style = prismType.footnote,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = prismColors.secondaryLabel,
                         modifier = Modifier.padding(horizontal = 24.dp),
                     )
                 }
@@ -538,6 +672,7 @@ fun SettingsDialog(
                                 text = sectionTitle,
                                 style = prismType.footnote,
                                 fontWeight = FontWeight.SemiBold,
+                                color = prismColors.label,
                             )
                             Spacer(Modifier.height(8.dp))
                             sectionContent()
@@ -569,7 +704,7 @@ fun SettingsDialog(
                             // 自绘文字按钮没有 Material TextButton 自带的 12dp
                             // 横向内边距，相邻两个按钮之间必须自己给间距，
                             // 否则会粘成「取消保存」。
-                            Spacer(Modifier.width(12.dp))
+                            Spacer(Modifier.width(16.dp))
                         }
                         com.jobeen.ime.ui.theme.prism.PrismTextButton(
                             text = action.text,
@@ -578,8 +713,11 @@ fun SettingsDialog(
                                 else action.onClick()
                             },
                             enabled = action.enabled,
-                            contentColor = action.color
-                                ?: MaterialTheme.colorScheme.primary,
+                            contentColor = action.color ?: if (index == actions.lastIndex) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                prismColors.secondaryLabel
+                            },
                         )
                     }
                 }
@@ -625,7 +763,7 @@ fun SettingsConfirmDialog(
             Text(
                 text = text,
                 style = prismType.footnote,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = prismColors.secondaryLabel,
             )
         },
         actions = actions,

@@ -199,12 +199,8 @@ fun RimeScreen(
                         .heightIn(min = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowMinHeight)
                         .clickable { uuidEdit = syncFolderUuid }
                         .rowAnchor(stringResource(R.string.rime_sync_folder))
-                        .padding(
-                            horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowHorizontalPadding,
-                            vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
-                                .listRowVerticalPadding,
-                        ),
+                        .padding(vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                                .listRowVerticalPadding),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -228,6 +224,7 @@ fun RimeScreen(
                 }
                 GroupDivider()
                 com.jobeen.ime.ui.theme.prism.PrismRow(
+                    horizontalPadding = 0.dp,
                     title = stringResource(R.string.rime_sync_folder_path),
                     subtitle = if (webdavConfigured) {
                         syncRemotePath
@@ -244,6 +241,7 @@ fun RimeScreen(
                 )
                 GroupDivider()
                 com.jobeen.ime.ui.theme.prism.PrismRow(
+                    horizontalPadding = 0.dp,
                     title = stringResource(R.string.rime_sync_cleanup_orphans),
                     onClick = if (webdavConfigured && !cleanupBusy) {
                         {

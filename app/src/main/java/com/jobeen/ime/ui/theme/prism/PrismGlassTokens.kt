@@ -6,14 +6,12 @@ package com.jobeen.ime.ui.theme.prism
  * prism_ui 的配色换算，**逐条移植**，不要在这里改数值。
  *
  * 来源（上游 的 plugins/prism_ui，main 分支）：
- *   lib/surface.dart        SurfaceLevel：page / card / block / inset
+ *   lib/surface.dart        SurfaceLevel：page（其余层级走 PrismColors）
  *   lib/liquid_glass.dart   LiquidGlassStyle.regular / pill / lens / lensContent
- *                           const _darkGlassTintOverCard = 7.0
- *   lib/navigation_dock.dart 底栏用 LiquidGlassStyle.pill；
- *                            选中胶囊是 _Lens 的「井」：HCT(secondary 色相,
- *                            secondary 彩度, tone = 深色 4 / 浅色 90) @ 0.85；
- *                            未选中内容 = colorScheme.onSurfaceVariant，
- *                            镜头内内容 = colorScheme.primary。
+ *   lib/navigation_dock.dart 底栏 tint：浅 #F4F4F4 @0.5765 / 深 #5E5AA6 @0.62；
+ *                            选中胶囊「井」：浅 tone(primary, 90) @0.85 /
+ *                            深 #453B92 @0.88；未选中 = onSurfaceVariant，
+ *                            选中内容 = 浅 primary / 深白。
  *
  * 之前底栏写死 #121212@0.4（Kyant demo 常量）、未选中用自定义灰，
  * 所以换个主题色/莫奈取色底栏完全不跟着变——就是「主题配色没适配」。
@@ -22,6 +20,7 @@ package com.jobeen.ime.ui.theme.prism
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import kotlin.math.pow
 
 object PrismGlassTokens {
@@ -115,39 +114,23 @@ object PrismGlassTokens {
     }
 
     // ---- SurfaceLevel ----------------------------------------------------
-    // page  = dark ? surface              : surfaceContainer
-    // card  = dark ? surfaceContainer     : surfaceBright
-    // block = dark ? surfaceContainerHigh : surfaceContainer
-    // inset = surfaceContainerHighest
+    // page  = dark ? surface : surfaceContainer
+    // （card / block / inset / floating 零引用，已删；四级表面走
+    // PrismColors 的 page / card / block / inset 语义令牌。）
 
     fun page(scheme: ColorScheme, dark: Boolean): Color =
         if (dark) scheme.surface else scheme.surfaceContainer
-
-    fun card(scheme: ColorScheme, dark: Boolean): Color =
-        if (dark) scheme.surfaceContainer else scheme.surfaceBright
-
-    fun block(scheme: ColorScheme, dark: Boolean): Color =
-        if (dark) scheme.surfaceContainerHigh else scheme.surfaceContainer
-
-    fun inset(scheme: ColorScheme): Color = scheme.surfaceContainerHighest
-
-    /** `SurfaceLevel.floatingOf`：深色用 block、浅色用 card。 */
-    fun floating(scheme: ColorScheme, dark: Boolean): Color =
-        if (dark) block(scheme, dark) else card(scheme, dark)
 
     // ---- LiquidGlassStyle ------------------------------------------------
 
     /**
      * `LiquidGlassStyle.pill`（底栏用的那一档）的 tint。
      *
-     * 深色：`_darkGlassTint(scheme)` = surfaceContainer.shiftTone(+7)，alpha **0.48**
-     * 浅色：`Color(0x93F4F4F4)` = surfaceBright 系 @ 0.576
-     *
-     * 注意是 0.48 不是 0.63——0.63 属于 `menu`。抄错这一档会让底栏比页面亮 28 级。
+     * 深色：靛紫 #5E5AA6 @0.62；浅色：#F4F4F4 @0.5765。
      */
     fun dockBarTint(scheme: ColorScheme, dark: Boolean): Color =
         if (dark) {
-            shiftTone(scheme.surfaceContainer, 7f).copy(alpha = 0.48f)
+            Color(0xFF5E5AA6).copy(alpha = 0.62f)
         } else {
             Color(0.9568f, 0.9568f, 0.9568f, 0.5765f)
         }
@@ -166,14 +149,11 @@ object PrismGlassTokens {
      * 而是一块沉在玻璃里的深色板。实测 上游 深色下 (10,19,41)，
      * 而页面是 (17,17,19)：0.85×(8,17,38) + 0.15×(17,17,19) = (12,20,41)，吻合。
      *
-     * 彩度来源用 primary 而不是 secondary：本主题的 SecondaryDark(#B8C7D6)
-     * 是刻意去饱和的，Lab 彩度只有 9.6，压到 tone 4 会被色域收缩到 7.0，
-     * 胶囊变成近乎中性灰（实测 (14,19,30)，B-R 仅 16）。
-     * 而 上游 观测到的胶囊彩度是 19.9（(10,19,41)，B-R 31）——
-     * PrimaryDark(#9CC3E6) 的彩度是 22.0，同一支蓝色相，正好对上。
+     * 深色：靛紫 #453B92 @0.88；浅色：tone(primary, 90) @0.85。
      */
     fun dockLensPlatter(scheme: ColorScheme, dark: Boolean): Color {
-        val plate = tone(scheme.primary, if (dark) 4f else 90f)
+        if (dark) return Color(0xFF453B92).copy(alpha = 0.88f)
+        val plate = tone(scheme.primary, 90f)
         return plate.copy(alpha = 0.85f)
     }
 
@@ -181,11 +161,9 @@ object PrismGlassTokens {
     fun dockIdle(scheme: ColorScheme): Color = scheme.onSurfaceVariant
 
     /**
-     * 选中页签内容（镜头内）：`colorScheme.primary`。
-     *
-     * navigation_dock.dart 在 standard 画质下会把它乘上 lensContent 的
-     * brightness(1.33)——那是补偿镜头本身提亮；我们的内容画在井之上、
-     * 不受镜头提亮，所以直接用 primary。
+     * 选中页签内容（镜头内）：深色选中井是深靛紫 #453B92，其上用白色；
+     * 浅色选中井是浅色板，仍用 primary。
      */
-    fun dockSelected(scheme: ColorScheme): Color = scheme.primary
+    fun dockSelected(scheme: ColorScheme): Color =
+        if (scheme.background.luminance() < 0.5f) Color.White else scheme.primary
 }

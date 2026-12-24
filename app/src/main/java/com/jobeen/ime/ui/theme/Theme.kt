@@ -126,6 +126,14 @@ private val ExpressiveShapesScheme = Shapes(
     extraLarge = ExpressiveShapes.extraLarge,
 )
 
+/**
+ * primary 上的文字色：黑白取对比度高者。WCAG 相对亮度下黑白交叉点
+ * L = √0.0525 − 0.05 ≈ 0.1791，阈值取交叉点保证任一 primary
+ * 对比度 ≥4.58；旧阈值 0.55 会让深色品牌色 #5FD3C4 误取白字。
+ */
+internal fun onPrimaryFor(primary: Color): Color =
+    if (primary.luminance() > 0.1791f) Color.Black else Color.White
+
 @SuppressLint("ContextCastToActivity")
 @Composable
 fun ImeTheme(
@@ -139,31 +147,32 @@ fun ImeTheme(
         else -> isSystemInDarkTheme()
     }
 
-    // 九套外观配色：选中项作为应用强调色，写盘持久化（PrismPaletteStore）。
-    val paletteCtx = LocalContext.current
-    PrismPaletteStore.ensureLoaded(paletteCtx)
+    // 十套外观配色：选中项作为应用强调色，写盘持久化（PrismPaletteStore）。
+    val context = LocalContext.current
+    PrismPaletteStore.ensureLoaded(context)
     val palette = PrismPaletteStore.current()
+    // 莫奈：壁纸取色，不管调用方传没传 dynamicColor 都走动态色
+    // （动态来源有二：莫奈色点 palette.dynamic，或莫奈色模式 dynamicColor）。
+    val useDynamic = (dynamicColor || palette.dynamic) &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     val baseScheme = when {
-        // 莫奈配色本身就是「跟随壁纸」，不管调用方传没传 dynamicColor 都取动态色。
-        (dynamicColor || palette.dynamic) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
+        useDynamic -> {
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
-    val colorScheme = if (palette.dynamic || dynamicColor) {
-        // 莫奈：强调色已经是壁纸主色，不再覆盖，否则等于把动态色改回固定色。
-        // 动态来源有二：莫奈色主题色点（palette.dynamic）或莫奈色模式
-        // （dynamicColor，仅 MONET 模式为真）；任一成立都整套走壁纸色，
-        // 强调色也按壁纸主色，不被固定配色覆盖。
+    // 莫奈时强调色本身就是壁纸主色，再覆盖等于把动态色改回固定色。
+    // 品牌配色的 accent／accentLight 即 Color.kt 的 PrimaryDark／
+    // PrimaryLight；onPrimary 按实际 primary（分深浅）的相对亮度取黑白。
+    val primary = if (darkTheme) palette.accent else palette.accentLight
+    val colorScheme = if (useDynamic) {
         baseScheme
     } else {
-        baseScheme.copy(        // 浅色下主色偏亮：分段控选中态是 primary 底 + onPrimary 字（实测 2.84:1），
-            // accent 文字（预览配色 4.28:1）也不够；浅色统一压深 22%。
-            primary = if (darkTheme) palette.accent else androidx.compose.ui.graphics.lerp(palette.accent, androidx.compose.ui.graphics.Color.Black, 0.22f),
-            onPrimary = if (palette.accent.luminance() > 0.55f) Color.Black else Color.White,
+        baseScheme.copy(
+            primary = primary,
+            onPrimary = onPrimaryFor(primary),
         )
     }
 
@@ -177,9 +186,14 @@ fun ImeTheme(
     // 字号（textScale）改 fontScale，不动 density，布局不变只放大文字。
     val themeSettings = com.jobeen.ime.ui.theme.prism.PrismThemeSettings
     val pureBlack = themeSettings.pureBlack && darkTheme
-    val baseColors = prismColorsOf(colorScheme)
-    val prismColors = if (pureBlack) baseColors.copy(page = Color.Black) else baseColors
-    val prismAmbient = remember(prismColors, colorScheme.primary, pureBlack) {
+    // 纯黑：深色页面底色与卡片面压到 #000，极光场同时关掉（下方 ambient 全黑）。
+    val pageScheme = if (pureBlack) {
+        colorScheme.copy(background = Color.Black, surface = Color.Black)
+    } else {
+        colorScheme
+    }
+    val prismColors = prismColorsOf(pageScheme)
+    val prismAmbient = remember(prismColors, pageScheme.primary, pureBlack) {
         if (pureBlack) {
             com.jobeen.ime.ui.theme.prism.PrismAmbient(
                 base = Color.Black,
@@ -187,7 +201,7 @@ fun ImeTheme(
                 blobs = emptyList(),
             )
         } else {
-            defaultAmbient(prismColors, colorScheme.primary)
+            defaultAmbient(prismColors, pageScheme.primary)
         }
     }
     val baseDensity = androidx.compose.ui.platform.LocalDensity.current
@@ -197,7 +211,7 @@ fun ImeTheme(
         LocalPrismAmbient provides prismAmbient,
     ) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = pageScheme,
             typography = Typography,
             shapes = ExpressiveShapesScheme,
             content = {
@@ -221,17 +235,17 @@ fun ImeTheme(
                 ) {
                     com.jobeen.ime.ui.theme.prism.PrismThemeCrossFade(
                         fadeKey = darkTheme to palette.key,
-                        scrimColor = colorScheme.background,
+                        scrimColor = pageScheme.background,
                     ) { content() }
                 }
             },
         )
     }
 
-    val activity = LocalContext.current as? Activity
+    val activity = context as? Activity
     SideEffect {
         activity?.window?.let { window ->
-            val bgColor = colorScheme.background.toArgb()
+            val bgColor = pageScheme.background.toArgb()
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 @Suppress("DEPRECATION")
                 window.statusBarColor = bgColor
