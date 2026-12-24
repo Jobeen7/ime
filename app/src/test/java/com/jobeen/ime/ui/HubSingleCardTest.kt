@@ -181,13 +181,12 @@ class HubSingleCardTest {
         assertTrue(hub.contains("iconSize: Dp = 24.dp"))
         assertTrue(hub.contains("dividerInset: Dp = 72.dp"))
         assertTrue(hub.contains("sectionGap: Dp = 16.dp"))
-        // 合并页分类卡：图标 22dp、分隔 64dp、组间 12dp（主页仪表盘内）。
-        val dashboard = sourceText(
-            "app/src/main/java/com/jobeen/ime/ui/screen/HomeDashboard.kt",
+        // 设置页分类卡：图标 22dp、分隔 64dp（设置页内，不在主页）。
+        val reference = sourceText(
+            "app/src/main/java/com/jobeen/ime/ui/screen/ReferencePages.kt",
         )
-        assertTrue(dashboard.contains("Modifier.size(22.dp)"))
-        assertTrue(dashboard.contains("padding(start = 64.dp)"))
-        assertTrue(dashboard.contains("Spacer(Modifier.height(12.dp))"))
+        assertTrue(reference.contains("iconSize = 22.dp"))
+        assertTrue(reference.contains("dividerInset = 64.dp"))
     }
 
     /** 关于页单卡行序：版本／RIME／外观／许可／日志／诊断／导出／重置。 */

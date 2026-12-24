@@ -136,24 +136,25 @@ class HomeMergeTest {
         }
     }
 
-    /** 底栏四页签：标签与目标一一对应，主页在首位。 */
+    /** 底栏五页签照实拍：主页/设置/文件/工具/关于。 */
     @Test
     fun dockTabs_fourTabsHomeFirst() {
         val tabs = dockTabs()
-        assertEquals(listOf("主页", "文件", "工具", "关于"), tabs.map { it.label })
+        assertEquals(listOf("主页", "设置", "文件", "工具", "关于"), tabs.map { it.label })
         assertEquals(MainActivity::class.java, tabs[0].target)
-        assertEquals(FilesActivity::class.java, tabs[1].target)
-        assertEquals(ToolsActivity::class.java, tabs[2].target)
-        assertEquals(AboutActivity::class.java, tabs[3].target)
+        assertEquals(SettingsHubActivity::class.java, tabs[1].target)
+        assertEquals(FilesActivity::class.java, tabs[2].target)
+        assertEquals(ToolsActivity::class.java, tabs[3].target)
+        assertEquals(AboutActivity::class.java, tabs[4].target)
     }
 
     /** 底栏下标与各 Activity 声明的 dockIndex 一致（实读源码值）。 */
     @Test
     fun dockTabs_indicesMatchActivities() {
         val tabs = dockTabs()
-        assertEquals(4, tabs.size)
+        assertEquals(5, tabs.size)
         val activityFiles = listOf(
-            "MainActivity", "FilesActivity", "ToolsActivity", "AboutActivity",
+            "MainActivity", "SettingsHubActivity", "FilesActivity", "ToolsActivity", "AboutActivity",
         )
         for ((index, name) in activityFiles.withIndex()) {
             assertEquals(name, tabs[index].target.simpleName)

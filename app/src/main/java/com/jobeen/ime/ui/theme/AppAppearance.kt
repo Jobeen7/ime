@@ -27,9 +27,8 @@ enum class AppAppearanceMode(val stored: String) {
 
     companion object {
         /**
-         * 解析存量值：未知／空 → 跟随系统（2026-11-01 新默认，
-         * 取代 2026-10-31 的莫奈色默认）；"auto" → 跟随系统
-         * （恢复其原意，不再是 2026-10-30 的 auto→莫奈色迁移）；
+         * 解析存量值：未知／空 → 浅色（照实拍默认浅色，深色套保留
+         * 可在外观页切换）；"auto" → 跟随系统（显式选择不动）；
          * "monet" 仍为莫奈色——显式莫奈色用户不动。
          */
         fun parse(raw: String?): AppAppearanceMode =
@@ -38,7 +37,7 @@ enum class AppAppearanceMode(val stored: String) {
                 "monet" -> MONET
                 "light" -> LIGHT
                 "dark" -> DARK
-                else -> FOLLOW_SYSTEM
+                else -> LIGHT
             }
     }
 }

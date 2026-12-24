@@ -78,8 +78,8 @@ class AppAppearanceTest {
         // getMode 不再有 auto→monet 写回（需 Context，无 Robolectric 的
         // JVM 单测覆盖不到，见交回报告）。
         // 显式莫奈色用户不动："monet" 仍解析为莫奈色。
-        assertEquals(AppAppearanceMode.FOLLOW_SYSTEM, AppAppearanceMode.parse(null))
-        assertEquals(AppAppearanceMode.FOLLOW_SYSTEM, AppAppearanceMode.parse("bogus"))
+        assertEquals(AppAppearanceMode.LIGHT, AppAppearanceMode.parse(null))
+        assertEquals(AppAppearanceMode.LIGHT, AppAppearanceMode.parse("bogus"))
         assertEquals(AppAppearanceMode.FOLLOW_SYSTEM, AppAppearanceMode.parse("auto"))
         assertEquals(AppAppearanceMode.MONET, AppAppearanceMode.parse("monet"))
         assertEquals(AppAppearanceMode.LIGHT, AppAppearanceMode.parse("light"))

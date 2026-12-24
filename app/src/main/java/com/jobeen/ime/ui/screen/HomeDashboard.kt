@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.SentimentSatisfied
@@ -72,23 +73,22 @@ import com.jobeen.ime.ui.theme.prism.PrismCard
 import com.jobeen.ime.ui.theme.prism.PrismChevron
 import com.jobeen.ime.ui.theme.prism.PrismCorner
 import com.jobeen.ime.ui.theme.prism.PrismHairline
-import com.jobeen.ime.ui.theme.prism.PrismMoreButton
-import com.jobeen.ime.ui.theme.prism.PrismRow
 import com.jobeen.ime.ui.theme.prism.prismColors
 import com.jobeen.ime.ui.theme.prism.prismType
 import java.util.Locale
 import kotlin.math.roundToLong
 
 /**
- * 主页仪表盘（全改批）：品牌顶栏＋方案卡／今日统计／我的键盘／皮肤区四段，
- * 段下八分类组同页合并（入口零增减）。
+ * 主页仪表盘：品牌顶栏＋方案卡／今日统计／我的键盘／皮肤区四段，
+ * 只放四段；八分类组在设置页（底栏设置签），不在主页堆行。
  * 数据全读真实值：目录名、今日统计、生效主题名、最近主布局；
- * 无试打／搜索入口（新增功能不加），顶栏右保留横三点菜单。
+ * 顶栏右两圆钮照实拍：键盘钮进启用引导、搜索钮进设置页分类。
  */
 @Composable
 fun HomeDashboard(
     onOpen: (String) -> Unit,
-    onMenu: () -> Unit,
+    onKeyboard: () -> Unit,
+    onSearch: () -> Unit,
     deployRunning: Boolean,
     syncRunning: Boolean,
     onDeploy: () -> Unit,
@@ -154,9 +154,7 @@ fun HomeDashboard(
                 WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
             ),
         )
-        // 品牌顶栏：左图标＋品牌名，右横三点（试打/搜索为新增功能，不加，
-        // 残余：对端右端为试打＋搜索两钮，此处保留横三点菜单）。
-        // padding 左 16 右 12 上 8 下 4、无固定高，图标 label 色。
+        // 品牌顶栏照实拍：左星芒＋品牌名，右键盘/搜索两白色圆钮。
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -177,7 +175,9 @@ fun HomeDashboard(
                 color = colors.label,
                 modifier = Modifier.weight(1f),
             )
-            PrismMoreButton(contentDescription = "更多", onClick = onMenu)
+            HomeRoundButton(Icons.Outlined.Keyboard, "启用与试打", onKeyboard)
+            Spacer(Modifier.width(12.dp))
+            HomeRoundButton(Icons.Outlined.Search, "设置", onSearch)
         }
 
         // 内容列横向 16dp、无 spacedBy 叠加：段间距即 Spacer 本身
@@ -348,12 +348,26 @@ fun HomeDashboard(
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 14.dp),
             ) {
-                Text(
-                    text = "我的键盘",
-                    style = prismType.body,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.label,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "我的键盘",
+                        style = prismType.body,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.label,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = "完整体验",
+                        style = prismType.subheadline,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onKeyboard,
+                        ),
+                    )
+                    PrismChevron()
+                }
                 Spacer(Modifier.height(10.dp))
                 Column(
                     modifier = Modifier
@@ -555,42 +569,30 @@ fun HomeDashboard(
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        }
+    }
+}
 
-        // 主页与设置合并：分类八组同页，分类名/顺序/含项整套按
-        // 参照八任务分类；组标题卡内 headline 17 半粗（上 12 下 16），
-        // 图标 22dp、分隔线距卡边 64dp、组间 12dp。无独立设置页。
-        settingsPageSections().forEach { section ->
-            Spacer(Modifier.height(12.dp))
-            PrismCard {
-                Text(
-                    text = section.title,
-                    style = prismType.headline,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.label,
-                    modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 16.dp),
-                )
-                section.rows.forEachIndexed { index, row ->
-                    PrismRow(
-                        title = row.title,
-                        subtitle = row.subtitle,
-                        leading = {
-                            Icon(
-                                imageVector = row.icon,
-                                contentDescription = null,
-                                tint = colors.secondaryLabel,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        },
-                        onClick = { onOpen(row.key) },
-                    )
-                    if (index != section.rows.lastIndex) {
-                        PrismHairline(modifier = Modifier.padding(start = 64.dp))
-                    }
-                }
-            }
-        }
-        }
+@Composable
+private fun HomeRoundButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    onClick: () -> Unit,
+) {
+    val colors = prismColors
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(if (colors.isDark) colors.fill else Color.White.copy(alpha = 0.72f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = description, tint = colors.label, modifier = Modifier.size(24.dp))
     }
 }
 

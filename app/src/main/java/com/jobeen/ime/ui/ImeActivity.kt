@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
@@ -253,7 +254,7 @@ abstract class ImeActivity : ComponentActivity() {
                         }
                     }
 
-                    // 全页底栏：悬浮玻璃胶囊，4 个页签，任何页面都在。
+                    // 全页底栏：悬浮玻璃胶囊，5 个页签，任何页面都在。
                     LiquidPrismDock(
                         items = dockItems(),
                         selectedIndex = dockSelectedIndex(),
@@ -415,7 +416,7 @@ abstract class ImeActivity : ComponentActivity() {
 /**
  * 底栏页签模型（纯数据，可单测）：顺序即底栏呈现顺序，下标与各
  * Activity 的 dockIndex 一致；图标、标签、目标三者同行，不另手写键表。
- * 2026-12-08：旧主页删后只剩四个页签（主页／文件／工具／关于）。
+ * 五页签照实拍：主页／设置／文件／工具／关于；设置签落八分类页。
  */
 internal data class DockTab(
     val icon: ImageVector,
@@ -425,6 +426,7 @@ internal data class DockTab(
 
 internal fun dockTabs(): List<DockTab> = listOf(
     DockTab(Icons.Filled.Home, "主页", MainActivity::class.java),
+    DockTab(Icons.Filled.Settings, "设置", SettingsHubActivity::class.java),
     DockTab(Icons.Filled.Folder, "文件", FilesActivity::class.java),
     DockTab(Icons.Filled.Build, "工具", ToolsActivity::class.java),
     DockTab(Icons.Filled.Info, "关于", AboutActivity::class.java),

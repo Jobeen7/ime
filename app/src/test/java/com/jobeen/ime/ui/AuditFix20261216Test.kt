@@ -159,8 +159,8 @@ class AuditFix20261216Test {
             assertTrue("路由缺 $key 分支", branchAt >= 0)
             val branch = routes.substring(branchAt, minOf(branchAt + 300, routes.length))
             assertTrue(
-                "$key 分支须起主页合并页",
-                branch.contains("MainActivity::class.java") &&
+                "$key 分支须起设置页",
+                branch.contains("SettingsHubActivity::class.java") &&
                     (branch.contains("startActivity") || branch.contains("start(context,")),
             )
             assertFalse("$key 分支不得为空操作", branch.contains("-> Unit"))

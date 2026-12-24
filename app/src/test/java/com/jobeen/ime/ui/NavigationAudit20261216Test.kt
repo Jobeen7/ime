@@ -160,7 +160,7 @@ class NavigationAudit20261216Test {
         val activity = source(
             "app/src/main/java/com/jobeen/ime/ui/ImeActivity.kt",
         )
-        assertFalse(activity.contains("5 个页签"))
+        assertTrue(activity.contains("5 个页签"))
         for (path in listOf(
             "app/src/main/java/com/jobeen/ime/ui/AppearanceActivity.kt",
             "app/src/main/java/com/jobeen/ime/ui/screen/AppearanceScreen.kt",

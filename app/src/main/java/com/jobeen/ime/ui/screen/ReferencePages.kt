@@ -21,13 +21,11 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 
 /**
  * 主页（原设置页改名，2026-12-08）：旧主页的「输入方案」「键盘皮肤」
@@ -130,7 +128,6 @@ fun ReferenceSettingsScreen(
     onDeploy: () -> Unit = {},
     onSync: () -> Unit = {},
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
     // FAB 扇出态：宿主持有；不跨重建恢复（恢复展开是弹出问题之一），
     // 切页/进子页（ON_STOP）与返回键都先收起。
     var fabExpanded by remember { mutableStateOf(false) }
@@ -153,9 +150,13 @@ fun ReferenceSettingsScreen(
                 fabExpanded = false
                 onOpen(key)
             },
-            onMenu = {
+            onKeyboard = {
                 fabExpanded = false
-                menuOpen = true
+                onOpen("setup_guide")
+            },
+            onSearch = {
+                fabExpanded = false
+                onOpen("settings")
             },
             deployRunning = deployRunning,
             syncRunning = syncRunning,
@@ -180,26 +181,66 @@ fun ReferenceSettingsScreen(
                 onSync = onSync,
             )
         }
-        // 弹层：同窗口玻璃浮层（DropdownMenu 在独立窗口里采样不到背板）。
-        // 2026-12-06 去重：「重置应用设置」原在此处也有一个入口，与关于页
-        // 重复（同一个破坏性动作、同一套二次确认）。删掉这里的那个，
-        // 破坏性动作只留关于页一处；这里只保留导入／导出的快捷入口。
-        com.jobeen.ime.ui.theme.prism.PrismGlassMenu(
-            expanded = menuOpen,
-            onDismiss = { menuOpen = false },
-            items = listOf(
-                com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem("导入应用设置") {
-                    fabExpanded = false
-                    onOpen("backup_import")
-                },
-                com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem("导出应用设置") {
-                    fabExpanded = false
-                    onOpen("backup_export")
-                },
-            ),
+    }
+}
+
+/**
+ * 设置页（底栏设置签），结构照参照源码 MainScreen 设置签：
+ * 根页两卡（键盘设置/输入行为/按键音与震动/键盘字体/工具栏/
+ * 键盘菜单/符号栏 ＋ 候选与预测），右上横三点进八分类全览，
+ * 八分类组内行直达二级页。主页只放仪表盘四段。
+ */
+@Composable
+fun SettingsHubScreen(onOpen: (String) -> Unit) {
+    var showAll by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = showAll) { showAll = false }
+    if (showAll) {
+        PrismHubScreen(
+            title = "全部分类",
+            sections = settingsPageSections(),
+            onOpen = onOpen,
+            onBack = { showAll = false },
+            iconSize = 22.dp,
+            dividerInset = 64.dp,
+        )
+    } else {
+        PrismHubScreen(
+            title = "设置",
+            sections = settingsRootSections(),
+            onOpen = onOpen,
+            headerAction = {
+                com.jobeen.ime.ui.theme.prism.PrismMoreButton(
+                    contentDescription = "全部分类",
+                    onClick = { showAll = true },
+                )
+            },
+            iconSize = 22.dp,
+            dividerInset = 64.dp,
         )
     }
 }
+
+/** 设置根页两卡（纯数据）：行序照参照设置签根页，独有行不加。 */
+internal fun settingsRootSections(): List<HubSection> = listOf(
+    HubSection(
+        "",
+        listOf(
+            HubRow("keyboard", "键盘设置", "候选栏文字，键盘高度等调节", Icons.Outlined.Tune),
+            HubRow("keyboard_behavior", "输入行为", "符号成对、自动空格等上屏行为", Icons.Outlined.TextFields),
+            HubRow("keyboard_sound", "按键音与震动", "按键音效与触感反馈", Icons.Outlined.VolumeUp),
+            HubRow("fonts", "键盘字体", "个性化键盘所使用的字体", Icons.Outlined.TextFormat),
+            HubRow("toolbar", "工具栏设置", "自定义皮肤工具栏选项", Icons.Outlined.GridView),
+            HubRow("keyboardMenu", "键盘菜单设置", "键盘菜单选项自定义", Icons.Outlined.Menu),
+            HubRow("symbol_bar", "符号栏设置", "配置键盘下方符号栏的按键内容与符号类型", Icons.Outlined.TextFields),
+        ),
+    ),
+    HubSection(
+        "",
+        listOf(
+            HubRow("candidates", "候选与预测", "候选内容、窗口显示与纠错", Icons.Outlined.Spellcheck),
+        ),
+    ),
+)
 
 /**
  * 文件页入口（纯数据，可单测）：两组带卡内组标题——「文件与传输」

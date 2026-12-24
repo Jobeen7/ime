@@ -55,10 +55,12 @@ object SettingsRoutes {
         params: Map<String, String>,
     ) {
         when (pageKey) {
-            // settings 与 settings_hub 同目标：主页与设置已合并，
-            // 落主页合并页（键盘菜单「设置」、深链 settings 同落点）。
-            "settings_hub" -> start(context, Intent(context, MainActivity::class.java))
-            "settings" -> start(context, Intent(context, MainActivity::class.java))
+            // settings 与 settings_hub 同目标：设置页八分类
+            // （底栏设置签、键盘菜单「设置」、深链 settings 同落点）。
+            "settings_hub" -> start(context, Intent(context, SettingsHubActivity::class.java))
+            "settings" -> start(context, Intent(context, SettingsHubActivity::class.java))
+            // 主页顶栏键盘钮：启用引导（试打/启用现有入口）。
+            "setup_guide" -> start(context, Intent(context, SetupActivity::class.java))
             "schema" -> start(context, Intent(context, SchemaSettingsActivity::class.java))
             "scheme_update" -> start(context, Intent(context, SchemeUpdateActivity::class.java))
             "rime" -> start(context, Intent(context, RimeActivity::class.java))
