@@ -711,6 +711,10 @@ abstract class BaseKeyboard(
                         spaceCursorTolerancePx = dp(SPACE_CURSOR_TOLERANCE_DP)
                         spaceCursorStepPx = dp(SPACE_CURSOR_STEP_DP)
                         gestureHandlers += { event ->
+                            if (event.type == CustomGestureView.GestureType.Move && event.cancelVoice) {
+                                // 按住开语音后横滑进光标：语音丢弃，不上屏。
+                                onAction(KeyboardAction.StopVoiceInputAction(discard = true))
+                            }
                             if (event.type == CustomGestureView.GestureType.Move && event.countX != 0) {
                                 val direction = if (event.countX > 0) 1 else -1
                                 repeat(kotlin.math.abs(event.countX)) {

@@ -95,7 +95,7 @@ sealed class KeyboardAction {
      * -1 表示未知（工具栏等无指针来源），松手判定回退为任意 UP 可结束 */
     data class VoiceInputAction(val pointerId: Int = -1) : KeyboardAction()
 
-    data object StopVoiceInputAction : KeyboardAction()
+    data class StopVoiceInputAction(val discard: Boolean = false) : KeyboardAction()
 
     data class VoiceDragPosition(val pointerId: Int, val rawX: Float, val rawY: Float) : KeyboardAction()
 

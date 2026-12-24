@@ -177,7 +177,7 @@ class KeyActionListener(
             }
 
             is KeyboardAction.CursorMoveAction -> {
-                DiagLog.d("space", "cursor_move_action", mapOf("dir" to action.direction))
+                DiagLog.w("space", "cursor_move_action", mapOf("dir" to action.direction))
                 engine?.moveCursor(service, action.direction)
             }
 

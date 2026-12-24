@@ -79,7 +79,8 @@ internal object SpaceAfterCursorGuard {
  * 位移超 [cancelSlopPx]（系统 touchSlop，约 8dp）立即取消长按计时——
  * 慢拖在到达 16dp 容差前就摘掉语音计时，不与 250ms 长按竞速；
  * 横向超容差且方向占优进移光标，步进 [stepPx]/格；长按已到点
- * （语音已开）后横移不进光标；抬手最终位置参与判定，快速一拖
+ * （语音已开）后横移取消语音并进光标（按住再横滑的自然手势）；
+ * 抬手最终位置参与判定，快速一拖
  * 位移只体现在抬手坐标时照样进光标。
  */
 internal class SpaceGestureMachine(
@@ -87,8 +88,8 @@ internal class SpaceGestureMachine(
     private val stepPx: Float,
     private val cancelSlopPx: Float,
 ) {
-    class MoveEffect(val cancelHoldTimer: Boolean, val cursorSteps: Int)
-    class UpEffect(val cursorSteps: Int, val click: Boolean)
+    class MoveEffect(val cancelHoldTimer: Boolean, val cursorSteps: Int, val cancelVoice: Boolean = false)
+    class UpEffect(val cursorSteps: Int, val click: Boolean, val cancelVoice: Boolean = false)
 
     private var downX = 0f
     private var downY = 0f
@@ -124,7 +125,7 @@ internal class SpaceGestureMachine(
         if (abs(totalX) > tolerancePx || abs(totalY) > tolerancePx) {
             movedBeyondTolerance = true
         }
-        val startSwipe = !holdTriggered && !swipeCursor &&
+        val startSwipe = !swipeCursor &&
             spaceSwipeCursorStarts(totalX, totalY, tolerancePx)
         if (startSwipe) {
             swipeCursor = true
@@ -139,7 +140,7 @@ internal class SpaceGestureMachine(
             }
             if (cursorSteps != 0) SpaceAfterCursorGuard.mark(eventTimeMs)
         }
-        return MoveEffect(cancelHold, cursorSteps)
+        return MoveEffect(cancelHold, cursorSteps, cancelVoice = startSwipe && holdTriggered)
     }
 
     fun onUp(
@@ -156,7 +157,7 @@ internal class SpaceGestureMachine(
             cursorActive = false
         }
         val click = !holdTriggered && !movedBeyondTolerance && !guarded && !externalBlockers
-        return UpEffect(move.cursorSteps, click)
+        return UpEffect(move.cursorSteps, click, move.cancelVoice)
     }
 
     fun onCancel(eventTimeMs: Long) {

@@ -646,7 +646,7 @@ class KeyboardWindowView(
             }
 
             is KeyboardAction.StopVoiceInputAction -> {
-                stopVoiceInput()
+                stopVoiceInput(discard = action.discard)
                 null
             }
 

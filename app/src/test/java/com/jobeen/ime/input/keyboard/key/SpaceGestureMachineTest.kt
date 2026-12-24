@@ -40,13 +40,15 @@ class SpaceGestureMachineTest {
     }
 
     @Test
-    fun holdFiredThenSlideDoesNotEnterCursor() {
+    fun holdFiredThenSlideEntersCursorAndCancelsVoice() {
         SpaceAfterCursorGuard.resetForTest()
         val m = machine()
         m.onDown(100f, 30f, 0L)
-        // 静止到点开语音后横移：不移光标（语音拖拽语义不变）。
+        // 按住到点开语音后横移（真机 .33-.36 失败序列：自然手势是
+        // 按住空格再横滑）：横向超容差即取消语音、进光标。
         val move = m.onMove(160f, 32f, 400L, holdTriggered = true)
-        assertEquals(0, move.cursorSteps)
+        assertTrue(move.cancelVoice)
+        assertTrue(move.cursorSteps > 0)
         assertFalse(m.onUp(160f, 32f, 450L, holdTriggered = true, externalBlockers = false).click)
     }
 

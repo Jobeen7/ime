@@ -29,7 +29,8 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
         var countX: Int,
         var countY: Int,
         var totalX: Int,
-        var totalY: Int
+        var totalY: Int,
+        var cancelVoice: Boolean = false
     )
 
     fun interface OnGestureListener {
@@ -237,7 +238,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                     spaceMachine = SpaceGestureMachine(
                         spaceCursorTolerancePx, spaceCursorStepPx, touchSlop,
                     ).also { it.onDown(x, y, event.eventTime) }
-                    com.jobeen.ime.skin.diag.DiagLog.d(
+                    com.jobeen.ime.skin.diag.DiagLog.w(
                         "space", "down",
                         mapOf("tol" to spaceCursorTolerancePx.toInt(), "step" to spaceCursorStepPx.toInt()),
                     )
@@ -330,11 +331,11 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                         if (effect.cancelHoldTimer) {
                             repeatHandler.removeCallbacks(longPressRunnable)
                         }
-                        if (effect.cursorSteps != 0 || spaceMachine?.isCursorActive == true) {
-                            dispatchGestureEvent(GestureType.Move, x, y, effect.cursorSteps, 0)
+                        if (effect.cursorSteps != 0 || effect.cancelVoice || spaceMachine?.isCursorActive == true) {
+                            dispatchGestureEvent(GestureType.Move, x, y, effect.cursorSteps, 0, effect.cancelVoice)
                         }
                         if (effect.cursorSteps != 0) {
-                            com.jobeen.ime.skin.diag.DiagLog.d(
+                            com.jobeen.ime.skin.diag.DiagLog.w(
                                 "space", "cursor_steps",
                                 mapOf("steps" to effect.cursorSteps),
                             )
@@ -391,9 +392,9 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                     swipeRepeatTriggered || gestureConsumed,
             )
         } else null
-        if (spaceUp != null && spaceUp.cursorSteps != 0) {
-            dispatchGestureEvent(GestureType.Move, x, y, spaceUp.cursorSteps, 0)
-            com.jobeen.ime.skin.diag.DiagLog.d(
+        if (spaceUp != null && (spaceUp.cursorSteps != 0 || spaceUp.cancelVoice)) {
+            dispatchGestureEvent(GestureType.Move, x, y, spaceUp.cursorSteps, 0, spaceUp.cancelVoice)
+            com.jobeen.ime.skin.diag.DiagLog.w(
                 "space", "cursor_steps_up",
                 mapOf("steps" to spaceUp.cursorSteps),
             )
@@ -420,7 +421,8 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     }
 
     private fun dispatchGestureEvent(
-        type: GestureType, x: Float, y: Float, countX: Int = 0, countY: Int = 0
+        type: GestureType, x: Float, y: Float, countX: Int = 0, countY: Int = 0,
+        cancelVoice: Boolean = false
     ) {
         val event = gestureEvent
         event.type = type
@@ -431,6 +433,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
         event.countY = countY
         event.totalX = swipeTotalX
         event.totalY = swipeTotalY
+        event.cancelVoice = cancelVoice
         val consumed = onGestureListener?.onGesture(this, event) ?: return
         if (consumed && !gestureConsumed) {
             gestureConsumed = true
