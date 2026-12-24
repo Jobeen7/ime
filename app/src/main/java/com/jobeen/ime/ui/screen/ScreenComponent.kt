@@ -92,8 +92,8 @@ object ScreenComponent {
 
     /**
      * 行间分隔线（prism 的 list_row_separator）：0.5dp 发丝线。
-     * 起点默认 24dp（行左侧无图标时，对齐文字边）；组内行带行首图标时传 40dp，
-     * 分隔线从文字列起（24 图标槽 + 16 间距，相对卡内列）。
+     * 起点默认 24dp（行左侧无图标时，对齐文字边）；组内行带行首图标时传 64dp，
+     * 分隔线从文字列起（24 行边距 + 24 图标槽 + 16 间距，相对卡）。
      */
     @Composable
     fun GroupDivider(startInset: Dp = PrismMetrics.listRowHorizontalPadding) {
@@ -187,6 +187,7 @@ object ScreenComponent {
             label = "prism-group-arrow",
         )
         Column(modifier = Modifier.fillMaxWidth()) {
+          GroupCard {
             PrismSectionHeader(
                 title = title,
                 icon = icon,
@@ -259,11 +260,12 @@ object ScreenComponent {
                     )
                 },
             ) {
-                GroupCard {
+                Column {
                     content()
                 }
             }
-            Spacer(Modifier.height(12.dp))
+          }
+            Spacer(Modifier.height(16.dp))
         }
     }
 

@@ -131,7 +131,7 @@ fun PrismHubScreen(
                         text = section.title,
                         style = prismType.headline,
                         color = colors.label,
-                        modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp),
+                        modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 16.dp),
                     )
                 }
                 section.rows.forEachIndexed { index, row ->
@@ -150,12 +150,12 @@ fun PrismHubScreen(
                     )
                     if (index != section.rows.lastIndex) {
                         com.jobeen.ime.ui.theme.prism.PrismHairline(
-                            modifier = Modifier.padding(start = 40.dp),
+                            modifier = Modifier.padding(start = 64.dp),
                         )
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
         }
         // 底栏 88dp + 安全区：两行副标题的末行不能被底栏压住。
         Spacer(Modifier.height(150.dp))

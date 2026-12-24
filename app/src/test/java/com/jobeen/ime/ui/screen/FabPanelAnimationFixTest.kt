@@ -63,6 +63,15 @@ class FabPanelAnimationFixTest {
     }
 
     @Test
+    fun fabFanoutEnterIsPinnedTweenEaseOut() {
+        assertEquals(300, FAB_FANOUT_ENTER_DURATION_MS)
+        assertEquals(300, FabFanoutEnterSizeSpec.durationMillis)
+        assertEquals(300, FabFanoutEnterAlphaSpec.durationMillis)
+        assertSame(PrismMotion.EaseOutCubic, FabFanoutEnterSizeSpec.easing)
+        assertTrue(FAB_FANOUT_EXIT_DURATION_MS < FAB_FANOUT_ENTER_DURATION_MS)
+    }
+
+    @Test
     fun fabSpinKeepsOneTurnIn600msWithEaseOut() {
         assertEquals(360f, FAB_SPIN_STEP_DEGREES, 0f)
         assertEquals(600, FAB_SPIN_DURATION_MS)

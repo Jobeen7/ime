@@ -454,7 +454,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(16.dp))
 
             // 平铺列表（不分组）：一张卡内依次为导出诊断日志、
             // 重置应用设置、开源许可。重置行无副文、页底无脚注；

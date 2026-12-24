@@ -1992,7 +1992,7 @@ private fun SchemeDirBrowserContent(
                                     com.jobeen.ime.ui.theme.prism.PrismChevron()
                                 }
                                 if (index < dirs.lastIndex) {
-                                    GroupDivider(startInset = 40.dp)
+                                    GroupDivider(startInset = 64.dp)
                                 }
                             }
                         }

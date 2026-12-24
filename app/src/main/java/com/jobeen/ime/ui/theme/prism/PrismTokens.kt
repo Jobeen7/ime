@@ -70,10 +70,10 @@ object PrismMetrics {
     val listRowHorizontalPadding = 24.dp
 
     /** 分组之间的间距（上一组卡片底到下一组标题顶）。 */
-    val listSectionGap = 12.dp
+    val listSectionGap = 16.dp
 
     /** 组标题与组卡片之间的间距。 */
-    val listHeaderGap = 6.dp
+    val listHeaderGap = 16.dp
 
     /** 页面左右边距：窄屏 16，宽屏 20。 */
     val listMarginCompact = 16.dp

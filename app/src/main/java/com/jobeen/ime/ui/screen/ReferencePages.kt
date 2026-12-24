@@ -26,7 +26,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 
@@ -114,22 +113,36 @@ fun ReferenceSettingsScreen(
     onSync: () -> Unit = {},
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    // FAB 扇出态：宿主持有，内容区点空白才能收起（见 PrismHubScreen.onContentTap）。
-    var fabExpanded by rememberSaveable { mutableStateOf(false) }
+    // FAB 扇出态：宿主持有；不跨重建恢复（恢复展开是弹出问题之一），
+    // 切页/进子页（ON_STOP）与返回键都先收起。
+    var fabExpanded by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = fabExpanded) {
+        fabExpanded = false
+    }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                fabExpanded = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-        PrismHubScreen(
-            title = MAIN_PAGE_TITLE,
-            sections = mainPageSections(),
+        HomeDashboard(
             onOpen = { key ->
                 fabExpanded = false
                 onOpen(key)
             },
-            headerAction = {
-                com.jobeen.ime.ui.theme.prism.PrismMoreButton(
-                    contentDescription = "更多",
-                    onClick = { menuOpen = true },
-                )
+            onMenu = {
+                fabExpanded = false
+                menuOpen = true
             },
+            deployRunning = deployRunning,
+            syncRunning = syncRunning,
+            onDeploy = onDeploy,
+            onSync = onSync,
             onContentTap = if (showFab && fabExpanded) {
                 { fabExpanded = false }
             } else {
@@ -158,9 +171,11 @@ fun ReferenceSettingsScreen(
             onDismiss = { menuOpen = false },
             items = listOf(
                 com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem("导入应用设置") {
+                    fabExpanded = false
                     onOpen("backup_import")
                 },
                 com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem("导出应用设置") {
+                    fabExpanded = false
                     onOpen("backup_export")
                 },
             ),

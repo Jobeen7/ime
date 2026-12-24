@@ -442,4 +442,17 @@ class InputStatsItem3Test {
         val g = InputStats.globalStats()
         assertEquals(0L, g.cumulativeTotal.codeLen.sum())
     }
+
+    @Test
+    fun homeStreakDays_countsBackFromTodayOrYesterday() {
+        fun day(chars: Long) = InputStats.DayRecord(total = InputStats.Counters(chars = chars))
+        val days = mapOf(
+            "20261222" to day(10), "20261223" to day(10), "20261224" to day(0),
+        )
+        // 今天未打字：自昨天起连续 2 天。
+        assertEquals(2, InputStats.homeStreakDays(days, "20261224"))
+        val withToday = days + ("20261224" to day(5))
+        assertEquals(3, InputStats.homeStreakDays(withToday, "20261224"))
+        assertEquals(0, InputStats.homeStreakDays(emptyMap(), "20261224"))
+    }
 }

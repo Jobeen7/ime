@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -63,6 +64,7 @@ import com.jobeen.ime.ui.theme.prism.prismColors
 import com.jobeen.ime.ui.theme.prism.prismType
 import com.jobeen.ime.ui.theme.prism.PrismFixedColors
 import kotlinx.coroutines.delay
+import timber.log.Timber
 import kotlin.math.roundToInt
 
 /**
@@ -114,6 +116,17 @@ internal const val FAB_FADE_DURATION_MS = 300
 /** 闲置淡出规格：300ms tween＋项目 ease-out（[PrismMotion.EaseOutCubic]）。 */
 internal val FabFadeSpec: TweenSpec<Float> =
     tween(durationMillis = FAB_FADE_DURATION_MS, easing = PrismMotion.EaseOutCubic)
+
+/** 扇出展开时长：进场钉死规格，不走框架默认（弹出手感与收起成体系）。 */
+internal const val FAB_FANOUT_ENTER_DURATION_MS = 300
+
+/** 扇出展开规格（尺寸路）：300ms tween＋ease-out。 */
+internal val FabFanoutEnterSizeSpec: TweenSpec<IntSize> =
+    tween(durationMillis = FAB_FANOUT_ENTER_DURATION_MS, easing = PrismMotion.EaseOutCubic)
+
+/** 扇出展开规格（透明度路）：300ms tween＋ease-out。 */
+internal val FabFanoutEnterAlphaSpec: TweenSpec<Float> =
+    tween(durationMillis = FAB_FANOUT_ENTER_DURATION_MS, easing = PrismMotion.EaseOutCubic)
 
 /** 扇出收起时长：短于展开（better-motion：退出比进入短小）。 */
 internal const val FAB_FANOUT_EXIT_DURATION_MS = 150
@@ -176,6 +189,9 @@ fun PrismFabOverlay(
     var fabFaded by remember { mutableStateOf(false) }
     var interactSeq by remember { mutableStateOf(0) }
     var spinDegrees by remember { mutableFloatStateOf(0f) }
+    var settling by remember { mutableStateOf(false) }
+    var dragDistancePx by remember { mutableFloatStateOf(0f) }
+    var lastDragEndMs by remember { mutableStateOf(0L) }
     val fabAnyRunning = deployRunning || syncRunning
 
     fun touch() {
@@ -196,7 +212,10 @@ fun PrismFabOverlay(
     // 运行开始自动收起扇出；运行结束不自动再展开。expanded 刻意不进键：
     // 触发点只应是运行状态变化，而非扇出自身的开关。
     LaunchedEffect(fabAnyRunning) {
-        if (fabAnyRunning && expanded) onExpandedChange(false)
+        if (fabAnyRunning && expanded) {
+            Timber.tag("Fab").i("collapse: running started")
+            onExpandedChange(false)
+        }
     }
 
     // G-RM：减弱动效时只淡入淡出，不展开／收缩、不贴边滑、不转星芒
@@ -226,14 +245,20 @@ fun PrismFabOverlay(
         fabMarginPx,
         (containerSize.height - fabSizePx - fabMarginPx).coerceAtLeast(fabMarginPx),
     )
+    // 弹簧只在松手贴边阶段启用：首帧量到尺寸/旋转重建直接落位，
+    // 不从左边缘滑入；拖动中 snap 跟随，松手不回跳。
     val snapX by animateFloatAsState(
         targetValue = boundedX,
-        animationSpec = if (reducedMotion) snap() else spring(stiffness = Spring.StiffnessMediumLow),
+        animationSpec = if (reducedMotion || dragging || !settling) {
+            snap()
+        } else {
+            spring(stiffness = Spring.StiffnessMediumLow)
+        },
         label = "fabSnapX",
+        finishedListener = { settling = false },
     )
     val displayX = if (dragging || containerSize == IntSize.Zero) boundedX else snapX
     val displayY = boundedY
-    var fanoutHeightPx by remember { mutableStateOf(0) }
     val expandDown = displayY < containerSize.height / 2f
 
     // 松手/取消统一落位：从实时状态重算当前位置（不用组合期捕获的
@@ -276,19 +301,16 @@ fun PrismFabOverlay(
         ) {
             if (containerSize == IntSize.Zero) return@Box
             val fanoutX = displayX + (fabSizePx - with(density) { 52.dp.toPx() }) / 2
-            val fanoutY = if (expandDown) {
-                displayY + fabSizePx + with(density) { 12.dp.toPx() }
-            } else {
-                displayY - fanoutHeightPx - with(density) { 12.dp.toPx() }
-            }
+            val fanoutGapPx = with(density) { 12.dp.toPx() }
             AnimatedVisibility(
                 visible = expanded,
                 enter = if (reducedMotion) {
-                    fadeIn()
+                    fadeIn(animationSpec = FabFanoutEnterAlphaSpec)
                 } else {
                     expandVertically(
+                        animationSpec = FabFanoutEnterSizeSpec,
                         expandFrom = if (expandDown) Alignment.Top else Alignment.Bottom,
-                    ) + fadeIn()
+                    ) + fadeIn(animationSpec = FabFanoutEnterAlphaSpec)
                 },
                 exit = if (reducedMotion) {
                     fadeOut(animationSpec = FabFanoutExitAlphaSpec)
@@ -298,13 +320,25 @@ fun PrismFabOverlay(
                         shrinkTowards = if (expandDown) Alignment.Top else Alignment.Bottom,
                     ) + fadeOut(animationSpec = FabFanoutExitAlphaSpec)
                 },
-                modifier = Modifier.offset {
-                    IntOffset(fanoutX.roundToInt(), fanoutY.roundToInt())
+                // layout 阶段按实测高度定位：向上扇出首帧即终位，
+                // 不靠 onSizeChanged 回填高度再跳位。
+                modifier = Modifier.layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    layout(placeable.width, placeable.height) {
+                        val y = if (expandDown) {
+                            displayY + fabSizePx + fanoutGapPx
+                        } else {
+                            displayY - fanoutGapPx - placeable.height
+                        }
+                        placeable.placeRelative(
+                            fanoutX.roundToInt(),
+                            y.roundToInt(),
+                        )
+                    }
                 },
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.onSizeChanged { fanoutHeightPx = it.height },
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -314,9 +348,10 @@ fun PrismFabOverlay(
                             label = stringResource(R.string.fab_deploy),
                             glyph = FabGlyph.DEPLOY,
                             running = deployRunning,
-                            enabled = !fabAnyRunning,
+                            enabled = expanded && !fabAnyRunning,
                             onClick = {
                                 touch()
+                                Timber.tag("Fab").i("action deploy, collapse")
                                 onExpandedChange(false)
                                 onDeploy()
                             },
@@ -325,9 +360,10 @@ fun PrismFabOverlay(
                             label = stringResource(R.string.fab_sync),
                             glyph = FabGlyph.SYNC,
                             running = syncRunning,
-                            enabled = !fabAnyRunning,
+                            enabled = expanded && !fabAnyRunning,
                             onClick = {
                                 touch()
+                                Timber.tag("Fab").i("action sync, collapse")
                                 onExpandedChange(false)
                                 onSync()
                             },
@@ -344,19 +380,28 @@ fun PrismFabOverlay(
                         detectDragGestures(
                             onDragStart = {
                                 touch()
+                                Timber.tag("Fab").i("drag start, collapse")
                                 onExpandedChange(false)
                                 dragging = true
+                                settling = false
+                                dragDistancePx = 0f
                             },
                             onDragEnd = {
                                 dragging = false
+                                lastDragEndMs = System.currentTimeMillis()
                                 settleFab()
+                                settling = true
+                                Timber.tag("Fab").i("drag end, settle")
                             },
                             onDragCancel = {
                                 dragging = false
+                                lastDragEndMs = System.currentTimeMillis()
                                 settleFab()
+                                settling = true
                             },
                             onDrag = { change, dragAmount ->
                                 dragOffset += dragAmount
+                                dragDistancePx += dragAmount.getDistance()
                                 change.consume()
                             },
                         )
@@ -382,6 +427,12 @@ fun PrismFabOverlay(
                             indication = null,
                             interactionSource = fabInteractionSource,
                         ) {
+                            // 刚拖完的松手不算点按：小拖动松手不误触弹出。
+                            if (System.currentTimeMillis() - lastDragEndMs < 300 &&
+                                dragDistancePx > 0f
+                            ) {
+                                return@clickable
+                            }
                             touch()
                             val next = nextFabMainState(
                                 spinDegrees,
@@ -389,6 +440,10 @@ fun PrismFabOverlay(
                                 fabAnyRunning,
                             )
                             spinDegrees = next.spinDegrees
+                            Timber.tag("Fab").i(
+                                "main click expanded %s -> %s running=%s",
+                                expanded, next.expanded, fabAnyRunning,
+                            )
                             onExpandedChange(next.expanded)
                         },
                     contentAlignment = Alignment.Center,

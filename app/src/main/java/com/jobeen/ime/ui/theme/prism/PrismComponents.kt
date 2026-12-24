@@ -73,7 +73,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.sp
 
 /**
  * prism_ui 组件在 Compose 里的对应物：分组头、玻璃分组卡、列表行、
@@ -83,7 +82,7 @@ import androidx.compose.ui.unit.sp
  * 下沉（prism 的 ElasticPress）、导航行尾随 18dp ›、开关行尾随 iOS 开关。
  */
 
-/** 分组头：组名＋可选字形，13/18 半粗、次要文字色，不做全大写。 */
+/** 分组头：组名＋可选字形，卡内 headline 17 半粗（对标形态全改）。 */
 @Composable
 fun PrismSectionHeader(
     title: String,
@@ -95,12 +94,8 @@ fun PrismSectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            // 左侧多缩 8dp：与卡片内文字（24dp）对齐，组标题不贴卡片外沿。
-            .padding(
-                start = 8.dp,
-                top = PrismMetrics.listSectionGap,
-                bottom = PrismMetrics.listHeaderGap,
-            ),
+            // 卡内组标题：左对齐行文字边（24dp），上 12 下 16。
+            .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
@@ -108,17 +103,15 @@ fun PrismSectionHeader(
                 imageVector = icon,
                 contentDescription = null,
                 tint = colors.secondaryLabel,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(22.dp),
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(10.dp))
         }
-        // 组标题：截图（文件页「文件与传输 / 数据管理」）里字号略小于行标题、
-        // 半粗、次级色；prism 的 headline 17 会与行标题同大，这里取 15 保持层级。
         Text(
             text = title,
-            style = prismType.subheadline.copy(fontSize = 13.sp),
+            style = prismType.headline,
             fontWeight = FontWeight.SemiBold,
-            color = colors.secondaryLabel,
+            color = colors.label,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -1118,7 +1111,7 @@ fun PrismTextButton(
                     tint = fg,
                     modifier = Modifier.size(18.dp),
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(10.dp))
             }
             Text(
                 text = text,
@@ -1173,7 +1166,7 @@ fun PrismSmallButton(
                     imageVector = leadingIcon,
                     contentDescription = null,
                     tint = fg,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(22.dp),
                 )
                 Spacer(Modifier.width(4.dp))
             }

@@ -34,7 +34,7 @@ val MINI_PREVIEW_ROWS: List<List<MiniKeyKind>> = listOf(
 )
 
 /** 布局感知预览的一键：行内权重（已归一化，和为 1）＋颜色种类。 */
-data class MiniPreviewKey(val weight: Float, val kind: MiniKeyKind)
+data class MiniPreviewKey(val weight: Float, val kind: MiniKeyKind, val label: String = "")
 
 /**
  * 从已解析布局（快照 resolvedLayout.baseLayout）派生迷你预览行
@@ -75,7 +75,8 @@ fun layoutPreviewRows(baseLayout: List<List<KeyDef>>): List<List<MiniPreviewKey>
                 def.appearance is KeyDef.Appearance.SidePannel -> MiniKeyKind.SPECIAL
                 else -> MiniKeyKind.KEY
             }
-            MiniPreviewKey(weights[index], kind)
+            val label = (def.appearance as? KeyDef.Appearance.Text)?.displayText ?: ""
+            MiniPreviewKey(weights[index], kind, label)
         }
     }
     return rows.ifEmpty { null }
@@ -202,4 +203,13 @@ fun SkinMiniPreview(
             }
         }
     }
+}
+
+/** 最近主布局名 → 预览布局；未知/空回落九宫格。 */
+fun previewLayoutForName(name: String?): BuiltinPreviewLayout = when (name) {
+    "Qwerty" -> BuiltinPreviewLayout.QWERTY
+    "T14" -> BuiltinPreviewLayout.T14
+    "T15" -> BuiltinPreviewLayout.T15
+    "T18" -> BuiltinPreviewLayout.T18
+    else -> BuiltinPreviewLayout.T9
 }

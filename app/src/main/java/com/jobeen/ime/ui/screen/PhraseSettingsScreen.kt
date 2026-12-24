@@ -117,7 +117,7 @@ fun PhraseSettingsScreen(
             },
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         ScreenComponent.GroupCard {
             ScreenComponent.SwitchRow(
                 title = stringResource(R.string.phrase_shortcut_title),
@@ -137,7 +137,7 @@ fun PhraseSettingsScreen(
                 },
             )
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,

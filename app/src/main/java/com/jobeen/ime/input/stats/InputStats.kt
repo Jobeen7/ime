@@ -1059,6 +1059,25 @@ object InputStats {
         )
     }
 
+    /** 主页徽标连续天数：含今天（今天未打字则自昨天起）向前连续 chars>0 的天数。 */
+    fun homeStreakDays(days: Map<String, DayRecord>, todayKey: String): Int {
+        var streak = 0
+        val cal = parseDateKey(todayKey)
+        if ((days[todayKey]?.total?.chars ?: 0L) <= 0L) cal.add(Calendar.DAY_OF_MONTH, -1)
+        while (true) {
+            val key = SimpleDateFormat("yyyyMMdd", Locale.US).format(cal.time)
+            if ((days[key]?.total?.chars ?: 0L) <= 0L) break
+            streak++
+            cal.add(Calendar.DAY_OF_MONTH, -1)
+        }
+        return streak
+    }
+
+    /** 主页连续天数（实例入口，锁内取快照）。 */
+    fun homeStreakDays(): Int = synchronized(lock) {
+        homeStreakDays(days, dayKeyOf(wallMs()))
+    }
+
     /** 单日最高字数（日期，字数）；平局取最早一日；无字返回 null。 */
     fun peakDayChars(days: Map<String, DayRecord>): Pair<String, Long>? {
         var bestKey: String? = null

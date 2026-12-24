@@ -38,11 +38,11 @@ fun AppFilesScreen(onBack: () -> Unit) {
         // verticalScroll）都会抛 “measured with infinity maximum height”，
         // 这里直接铺普通 Column，条目数上限 24。
         Column(modifier = Modifier.fillMaxWidth()) {
-            PrismSectionHeader(title = "应用数据目录")
             // 2026-12-06 统一风格：原来每条目单独一张 PrismCard + 12dp 间隔，
             // 而其余所有页面（文件/设置/工具/关于/键盘布局…）都是「一组一张卡 +
             // 行间发丝线」。同一个应用里出现两种列表形态，看起来就是乱的。
             GroupCard {
+                PrismSectionHeader(title = "应用数据目录")
                 if (entries.isEmpty()) {
                     PrismRow(title = "目录为空", subtitle = "首次启动后会生成方案与词库")
                 } else {
@@ -57,12 +57,12 @@ fun AppFilesScreen(onBack: () -> Unit) {
                                     else Icons.Outlined.Description,
                                     contentDescription = null,
                                     tint = colors.secondaryLabel,
-                                    modifier = Modifier.size(24.dp),
+                                    modifier = Modifier.size(22.dp),
                                 )
                             },
                         )
                         if (index != shown.lastIndex) {
-                            PrismRowDivider(startInset = 40.dp)
+                            PrismRowDivider(startInset = 64.dp)
                         }
                     }
                 }
