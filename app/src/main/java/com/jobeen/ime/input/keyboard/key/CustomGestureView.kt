@@ -179,6 +179,10 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
         // disable system sound effect and haptic feedback
         isSoundEffectsEnabled = true
         isHapticFeedbackEnabled = true
+        // 按键不可聚焦：语音浮层隐藏后焦点转移到第一个可聚焦键，
+        // 系统焦点高亮残留成灰色阴影（分词键实测）。触摸路径不受影响。
+        isFocusable = false
+        isFocusableInTouchMode = false
     }
 
     override fun setEnabled(enabled: Boolean) {
@@ -217,54 +221,19 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                if (!isEnabled) return false
-                // ACTION_DOWN 只在无手指按下时到达：activePointerId 残留说明
-                // 上一手势的 UP/CANCEL 没送到本键（语音拖拽实测），先复位
-                // 再按新手势处理，否则 longPressTriggered 残留毒化这一次。
-                if (activePointerId != -1) {
-                    activePointerId = -1
-                    resetState()
-                    isPressed = false
-                }
-                activePointerId = event.getPointerId(0)
-                val x = event.getX(0)
-                val y = event.getY(0)
-                downX = x
-                downY = y
-                if (spaceCursorEnabled) {
-                    // 刚移完光标的这一下不输入空格（按住照常进入移动光标/语音计时）。
-                    // 取消计时位移取系统 touchSlop（约 8dp）：慢拖先摘语音计时，
-                    // 再到 16dp 容差进光标，不与长按竞速。
-                    spaceMachine = SpaceGestureMachine(
-                        spaceCursorTolerancePx, spaceCursorStepPx, touchSlop,
-                    ).also { it.onDown(x, y, event.eventTime) }
-                    com.jobeen.ime.skin.diag.DiagLog.w(
-                        "space", "down",
-                        mapOf("tol" to spaceCursorTolerancePx.toInt(), "step" to spaceCursorStepPx.toInt()),
-                    )
-                }
-                drawableHotspotChanged(x, y)
-                isPressed = true
-                InputFeedbacks.hapticFeedback(this)
-                InputFeedbacks.soundEffect(context, soundEffect)
-                onTouchDownListener?.invoke(this)
-                dispatchGestureEvent(GestureType.Down, x, y)
-                if (longPressEnabled) {
-                    repeatHandler.removeCallbacks(longPressRunnable)
-                    repeatHandler.postDelayed(longPressRunnable, longPressDelayMs)
-                }
-                if (repeatEnabled) {
-                    repeatHandler.removeCallbacks(repeatRunnable)
-                    repeatHandler.postDelayed(repeatRunnable, longPressDelayMs)
-                }
-                if (swipeEnabled) {
-                    swipeLastX = x
-                    swipeLastY = y
-                }
+                handleDown(event.getPointerId(0), event.getX(0), event.getY(0), event.eventTime)
             }
 
             MotionEvent.ACTION_POINTER_DOWN -> {
-                // 其他手指按下与本手势无关，不接管
+                // 本键空闲时第二指落键照常起手势（快打重叠不丢键）；
+                // 本键已有追踪手指时其他手指不接管。
+                if (activePointerId == -1) {
+                    val idx = event.actionIndex
+                    handleDown(
+                        event.getPointerId(idx), event.getX(idx), event.getY(idx),
+                        event.eventTime,
+                    )
+                }
                 return true
             }
 
@@ -377,14 +346,60 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
         return true
     }
 
+    /** 按下起手势：ACTION_DOWN 与空闲键的第二指 POINTER_DOWN 共用。 */
+    private fun handleDown(pointerId: Int, x: Float, y: Float, eventTimeMs: Long) {
+            if (!isEnabled) return
+            // ACTION_DOWN 只在无手指按下时到达：activePointerId 残留说明
+            // 上一手势的 UP/CANCEL 没送到本键（语音拖拽实测），先复位
+            // 再按新手势处理，否则 longPressTriggered 残留毒化这一次。
+            if (activePointerId != -1) {
+                activePointerId = -1
+                resetState()
+                isPressed = false
+            }
+            activePointerId = pointerId
+            downX = x
+            downY = y
+            if (spaceCursorEnabled) {
+                // 刚移完光标的这一下不输入空格（按住照常进入移动光标/语音计时）。
+                // 取消计时位移取系统 touchSlop（约 8dp）：慢拖先摘语音计时，
+                // 再到 16dp 容差进光标，不与长按竞速。
+                spaceMachine = SpaceGestureMachine(
+                    spaceCursorTolerancePx, spaceCursorStepPx, touchSlop,
+                ).also { it.onDown(x, y, eventTimeMs) }
+                com.jobeen.ime.skin.diag.DiagLog.w(
+                    "space", "down",
+                    mapOf("tol" to spaceCursorTolerancePx.toInt(), "step" to spaceCursorStepPx.toInt()),
+                )
+            }
+            drawableHotspotChanged(x, y)
+            isPressed = true
+            InputFeedbacks.hapticFeedback(this)
+            InputFeedbacks.soundEffect(context, soundEffect)
+            onTouchDownListener?.invoke(this)
+            dispatchGestureEvent(GestureType.Down, x, y)
+            if (longPressEnabled) {
+                repeatHandler.removeCallbacks(longPressRunnable)
+                repeatHandler.postDelayed(longPressRunnable, longPressDelayMs)
+            }
+            if (repeatEnabled) {
+                repeatHandler.removeCallbacks(repeatRunnable)
+                repeatHandler.postDelayed(repeatRunnable, longPressDelayMs)
+            }
+            if (swipeEnabled) {
+                swipeLastX = x
+                swipeLastY = y
+            }
+            }
+
     /** 主动抬起（UP / 追踪指针的 POINTER_UP）的统一收尾：触发抬起回调与点击判定 */
     private fun handleRelease(x: Float, y: Float, eventTimeMs: Long) {
         isPressed = false
         // 松开振动：仅按键面参与；CANCEL 不走此处（系统打断不算抬起）
         if (releaseFeedbackEnabled) InputFeedbacks.hapticFeedbackRelease(this)
-        onTouchUpListener?.invoke(this)
-        onReleasePointListener?.invoke(this, x, y)
-        // 空格抬手最终位置参与判定（快速一拖位移只在抬手坐标时照样进光标）。
+        // 空格抬手最终位置先判定：快速一拖位移只在抬手坐标时，
+        // cancelVoice 必须先于 onTouchUp 的语音正常松手结算，
+        // 否则语音先上屏、discard 迟到无效。
         val spaceUp = if (spaceCursorEnabled) {
             spaceMachine?.onUp(
                 x, y, eventTimeMs, longPressTriggered,
@@ -392,6 +407,10 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                     swipeRepeatTriggered || gestureConsumed,
             )
         } else null
+        if (spaceUp?.cancelVoice != true) {
+            onTouchUpListener?.invoke(this)
+        }
+        onReleasePointListener?.invoke(this, x, y)
         if (spaceUp != null && (spaceUp.cursorSteps != 0 || spaceUp.cancelVoice)) {
             dispatchGestureEvent(GestureType.Move, x, y, spaceUp.cursorSteps, 0, spaceUp.cancelVoice)
             com.jobeen.ime.skin.diag.DiagLog.w(

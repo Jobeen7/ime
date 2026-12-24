@@ -64,8 +64,8 @@ fun readBundledWanxiangVersionForStamp(): String {
         minSdk = 24
         //noinspection OldTargetApi
         targetSdk = 36
-        versionCode = 268
-        versionName = "1.1.21.37"
+        versionCode = 269
+        versionName = "1.1.21.38"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // 应用名/输入法名不写在 strings.xml 里：debug 需要在同一资源名上

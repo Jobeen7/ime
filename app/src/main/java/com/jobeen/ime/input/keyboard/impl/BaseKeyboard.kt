@@ -955,6 +955,17 @@ abstract class BaseKeyboard(
         setMainTextSize(view, def.appearance, capsForegroundSize(def.appearance))
     }
 
+    /**
+     * 全键盘按压视觉扫查：语音浮层期间 UP 丢失的键（分词键实测）
+     * 无收尾路径，浮层落下时统一复位。空格键除外——它可能仍在
+     * 横移手势中，自身 UP/DOWN 残留复位已覆盖。
+     */
+    fun resetPressedVisuals() {
+        keyViewsByDef.values.forEach { key ->
+            if (key !== spaceKeyView) key.forceResetPressedVisual()
+        }
+    }
+
     override fun onAttach() = Timber.d("Keyboard onAttach")
 
     override fun onDetach() {

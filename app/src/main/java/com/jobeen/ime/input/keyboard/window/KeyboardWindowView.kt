@@ -285,22 +285,20 @@ class KeyboardWindowView(
     // 不可靠（可能取不到或不是启动手指），再做 id 比对会漏掉收尾。
     // 锁定录音时不拦截：浮层空白处点按不应结束录音。
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
-        if (isVoiceRecording && !voiceOverlay.isLocked) {
+        // 先分发给按键：空格抬手判定 cancelVoice 时语音已被丢弃，
+        // 窗口层再补 VoiceDragUp 会把丢弃变正常上屏。分发后仍在
+        // 录音才说明 UP 没到按键，此时补发收尾（旧实测路径）。
+        val voiceUpPending = isVoiceRecording && !voiceOverlay.isLocked &&
             when (ev.actionMasked) {
-                android.view.MotionEvent.ACTION_CANCEL -> {
-                    transformed(KeyboardAction.VoiceDragUp)
-                }
-
+                android.view.MotionEvent.ACTION_CANCEL -> true
                 android.view.MotionEvent.ACTION_UP,
                 android.view.MotionEvent.ACTION_POINTER_UP -> {
                     val upPointerId =
                         runCatching { ev.getPointerId(ev.actionIndex) }.getOrDefault(-1)
-                    if (voicePointerId == -1 || upPointerId == voicePointerId) {
-                        transformed(KeyboardAction.VoiceDragUp)
-                    }
+                    voicePointerId == -1 || upPointerId == voicePointerId
                 }
+                else -> false
             }
-        }
         // 面板顶边以上是透明区（宿主可见）：只挡新落指的 DOWN，
         // 靠 onComputeInsets 的触摸区穿透回宿主，此处再挡一层防
         // 触摸区未被系统采纳时误触条区。手势中途滑出顶边的
@@ -309,7 +307,11 @@ class KeyboardWindowView(
         // 指针，不取首指 ev.y。
         val actionY = runCatching { ev.getY(ev.actionIndex) }.getOrDefault(ev.y)
         if (shouldBlockWindowTouch(ev.actionMasked, actionY, panelTopPx)) return false
-        return super.dispatchTouchEvent(ev)
+        val handled = super.dispatchTouchEvent(ev)
+        if (voiceUpPending && isVoiceRecording && !voiceOverlay.isLocked) {
+            transformed(KeyboardAction.VoiceDragUp)
+        }
+        return handled
     }
 
     val panel = KawaiiPanel(
@@ -402,8 +404,13 @@ class KeyboardWindowView(
     private var isVoiceRecording = false
         set(value) {
             field = value
-            // 录音一结束，启动手势令牌随之失效，下次录音重新认领
-            if (!value) voicePointerId = -1
+            // 录音一结束，启动手势令牌随之失效，下次录音重新认领；
+            // 同时扫查全键盘按压残影（浮层期间 UP 丢失的键无收尾）。
+            if (!value) {
+                voicePointerId = -1
+                (currentKeyboard as? com.jobeen.ime.input.keyboard.impl.BaseKeyboard)
+                    ?.resetPressedVisuals()
+            }
         }
 
     /** 启动本次语音的指针 id（长按触发瞬间经 VoiceInputAction 穿线带入）；
@@ -1965,15 +1972,20 @@ class KeyboardWindowView(
 
     /** 系统底栏帧高：两图标按帧高居中绘制，条带不得矮于帧高。 */
     @SuppressLint("DiscouragedApi", "InternalInsetResource")
+    private var navBarFrameHeightCache: Int = -1
+
     private fun navBarFrameHeightPx(): Int {
+        if (navBarFrameHeightCache >= 0) return navBarFrameHeightCache
         val resId = resources.getIdentifier(
             "navigation_bar_frame_height", "dimen", "android",
         )
-        return try {
+        val height = try {
             if (resId > 0) resources.getDimensionPixelSize(resId) else dpToPx(16)
         } catch (_: android.content.res.Resources.NotFoundException) {
             dpToPx(16)
         }
+        navBarFrameHeightCache = height
+        return height
     }
 
     override fun onAttach() = keyboardStateManager.onAttach()
@@ -2327,6 +2339,9 @@ class KeyboardWindowView(
     }
 
     private fun stopVoiceInput(discard: Boolean = false) {
+        com.jobeen.ime.skin.diag.DiagLog.w(
+            "voice", "stop", mapOf("discard" to discard, "cloud" to cloudVoiceActive),
+        )
         // 云端会话经同一出口收尾（文本结算在会话内，界面收尾在这里）。
         if (cloudVoiceActive) {
             stopCloudVoice(discard = discard)

@@ -53,6 +53,8 @@ abstract class SidePanelView(
     }
 
     fun updateItems(items: List<KeyDef>) {
+        // 换项先清按压高亮，防淡出中途高亮指到新项。
+        contentView.clearVisualPressed()
         rawItems = items
         render.updateItems(items.mapNotNull(render::toItem))
         contentView.resetPosition(true)
@@ -112,6 +114,15 @@ abstract class SidePanelView(
         private var stretchAnimator: ValueAnimator? = null
 
         var onItemAction: ((KeyboardAction) -> Unit)? = null
+
+        fun clearVisualPressed() {
+            pressAnimator?.removeAllListeners()
+            pressAnimator?.cancel()
+            pressAnimator = null
+            visualPressedIndex = -1
+            pressedAlpha = 0
+            invalidate()
+        }
 
         fun applySelection(index: Int) {
             pressAnimator?.removeAllListeners()

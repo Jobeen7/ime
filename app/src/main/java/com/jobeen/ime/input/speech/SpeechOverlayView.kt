@@ -167,7 +167,7 @@ class SpeechOverlayView(
         layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
         visibility = GONE
         isClickable = true
-        isFocusable = true
+        isFocusable = false
         addView(waveView.view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
         val defaultColor = Color.CYAN
@@ -187,7 +187,7 @@ class SpeechOverlayView(
             background = closeButtonBg
             scaleType = ImageView.ScaleType.CENTER
             isClickable = true
-            isFocusable = true
+            isFocusable = false
             setOnClickListener {
                 onSpeechActionListener?.onClose()
             }
@@ -206,7 +206,7 @@ class SpeechOverlayView(
             background = lockButtonBg
             scaleType = ImageView.ScaleType.CENTER
             isClickable = true
-            isFocusable = true
+            isFocusable = false
             setOnClickListener {
                 // 锁定与解锁都走点击切换：已锁定时再点一次即解锁。
                 // （旧实现 isLocked 时直接 return，拖拽锁定后这个按钮永远解不开。）
@@ -305,6 +305,7 @@ class SpeechOverlayView(
         // 否则本次 show 动画结束时会误触发旧的 endAction，直接把悬浮层置 GONE
         // （表现为偶发没有语音动画），且 waveView.stopAnim() 会被误调用。
         animate().withEndAction(null)
+        isClickable = true
         visibility = VISIBLE
         setBackgroundColor(
             Color.argb(
@@ -332,6 +333,8 @@ class SpeechOverlayView(
     }
 
     fun hide() {
+        // 淡出期间不再吃触摸，语音结束后第一下点按不丢失。
+        isClickable = false
         animate().cancel()
         animate().alpha(0f).setDuration(100).setInterpolator(DecelerateInterpolator())
             .withEndAction {

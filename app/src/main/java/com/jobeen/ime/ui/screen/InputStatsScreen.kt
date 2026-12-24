@@ -990,6 +990,7 @@ private fun PeakCell(label: String, value: String, date: String, modifier: Modif
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             softWrap = false,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
         Text(
             value,

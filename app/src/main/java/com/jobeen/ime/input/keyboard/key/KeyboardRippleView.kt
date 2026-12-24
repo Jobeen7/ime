@@ -57,6 +57,7 @@ class KeyboardRippleView(
         animator?.cancel()
         animator = null
         animProgress = 0f
+        invalidate()
     }
 
     // 波纹中心

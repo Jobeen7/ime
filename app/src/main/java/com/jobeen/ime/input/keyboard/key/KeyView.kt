@@ -720,6 +720,27 @@ abstract class KeyView(
     private val releaseFadeAnim = ValueAnimator.ofInt(255, 0).apply {
         interpolator = DecelerateInterpolator()
         addUpdateListener(alphaUpdateListener)
+        // 淡出被打断（浮层覆盖/脱窗）时兜底归零，防按压层残影。
+        addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationCancel(animation: Animator) {
+                if (!isPressed) forceResetPressedVisual()
+            }
+        })
+    }
+
+    /** 强制复位按压视觉：UP 丢失时由全局扫查调用，不依赖事件送达。 */
+    fun forceResetPressedVisual() {
+        bgAnimator?.cancel()
+        bgAnimator = null
+        if (isPressed) setPressed(false)
+        pressedLayerAlpha = 0
+        animTarget?.alpha = 0
+        val bg = appearanceView.background
+        if (bg is LayerDrawable && bg.numberOfLayers >= 2) {
+            bg.getDrawable(1)?.alpha = 0
+        }
+        pressedFaceView?.visibility = android.view.View.GONE
+        wasPressed = false
     }
 
     /** 上次已发面色诊断的签名（快照＋键＋来源＋取值）：变化才重发，压住按压态重建的重复行。 */
@@ -833,6 +854,9 @@ abstract class KeyView(
             )
         }
         val layered = LayerDrawable(arrayOf(normalBg, pressedBg))
+        // 换背景先停在途按压动画，防旧动画器改新层透明度闪灰。
+        bgAnimator?.cancel()
+        bgAnimator = null
         pressedBg.alpha = 0
         pressedLayerAlpha = 0
         appearanceView.background = layered
