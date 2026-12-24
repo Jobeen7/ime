@@ -3,7 +3,6 @@
 package com.jobeen.ime.ui
 
 import com.jobeen.ime.ui.screen.filePageSections
-import com.jobeen.ime.ui.screen.mainPageSections
 import com.jobeen.ime.ui.screen.settingsPageSections
 import com.jobeen.ime.ui.screen.toolPageSections
 import java.io.File
@@ -20,36 +19,34 @@ import org.junit.Test
  */
 class HubSingleCardTest {
 
-    /** 主页：真合并四行一张卡；设置二级页六行两卡。 */
+    /** 合并页：八分类整套，顺序与含项钉死。 */
     @Test
-    fun mainPage_mergedFourRowsSettingsSixRows() {
-        val sections = mainPageSections()
-        assertEquals(1, sections.size)
-        assertEquals("", sections[0].title)
+    fun mergedPage_eightCategories() {
+        val sections = settingsPageSections()
         assertEquals(
-            listOf("schema", "rime", "skin", "settings_hub"),
-            sections[0].rows.map { it.key },
+            listOf("输入方案与引擎", "键盘与按键", "候选与学习", "外观与主题",
+                "工具栏与菜单", "语音与 AI", "数据与同步", "高级与关于"),
+            sections.map { it.title },
         )
-        val settings = settingsPageSections()
-        assertEquals(2, settings.size)
-        assertEquals("", settings[0].title)
         assertEquals(
-            listOf("keyboard", "keyboard_behavior", "fonts", "toolbar", "keyboardMenu"),
-            settings[0].rows.map { it.key },
+            listOf("schema", "rime", "scheme_update", "keyboard", "keyboard_behavior",
+                "candidates", "skin", "app_appearance", "fonts", "toolbar",
+                "keyboardMenu", "symbol_bar", "voice", "ai", "userdict", "phrase",
+                "clipboard", "backup", "files", "stats", "about"),
+            sections.flatMap { it.rows }.map { it.key },
         )
-        assertEquals(listOf("candidates"), settings[1].rows.map { it.key })
     }
 
     /** 主页：各行标题／副标题原样，未因合卡改动。 */
     @Test
     fun mainPage_rowTitlesAndSubtitlesUnchanged() {
-        val rows = (mainPageSections() + settingsPageSections()).flatMap { it.rows }
+        val rows = settingsPageSections().flatMap { it.rows }
         assertEquals(rows.size, rows.map { it.key }.toSet().size)
         val byKey = rows.associateBy { it.key }
         assertEquals("输入方案", byKey["schema"]?.title)
         assertEquals("切换与导入导出方案", byKey["schema"]?.subtitle)
         assertEquals("键盘设置", byKey["keyboard"]?.title)
-        assertEquals("候选栏与按键布局调整", byKey["keyboard"]?.subtitle)
+        assertEquals("候选栏文字，键盘高度等调节", byKey["keyboard"]?.subtitle)
         assertEquals("键盘字体", byKey["fonts"]?.title)
         assertEquals("个性化键盘所使用的字体", byKey["fonts"]?.subtitle)
         assertEquals("工具栏设置", byKey["toolbar"]?.title)
@@ -121,25 +118,30 @@ class HubSingleCardTest {
     @Test
     fun hubPages_rowKeysAreUnique() {
         val pages = listOf(
-            mainPageSections(), settingsPageSections(),
+            settingsPageSections(),
             filePageSections(), toolPageSections(),
         )
         pages.forEach { sections ->
             val keys = sections.flatMap { it.rows }.map { it.key }
             assertEquals(keys.size, keys.toSet().size)
         }
+        // 合并页分类与文件／工具页签入口重复呈现，跨页键可重复。
         val allKeys = pages.flatMap { sections -> sections.flatMap { it.rows } }
             .map { it.key }
-        assertEquals(19, allKeys.size)
-        assertEquals(allKeys.size, allKeys.toSet().size)
+        assertEquals(30, allKeys.size)
     }
 
     /** 分组标题：仅文件两组有标题，主页／设置／工具无标题。 */
     @Test
     fun hubPages_noGroupTitles() {
-        val titles = (mainPageSections() + settingsPageSections() +
+        val titles = (settingsPageSections() +
             filePageSections() + toolPageSections()).map { it.title }
-        assertEquals(listOf("", "", "", "文件与传输", "数据管理", ""), titles)
+        assertEquals(
+            listOf("输入方案与引擎", "键盘与按键", "候选与学习", "外观与主题",
+                "工具栏与菜单", "语音与 AI", "数据与同步", "高级与关于",
+                "文件与传输", "数据管理", ""),
+            titles,
+        )
     }
 
     /**
@@ -179,12 +181,13 @@ class HubSingleCardTest {
         assertTrue(hub.contains("iconSize: Dp = 24.dp"))
         assertTrue(hub.contains("dividerInset: Dp = 72.dp"))
         assertTrue(hub.contains("sectionGap: Dp = 16.dp"))
-        val reference = sourceText(
-            "app/src/main/java/com/jobeen/ime/ui/screen/ReferencePages.kt",
+        // 合并页分类卡：图标 22dp、分隔 64dp、组间 12dp（主页仪表盘内）。
+        val dashboard = sourceText(
+            "app/src/main/java/com/jobeen/ime/ui/screen/HomeDashboard.kt",
         )
-        assertTrue(reference.contains("iconSize = 22.dp"))
-        assertTrue(reference.contains("dividerInset = 64.dp"))
-        assertTrue(reference.contains("sectionGap = 12.dp"))
+        assertTrue(dashboard.contains("Modifier.size(22.dp)"))
+        assertTrue(dashboard.contains("padding(start = 64.dp)"))
+        assertTrue(dashboard.contains("Spacer(Modifier.height(12.dp))"))
     }
 
     /** 关于页单卡行序：版本／RIME／外观／许可／日志／诊断／导出／重置。 */

@@ -81,7 +81,7 @@ import kotlin.math.roundToLong
 
 /**
  * 主页仪表盘（全改批）：品牌顶栏＋方案卡／今日统计／我的键盘／皮肤区四段，
- * 段下保留 RIME 与设置两行（四段无落点，入口零增减）。
+ * 段下八分类组同页合并（入口零增减）。
  * 数据全读真实值：目录名、今日统计、生效主题名、最近主布局；
  * 无试打／搜索入口（新增功能不加），顶栏右保留横三点菜单。
  */
@@ -557,26 +557,36 @@ fun HomeDashboard(
         }
         Spacer(Modifier.height(12.dp))
 
-        // RIME 与设置无仪表盘段落点，保留两行卡（入口零增减）。
-        PrismCard {
-            val rows = mainPageSections().first().rows
-                .filter { it.key == "rime" || it.key == "settings_hub" }
-            rows.forEachIndexed { index, row ->
-                PrismRow(
-                    title = row.title,
-                    subtitle = row.subtitle,
-                    leading = {
-                        Icon(
-                            imageVector = row.icon,
-                            contentDescription = null,
-                            tint = colors.secondaryLabel,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    },
-                    onClick = { onOpen(row.key) },
+        // 主页与设置合并：分类八组同页，分类名/顺序/含项整套按
+        // 参照八任务分类；组标题卡内 headline 17 半粗（上 12 下 16），
+        // 图标 22dp、分隔线距卡边 64dp、组间 12dp。无独立设置页。
+        settingsPageSections().forEach { section ->
+            Spacer(Modifier.height(12.dp))
+            PrismCard {
+                Text(
+                    text = section.title,
+                    style = prismType.headline,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.label,
+                    modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 16.dp),
                 )
-                if (index != rows.lastIndex) {
-                    PrismHairline(modifier = Modifier.padding(start = 72.dp))
+                section.rows.forEachIndexed { index, row ->
+                    PrismRow(
+                        title = row.title,
+                        subtitle = row.subtitle,
+                        leading = {
+                            Icon(
+                                imageVector = row.icon,
+                                contentDescription = null,
+                                tint = colors.secondaryLabel,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        },
+                        onClick = { onOpen(row.key) },
+                    )
+                    if (index != section.rows.lastIndex) {
+                        PrismHairline(modifier = Modifier.padding(start = 64.dp))
+                    }
                 }
             }
         }

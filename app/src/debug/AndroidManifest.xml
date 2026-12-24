@@ -10,7 +10,6 @@
         <activity android:name=".ui.InitActivity" android:exported="true" android:permission="android.permission.DUMP" tools:replace="android:exported" />
         <activity android:name=".ui.SetupActivity" android:exported="true" android:permission="android.permission.DUMP" tools:replace="android:exported" />
         <activity android:name=".ui.KeyboardSettingsActivity" android:exported="true" android:permission="android.permission.DUMP" tools:replace="android:exported" />
-        <activity android:name=".ui.SettingsHubActivity" android:exported="true" android:permission="android.permission.DUMP" tools:replace="android:exported" />
         <activity android:name=".ui.ToolbarActivity" android:exported="true" android:permission="android.permission.DUMP" tools:replace="android:exported" />
         <activity android:name=".ui.SymbolBarSettingsActivity" android:exported="true" android:permission="android.permission.DUMP" tools:replace="android:exported" />
         <activity android:name=".ui.KeyboardMenuSettingsActivity" android:exported="true" android:permission="android.permission.DUMP" tools:replace="android:exported" />

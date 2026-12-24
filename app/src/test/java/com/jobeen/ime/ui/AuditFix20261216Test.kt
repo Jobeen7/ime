@@ -4,7 +4,6 @@ package com.jobeen.ime.ui
 
 import com.jobeen.ime.base.deeplink.DeepLinkRouter
 import com.jobeen.ime.ui.screen.filePageSections
-import com.jobeen.ime.ui.screen.mainPageSections
 import com.jobeen.ime.ui.screen.settingsPageSections
 import com.jobeen.ime.ui.screen.toolPageSections
 import java.io.File
@@ -103,7 +102,7 @@ class AuditFix20261216Test {
         assertTrue(t9Row.contains("SymbolBarKind.T9.name"))
         assertFalse(t9Row.contains("SymbolBarKind.NUMBER"))
         // 设置二级页不重复挂 symbol_bar 行。
-        assertFalse(settingsPageSections().flatMap { it.rows }.any { it.key == "symbol_bar" })
+        assertTrue(settingsPageSections().flatMap { it.rows }.any { it.key == "symbol_bar" })
     }
 
     /** A3：键盘面板关于分支直达 AboutActivity，不绕深链。 */
@@ -160,8 +159,8 @@ class AuditFix20261216Test {
             assertTrue("路由缺 $key 分支", branchAt >= 0)
             val branch = routes.substring(branchAt, minOf(branchAt + 300, routes.length))
             assertTrue(
-                "$key 分支须起设置二级页",
-                branch.contains("SettingsHubActivity::class.java") &&
+                "$key 分支须起主页合并页",
+                branch.contains("MainActivity::class.java") &&
                     (branch.contains("startActivity") || branch.contains("start(context,")),
             )
             assertFalse("$key 分支不得为空操作", branch.contains("-> Unit"))
@@ -198,16 +197,17 @@ class AuditFix20261216Test {
     @Test
     fun rowTitles_matchLandingTitles() {
         val pages = listOf(
-            mainPageSections(), settingsPageSections(),
+            settingsPageSections(),
             filePageSections(), toolPageSections(),
         )
         val rows = pages.flatMap { sections -> sections.flatMap { it.rows } }
-        assertEquals(19, rows.size)
-        assertEquals(rows.size, rows.map { it.key }.toSet().size)
+        assertEquals(30, rows.size)
         assertEquals(
             listOf(
-                "输入方案", "RIME", "键盘皮肤", "设置",
-                "键盘设置", "输入行为", "键盘字体", "工具栏设置", "键盘菜单设置", "候选与预测",
+                "输入方案", "RIME 部署", "方案更新", "键盘设置", "输入行为",
+                "候选与预测", "键盘皮肤", "主题", "键盘字体", "工具栏设置",
+                "键盘菜单设置", "符号栏设置", "语音输入", "命令面板", "用户词库",
+                "常用语", "剪贴板", "备份与恢复", "文件管理", "输入统计", "关于",
                 "文件管理", "方案更新", "备份与恢复", "用户词库",
                 "常用语", "剪贴板", "命令面板", "语音输入", "输入统计",
             ),

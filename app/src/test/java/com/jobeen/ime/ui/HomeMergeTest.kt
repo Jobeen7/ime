@@ -4,7 +4,6 @@ package com.jobeen.ime.ui
 
 import com.jobeen.ime.ui.screen.MAIN_PAGE_TITLE
 import com.jobeen.ime.ui.screen.catalogPageKeys
-import com.jobeen.ime.ui.screen.mainPageSections
 import com.jobeen.ime.ui.screen.settingsPageSections
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -83,7 +82,7 @@ class HomeMergeTest {
     /** 搬入口：旧主页的两行在新主页里，标题／副标题原样。 */
     @Test
     fun mainPage_containsSchemaAndSkinRows() {
-        val rows = mainPageSections().flatMap { it.rows }
+        val rows = settingsPageSections().flatMap { it.rows }
         assertEquals(rows.size, rows.map { it.key }.toSet().size)
         val byKey = rows.associateBy { it.key }
         assertEquals("输入方案", byKey["schema"]?.title)
@@ -92,29 +91,22 @@ class HomeMergeTest {
         assertEquals("皮肤库与自定义", byKey["skin"]?.subtitle)
     }
 
-    /** 真合并（2026-12-16）：主页四行，设置六项合并为一行入口。 */
+    /** 主页与设置合并：八分类整套，顺序与含项钉死。 */
     @Test
-    fun mainPage_mergedToFourRows() {
-        val sections = mainPageSections()
-        assertEquals(1, sections.size)
-        assertEquals("", sections[0].title)
-        assertEquals(
-            listOf("schema", "rime", "skin", "settings_hub"),
-            sections[0].rows.map { it.key },
-        )
-        assertEquals("设置", sections[0].rows[3].title)
-    }
-
-    /** 设置二级页六项两卡（键盘类五项＋候选词），深链键不变。 */
-    @Test
-    fun settingsPage_sixRowsInOrder() {
+    fun mergedPage_eightCategoriesInOrder() {
         val sections = settingsPageSections()
-        assertEquals(2, sections.size)
         assertEquals(
-            listOf("keyboard", "keyboard_behavior", "fonts", "toolbar", "keyboardMenu"),
-            sections[0].rows.map { it.key },
+            listOf("输入方案与引擎", "键盘与按键", "候选与学习", "外观与主题",
+                "工具栏与菜单", "语音与 AI", "数据与同步", "高级与关于"),
+            sections.map { it.title },
         )
-        assertEquals(listOf("candidates"), sections[1].rows.map { it.key })
+        assertEquals(
+            listOf("schema", "rime", "scheme_update", "keyboard", "keyboard_behavior",
+                "candidates", "skin", "app_appearance", "fonts", "toolbar",
+                "keyboardMenu", "symbol_bar", "voice", "ai", "userdict", "phrase",
+                "clipboard", "backup", "files", "stats", "about"),
+            sections.flatMap { it.rows }.map { it.key },
+        )
     }
 
     /**
@@ -124,7 +116,7 @@ class HomeMergeTest {
      */
     @Test
     fun mainPage_rowKeysAreUniqueAndResolvable() {
-        val keys = (mainPageSections() + settingsPageSections())
+        val keys = settingsPageSections()
             .flatMap { it.rows }.map { it.key }
         assertEquals(keys.size, keys.toSet().size)
         val branches = routeBranches()
@@ -133,6 +125,8 @@ class HomeMergeTest {
             .findAll(manifest).map { it.groupValues[1] }.toSet()
         for (key in keys) {
             assertTrue("入口键 $key 无路由分支", key in branches)
+            // files 走系统文件浏览／应用内文件页，无单一目标 Activity。
+            if (key == "files") continue
             val target = branches[key]
             assertTrue("入口键 $key 分支无目标 Activity", target != null)
             assertTrue("目标 $target 未在 Manifest 登记", target in declared)

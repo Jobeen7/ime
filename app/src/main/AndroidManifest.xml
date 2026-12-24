@@ -110,12 +110,6 @@
             android:launchMode="singleTop"
             android:theme="@style/Theme.Ime" />
 
-        <activity
-            android:name=".ui.SettingsHubActivity"
-            android:exported="false"
-            android:label="设置"
-            android:launchMode="singleTop"
-            android:theme="@style/Theme.Ime" />
 
         <activity
             android:name=".ui.ToolbarActivity"

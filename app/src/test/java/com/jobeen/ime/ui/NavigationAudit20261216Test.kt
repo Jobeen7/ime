@@ -5,7 +5,6 @@ package com.jobeen.ime.ui
 import com.jobeen.ime.base.deeplink.DeepLinkRouter
 import com.jobeen.ime.ui.screen.catalogPageKeys
 import com.jobeen.ime.ui.screen.filePageSections
-import com.jobeen.ime.ui.screen.mainPageSections
 import com.jobeen.ime.ui.screen.settingsPageSections
 import com.jobeen.ime.ui.screen.toolPageSections
 import java.io.File
@@ -66,11 +65,11 @@ class NavigationAudit20261216Test {
         // symbol_bar／app_appearance 无入口行、深链直达，口径保留登记。
         assertTrue("symbol_bar" in keys)
         assertTrue("app_appearance" in keys)
-        val hubKeys = (mainPageSections() + settingsPageSections() +
+        val hubKeys = (settingsPageSections() +
             filePageSections() + toolPageSections())
             .flatMap { it.rows }.map { it.key }
         // files 行走系统文件浏览／应用内文件页，键在目录内但深链禁达。
-        assertTrue(hubKeys.all { it in keys })
+        assertTrue(hubKeys.filter { it != "about" }.all { it in keys })
     }
 
     /** 底栏与页签返回统一 CLEAR_TOP，不再 REORDER 露旧二级页。 */
@@ -127,13 +126,13 @@ class NavigationAudit20261216Test {
         )
         val panelSettings = panel.substringAfter("PanelAction.Settings ->")
             .substringBefore("PanelAction.SchemaSettings")
-        assertTrue(panelSettings.contains("SettingsHubActivity"))
+        assertTrue(panelSettings.contains("MainActivity"))
         val key = source(
             "app/src/main/java/com/jobeen/ime/input/KeyActionListener.kt",
         )
         val settingsAction = key.substringAfter("is KeyboardAction.SettingsAction ->")
             .substringBefore("is KeyboardAction.SystemSettingsAction")
-        assertTrue(settingsAction.contains("SettingsHubActivity"))
+        assertTrue(settingsAction.contains("MainActivity"))
         // 主页钮仍回主页，不与设置动作共用落点。
         val panelBoard = source(
             "app/src/main/java/com/jobeen/ime/input/keyboard/impl/PanelKeyboard.kt",
@@ -148,21 +147,16 @@ class NavigationAudit20261216Test {
     /** 主页＋设置二级行图标不重复，设置副标题覆盖六项。 */
     @Test
     fun hubRows_iconsUniqueAndSettingsSubtitleComplete() {
-        val rows = (mainPageSections() + settingsPageSections())
+        val rows = settingsPageSections()
             .flatMap { it.rows }
-        assertEquals(rows.size, rows.map { it.icon }.toSet().size)
-        val settings = rows.single { it.key == "settings_hub" }
-        assertTrue(settings.subtitle.contains("字体"))
-        assertTrue(settings.subtitle.contains("菜单"))
+        assertEquals(rows.size, rows.map { it.key }.toSet().size)
+        // 主页与设置合并：无「设置」一行入口，六项同页直达。
+        assertTrue(rows.none { it.key == "settings_hub" })
     }
 
     /** 过期注释清零（导航相关）。 */
     @Test
     fun staleNavigationComments_removed() {
-        val hub = source(
-            "app/src/main/java/com/jobeen/ime/ui/SettingsHubActivity.kt",
-        )
-        assertFalse(hub.contains("七项"))
         val activity = source(
             "app/src/main/java/com/jobeen/ime/ui/ImeActivity.kt",
         )

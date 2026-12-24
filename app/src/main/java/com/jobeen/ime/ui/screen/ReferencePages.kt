@@ -1,20 +1,20 @@
 package com.jobeen.ime.ui.screen
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ContentPaste
-import androidx.compose.material.icons.outlined.Gesture
-import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Spellcheck
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.LibraryBooks
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.TextFormat
 import androidx.compose.material.icons.outlined.Tune
@@ -28,7 +28,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 
 /**
  * 主页（原设置页改名，2026-12-08）：旧主页的「输入方案」「键盘皮肤」
@@ -36,7 +35,7 @@ import androidx.compose.ui.unit.dp
  * 删除」方向去掉（HomeActivity 已删）；底栏只剩四个页签。
  *
  * 2026-12-16 主页真合并：主页只留输入方案／RIME／键盘皮肤／
- * 设置四行，设置六项合并为一行入口点进二级页，不加页签、不分组堆行；
+ * 设置四行，设置分类并入主页同页（见 HomeDashboard 段下两卡）；
  * 中文九键符号在输入行为页内，不在主页／设置二级页重复。
  *
  * 分工：这里的 HubRow 是导航来源（各页显示哪些入口）；
@@ -51,62 +50,76 @@ import androidx.compose.ui.unit.dp
 internal const val MAIN_PAGE_TITLE = "主页"
 
 /**
- * 主页入口（纯数据，可单测）：2026-12-16 真合并——主页四行：
- * 输入方案／RIME／键盘皮肤直达，设置六项（键盘设置／输入行为／
- * 候选与预测／键盘字体／工具栏设置／键盘菜单设置）合并为
- * 一行「设置」入口，点进 [SettingsHubScreen] 二级页。各行标题、副标题、
- * 图标、点击目标一字未动，只减少主页行数。
- */
-internal fun mainPageSections(): List<HubSection> = listOf(
-    HubSection(
-        "",
-        listOf(
-            HubRow("schema", "输入方案", "切换与导入导出方案", Icons.Outlined.LibraryBooks),
-            HubRow("rime", "RIME", "重新部署方案与词库", Icons.Outlined.Refresh),
-            HubRow("skin", "键盘皮肤", "皮肤库与自定义", Icons.Outlined.Palette),
-            HubRow("settings_hub", "设置", "键盘、行为、候选、字体、工具栏与菜单", Icons.Outlined.Settings),
-        ),
-    ),
-)
-
-/**
- * 设置二级页入口（纯数据，可单测）：六项两卡无组标题——键盘类五项一卡、
- * 候选词单独一卡（对标分类结构：候选与键盘类分卡）；中文九键符号在
- * 输入行为页内（与数字键盘符号并列），不在此重复。入口零增减。
+ * 合并页分类（纯数据，可单测）：分类名、顺序、每类含项整套按
+ * 参照八任务分类实物（输入方案与引擎／键盘与按键／候选与学习／
+ * 外观与主题／工具栏与菜单／语音与 AI／数据与同步／高级与关于），
+ * 本应用项归入对应类；参照独有项（外语学习／布局／智能预测等）
+ * 不强加。输入行为归键盘与按键、符号栏归工具栏与菜单，
+ * 与参照面包屑映射一致。
  */
 internal fun settingsPageSections(): List<HubSection> = listOf(
     HubSection(
-        "",
+        "输入方案与引擎",
         listOf(
-            HubRow("keyboard", "键盘设置", "候选栏与按键布局调整", Icons.Outlined.Tune),
-            HubRow("keyboard_behavior", "输入行为", "符号成对与上屏行为", Icons.Outlined.Gesture),
-            HubRow("fonts", "键盘字体", "个性化键盘所使用的字体", Icons.Outlined.TextFormat),
-            HubRow("toolbar", "工具栏设置", "自定义皮肤工具栏选项", Icons.Outlined.Dashboard),
-            HubRow("keyboardMenu", "键盘菜单设置", "键盘菜单选项自定义", Icons.Outlined.Keyboard),
+            HubRow("schema", "输入方案", "切换与导入导出方案", Icons.Outlined.LibraryBooks),
+            HubRow("rime", "RIME 部署", "重新部署方案与词库", Icons.Outlined.Refresh),
+            HubRow("scheme_update", "方案更新", "检查并同步方案更新", Icons.Outlined.Download),
         ),
     ),
     HubSection(
-        "",
+        "键盘与按键",
+        listOf(
+            HubRow("keyboard", "键盘设置", "候选栏文字，键盘高度等调节", Icons.Outlined.Tune),
+            HubRow("keyboard_behavior", "输入行为", "符号成对、自动空格等上屏行为", Icons.Outlined.TextFields),
+        ),
+    ),
+    HubSection(
+        "候选与学习",
         listOf(
             HubRow("candidates", "候选与预测", "候选内容、窗口显示与纠错", Icons.Outlined.Spellcheck),
         ),
     ),
+    HubSection(
+        "外观与主题",
+        listOf(
+            HubRow("skin", "键盘皮肤", "皮肤库与自定义", Icons.Outlined.Palette),
+            HubRow("app_appearance", "主题", "应用外观与主题", Icons.Outlined.DarkMode),
+            HubRow("fonts", "键盘字体", "个性化键盘所使用的字体", Icons.Outlined.TextFormat),
+        ),
+    ),
+    HubSection(
+        "工具栏与菜单",
+        listOf(
+            HubRow("toolbar", "工具栏设置", "自定义皮肤工具栏选项", Icons.Outlined.GridView),
+            HubRow("keyboardMenu", "键盘菜单设置", "键盘菜单选项自定义", Icons.Outlined.Menu),
+            HubRow("symbol_bar", "符号栏设置", "配置键盘下方符号栏的按键内容与符号类型", Icons.Outlined.TextFields),
+        ),
+    ),
+    HubSection(
+        "语音与 AI",
+        listOf(
+            HubRow("voice", "语音输入", "语音输入、识别服务商与插件", Icons.Outlined.VolumeUp),
+            HubRow("ai", "命令面板", "AI 服务商、指令与离线翻译", Icons.Outlined.AutoAwesome),
+        ),
+    ),
+    HubSection(
+        "数据与同步",
+        listOf(
+            HubRow("userdict", "用户词库", "管理用户词库与同步", Icons.Outlined.LibraryBooks),
+            HubRow("phrase", "常用语", "常用语及变量、标签、分类管理", Icons.Outlined.TextFields),
+            HubRow("clipboard", "剪贴板", "剪贴板监听、历史与规则", Icons.Outlined.ContentPaste),
+            HubRow("backup", "备份与恢复", "应用的备份与恢复", Icons.Outlined.CloudUpload),
+            HubRow("files", "文件管理", "对文件进行浏览、编辑、删除等操作", Icons.Outlined.Folder),
+        ),
+    ),
+    HubSection(
+        "高级与关于",
+        listOf(
+            HubRow("stats", "输入统计", "查看输入字数、速度与准确率", Icons.Outlined.BarChart),
+            HubRow("about", "关于", "版本、外观、日志与许可", Icons.Outlined.Info),
+        ),
+    ),
 )
-
-/** 设置二级页：主页「设置」一行点进，六项两卡，顶栏返回。 */
-@Composable
-fun SettingsHubScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
-    PrismHubScreen(
-        title = "设置",
-        sections = settingsPageSections(),
-        onOpen = onOpen,
-        onBack = onBack,
-        // 设置二级页：图标 22dp、分隔线距卡边 64dp、两卡间 Spacer 12dp。
-        iconSize = 22.dp,
-        dividerInset = 64.dp,
-        sectionGap = 12.dp,
-    )
-}
 
 @Composable
 fun ReferenceSettingsScreen(
