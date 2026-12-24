@@ -124,11 +124,11 @@ class InitActivity : ImeActivity() {
                             verticalArrangement = Arrangement.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 32.dp),
+                                .padding(horizontal = 24.dp),
                         ) {
                             Text(
                                 text = stringResource(R.string.init_timeout_title),
-                                style = MaterialTheme.typography.titleMedium,
+                                style = com.jobeen.ime.ui.theme.prism.prismType.headline,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Medium,
                             )
@@ -137,7 +137,7 @@ class InitActivity : ImeActivity() {
 
                             Text(
                                 text = stringResource(R.string.init_timeout_message),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                                 textAlign = TextAlign.Center,
                             )
@@ -146,7 +146,7 @@ class InitActivity : ImeActivity() {
                                 Spacer(Modifier.height(12.dp))
                                 Text(
                                     text = shownDesc,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
                                     color = MaterialTheme.colorScheme.error,
                                     textAlign = TextAlign.Center,
                                 )
@@ -198,7 +198,7 @@ class InitActivity : ImeActivity() {
 
                             Text(
                                 text = stringResource(titleRes),
-                                style = MaterialTheme.typography.titleMedium,
+                                style = com.jobeen.ime.ui.theme.prism.prismType.headline,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Medium,
                             )
@@ -207,7 +207,7 @@ class InitActivity : ImeActivity() {
 
                             Text(
                                 text = shownDesc ?: stringResource(descRes),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
                                 color = if (shownDesc != null) {
                                     MaterialTheme.colorScheme.error
                                 } else {
@@ -221,7 +221,7 @@ class InitActivity : ImeActivity() {
                             Text(
                                 text = "build ${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE}) · " +
                                     if (hasResAsset) "res✓" else "res✗",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
                             )
                         }

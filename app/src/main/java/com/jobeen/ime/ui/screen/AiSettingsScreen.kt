@@ -62,6 +62,7 @@ import com.jobeen.ime.data.database.JevContact
 import com.jobeen.ime.data.database.JevHistory
 import com.jobeen.ime.data.database.JevNote
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
+import com.jobeen.ime.ui.theme.prism.prismType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -216,7 +217,7 @@ fun AiSettingsScreen(
                     subtitle = models[provider.id]?.modelID ?: provider.baseURL,
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { editingId = provider.id }) {
+                            IconButton(modifier = Modifier.size(40.dp), onClick = { editingId = provider.id }) {
                                 Icon(
                                     Icons.Filled.Edit,
                                     contentDescription = stringResource(R.string.edit),
@@ -225,7 +226,7 @@ fun AiSettingsScreen(
                                 )
                             }
                             if (provider.builtInCanBeDelete) {
-                                IconButton(onClick = { confirmDeleteId = provider.id }) {
+                                IconButton(modifier = Modifier.size(40.dp), onClick = { confirmDeleteId = provider.id }) {
                                     Icon(
                                         Icons.Filled.Delete,
                                         contentDescription = stringResource(R.string.delete),
@@ -263,12 +264,9 @@ fun AiSettingsScreen(
             })
         }
         editing?.let { provider ->
-            ScreenComponent.GroupCard {
-                Text(
-                    text = stringResource(R.string.ai_provider_edit),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical =  8.dp),
-                )
+            SettingsGroup(
+                title = stringResource(R.string.ai_provider_edit),
+            ) {
                 var name by rememberSaveable(provider.id) { mutableStateOf(provider.name) }
                 var baseUrl by rememberSaveable(provider.id) { mutableStateOf(provider.baseURL) }
                 var apiPath by rememberSaveable(provider.id) { mutableStateOf(provider.apiPath) }
@@ -523,7 +521,7 @@ fun AiSettingsScreen(
                 // （2026-12-08 用户实拍：润色结果快超出卡片左侧）。
                 Text(
                     text = runName,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = prismType.footnote,
                     modifier = Modifier.padding(
                         start = com.jobeen.ime.ui.theme.prism.PrismMetrics
                             .listRowHorizontalPadding,
@@ -668,7 +666,7 @@ fun AiSettingsScreen(
             } else if (speedTestLine.isNotEmpty()) {
                 Text(
                     text = speedTestLine,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = prismType.footnote,
                     modifier = Modifier.padding(
                         start = com.jobeen.ime.ui.theme.prism.PrismMetrics.listRowHorizontalPadding,
                         top = 8.dp,
@@ -743,7 +741,7 @@ fun AiSettingsScreen(
                     subtitle = noteSubtitle.takeIf { it.isNotEmpty() },
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { editingNoteId = note.id }) {
+                            IconButton(modifier = Modifier.size(40.dp), onClick = { editingNoteId = note.id }) {
                                 Icon(
                                     Icons.Filled.Edit,
                                     contentDescription = stringResource(R.string.edit),
@@ -751,7 +749,7 @@ fun AiSettingsScreen(
                                     modifier = Modifier.size(22.dp),
                                 )
                             }
-                            IconButton(onClick = { confirmDeleteNoteId = note.id }) {
+                            IconButton(modifier = Modifier.size(40.dp), onClick = { confirmDeleteNoteId = note.id }) {
                                 Icon(
                                     Icons.Filled.Delete,
                                     contentDescription = stringResource(R.string.delete),
@@ -795,7 +793,7 @@ fun AiSettingsScreen(
                     subtitle = contactSubtitle.takeIf { it.isNotEmpty() },
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { editingContactId = contact.id }) {
+                            IconButton(modifier = Modifier.size(40.dp), onClick = { editingContactId = contact.id }) {
                                 Icon(
                                     Icons.Filled.Edit,
                                     contentDescription = stringResource(R.string.edit),
@@ -803,7 +801,7 @@ fun AiSettingsScreen(
                                     modifier = Modifier.size(22.dp),
                                 )
                             }
-                            IconButton(onClick = { confirmDeleteContactId = contact.id }) {
+                            IconButton(modifier = Modifier.size(40.dp), onClick = { confirmDeleteContactId = contact.id }) {
                                 Icon(
                                     Icons.Filled.Delete,
                                     contentDescription = stringResource(R.string.delete),
@@ -842,7 +840,7 @@ fun AiSettingsScreen(
                     title = record.speaker,
                     subtitle = record.text.replace("\n", " ").takeIf { it.isNotEmpty() },
                     trailing = {
-                        IconButton(onClick = { confirmDeleteHistoryId = record.id }) {
+                        IconButton(modifier = Modifier.size(40.dp), onClick = { confirmDeleteHistoryId = record.id }) {
                             Icon(
                                 Icons.Filled.Delete,
                                 contentDescription = stringResource(R.string.delete),
@@ -878,18 +876,15 @@ fun AiSettingsScreen(
 
         // 笔记编辑器：新增时三格全空，编辑时带出原值（与服务商编辑器同一做法）。
         editingNote?.let { note ->
-            ScreenComponent.GroupCard {
-                Text(
-                    text = stringResource(
-                        if (note.title.isBlank() && note.tags.isBlank() && note.content.isBlank()) {
-                            R.string.ai_memory_add_note
-                        } else {
-                            R.string.ai_memory_edit_note
-                        },
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                )
+            SettingsGroup(
+                title = stringResource(
+                    if (note.title.isBlank() && note.tags.isBlank() && note.content.isBlank()) {
+                        R.string.ai_memory_add_note
+                    } else {
+                        R.string.ai_memory_edit_note
+                    },
+                ),
+            ) {
                 var title by rememberSaveable(note.id) { mutableStateOf(note.title) }
                 var tags by rememberSaveable(note.id) { mutableStateOf(note.tags) }
                 var content by rememberSaveable(note.id) { mutableStateOf(note.content) }
@@ -966,20 +961,17 @@ fun AiSettingsScreen(
         }
         // 联系人编辑器：与笔记编辑器同一做法。
         editingContact?.let { contact ->
-            ScreenComponent.GroupCard {
-                Text(
-                    text = stringResource(
-                        if (contact.name.isBlank() && contact.aliases.isBlank()
-                            && contact.relationship.isBlank() && contact.note.isBlank()
-                        ) {
-                            R.string.ai_memory_add_contact
-                        } else {
-                            R.string.ai_memory_edit_contact
-                        },
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                )
+            SettingsGroup(
+                title = stringResource(
+                    if (contact.name.isBlank() && contact.aliases.isBlank()
+                        && contact.relationship.isBlank() && contact.note.isBlank()
+                    ) {
+                        R.string.ai_memory_add_contact
+                    } else {
+                        R.string.ai_memory_edit_contact
+                    },
+                ),
+            ) {
                 var name by rememberSaveable(contact.id) { mutableStateOf(contact.name) }
                 var aliases by rememberSaveable(contact.id) { mutableStateOf(contact.aliases) }
                 var relationship by rememberSaveable(contact.id) {

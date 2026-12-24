@@ -315,7 +315,7 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             stringResource(R.string.schema_model_grammar),
-                            style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                            style = com.jobeen.ime.ui.theme.prism.prismType.callout,
                             color = com.jobeen.ime.ui.theme.prism.prismColors.label,
                         )
                         Spacer(Modifier.height(2.dp))
@@ -329,7 +329,7 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                                     stringResource(R.string.schema_grammar_model_failed)
                                 else -> stringResource(R.string.schema_grammar_model_desc)
                             },
-                            style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                            style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
                             color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                         )
                     }
@@ -419,10 +419,13 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                 }
             }
 
+            SettingsGroup(title = "更新") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
+                        horizontal = com.jobeen.ime.ui.theme.prism.PrismMetrics
+                            .listRowHorizontalPadding,
                         vertical = com.jobeen.ime.ui.theme.prism.PrismMetrics
                             .listRowVerticalPadding,
                     ),
@@ -519,6 +522,7 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                     )
                 }
             }
+            }
     }
 }
 
@@ -547,14 +551,14 @@ private fun UpdateInfoRow(
     ) {
         Text(
             text = label,
-            style = com.jobeen.ime.ui.theme.prism.prismType.body,
+            style = com.jobeen.ime.ui.theme.prism.prismType.callout,
             // 与标准行（PrismRow）的副标题用同一个令牌，避免同一页两种灰。
             color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
             modifier = Modifier.weight(1f),
         )
         Text(
             text = value,
-            style = com.jobeen.ime.ui.theme.prism.prismType.body,
+            style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
             color = valueColor,
             maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,

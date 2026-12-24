@@ -8,7 +8,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -23,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,6 +39,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import com.jobeen.ime.ui.screen.SettingsPageScaffold
 import com.jobeen.ime.ui.theme.AppAppearanceMode
+import com.jobeen.ime.ui.theme.prism.prismType
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.launch
 
@@ -140,7 +144,7 @@ fun AppearanceScreen(
                     if (fontImportError) {
                         Text(
                             text = stringResource(R.string.font_import_failed),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = prismType.footnote,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(
                                 start = com.jobeen.ime.ui.theme.prism.PrismMetrics
@@ -189,7 +193,7 @@ fun AppearanceScreen(
                     if (managedFonts.isEmpty()) {
                         Text(
                             text = stringResource(R.string.font_manage_empty),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = prismType.footnote,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else {
@@ -198,14 +202,14 @@ fun AppearanceScreen(
                             for (role in font.usedBy) usedByLabels.add(fontRoleLabel(role))
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                             ) {
                                 Column(
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     Text(
                                         text = font.fileId,
-                                        style = MaterialTheme.typography.bodyLarge,
+                                        style = prismType.callout,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -219,11 +223,11 @@ fun AppearanceScreen(
                                                     usedByLabels.joinToString("、"),
                                                 )
                                             },
-                                        style = MaterialTheme.typography.bodyMedium,
+                                        style = prismType.footnote,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                IconButton(onClick = { fontDeleteTarget = font }) {
+                                IconButton(modifier = Modifier.size(40.dp), onClick = { fontDeleteTarget = font }) {
                                     Icon(
                                         Icons.Filled.Delete,
                                         contentDescription = stringResource(R.string.font_delete),

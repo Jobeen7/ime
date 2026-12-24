@@ -244,7 +244,7 @@ fun VoiceSettingsScreen(
         // 启用开关：原来是一行「裸行」（无卡片）直接放在页面背景上，
         // 而这一页其余所有行都在 GroupCard 里，全应用也只有这一处这样。
         // 收进卡片，和其它设置页统一。
-        GroupCard {
+        ScreenComponent.SettingsGroup(title = "语音输入") {
             SwitchRow(
                 title = stringResource(R.string.voice_input_enable),
                 checked = voiceEnabled,
@@ -263,9 +263,7 @@ fun VoiceSettingsScreen(
                     voiceEnabled = voiceSwitchStore.enabled
                 },
             )
-        }
-        Spacer(Modifier.height(16.dp))
-        GroupCard {
+            GroupDivider()
             // 麦克风权限行（2026-10-29 23:37 推导）：无副标题，状态进标题
             // 文字；未授权点行进权限页，已授权不点按；回来刷新不变
             // （ON_RESUME 的 refreshProviderState 已覆盖）。
@@ -283,7 +281,8 @@ fun VoiceSettingsScreen(
                     },
                 )
             }
-            GroupDivider()
+        }
+        ScreenComponent.SettingsGroup(title = "识别服务商") {
             NavRow(
                 title = stringResource(R.string.voice_preferred_input),
                 subtitle = providerDisplay,
@@ -325,6 +324,13 @@ fun VoiceSettingsScreen(
             )
         }
         GroupDivider()
+        NavRow(
+            title = stringResource(R.string.cloud_voice_plugins),
+            subtitle = stringResource(R.string.cloud_voice_plugins_desc),
+            onClick = { onOpenCloudVoicePlugins(null) },
+        )
+        }
+        ScreenComponent.SettingsGroup(title = "本地模型") {
         // 本地语音模型行：点按即原模型卡动作（未下载／有新版→下载，
         // 未设值／检查失败／未验证→检查更新，下载中／检查中／已是最新
         // →无动作）；状态放副标题。
@@ -399,12 +405,6 @@ fun VoiceSettingsScreen(
                 ),
             )
         }
-        GroupDivider()
-        NavRow(
-            title = stringResource(R.string.cloud_voice_plugins),
-            subtitle = stringResource(R.string.cloud_voice_plugins_desc),
-            onClick = { onOpenCloudVoicePlugins(null) },
-        )
         }
             if (providerDialog) {
                 // 服务商选择对话框：Jime 通用对话框样式（深色跟随 Jime 深色主题），
@@ -473,7 +473,7 @@ fun VoiceSettingsScreen(
                                                     stringResource(it)
                                                 } ?: row.key
                                             },
-                                            style = MaterialTheme.typography.bodyLarge,
+                                            style = prismType.callout,
                                         )
                                         val tagText = voiceProviderTags(
                                             isLocal = row.isLocal,
@@ -493,7 +493,7 @@ fun VoiceSettingsScreen(
                                                         R.string.cloud_voice_secret_missing
                                                 },
                                             ) + " · " + tagText,
-                                            style = MaterialTheme.typography.bodyMedium,
+                                            style = prismType.footnote,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
@@ -510,7 +510,7 @@ fun VoiceSettingsScreen(
                             if (onlineProviderRows.isNotEmpty()) {
                                 Text(
                                     text = stringResource(R.string.voice_tag_online),
-                                    fontSize = prismType.bodySmall.fontSize,
+                                    fontSize = prismType.footnote.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
@@ -520,7 +520,7 @@ fun VoiceSettingsScreen(
                             if (localProviderRows.isNotEmpty()) {
                                 Text(
                                     text = stringResource(R.string.voice_dialog_group_local),
-                                    fontSize = prismType.bodySmall.fontSize,
+                                    fontSize = prismType.footnote.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),

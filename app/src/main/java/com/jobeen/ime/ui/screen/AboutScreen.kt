@@ -359,8 +359,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                     Spacer(Modifier.height(14.dp))
                     Text(
                         text = stringResource(R.string.hero_app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontSize = prismType.title3.fontSize,
+                        style = prismType.title2,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -379,7 +378,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                                 versionName,
                                 versionCode,
                             ),
-                            fontSize = prismType.bodySmall.fontSize,
+                            fontSize = prismType.footnote.fontSize,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -388,7 +387,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                     Spacer(Modifier.height(12.dp))
                     Text(
                         text = stringResource(R.string.about_description_text),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = prismType.footnote,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,

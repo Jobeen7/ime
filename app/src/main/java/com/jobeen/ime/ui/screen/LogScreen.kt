@@ -189,10 +189,10 @@ fun LogScreen(onBack: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
-            cornerRadius = 26.dp,
+            cornerRadius = 22.dp,
         ) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
             ) {
             // 最近崩溃的发生时间：记录只读不删，没有时间用户无从判断
             // 顶栏那个入口是几天前的旧崩溃还是刚刚发生的
@@ -205,7 +205,7 @@ fun LogScreen(onBack: () -> Unit) {
                 Text(
                     text = stringResource(R.string.last_crash_time, crashTimeText),
                     color = MaterialTheme.colorScheme.error,
-                    fontSize = 11.sp,
+                    fontSize = com.jobeen.ime.ui.theme.prism.prismType.caption1.fontSize,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -219,7 +219,7 @@ fun LogScreen(onBack: () -> Unit) {
                 Text(
                     text = "暂无日志",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp,
+                    fontSize = com.jobeen.ime.ui.theme.prism.prismType.footnote.fontSize,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 24.dp),
@@ -271,7 +271,7 @@ private fun LogLine(entry: AppLogEntry) {
         text = "${entry.time} ${entry.tag}: ${entry.message}",
         color = color,
         fontFamily = FontFamily.Monospace,
-        fontSize = 11.sp,
+        fontSize = com.jobeen.ime.ui.theme.prism.prismType.caption1.fontSize,
         lineHeight = 15.sp,
         modifier = Modifier.fillMaxWidth(),
     )

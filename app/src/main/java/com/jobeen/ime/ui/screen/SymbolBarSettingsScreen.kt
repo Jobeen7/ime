@@ -2,19 +2,17 @@
 
 package com.jobeen.ime.ui.screen
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -34,10 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.jobeen.ime.R
@@ -48,7 +44,6 @@ import com.jobeen.ime.ui.screen.ScreenComponent.GroupDivider
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.theme.prism.prismColors
 import com.jobeen.ime.ui.theme.prism.prismType
-import com.jobeen.ime.ui.theme.prism.PrismCorner
 
 /**
  * 自定义符号栏设置页（2026-12-06 按录屏基准重做）。
@@ -133,41 +128,31 @@ fun SymbolBarSettingsScreen(onBack: () -> Unit, kind: SymbolBarKind = SymbolBarK
             if (dirty) commitDraft()
             onBack()
         },
-    ) {
-        // 录屏基准里顶部那两个开关（Symbol Action 类型／显示添加按键）是
-        // iOS 上游的设置项，安卓侧没有对应能力，按用户要求不做，直接进列表。
-
-        // ---- 新增 / 保存 ----
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 2.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PillButton(
+        // 新增／保存＝顶栏药丸（共享小钮），不在页内另占一行。
+        actions = {
+            com.jobeen.ime.ui.theme.prism.PrismSmallButton(
                 text = stringResource(R.string.symbol_bar_new),
-                icon = Icons.Filled.Add,
-                filled = false,
+                leadingIcon = Icons.Filled.Add,
                 enabled = draft.size < UserSymbolBarOps.MAX_SYMBOLS,
                 onClick = { draft.add("") },
             )
             Spacer(Modifier.width(8.dp))
-            PillButton(
+            com.jobeen.ime.ui.theme.prism.PrismSmallButton(
                 text = stringResource(R.string.symbol_bar_save),
-                icon = Icons.Filled.Save,
-                filled = true,
+                leadingIcon = Icons.Filled.Save,
+                selected = dirty,
                 enabled = dirty,
                 onClick = { commitDraft() },
             )
-        }
+        },
+    ) {
 
         // ---- 符号列表 ----
         SettingsGroup(title = stringResource(R.string.symbol_bar_order_title)) {
             if (draft.isEmpty()) {
                 Text(
                     text = stringResource(R.string.symbol_bar_empty),
-                    fontSize = prismType.bodySmall.fontSize,
+                    fontSize = prismType.footnote.fontSize,
                     color = colors.secondaryLabel,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
                 )
@@ -185,39 +170,37 @@ fun SymbolBarSettingsScreen(onBack: () -> Unit, kind: SymbolBarKind = SymbolBarK
 
         Text(
             text = stringResource(R.string.symbol_bar_count_hint, draft.size, UserSymbolBarOps.MAX_SYMBOLS),
-            fontSize = prismType.caption1.fontSize,
+            fontSize = prismType.footnote.fontSize,
             color = colors.tertiaryLabel,
-            modifier = Modifier.padding(start = 12.dp, top = 2.dp),
+            modifier = Modifier.padding(start = 24.dp, top = 2.dp),
         )
 
         // ---- 恢复默认 ----
-        // 录屏里没有这一项，但删光/改乱后没有回退路径只能靠删空触发，太隐蔽；
-        // 放在列表下方、用次级样式的按钮，不抢主流程。
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 10.dp),
-            horizontalArrangement = Arrangement.Start,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PillButton(
-                text = stringResource(R.string.symbol_bar_restore),
-                icon = Icons.Filled.Refresh,
-                filled = false,
-                enabled = draft.toList() != defaults,
-                onClick = {
-                    draft.clear()
-                    draft.addAll(defaults)
-                    commitDraft()
+        // 删光/改乱后的回退路径：入卡成行，行尾共享小钮。
+        Spacer(Modifier.height(16.dp))
+        SettingsGroup(title = "其他") {
+            ScreenComponent.ActionRow(
+                title = stringResource(R.string.symbol_bar_restore),
+                trailing = {
+                    com.jobeen.ime.ui.theme.prism.PrismSmallButton(
+                        text = stringResource(R.string.symbol_bar_restore_action),
+                        leadingIcon = Icons.Filled.Refresh,
+                        enabled = draft.toList() != defaults,
+                        onClick = {
+                            draft.clear()
+                            draft.addAll(defaults)
+                            commitDraft()
+                        },
+                    )
                 },
             )
         }
 
         Text(
             text = stringResource(R.string.symbol_bar_note),
-            fontSize = prismType.caption1.fontSize,
+            fontSize = prismType.footnote.fontSize,
             color = colors.tertiaryLabel,
-            modifier = Modifier.padding(start = 12.dp, top = 10.dp),
+            modifier = Modifier.padding(start = 24.dp, top = 10.dp),
         )
     }
 }
@@ -234,7 +217,7 @@ private fun EditableSymbolRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .heightIn(min = 50.dp)
             .padding(start = 24.dp, end = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -275,51 +258,5 @@ private fun EditableSymbolRow(
                 modifier = Modifier.size(19.dp),
             )
         }
-    }
-}
-
-/** 胶囊按钮：filled＝主题色实心，否则浅底描边。 */
-@Composable
-private fun PillButton(
-    text: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    filled: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = prismColors
-    val accent = MaterialTheme.colorScheme.primary
-    val bg = when {
-        !enabled -> colors.fill
-        filled -> accent
-        else -> accent.copy(alpha = 0.14f)
-    }
-    val fg = when {
-        !enabled -> colors.tertiaryLabel
-        filled -> Color.White
-        else -> accent
-    }
-    Row(
-        modifier = Modifier
-            .height(34.dp)
-            .clip(RoundedCornerShape(PrismCorner.capsule))
-            .background(bg)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = fg,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = text,
-            fontSize = prismType.subheadline.fontSize,
-            fontWeight = FontWeight.SemiBold,
-            color = fg,
-        )
     }
 }

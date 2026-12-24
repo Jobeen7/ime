@@ -34,6 +34,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
+import com.jobeen.ime.ui.theme.prism.prismType
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -117,14 +118,19 @@ fun UserDictScreen(
         onBack = onBack,
     ) {
         if (state.busy) {
+            ScreenComponent.GroupCard {
                 Text(
                     text = state.busyMessage,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = prismType.footnote,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                 )
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                )
             }
+            Spacer(Modifier.height(16.dp))
+        }
 
             when {
                 dicts == null && state.dictsLoadFailed -> {
@@ -137,7 +143,7 @@ fun UserDictScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.user_dict_load_failed),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = prismType.footnote,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(12.dp))
@@ -157,14 +163,14 @@ fun UserDictScreen(
                 dicts.isEmpty() -> {
                     Text(
                         text = stringResource(R.string.user_dict_no_dict),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = prismType.footnote,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp),
                     )
                 }
                 else -> {
                     if (dicts.size > 1) {
-                        GroupCard {
+                        SettingsGroup(title = "当前词库") {
                             NavRow(
                                 title = state.selectedDict.orEmpty(),
                                 subtitle = stringResource(R.string.user_dict_switch_dict),
@@ -307,7 +313,7 @@ fun UserDictScreen(
                                 lastSyncText,
                             ),
                             modifier = Modifier.padding(horizontal = 24.dp, vertical =  10.dp),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = prismType.footnote,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -326,7 +332,7 @@ fun UserDictScreen(
                             )
                             Text(
                                 text = stringResource(R.string.user_dict_allow_http_desc),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = prismType.footnote,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 // 卡内 24dp 横向每行自带（PrismCard 只给纵向），
                                 // 否则说明文字会贴到卡片左边框上。

@@ -205,7 +205,7 @@ fun HomeDashboard(
                     Column {
                         Text(
                             text = dirName,
-                            style = prismType.body,
+                            style = prismType.headline,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.label,
                             maxLines = 1,
@@ -247,7 +247,7 @@ fun HomeDashboard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "输入统计 · 今日输入",
-                        style = prismType.subheadline,
+                        style = prismType.footnote,
                         color = colors.secondaryLabel,
                         modifier = Modifier.weight(1f),
                     )
@@ -336,7 +336,7 @@ fun HomeDashboard(
             ) {
                 Text(
                     text = "我的键盘",
-                    style = prismType.body,
+                    style = prismType.headline,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.label,
                 )

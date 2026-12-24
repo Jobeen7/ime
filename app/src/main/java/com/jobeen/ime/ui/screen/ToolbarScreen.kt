@@ -651,7 +651,7 @@ private fun ToolbarValueRow(
                 ) {
                     Text(
                         text = value,
-                        style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
                         color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                         maxLines = 1,
                     )
@@ -675,11 +675,11 @@ private fun ToolbarEditPage(
     onIconPick: (String) -> Unit,
 ) {
     var deleteIndex by remember { mutableStateOf<Int?>(null) }
-    com.jobeen.ime.ui.theme.prism.PrismSectionHeader(title = title)
+    SettingsGroup(title = title) {
     if (list.isEmpty()) {
         Text(
             text = stringResource(R.string.toolbar_empty_note),
-            style = MaterialTheme.typography.bodyMedium,
+            style = prismType.footnote,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 24.dp, vertical =  12.dp),
         )
@@ -722,14 +722,14 @@ private fun ToolbarEditPage(
                 ) {
                     Text(
                         text = label,
-                        style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.callout,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = entry.ref,
-                        style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
                         color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -755,7 +755,7 @@ private fun ToolbarEditPage(
                 ) {
                     Text(
                         text = stringResource(R.string.toolbar_icon),
-                        style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.callout,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
@@ -853,12 +853,13 @@ private fun ToolbarEditPage(
     if (full) {
         Text(
             text = stringResource(R.string.toolbar_full_note, ToolbarUserStore.MAX_BUTTONS),
-            style = MaterialTheme.typography.bodySmall,
+            style = prismType.footnote,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+            modifier = Modifier.padding(start = 24.dp, top = 4.dp),
         )
     }
     Spacer(Modifier.height(20.dp))
+    }
     val doomed = deleteIndex?.let { list.getOrNull(it) }
     if (doomed != null) {
         SettingsDialog(
@@ -954,7 +955,7 @@ private fun ToolbarIconPickerDialog(
             Column {
                 Text(
                     text = ToolbarConfig.item(ref)?.label ?: ref,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = prismType.footnote,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
                 )
@@ -990,7 +991,7 @@ private fun ToolbarIconPickerDialog(
                 if (imageError) {
                     Text(
                         text = stringResource(R.string.toolbar_image_error),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = prismType.footnote,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(start = 4.dp, top = 4.dp),
                     )
@@ -1010,7 +1011,7 @@ private fun ToolbarIconPickerDialog(
 private fun ToolbarIconSectionHeader(text: String) {
     Text(
         text = text,
-        fontSize = prismType.bodySmall.fontSize,
+        fontSize = prismType.footnote.fontSize,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 6.dp),
@@ -1036,7 +1037,7 @@ private fun ToolbarIconPickRow(
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.bodyLarge,
+            style = prismType.callout,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -1044,7 +1045,7 @@ private fun ToolbarIconPickRow(
         if (selected) {
             Text(
                 text = stringResource(R.string.toolbar_icon_selected),
-                style = MaterialTheme.typography.bodyMedium,
+                style = prismType.footnote,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -1278,7 +1279,7 @@ private fun ToolbarColorDialog(
                     ) {
                         Text(
                             text = stringResource(nameRes),
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = prismType.callout,
                             modifier = Modifier.weight(1f),
                         )
                         if (argb == selected) {
@@ -1325,7 +1326,7 @@ private fun ToolbarToolbarsPage(
         if (data.customToolbars.isEmpty()) {
             Text(
                 text = stringResource(R.string.toolbar_no_toolbars),
-                style = MaterialTheme.typography.bodyMedium,
+                style = prismType.footnote,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical =  12.dp),
             )
@@ -1350,7 +1351,7 @@ private fun ToolbarToolbarsPage(
                 ) {
                     Text(
                         text = config.name,
-                        style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.callout,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1366,14 +1367,14 @@ private fun ToolbarToolbarsPage(
                             ),
                             toolbarBackgroundSummary(config.background),
                         ),
-                        style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
                         color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                     )
                 }
                 if (isActive) {
                     Text(
                         text = stringResource(R.string.toolbar_in_use),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = prismType.footnote,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(start = 8.dp),
                     )
@@ -1413,7 +1414,7 @@ private fun ToolbarSelectDialog(
                 if (data.customToolbars.isEmpty()) {
                     Text(
                         text = stringResource(R.string.toolbar_no_toolbars),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = prismType.footnote,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 24.dp, vertical =  12.dp),
                     )
@@ -1433,7 +1434,7 @@ private fun ToolbarSelectDialog(
                         Column(Modifier.weight(1f)) {
                             Text(
                                 text = config.name,
-                                style = MaterialTheme.typography.bodyLarge,
+                                style = prismType.callout,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1449,14 +1450,14 @@ private fun ToolbarSelectDialog(
                                     ),
                                     toolbarBackgroundSummary(config.background),
                                 ),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = prismType.footnote,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         if (isActive) {
                             Text(
                                 text = stringResource(R.string.toolbar_in_use),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = prismType.footnote,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(start = 8.dp),
                             )
@@ -1511,7 +1512,7 @@ private fun ToolbarAddDialog(
                             // 新建行：单行（与池行名·id 同行一致；说明行已并入标题省略号）。
                             Text(
                                 text = stringResource(R.string.toolbar_new_custom_button) + "...",
-                                style = MaterialTheme.typography.bodyLarge,
+                                style = prismType.callout,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
@@ -1530,7 +1531,7 @@ private fun ToolbarAddDialog(
                             // 添加行：名·id 同行（池 id 即 Jime 原生 id）。
                             Text(
                                 text = "${row.label} · ${row.id}",
-                                style = MaterialTheme.typography.bodyLarge,
+                                style = prismType.callout,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
@@ -1538,7 +1539,7 @@ private fun ToolbarAddDialog(
                             if (row.added) {
                                 Text(
                                     text = stringResource(R.string.toolbar_added),
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = prismType.footnote,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -1557,7 +1558,7 @@ private fun ToolbarAddDialog(
                                 } else {
                                     "${row.display} · ${row.id}"
                                 },
-                                style = MaterialTheme.typography.bodyLarge,
+                                style = prismType.callout,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
@@ -1646,7 +1647,7 @@ private fun ToolbarActionSelectDialog(
                 ) {
                     Text(
                         text = stringResource(R.string.toolbar_unspecified),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = prismType.callout,
                         modifier = Modifier.weight(1f),
                     )
                     if (current == null) {
@@ -1679,14 +1680,14 @@ private fun ToolbarActionSelectDialog(
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     text = fn.name,
-                                    style = MaterialTheme.typography.bodyLarge,
+                                    style = prismType.callout,
                                 )
                                 Text(
                                     text = stringResource(
                                         R.string.toolbar_named_function_action_count,
                                         fn.actions.size,
                                     ),
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = prismType.footnote,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -1718,12 +1719,12 @@ private fun ToolbarActionSelectDialog(
                         Column(Modifier.weight(1f)) {
                             Text(
                                 text = whitelistActionLabel(action),
-                                style = MaterialTheme.typography.bodyLarge,
+                                style = prismType.callout,
                             )
                             if (voiceBlocked) {
                                 Text(
                                     text = stringResource(R.string.toolbar_voice_long_only),
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = prismType.footnote,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -1886,7 +1887,7 @@ private fun ToolbarNamedFunctionFormDialog(
                 if (errorText != null) {
                     Text(
                         text = errorText!!,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = prismType.footnote,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(start = 4.dp, top = 4.dp),
                     )
@@ -2108,7 +2109,7 @@ private fun ToolbarCustomFormDialog(
                     if (imageError) {
                         Text(
                             text = stringResource(R.string.toolbar_image_error),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = prismType.footnote,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(start = 4.dp),
                         )
@@ -2147,12 +2148,12 @@ private fun ToolbarCustomFormDialog(
                 ) {
                     Text(
                         text = stringResource(R.string.toolbar_more_gestures_size),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = prismType.callout,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
                         text = if (moreExpanded) "▼" else "▶",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = prismType.footnote,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -2189,7 +2190,7 @@ private fun ToolbarCustomFormDialog(
                 if (errorText != null) {
                     Text(
                         text = errorText!!,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = prismType.footnote,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(start = 4.dp, top = 4.dp),
                     )
@@ -2456,7 +2457,7 @@ private fun ToolbarToolbarFormDialog(
                 if (imageError) {
                     Text(
                         text = stringResource(R.string.toolbar_image_error),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = prismType.footnote,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(start = 4.dp),
                     )
@@ -2464,7 +2465,7 @@ private fun ToolbarToolbarFormDialog(
                 if (errorText != null) {
                     Text(
                         text = errorText!!,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = prismType.footnote,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(start = 4.dp, top = 4.dp),
                     )
@@ -2530,7 +2531,7 @@ private fun ToolbarToolbarFormDialog(
                     ) {
                         Text(
                             text = stringResource(R.string.toolbar_bg_color),
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = prismType.callout,
                             modifier = Modifier.weight(1f),
                         )
                         if (background is ToolbarBackground.Color) {
@@ -2552,7 +2553,7 @@ private fun ToolbarToolbarFormDialog(
                     ) {
                         Text(
                             text = stringResource(R.string.toolbar_bg_transparent),
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = prismType.callout,
                             modifier = Modifier.weight(1f),
                         )
                         if (background is ToolbarBackground.Transparent) {
@@ -2574,7 +2575,7 @@ private fun ToolbarToolbarFormDialog(
                     ) {
                         Text(
                             text = stringResource(R.string.toolbar_bg_image),
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = prismType.callout,
                             modifier = Modifier.weight(1f),
                         )
                         if (background is ToolbarBackground.Image) {

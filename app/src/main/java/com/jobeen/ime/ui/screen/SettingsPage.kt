@@ -515,7 +515,7 @@ fun SettingsDialog(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = description,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = prismType.footnote,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 24.dp),
                     )
@@ -536,7 +536,7 @@ fun SettingsDialog(
                         ) {
                             Text(
                                 text = sectionTitle,
-                                style = MaterialTheme.typography.titleSmall,
+                                style = prismType.footnote,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Spacer(Modifier.height(8.dp))
@@ -624,7 +624,7 @@ fun SettingsConfirmDialog(
         body = {
             Text(
                 text = text,
-                style = MaterialTheme.typography.bodyMedium,
+                style = prismType.footnote,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },

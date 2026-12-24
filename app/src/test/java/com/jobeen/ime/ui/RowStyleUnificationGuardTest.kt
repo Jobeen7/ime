@@ -96,7 +96,8 @@ class RowStyleUnificationGuardTest {
     @Test
     fun rowDividers_arePresent() {
         assertTrue(countOf(screen("AiSettingsScreen.kt"), "GroupDivider()") >= 5)
-        assertTrue(countOf(screen("VoiceSettingsScreen.kt"), "GroupDivider()") >= 3)
+        // 语音页已分三组卡，组界代替一条分隔线，卡内分隔线 2 条。
+        assertTrue(countOf(screen("VoiceSettingsScreen.kt"), "GroupDivider()") >= 2)
         assertTrue(countOf(screen("RimeScreen.kt"), "GroupDivider()") >= 4)
         assertTrue(countOf(screen("SchemeUpdateScreen.kt"), "GroupDivider()") >= 5)
         assertTrue(countOf(screen("ToolbarScreen.kt"), "GroupDivider()") >= 2)
@@ -127,11 +128,13 @@ class RowStyleUnificationGuardTest {
         assertEquals(1, countOf(screen("ToolbarScreen.kt"), "height(2.dp)"))
     }
 
-    /** 方案页「全部方案」组头与「已选」头一样走 PrismSectionHeader。 */
+    /** 方案管理页两组组标题卡内（SettingsGroup），不再卡外 SectionHeader。 */
     @Test
     fun schemaManageHeaders_useSectionHeader() {
         val text = screen("SchemaSettingsScreen.kt")
-        assertEquals(2, countOf(text, "PrismSectionHeader("))
+        assertEquals(0, countOf(text, "PrismSectionHeader("))
+        assertTrue(text.contains("title = stringResource(R.string.schema_manage_selected)"))
+        assertTrue(text.contains("title = stringResource(R.string.schema_manage_all)"))
         assertTrue(!text.contains("stringResource(R.string.schema_manage_all),\n            fontSize = 14.sp"))
     }
 

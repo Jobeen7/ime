@@ -36,6 +36,7 @@ import com.jobeen.ime.data.manager.ClipboardManager
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SliderRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
+import com.jobeen.ime.ui.theme.prism.prismType
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -133,7 +134,7 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                 if (!listeningEnabled) {
                     Text(
                         text = stringResource(R.string.clipboard_banner_requires_listener),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = prismType.footnote,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(
                         start = com.jobeen.ime.ui.theme.prism.PrismMetrics
@@ -212,7 +213,7 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                 if (smsDenied) {
                     Text(
                         text = stringResource(R.string.clipboard_sms_code_denied),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = prismType.footnote,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(
                         start = com.jobeen.ime.ui.theme.prism.PrismMetrics
@@ -222,7 +223,7 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                 } else if (!listeningEnabled) {
                     Text(
                         text = stringResource(R.string.clipboard_banner_requires_listener),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = prismType.footnote,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(
                         start = com.jobeen.ime.ui.theme.prism.PrismMetrics
@@ -232,7 +233,7 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                 } else if (!promptEnabled) {
                     Text(
                         text = stringResource(R.string.clipboard_auto_extract_code_requires_banner),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = prismType.footnote,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(
                         start = com.jobeen.ime.ui.theme.prism.PrismMetrics
@@ -254,7 +255,7 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                         if (targetIndex < 0) {
                             Text(
                                 text = stringResource(R.string.clipboard_entry_not_found),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = prismType.footnote,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(
                                     start = com.jobeen.ime.ui.theme.prism.PrismMetrics
@@ -268,7 +269,7 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                                     text = entry.text,
                                     maxLines = 3,
                                     overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = prismType.callout,
                                     modifier = if (isTarget) {
                                         Modifier
                                             .fillMaxWidth()
@@ -281,7 +282,7 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                                     } else {
                                         Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 4.dp, vertical = 6.dp)
+                                            .padding(horizontal = 24.dp, vertical = 6.dp)
                                     },
                                 )
                             }

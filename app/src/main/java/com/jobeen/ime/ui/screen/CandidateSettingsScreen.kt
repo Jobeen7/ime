@@ -256,7 +256,7 @@ fun CandidateSettingsScreen(onBack: () -> Unit, focusTitle: String? = null) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = stringResource(fillModeLabelRes(fillMode)),
-                                    fontSize = prismType.bodySmall.fontSize,
+                                    fontSize = prismType.footnote.fontSize,
                                     lineHeight = 20.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -313,7 +313,7 @@ fun CandidateSettingsScreen(onBack: () -> Unit, focusTitle: String? = null) {
                 )
                 Text(
                     text = stringResource(R.string.candidate_inline_suggestion_note),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = prismType.footnote,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(
                         start = com.jobeen.ime.ui.theme.prism.PrismMetrics

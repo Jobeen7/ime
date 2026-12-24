@@ -76,7 +76,7 @@ fun LicenseScreen(onBack: () -> Unit) {
             ) {
                 if (files.isNotEmpty()) {
                     item {
-                        ScreenComponent.GroupCard {
+                        ScreenComponent.SettingsGroup(title = stringResource(R.string.open_source_licenses)) {
                             files.forEachIndexed { index, name ->
                                 PrismRow(
                                     title = if (name == INDEX_FILE) {
@@ -100,7 +100,7 @@ fun LicenseScreen(onBack: () -> Unit) {
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(vertical = 16.dp),
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
             ) {
                 Text(
                     text = detailText,

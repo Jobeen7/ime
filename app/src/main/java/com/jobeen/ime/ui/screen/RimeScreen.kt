@@ -39,7 +39,6 @@ import java.net.URLEncoder
 import com.jobeen.ime.engine.rime.data.userdict.UserDictPrefs
 import com.jobeen.ime.engine.rime.data.userdict.WebDavSync
 import com.jobeen.ime.error.DeepErrorMapper
-import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupDivider
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.ResetConfirmDialogs
@@ -147,7 +146,7 @@ fun RimeScreen(
         title = stringResource(R.string.rime_title),
         onBack = onBack,
     ) {
-            GroupCard {
+            ScreenComponent.SettingsGroup(title = "部署与同步") {
                 NavRow(
                     title = stringResource(R.string.rime_deploy),
                     subtitle = if (deployRunning) {
@@ -180,7 +179,7 @@ fun RimeScreen(
                 )
             }
             Spacer(modifier = Modifier.height(16.dp))
-            GroupCard {
+            ScreenComponent.SettingsGroup(title = "通知") {
                 SwitchRow(
                     title = stringResource(R.string.rime_notice),
                     subtitle = stringResource(R.string.rime_notice_desc),
@@ -193,7 +192,7 @@ fun RimeScreen(
                 )
             }
             Spacer(modifier = Modifier.height(16.dp))
-            GroupCard {
+            ScreenComponent.SettingsGroup(title = "同步目录") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -210,7 +209,7 @@ fun RimeScreen(
                 ) {
                     Text(
                         text = stringResource(R.string.rime_sync_folder),
-                        style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.callout,
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(12.dp))

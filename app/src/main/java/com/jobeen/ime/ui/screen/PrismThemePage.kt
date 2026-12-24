@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,7 +44,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.jobeen.ime.ui.theme.AppAppearanceMode
 import com.jobeen.ime.ui.theme.prism.LiquidGlassMode
-import com.jobeen.ime.ui.theme.prism.PrismCard
 import com.jobeen.ime.ui.theme.prism.PrismMetrics
 import com.jobeen.ime.ui.theme.prism.PrismPalette
 import com.jobeen.ime.ui.theme.prism.PrismPaletteStore
@@ -197,12 +197,12 @@ fun PrismThemePage(
         // ---- _TextScaleFactorItem ----
         ChoiceGroup("字号") {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
+                Modifier.fillMaxWidth().padding(horizontal = PrismMetrics.listRowHorizontalPadding, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = "${(PrismThemeSettings.textScale * 100).toInt()}%",
-                    style = prismType.body,
+                    style = prismType.callout,
                     color = colors.label,
                     modifier = Modifier.width(56.dp),
                 )
@@ -219,20 +219,10 @@ fun PrismThemePage(
     }
 }
 
-/** 分组标题 + 一张玻璃卡，对应 上游 的 `InfoHeader` + `generateGroup`。 */
+/** 分组：组标题卡内 headline17（共享 SettingsGroup 形态），内容行随卡。 */
 @Composable
 private fun ChoiceGroup(title: String, content: @Composable () -> Unit) {
-    Text(
-        text = title,
-        style = prismType.footnote,
-        color = prismColors.secondaryLabel,
-        modifier = Modifier.padding(
-            start = PrismMetrics.listRowHorizontalPadding,
-            bottom = PrismMetrics.listHeaderGap,
-        ),
-    )
-    PrismCard { content() }
-    Spacer(Modifier.height(PrismMetrics.listSectionGap))
+    ScreenComponent.SettingsGroup(title = title) { content() }
 }
 
 /** 一行选择项：小屏预览 + 名称 + 选中勾。 */
@@ -246,6 +236,7 @@ private fun ChoiceRow(
     val colors = prismColors
     Row(
         Modifier.fillMaxWidth()
+            .heightIn(min = 50.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = PrismMetrics.listRowHorizontalPadding, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -254,7 +245,7 @@ private fun ChoiceRow(
         Spacer(Modifier.width(14.dp))
         Text(
             text = label,
-            style = prismType.body,
+            style = prismType.callout,
             color = colors.label,
             modifier = Modifier.weight(1f),
         )
@@ -274,7 +265,7 @@ private fun ChoiceRow(
 private fun PaletteRow() {
     val context = LocalContext.current
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().padding(horizontal = PrismMetrics.listRowHorizontalPadding, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

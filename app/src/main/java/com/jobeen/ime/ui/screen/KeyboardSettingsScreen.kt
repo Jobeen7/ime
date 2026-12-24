@@ -30,7 +30,6 @@ import com.jobeen.ime.R
 import com.jobeen.ime.base.feedback.InputFeedbacks
 import com.jobeen.ime.data.manager.KeyboardManager
 import com.jobeen.ime.ui.screen.ScreenComponent.ActionRow
-import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SliderRow
@@ -46,6 +45,7 @@ import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.GridView
 import android.content.Intent
 import com.jobeen.ime.ui.SymbolBarSettingsActivity
+import com.jobeen.ime.ui.theme.prism.prismType
 
 /** 键盘设置内部分类（2026-10-29 批量第 3 项）：原“按键设置”大组按
  * 参考分类拆为 6 类，先列分类、点进分类页；偏好键与回调一律不动。 */
@@ -235,7 +235,7 @@ fun KeyboardSettingsScreen(onBack: () -> Unit, initialCategory: String? = null) 
     ) {
         val open = category
         if (open == null) {
-            GroupCard {
+            SettingsGroup(title = stringResource(R.string.keyboard_settings)) {
                 keyboardSettingsListCategories().forEach { cat ->
                     NavRow(
                         title = categoryTitle(cat),
@@ -324,7 +324,7 @@ fun KeyboardSettingsScreen(onBack: () -> Unit, initialCategory: String? = null) 
                             if (customSoundError) {
                                 Text(
                                     text = stringResource(R.string.key_custom_sound_error),
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = prismType.footnote,
                                     color = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.padding(
                                         start = com.jobeen.ime.ui.theme.prism.PrismMetrics

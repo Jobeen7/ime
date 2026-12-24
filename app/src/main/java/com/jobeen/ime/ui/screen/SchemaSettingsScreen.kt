@@ -1,6 +1,5 @@
 package com.jobeen.ime.ui.screen
 
-import com.jobeen.ime.ui.theme.prism.GlassListCard
 import com.jobeen.ime.ui.theme.prism.prismType
 import android.content.Context
 import android.content.SharedPreferences
@@ -992,7 +991,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Spacer(Modifier.height(4.dp))
-                GlassListCard(
+                ScreenComponent.GroupCard(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -1013,14 +1012,14 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                GlassListCard(
+                ScreenComponent.GroupCard(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 stringResource(R.string.schema_download_header),
-                                fontSize = prismType.bodySmall.fontSize,
+                                fontSize = prismType.footnote.fontSize,
                                 lineHeight = 20.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -1083,7 +1082,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     Text(
                         downloadFormErrorText(downloadFormError!!),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = prismType.footnote,
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -1203,7 +1202,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     // 下载列表：一张分组卡片，行 = 名 + 中间截断 URL +
                     // 蓝色下载圆钮；行点按与圆钮同义（打开预填表单补 Header
                     // 后下载——Header 从不持久化，故重下载必经表单）。
-                    GlassListCard(
+                    ScreenComponent.GroupCard(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column {
@@ -1218,14 +1217,14 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                                     Column(Modifier.weight(1f)) {
                                         Text(
                                             entry.name,
-                                            style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                                            style = com.jobeen.ime.ui.theme.prism.prismType.callout,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         Spacer(Modifier.height(2.dp))
                                         Text(
                                             entry.url,
-                                            style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                                            style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
                                             color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                                             maxLines = 1,
                                             overflow = TextOverflow.MiddleEllipsis,
@@ -1307,14 +1306,14 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Text(
                             stringResource(R.string.schema_dir_migration_failed),
-                            fontSize = prismType.bodySmall.fontSize,
+                            fontSize = prismType.footnote.fontSize,
                             lineHeight = 20.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onErrorContainer,
                         )
                         Text(
                             DeepErrorMapper.userMessageForMessage(context, migrationError),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = prismType.footnote,
                             color = MaterialTheme.colorScheme.onErrorContainer,
                         )
                         com.jobeen.ime.ui.theme.prism.PrismSmallButton(
@@ -1336,7 +1335,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
             if (schemasEmpty) {
                 Text(
                     stringResource(R.string.schema_dir_empty_schemes),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = prismType.footnote,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -1445,7 +1444,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 // 列表编辑页确认。当前方案排首位（loadSchemas 已把
                 // 当前方案移到首位），无障碍状态描述标明，不用底色
                 // 高亮区分。
-                GlassListCard(
+                ScreenComponent.GroupCard(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column {
@@ -1466,7 +1465,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                                 Column(Modifier.weight(1f)) {
                                     Text(
                                         schema.name.ifBlank { schema.id },
-                                        style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                                        style = com.jobeen.ime.ui.theme.prism.prismType.callout,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         color = MaterialTheme.colorScheme.onSurface,
@@ -1475,7 +1474,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                                         Spacer(Modifier.height(2.dp))
                                         Text(
                                             schema.id,
-                                            style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                                            style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
                                             color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -1492,7 +1491,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     stringResource(R.string.schema_enabled_only_footnote),
-                    fontSize = prismType.caption1.fontSize,
+                    fontSize = prismType.footnote.fontSize,
                     lineHeight = 17.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1588,7 +1587,7 @@ private fun InCardTextField(
     Column {
         Text(
             text = label,
-            fontSize = prismType.caption1.fontSize,
+            fontSize = prismType.footnote.fontSize,
             lineHeight = 17.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1632,38 +1631,31 @@ private fun SchemaManageContent(
     val draftAvailable = allItems.filter { it.id !in draftIds }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        com.jobeen.ime.ui.theme.prism.PrismSectionHeader(
+        ScreenComponent.SettingsGroup(
             title = stringResource(R.string.schema_manage_selected),
-            trailing = {
-                com.jobeen.ime.ui.theme.prism.PrismWideButton(
+            headerAction = {
+                com.jobeen.ime.ui.theme.prism.PrismSmallButton(
                     text = stringResource(R.string.schema_manage_save),
                     onClick = { onSave(draftEnabled.toList()) },
                     enabled = draftEnabled.isNotEmpty(),
+                    selected = draftEnabled.isNotEmpty(),
                 )
             },
-        )
-        Spacer(Modifier.height(4.dp))
-        GlassListCard(
-            modifier = Modifier.fillMaxWidth(),
         ) {
             ManageEnabledList(
                 items = draftEnabled,
                 onUncheck = { item -> draftEnabled.removeAll { it.id == item.id } },
             )
         }
-        Spacer(Modifier.height(12.dp))
-        com.jobeen.ime.ui.theme.prism.PrismSectionHeader(
+        ScreenComponent.SettingsGroup(
             title = stringResource(R.string.schema_manage_all),
-        )
-        Spacer(Modifier.height(4.dp))
-        GlassListCard(
-            modifier = Modifier.fillMaxWidth(),
         ) {
             Column {
                 draftAvailable.forEachIndexed { index, item ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 50.dp)
                             .clickable { draftEnabled.add(item) }
                             .padding(horizontal = 24.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1682,7 +1674,7 @@ private fun SchemaManageContent(
                         Column(Modifier.weight(1f)) {
                             Text(
                                 item.name.ifBlank { item.id },
-                                style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                                style = com.jobeen.ime.ui.theme.prism.prismType.callout,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1690,7 +1682,7 @@ private fun SchemaManageContent(
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     item.id,
-                                    style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                                    style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
                                     color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -1707,7 +1699,7 @@ private fun SchemaManageContent(
         Spacer(Modifier.height(8.dp))
         Text(
             text = stringResource(R.string.schema_manage_footnote),
-            fontSize = prismType.caption1.fontSize,
+            fontSize = prismType.footnote.fontSize,
             lineHeight = 17.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1788,7 +1780,7 @@ private fun ManageEnabledList(
                         Column(Modifier.weight(1f)) {
                             Text(
                                 schema.name.ifBlank { schema.id },
-                                style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                                style = com.jobeen.ime.ui.theme.prism.prismType.callout,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1796,7 +1788,7 @@ private fun ManageEnabledList(
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     schema.id,
-                                    style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                                    style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
                                     color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -1946,7 +1938,7 @@ private fun SchemeDirBrowserContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    GlassListCard(
+                    ScreenComponent.GroupCard(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column {
@@ -1970,21 +1962,21 @@ private fun SchemeDirBrowserContent(
                                     Column(Modifier.weight(1f)) {
                                         Text(
                                             dirDisplayName(name),
-                                            style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                                            style = com.jobeen.ime.ui.theme.prism.prismType.callout,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         Spacer(Modifier.height(2.dp))
                                         Text(
                                             stringResource(R.string.schema_dir_schemes, count),
-                                            style = com.jobeen.ime.ui.theme.prism.prismType.subheadline,
+                                            style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
                                             color = com.jobeen.ime.ui.theme.prism.prismColors.secondaryLabel,
                                         )
                                     }
                                     if (name == currentDir) {
                                         Text(
                                             stringResource(R.string.schema_dir_current_badge),
-                                            style = MaterialTheme.typography.bodyMedium,
+                                            style = prismType.footnote,
                                             color = MaterialTheme.colorScheme.primary,
                                         )
                                         Spacer(Modifier.width(8.dp))
@@ -2002,7 +1994,7 @@ private fun SchemeDirBrowserContent(
                 val schemes = SchemeDirs.schemesInDir(File(root, detailDir))
                 Text(
                     stringResource(R.string.schema_dir_breadcrumb, dirDisplayName(detailDir)),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = prismType.footnote,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
@@ -2014,14 +2006,14 @@ private fun SchemeDirBrowserContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    GlassListCard(
+                    ScreenComponent.GroupCard(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column {
                             schemes.forEachIndexed { index, id ->
                                 Text(
                                     id,
-                                    style = com.jobeen.ime.ui.theme.prism.prismType.body,
+                                    style = com.jobeen.ime.ui.theme.prism.prismType.callout,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier
@@ -2043,7 +2035,7 @@ private fun SchemeDirBrowserContent(
         if (switching) {
             Text(
                 stringResource(R.string.schema_dir_switching),
-                style = MaterialTheme.typography.bodyMedium,
+                style = prismType.footnote,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(4.dp))
@@ -2058,7 +2050,7 @@ private fun SchemeDirBrowserContent(
         ) {
             Text(
                 stringResource(R.string.schema_dir_current, dirDisplayName(currentDir)),
-                style = MaterialTheme.typography.bodyMedium,
+                style = prismType.footnote,
                 modifier = Modifier.weight(1f),
             )
             com.jobeen.ime.ui.theme.prism.PrismWideButton(

@@ -16,10 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.theme.prism.PrismRow
 import com.jobeen.ime.ui.theme.prism.PrismRowDivider
-import com.jobeen.ime.ui.theme.prism.PrismSectionHeader
 import com.jobeen.ime.ui.theme.prism.prismColors
 import java.io.File
 
@@ -41,8 +39,7 @@ fun AppFilesScreen(onBack: () -> Unit) {
             // 2026-12-06 统一风格：原来每条目单独一张 PrismCard + 12dp 间隔，
             // 而其余所有页面（文件/设置/工具/关于/键盘布局…）都是「一组一张卡 +
             // 行间发丝线」。同一个应用里出现两种列表形态，看起来就是乱的。
-            GroupCard {
-                PrismSectionHeader(title = "应用数据目录")
+            ScreenComponent.SettingsGroup(title = "应用数据目录") {
                 if (entries.isEmpty()) {
                     PrismRow(title = "目录为空", subtitle = "首次启动后会生成方案与词库")
                 } else {

@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.jobeen.ime.R
+import com.jobeen.ime.ui.theme.prism.prismType
 
 /**
  * 中断还原横幅主文案是否提回滚（D-L1，WO36）：回滚入口禁用时
@@ -64,12 +65,12 @@ fun BackupScreen(
                     ).copy(tint = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f)),
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.backup_restore_interrupted_title),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = prismType.headline,
                             color = MaterialTheme.colorScheme.onErrorContainer,
                         )
                         Text(
@@ -84,7 +85,7 @@ fun BackupScreen(
                                     locale,
                                 ).format(java.util.Date(info.startedAt)),
                             ),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = prismType.footnote,
                             color = MaterialTheme.colorScheme.onErrorContainer,
                         )
                         if (!info.snapshotAvailable) {
@@ -96,7 +97,7 @@ fun BackupScreen(
                                         R.string.backup_restore_interrupted_no_snapshot
                                     },
                                 ),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = prismType.footnote,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                             )
                         }
@@ -125,46 +126,35 @@ fun BackupScreen(
                 Spacer(Modifier.height(16.dp))
             }
 
-            ScreenComponent.GroupCard {
+            ScreenComponent.SettingsGroup(title = stringResource(R.string.backup_title)) {
                 Text(
                     text = stringResource(R.string.backup_intro),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical =  8.dp),
+                    style = prismType.footnote,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                 )
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            com.jobeen.ime.ui.theme.prism.PrismWideButton(
-                text = stringResource(R.string.backup_create),
-                onClick = { state.showCreatePasswordDialog = true },
-                enabled = state.busyText == null,
-                modifier = Modifier.fillMaxWidth()
-                    .rowAnchor(stringResource(R.string.backup_create)),
-            )
-
-            Spacer(Modifier.height(8.dp))
-
-            com.jobeen.ime.ui.theme.prism.PrismWideButton(
-                text = stringResource(R.string.backup_restore_from_file),
-                onClick = onPickRestoreFile,
-                enabled = state.busyText == null,
-                primary = false,
-                modifier = Modifier.fillMaxWidth()
-                    .rowAnchor(stringResource(R.string.backup_restore_from_file)),
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            Text(
-                text = stringResource(R.string.backup_restore_warning),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            state.busyText?.let {
-                Spacer(Modifier.height(16.dp))
-                Text(text = it, style = MaterialTheme.typography.bodyMedium)
+                ScreenComponent.NavRow(
+                    title = stringResource(R.string.backup_create),
+                    onClick = { if (state.busyText == null) state.showCreatePasswordDialog = true },
+                )
+                ScreenComponent.GroupDivider()
+                ScreenComponent.NavRow(
+                    title = stringResource(R.string.backup_restore_from_file),
+                    onClick = { if (state.busyText == null) onPickRestoreFile() },
+                )
+                Text(
+                    text = stringResource(R.string.backup_restore_warning),
+                    style = prismType.footnote,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
+                state.busyText?.let {
+                    Text(
+                        text = it,
+                        style = prismType.footnote,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                    )
+                }
             }
     }
 

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -82,7 +83,7 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
             if (ids.isEmpty()) {
                 Text(
                     text = stringResource(R.string.keyboard_menu_empty),
-                    fontSize = prismType.bodySmall.fontSize,
+                    fontSize = prismType.footnote.fontSize,
                     color = colors.secondaryLabel,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
                 )
@@ -172,9 +173,9 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
 
         Text(
             text = stringResource(R.string.keyboard_menu_note),
-            fontSize = prismType.caption1.fontSize,
+            fontSize = prismType.footnote.fontSize,
             color = colors.tertiaryLabel,
-            modifier = Modifier.padding(start = 12.dp, top = 4.dp),
+            modifier = Modifier.padding(start = 24.dp, top = 4.dp),
         )
     }
 }
@@ -190,7 +191,7 @@ private fun MenuEntryRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .heightIn(min = 50.dp)
             .padding(start = 24.dp, end = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -203,7 +204,7 @@ private fun MenuEntryRow(
         Spacer(Modifier.width(16.dp))
         Text(
             text = label,
-            style = prismType.body,
+            style = prismType.callout,
             color = colors.label,
             modifier = Modifier.weight(1f),
         )

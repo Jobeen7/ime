@@ -159,7 +159,7 @@ private fun SetupScreen(
 
             Text(
                 text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineLarge,
+                style = com.jobeen.ime.ui.theme.prism.prismType.title1,
                 fontWeight = FontWeight.Bold,
                 fontSize = 20.sp,
                 color = MaterialTheme.colorScheme.primary,
@@ -170,7 +170,7 @@ private fun SetupScreen(
 
             Text(
                 text = stringResource(R.string.ime_setup_description),
-                style = MaterialTheme.typography.bodyMedium,
+                style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
@@ -296,12 +296,12 @@ private fun SetupStatusCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         title,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.headline,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         if (isComplete) completeText else incompleteText,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
                         color = iconColor,
                         fontWeight = if (isComplete) FontWeight.Medium else FontWeight.Normal,
                     )
@@ -316,7 +316,7 @@ private fun SetupStatusCard(
 
             Text(
                 description,
-                style = MaterialTheme.typography.bodySmall,
+                style = com.jobeen.ime.ui.theme.prism.prismType.footnote,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 

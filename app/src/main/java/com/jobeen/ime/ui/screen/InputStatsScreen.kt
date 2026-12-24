@@ -331,7 +331,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                             ) {
                                 Text(
                                     rank.name,
-                                    fontSize = prismType.bodySmall.fontSize,
+                                    fontSize = prismType.footnote.fontSize,
                                     fontWeight = FontWeight.Bold,
                                     color = onHero,
                                 )
@@ -513,7 +513,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
             body = {
                 Text(
                     stringResource(R.string.stats_clear_message),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = prismType.footnote,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             },
@@ -622,7 +622,7 @@ fun InputStatsScreen(onBack: () -> Unit) {
                     if (shareOption == ShareOption.IMAGE) {
                         Text(
                             text = stringResource(R.string.stats_share_image_modules),
-                            style = MaterialTheme.typography.titleSmall,
+                            style = prismType.footnote,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(start = 16.dp, top = 8.dp),
                         )
@@ -796,7 +796,7 @@ private fun CheckRow(label: String, selected: Boolean, onClick: () -> Unit) {
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyLarge,
+            style = prismType.callout,
             modifier = Modifier.weight(1f),
         )
         if (selected) {
@@ -828,25 +828,16 @@ private fun StatMetric(label: String, value: String, modifier: Modifier = Modifi
 // 出处：双卡/巅峰/日历/趋势＝对端图顶部至中部；分布/诊断/热力＝
 // 录屏 5.5s/6.5s/8.5s 起。配色全用 Jime 主题色，不用对端蓝绿。
 
-/** 胶囊小标题（双卡/趋势/热力标题同款）。 */
+/** 卡内标题：headline17 半粗（与分组卡组标题同形态）。 */
 @Composable
 private fun CapsuleLabel(text: String, onClick: (() -> Unit)? = null) {
-    Box(
-        modifier = Modifier
-            .background(
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                RoundedCornerShape(50),
-            )
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
-            .padding(horizontal = 10.dp, vertical = 3.dp),
-    ) {
-        Text(
-            text,
-            fontSize = prismType.caption1.fontSize,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-    }
+    Text(
+        text,
+        style = prismType.headline,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = if (onClick != null) Modifier.clickable { onClick() } else Modifier,
+    )
 }
 
 private fun formatThousands(n: Long): String = "%,d".format(n)
@@ -855,7 +846,7 @@ private fun formatThousands(n: Long): String = "%,d".format(n)
 private fun Summary30dCard(summary: InputStats.Summary30d, modifier: Modifier = Modifier) {
     com.jobeen.ime.ui.theme.prism.PrismCard(modifier = modifier) {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             CapsuleLabel(stringResource(R.string.stats_summary_30d))
@@ -894,7 +885,7 @@ private fun Summary30dCard(summary: InputStats.Summary30d, modifier: Modifier = 
 private fun SummaryTotalCard(summary: InputStats.SummaryTotal, modifier: Modifier = Modifier) {
     com.jobeen.ime.ui.theme.prism.PrismCard(modifier = modifier) {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             CapsuleLabel(stringResource(R.string.stats_summary_total))
@@ -933,7 +924,7 @@ private fun SummaryTotalCard(summary: InputStats.SummaryTotal, modifier: Modifie
 private fun PeakRecordsCard(global: InputStats.GlobalStats) {
     com.jobeen.ime.ui.theme.prism.PrismCard {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
@@ -1152,7 +1143,7 @@ private fun TrendLegendSwatch(color: Color, label: String) {
 private fun SpeedTrendCard(samples: List<InputStats.SpeedSample>) {
     com.jobeen.ime.ui.theme.prism.PrismCard {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
@@ -1316,7 +1307,7 @@ private fun SpeedDistributionCard(samples: List<InputStats.SpeedSample>) {
     val barMaxH = 120.dp
     com.jobeen.ime.ui.theme.prism.PrismCard {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
@@ -1402,7 +1393,7 @@ private fun DiagnosisCard(global: InputStats.GlobalStats) {
     )
     com.jobeen.ime.ui.theme.prism.PrismCard {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
@@ -1577,7 +1568,7 @@ private fun HeatCard(global: InputStats.GlobalStats) {
     val cellShape = RoundedCornerShape(skinColors.cornerRadius.dp)
     com.jobeen.ime.ui.theme.prism.PrismCard {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(

@@ -52,11 +52,11 @@ import com.jobeen.ime.base.speech.cloud.PluginStore
 import com.jobeen.ime.base.speech.cloud.SettingType
 import com.jobeen.ime.base.speech.cloud.SharedPrefsStore
 import com.jobeen.ime.base.speech.cloud.TlsHostProber
-import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupDivider
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SettingsGroup
 import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
+import com.jobeen.ime.ui.screen.ScreenComponent.rowFontSize
 import com.jobeen.ime.ui.screen.ScreenComponent.rowSubFontSize
 import com.jobeen.ime.ui.theme.prism.PrismMetrics
 import kotlinx.coroutines.Dispatchers
@@ -333,9 +333,10 @@ fun CloudVoicePluginsScreen(
                         " · " + detail.version,
                     fontSize = rowSubFontSize,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 24.dp),
                 )
                 Spacer(Modifier.height(8.dp))
-                GroupCard {
+                SettingsGroup(title = "设置项") {
                     for (decl in detail.settings) {
                         when (decl.type) {
                             SettingType.SECRET -> {
@@ -383,6 +384,8 @@ fun CloudVoicePluginsScreen(
                             }
                         }
                     }
+                }
+                SettingsGroup(title = "操作") {
                     NavRow(
                         title = stringResource(R.string.cloud_voice_test_interface),
                         subtitle = if (testRunning) {
@@ -632,7 +635,7 @@ fun CloudVoicePluginsScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = row.name,
-                                fontSize = rowSubFontSize,
+                                fontSize = rowFontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f),
                             )
@@ -912,49 +915,12 @@ fun CloudVoicePluginsScreen(
             selectDeclNow.options
         }
         val current = detailSettings[selectDeclNow.key] ?: selectDeclNow.defaultValue
-        SettingsDialog(
-            onDismissRequest = { selectDecl = null },
+        ScreenComponent.SingleChoiceDialog(
             title = selectDeclNow.label,
-            scrollable = false,
-            body = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                ) {
-                    for (option in options) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { applySelect(selectDeclNow, option) }
-                                .padding(vertical = 12.dp),
-                        ) {
-                            Text(
-                                text = option,
-                                fontSize = rowSubFontSize,
-                                color = if (option == current) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (option == current) {
-                                Text(
-                                    text = "✓",
-                                    fontSize = rowSubFontSize,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            actions = listOf(
-                SettingsDialogAction(
-                    text = stringResource(R.string.cloud_voice_cancel),
-                    onClick = { selectDecl = null },
-                ),
-            ),
+            options = options,
+            selectedIndex = options.indexOf(current),
+            onSelect = { applySelect(selectDeclNow, options[it]) },
+            onDismiss = { selectDecl = null },
         )
     }
 }

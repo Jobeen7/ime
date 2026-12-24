@@ -24,6 +24,7 @@ import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.SingleChoiceDialog
 import com.jobeen.ime.ui.theme.prism.PrismRow
+import com.jobeen.ime.ui.theme.prism.prismType
 
 /** 独立造词页状态（2026-10-29 批量第 5 项）：词语＋编码 → 导入当前词库 */
 class WordCreationUiState {
@@ -49,7 +50,7 @@ fun WordCreationScreen(
         title = stringResource(R.string.word_creation_title),
         onBack = onBack,
     ) {
-            GroupCard {
+            ScreenComponent.SettingsGroup(title = stringResource(R.string.word_creation_title)) {
                 // GroupCard（PrismCard）本身只有纵向 6dp，卡内横向 24dp 要由每行自己给
                 // （PrismRow 的默认内边距）。这里两个输入框和一个按钮原来只写了
                 // vertical，结果横向直接顶到卡片边框上：输入框比下面的词库行宽一截，
@@ -82,7 +83,7 @@ fun WordCreationScreen(
                     else -> if (dicts.isEmpty()) {
                         Text(
                             text = stringResource(R.string.word_creation_no_dict),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = prismType.footnote,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 24.dp, vertical =  10.dp),
                         )
@@ -117,7 +118,7 @@ fun WordCreationScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = error,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = prismType.footnote,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 24.dp),
                 )
@@ -126,7 +127,7 @@ fun WordCreationScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = result,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = prismType.footnote,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 24.dp),
                 )
