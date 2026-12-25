@@ -5,8 +5,6 @@ package com.jobeen.ime.ui.screen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,21 +25,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.ContentPaste
-import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.SentimentSatisfied
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,26 +42,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.jobeen.ime.data.keyboard.theme.KeyboardColors
-import com.jobeen.ime.data.keyboard.theme.KeyboardTheme
-import com.jobeen.ime.data.manager.KeyboardManager
 import com.jobeen.ime.data.manager.SchemeDirs
-import com.jobeen.ime.input.stats.InputStats
-import com.jobeen.ime.skin.library.MiniKeyKind
-import com.jobeen.ime.skin.library.SkinColorMode
-import com.jobeen.ime.skin.library.SkinLibraryPrefs
-import com.jobeen.ime.skin.library.builtinPreviewRows
-import com.jobeen.ime.skin.library.miniPreviewPalette
-import com.jobeen.ime.skin.library.previewLayoutForName
 import com.jobeen.ime.ui.theme.prism.PrismCard
-import com.jobeen.ime.ui.theme.prism.PrismChevron
 import com.jobeen.ime.ui.theme.prism.PrismCorner
 import com.jobeen.ime.ui.theme.prism.prismColors
 import com.jobeen.ime.ui.theme.prism.prismType
 
 /**
- * 主页仪表盘：品牌顶栏＋方案卡／我的键盘两段，
- * 只放两段；八分类组在设置页（底栏设置签），不在主页堆行。
+ * 主页仪表盘：品牌顶栏＋方案卡／设置卡两段（我的键盘已删、设置页迁主页，
+ * 2026-12-25 他令）；设置签已删，底栏四签。
  * 数据全读真实值：目录名、今日统计、生效主题名、最近主布局；
  * 顶栏右两圆钮照实拍：键盘钮进启用引导、搜索钮进设置页分类。
  */
@@ -89,35 +67,10 @@ fun HomeDashboard(
 ) {
     val context = LocalContext.current
     val colors = prismColors
-    val stats = remember { InputStats.snapshot(InputStats.Period.DAY) }
     val dirName = remember {
         SchemeDirs.currentDirName(context).let {
             if (it == SchemeDirs.INITIAL_DIR) "默认" else it
         }
-    }
-    var colorMode by remember { mutableStateOf(SkinLibraryPrefs.getColorMode(context)) }
-    val systemDark = isSystemInDarkTheme()
-    val effectiveDark = when (colorMode) {
-        SkinColorMode.LIGHT -> false
-        SkinColorMode.DARK -> true
-        SkinColorMode.SYSTEM -> systemDark
-    }
-    val palette = remember(colorMode) {
-        miniPreviewPalette(KeyboardColors.resolve(context))
-    }
-    val themeName = remember(colorMode) {
-        KeyboardTheme.byId(
-            KeyboardColors.effectiveBuiltinThemeId(
-                colorMode,
-                KeyboardManager.Keyboard.getThemeId(context),
-                KeyboardManager.Keyboard.getLightThemeId(context),
-                KeyboardManager.Keyboard.getDarkThemeId(context),
-                systemDark,
-            ),
-        ).name
-    }
-    val previewRows = remember(stats.lastLayout) {
-        builtinPreviewRows(previewLayoutForName(stats.lastLayout)).orEmpty()
     }
     val tapSource = remember { MutableInteractionSource() }
 
@@ -241,157 +194,28 @@ fun HomeDashboard(
         }
         Spacer(Modifier.height(12.dp))
 
-        // 段2 我的键盘：真实配色与最近布局预览，当前使用读真值。
+        // 段2 设置卡：原设置页内容迁主页（2026-12-25 他令），
+        // 行与设置根页同一数据同一行组件。
         PrismCard {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "我的键盘",
-                        style = prismType.body,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.label,
-                        modifier = Modifier.weight(1f),
+            val rows = settingsRootSections().flatMap { it.rows }
+            rows.forEachIndexed { index, row ->
+                com.jobeen.ime.ui.theme.prism.PrismRow(
+                    title = row.title,
+                    subtitle = row.subtitle,
+                    leading = {
+                        Icon(
+                            imageVector = row.icon,
+                            contentDescription = null,
+                            tint = colors.secondaryLabel,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    },
+                    onClick = { onOpen(row.key) },
+                )
+                if (index != rows.lastIndex) {
+                    com.jobeen.ime.ui.theme.prism.PrismHairline(
+                        modifier = Modifier.padding(start = 64.dp),
                     )
-                    Text(
-                        text = "完整体验",
-                        style = prismType.subheadline,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onKeyboard,
-                        ),
-                    )
-                    PrismChevron()
-                }
-                Spacer(Modifier.height(10.dp))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(PrismCorner.md))
-                        .background(palette.background)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { onOpen("skin") }
-                        .padding(8.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        listOf(
-                            Icons.Outlined.ContentPaste,
-                            Icons.Outlined.SentimentSatisfied,
-                            Icons.Outlined.Mic,
-                            Icons.Outlined.Translate,
-                            Icons.Outlined.Settings,
-                            Icons.Outlined.Keyboard,
-                        ).forEach { icon ->
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = palette.candidateText,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    previewRows.forEach { row ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            row.forEach { key ->
-                                val fill = when (key.kind) {
-                                    MiniKeyKind.KEY -> palette.key
-                                    MiniKeyKind.SPECIAL -> palette.special
-                                    MiniKeyKind.ACCENT -> palette.accent
-                                }
-                                val textColor = when (key.kind) {
-                                    MiniKeyKind.KEY -> palette.keyText
-                                    MiniKeyKind.SPECIAL -> palette.specialText
-                                    MiniKeyKind.ACCENT -> palette.accentText
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .weight(key.weight.coerceAtLeast(0.01f))
-                                        .height(34.dp)
-                                        .clip(RoundedCornerShape(9.dp))
-                                        .background(fill),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = key.label,
-                                        style = prismType.caption1,
-                                        fontWeight = FontWeight.Medium,
-                                        color = textColor,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(5.dp))
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "当前使用 · $themeName",
-                        style = prismType.footnote,
-                        color = colors.secondaryLabel,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(colors.fill)
-                            .padding(4.dp),
-                    ) {
-                        ModeButton(
-                            selected = !effectiveDark,
-                            onClick = {
-                                colorMode = SkinColorMode.LIGHT
-                                SkinLibraryPrefs.setColorMode(
-                                    context,
-                                    SkinColorMode.LIGHT,
-                                    syncAppAppearance = false,
-                                )
-                            },
-                        ) {
-                            Icon(
-                                Icons.Outlined.LightMode,
-                                contentDescription = "浅色",
-                                tint = colors.label,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        ModeButton(
-                            selected = effectiveDark,
-                            onClick = {
-                                colorMode = SkinColorMode.DARK
-                                SkinLibraryPrefs.setColorMode(
-                                    context,
-                                    SkinColorMode.DARK,
-                                    syncAppAppearance = false,
-                                )
-                            },
-                        ) {
-                            Icon(
-                                Icons.Outlined.DarkMode,
-                                contentDescription = "深色",
-                                tint = colors.label,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
                 }
             }
         }
@@ -456,26 +280,3 @@ private fun HomePill(text: String, enabled: Boolean, onClick: () -> Unit) {
 
 
 
-@Composable
-private fun ModeButton(
-    selected: Boolean,
-    onClick: () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .size(30.dp)
-            .clip(CircleShape)
-            .background(
-                if (selected) Color.White.copy(alpha = 0.18f) else Color.Transparent,
-            )
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        content()
-    }
-}

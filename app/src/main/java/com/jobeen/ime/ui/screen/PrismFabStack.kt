@@ -10,10 +10,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -304,22 +304,24 @@ fun PrismFabOverlay(
             val fanoutGapPx = with(density) { 12.dp.toPx() }
             AnimatedVisibility(
                 visible = expanded,
-                enter = if (reducedMotion) {
-                    fadeIn(animationSpec = FabFanoutEnterAlphaSpec)
-                } else {
-                    expandVertically(
-                        animationSpec = FabFanoutEnterSizeSpec,
-                        expandFrom = if (expandDown) Alignment.Top else Alignment.Bottom,
-                    ) + fadeIn(animationSpec = FabFanoutEnterAlphaSpec)
-                },
-                exit = if (reducedMotion) {
-                    fadeOut(animationSpec = FabFanoutExitAlphaSpec)
-                } else {
-                    shrinkVertically(
-                        animationSpec = FabFanoutExitSizeSpec,
-                        shrinkTowards = if (expandDown) Alignment.Top else Alignment.Bottom,
-                    ) + fadeOut(animationSpec = FabFanoutExitAlphaSpec)
-                },
+                // 只淡入＋短位移，不改高度：expandVertically 改高会让
+                // layout 按新高重定位，向上扇出逐帧跳位闪烁。
+                enter = if (reducedMotion) fadeIn(animationSpec = FabFanoutEnterAlphaSpec) else fadeIn(animationSpec = FabFanoutEnterAlphaSpec) +
+                    slideInVertically(
+                        animationSpec = tween(
+                            durationMillis = FAB_FANOUT_ENTER_DURATION_MS,
+                            easing = PrismMotion.EaseOutCubic,
+                        ),
+                        initialOffsetY = { if (expandDown) -it / 4 else it / 4 },
+                    ),
+                exit = if (reducedMotion) fadeOut(animationSpec = FabFanoutExitAlphaSpec) else fadeOut(animationSpec = FabFanoutExitAlphaSpec) +
+                    slideOutVertically(
+                        animationSpec = tween(
+                            durationMillis = FAB_FANOUT_EXIT_DURATION_MS,
+                            easing = PrismMotion.EaseOutCubic,
+                        ),
+                        targetOffsetY = { if (expandDown) -it / 4 else it / 4 },
+                    ),
                 // layout 阶段按实测高度定位：向上扇出首帧即终位，
                 // 不靠 onSizeChanged 回填高度再跳位。
                 modifier = Modifier.layout { measurable, constraints ->

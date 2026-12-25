@@ -104,7 +104,7 @@ class HomeMergeTest {
             listOf("schema", "rime", "scheme_update", "keyboard", "keyboard_behavior",
                 "candidates", "skin", "app_appearance", "fonts", "toolbar",
                 "keyboardMenu", "voice", "ai", "userdict", "phrase",
-                "clipboard", "backup", "files", "stats", "about"),
+                "clipboard", "backup", "files", "about"),
             sections.flatMap { it.rows }.map { it.key },
         )
     }
@@ -136,25 +136,24 @@ class HomeMergeTest {
         }
     }
 
-    /** 底栏五页签照实拍：主页/设置/文件/工具/关于。 */
+    /** 底栏四页签：主页/文件/工具/关于（设置迁主页）。 */
     @Test
     fun dockTabs_fourTabsHomeFirst() {
         val tabs = dockTabs()
-        assertEquals(listOf("主页", "设置", "文件", "工具", "关于"), tabs.map { it.label })
+        assertEquals(listOf("主页", "文件", "工具", "关于"), tabs.map { it.label })
         assertEquals(MainActivity::class.java, tabs[0].target)
-        assertEquals(SettingsHubActivity::class.java, tabs[1].target)
-        assertEquals(FilesActivity::class.java, tabs[2].target)
-        assertEquals(ToolsActivity::class.java, tabs[3].target)
-        assertEquals(AboutActivity::class.java, tabs[4].target)
+        assertEquals(FilesActivity::class.java, tabs[1].target)
+        assertEquals(ToolsActivity::class.java, tabs[2].target)
+        assertEquals(AboutActivity::class.java, tabs[3].target)
     }
 
     /** 底栏下标与各 Activity 声明的 dockIndex 一致（实读源码值）。 */
     @Test
     fun dockTabs_indicesMatchActivities() {
         val tabs = dockTabs()
-        assertEquals(5, tabs.size)
+        assertEquals(4, tabs.size)
         val activityFiles = listOf(
-            "MainActivity", "SettingsHubActivity", "FilesActivity", "ToolsActivity", "AboutActivity",
+            "MainActivity", "FilesActivity", "ToolsActivity", "AboutActivity",
         )
         for ((index, name) in activityFiles.withIndex()) {
             assertEquals(name, tabs[index].target.simpleName)

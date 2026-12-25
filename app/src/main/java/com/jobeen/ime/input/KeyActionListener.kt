@@ -470,12 +470,12 @@ class KeyActionListener(
             // 恒为空操作；真正语义只在按键面按下/抬起钩子实现。
             is KeyboardAction.MomentaryShiftAction -> Unit
 
-            // 打开本应用设置（审计 E：settings）：落设置签，
+            // 打开本应用设置（审计 E：settings）：落主页设置卡，
             // 与键盘菜单「设置」、深链 settings 同落点。
             is KeyboardAction.SettingsAction -> {
                 service.startActivity(
                     android.content.Intent(
-                        service, com.jobeen.ime.ui.SettingsHubActivity::class.java,
+                        service, com.jobeen.ime.ui.MainActivity::class.java,
                     ).apply {
                         addFlags(
                             android.content.Intent.FLAG_ACTIVITY_NEW_TASK or

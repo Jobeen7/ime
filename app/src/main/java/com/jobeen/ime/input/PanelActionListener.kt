@@ -93,9 +93,9 @@ class PanelActionListener(
                 !CandidateManager.isTraditionalChineseEnabled(service),
             )
 
-            // 键盘菜单「设置」落设置签。
+            // 键盘菜单「设置」落主页设置卡。
             PanelAction.Settings -> service.startActivity(
-                Intent(service, com.jobeen.ime.ui.SettingsHubActivity::class.java).apply {
+                Intent(service, com.jobeen.ime.ui.MainActivity::class.java).apply {
                     addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or
                             Intent.FLAG_ACTIVITY_CLEAR_TOP or

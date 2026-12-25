@@ -539,9 +539,20 @@ object ScreenComponent {
         enabled: Boolean = true,
         subtitle: String? = null,
         subtitleMaxLines: Int = Int.MAX_VALUE,
+        icon: ImageVector? = null,
     ) {
         PrismRow(
             title = title,
+            leading = icon?.let {
+                {
+                    androidx.compose.material3.Icon(
+                        imageVector = it,
+                        contentDescription = null,
+                        tint = prismColors.secondaryLabel,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            },
             subtitle = subtitle,
             subtitleMaxLines = subtitleMaxLines,
             onClick = { onCheckedChange(!checked) },

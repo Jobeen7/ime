@@ -38,7 +38,7 @@ class MainSettingsCatalogTest {
 
     @Test
     fun catalogRows_candidateRows_matchRenderedRowsInOrder() {
-        // 候选页实际渲染 19 行全登记（内容组 5＋窗口组 14），顺序即渲染序；
+        // 候选页实际渲染 18 行全登记（内容组 4＋窗口组 14，计算器行已删），顺序即渲染序；
         // 未登记行焦点定位不到（2026-12-16 核查：8 行缺登）。
         val rows = catalogRows().filter { it.pageKey == "candidates" }
         assertEquals(
@@ -47,7 +47,6 @@ class MainSettingsCatalogTest {
                 R.string.model_rerank_enable,
                 R.string.email_suffix_enable,
                 R.string.rare_characters_enable,
-                R.string.calculator_title,
                 R.string.candidate_show_index,
                 R.string.candidate_show_comment,
                 R.string.candidate_inline_input_mode,
@@ -66,7 +65,7 @@ class MainSettingsCatalogTest {
             rows.map { it.titleRes },
         )
         assertEquals(
-            List(5) { R.string.candidate_content } + List(14) { R.string.candidate_window },
+            List(4) { R.string.candidate_content } + List(14) { R.string.candidate_window },
             rows.map { it.sectionRes },
         )
     }
@@ -76,7 +75,7 @@ class MainSettingsCatalogTest {
         // 焦点行只剩候选页：其余页的行索引生产零读，已删净；
         // 再往目录加非候选行，先证明有生产消费者。
         val rows = catalogRows()
-        assertEquals(19, rows.size)
+        assertEquals(18, rows.size)
         assertEquals(setOf("candidates"), rows.map { it.pageKey }.toSet())
         assertEquals(rows.size, rows.map { it.titleRes }.toSet().size)
     }

@@ -64,17 +64,9 @@ object CandidateManager {
         }
     }
 
-    /** 计算器候选（默认开，独立开关，不受预测开关影响）：输入算式时在候选栏首位显示结果 */
-    fun isCalculatorEnabled(context: Context): Boolean {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_CALCULATOR_ENABLED, true)
-    }
-
-    fun setCalculatorEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
-            putBoolean(KEY_CALCULATOR_ENABLED, enabled)
-        }
-    }
+    /** 计算器候选恒开（2026-12-25 他令：删开关行、保留功能默认开；
+     *  已存关闭值忽略，不再读偏好）。 */
+    fun isCalculatorEnabled(context: Context): Boolean = true
 
     fun setPredictionEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {

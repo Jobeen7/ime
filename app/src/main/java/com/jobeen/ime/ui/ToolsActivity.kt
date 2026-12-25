@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import com.jobeen.ime.ui.screen.ToolHubScreen
 
 class ToolsActivity : ImeActivity() {
-    override val dockIndex: Int get() = 3
+    override val dockIndex: Int get() = 2
 
     override val backToHomeOnBack: Boolean get() = true
     @Composable

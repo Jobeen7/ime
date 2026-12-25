@@ -159,8 +159,8 @@ class AuditFix20261216Test {
             assertTrue("路由缺 $key 分支", branchAt >= 0)
             val branch = routes.substring(branchAt, minOf(branchAt + 300, routes.length))
             assertTrue(
-                "$key 分支须起设置页",
-                branch.contains("SettingsHubActivity::class.java") &&
+                "$key 分支须起主页",
+                branch.contains("MainActivity::class.java") &&
                     (branch.contains("startActivity") || branch.contains("start(context,")),
             )
             assertFalse("$key 分支不得为空操作", branch.contains("-> Unit"))
@@ -207,9 +207,9 @@ class AuditFix20261216Test {
                 "输入方案", "RIME 部署", "方案更新", "键盘设置", "输入行为",
                 "候选与预测", "键盘皮肤", "主题", "键盘字体", "工具栏设置",
                 "键盘菜单设置", "语音输入", "命令面板", "用户词库",
-                "常用语", "剪贴板", "备份与恢复", "文件管理", "输入统计", "关于",
+                "常用语", "剪贴板", "备份与恢复", "文件管理", "关于",
                 "文件管理", "方案更新", "备份与恢复", "用户词库",
-                "常用语", "剪贴板", "命令面板", "语音输入",
+                "常用语", "剪贴板", "命令面板", "语音输入", "输入统计",
             ),
             rows.map { it.title },
         )

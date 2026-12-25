@@ -27,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.unit.dp
 
 /**
  * 主页（原设置页改名，2026-12-08）：旧主页的「输入方案」「键盘皮肤」
@@ -114,7 +113,6 @@ internal fun settingsPageSections(): List<HubSection> = listOf(
     HubSection(
         "高级与关于",
         listOf(
-            HubRow("stats", "输入统计", "查看输入字数、速度与准确率", Icons.Outlined.BarChart),
             HubRow("about", "关于", "版本、外观、日志与许可", Icons.Outlined.Info),
         ),
     ),
@@ -218,43 +216,7 @@ fun ReferenceSettingsScreen(
     }
 }
 
-/**
- * 设置页（底栏设置签），结构照参照源码 MainScreen 设置签：
- * 根页两卡（键盘设置/输入行为/按键音与震动/键盘字体/工具栏/
- * 键盘菜单/符号栏 ＋ 候选与预测），右上横三点进八分类全览，
- * 八分类组内行直达二级页。主页只放仪表盘四段。
- */
-@Composable
-fun SettingsHubScreen(onOpen: (String) -> Unit) {
-    var showAll by remember { mutableStateOf(false) }
-    androidx.activity.compose.BackHandler(enabled = showAll) { showAll = false }
-    if (showAll) {
-        PrismHubScreen(
-            title = "全部分类",
-            sections = settingsPageSections(),
-            onOpen = onOpen,
-            onBack = { showAll = false },
-            iconSize = 22.dp,
-            dividerInset = 64.dp,
-        )
-    } else {
-        PrismHubScreen(
-            title = "设置",
-            sections = settingsRootSections(),
-            onOpen = onOpen,
-            headerAction = {
-                com.jobeen.ime.ui.theme.prism.PrismMoreButton(
-                    contentDescription = "全部分类",
-                    onClick = { showAll = true },
-                )
-            },
-            iconSize = 22.dp,
-            dividerInset = 64.dp,
-        )
-    }
-}
-
-/** 设置根页两卡（纯数据）：行序照参照设置签根页，独有行不加。 */
+/** 设置卡（纯数据，主页段2）：行序照原设置根页，独有行不加。 */
 internal fun settingsRootSections(): List<HubSection> = listOf(
     HubSection(
         "",
@@ -267,6 +229,7 @@ internal fun settingsRootSections(): List<HubSection> = listOf(
             HubRow("keyboardMenu", "键盘菜单设置", "键盘菜单选项自定义", Icons.Outlined.Menu),
             HubRow("candidates", "候选与预测", "候选内容、窗口显示与纠错", Icons.Outlined.Spellcheck),
             HubRow("skin", "键盘皮肤", "内置主题与深浅模式", Icons.Outlined.Palette),
+            HubRow("rime", "RIME 部署", "重新部署方案与词库", Icons.Outlined.Refresh),
         ),
     ),
 )
@@ -317,6 +280,7 @@ internal fun toolPageSections(): List<HubSection> = listOf(
             HubRow("clipboard", "剪贴板", "剪贴板监听、历史与规则", Icons.Outlined.ContentPaste),
             HubRow("ai", "命令面板", "AI 服务商、指令与离线翻译", Icons.Outlined.AutoAwesome),
             HubRow("voice", "语音输入", "语音输入、识别服务商与插件", Icons.Outlined.VolumeUp),
+            HubRow("stats", "输入统计", "查看输入字数、速度与准确率", Icons.Outlined.BarChart),
         ),
     ),
 )

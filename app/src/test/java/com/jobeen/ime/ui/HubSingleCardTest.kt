@@ -35,7 +35,7 @@ class HubSingleCardTest {
             listOf("schema", "rime", "scheme_update", "keyboard", "keyboard_behavior",
                 "candidates", "skin", "app_appearance", "fonts", "toolbar",
                 "keyboardMenu", "voice", "ai", "userdict", "phrase",
-                "clipboard", "backup", "files", "stats", "about"),
+                "clipboard", "backup", "files", "about"),
             sections.flatMap { it.rows }.map { it.key },
         )
     }
@@ -94,7 +94,7 @@ class HubSingleCardTest {
         assertEquals(1, sections.size)
         assertEquals("", sections[0].title)
         assertEquals(
-            listOf("phrase", "clipboard", "ai", "voice"),
+            listOf("phrase", "clipboard", "ai", "voice", "stats"),
             sections[0].rows.map { it.key },
         )
     }
@@ -184,10 +184,10 @@ class HubSingleCardTest {
         assertTrue(hub.contains("sectionGap: Dp = 16.dp"))
         // 设置页分类卡：图标 22dp、分隔 64dp（设置页内，不在主页）。
         val reference = sourceText(
-            "app/src/main/java/com/jobeen/ime/ui/screen/ReferencePages.kt",
+            "app/src/main/java/com/jobeen/ime/ui/screen/HomeDashboard.kt",
         )
-        assertTrue(reference.contains("iconSize = 22.dp"))
-        assertTrue(reference.contains("dividerInset = 64.dp"))
+        assertTrue(reference.contains("Modifier.size(22.dp)"))
+        assertTrue(reference.contains("padding(start = 64.dp)"))
     }
 
     /** 关于页单卡行序：版本／RIME／外观／许可／日志／诊断／导出／重置。 */
@@ -217,8 +217,8 @@ class HubSingleCardTest {
         assertEquals(1, sections.size)
         assertTrue(sections[0].rows.any { it.key == "candidates" })
         // 键盘皮肤入口须在设置根页可见（曾只剩八分类全览里）
-        assertEquals("skin", sections[0].rows.last().key)
-        assertEquals(8, sections[0].rows.size)
+        assertEquals("rime", sections[0].rows.last().key)
+        assertEquals(9, sections[0].rows.size)
     }
 
     /** 设置搜索：按标题/副标题/分类过滤，空查询无结果。 */

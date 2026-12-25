@@ -14,6 +14,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Engineering
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.LibraryBooks
+import androidx.compose.material.icons.outlined.Article
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -365,7 +371,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                 Box(
                     modifier = Modifier
                         .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                        .background(prismColors.fill)
+                        .background(androidx.compose.ui.graphics.Color.White)
                         .clickable(
                             interactionSource = remember {
                                 androidx.compose.foundation.interaction.MutableInteractionSource()
@@ -378,7 +384,8 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                     Text(
                         text = "$versionName($versionCode)",
                         fontSize = 14.sp,
-                        color = prismColors.secondaryLabel,
+                        // 白底胶囊配深字，深色模式下也读得出。
+                        color = androidx.compose.ui.graphics.Color(0xFF3A3A3C),
                     )
                 }
             }
@@ -493,20 +500,27 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                 // 主题入口归关于页（关于 → 主题 → 配色列表）。
                 NavRow(
                     title = "主题",
+                    icon = Icons.Outlined.Palette,
+                    iconTint = prismColors.secondaryLabel,
                     onClick = { SettingsRoutes.open(context, "app_appearance") },
                 )
                 NavRow(
                     title = "使用开源库列表",
+                    icon = Icons.Outlined.LibraryBooks,
+                    iconTint = prismColors.secondaryLabel,
                     onClick = { showLicenses = true },
                 )
                 NavRow(
                     title = stringResource(R.string.app_logs),
+                    icon = Icons.Outlined.Article,
+                    iconTint = prismColors.secondaryLabel,
                     onClick = onOpenLogs,
                 )
                 // 诊断模式开关：无说明，标题＋右侧 Switch。
                 // PerfMonitor 监听同一偏好键，开关即时生效、无需重启。
                 SwitchRow(
                     title = stringResource(R.string.about_diag_mode),
+                    icon = Icons.Outlined.BugReport,
                     checked = diagMode,
                     onCheckedChange = { checked ->
                         diagMode = checked
@@ -515,10 +529,14 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                 )
                 NavRow(
                     title = stringResource(R.string.about_diag_export),
+                    icon = Icons.Outlined.FileUpload,
+                    iconTint = prismColors.secondaryLabel,
                     onClick = { scope.launch { exportDiag() } },
                 )
                 NavRow(
                     title = stringResource(R.string.about_reset),
+                    icon = Icons.Outlined.RestartAlt,
+                    iconTint = prismColors.secondaryLabel,
                     onClick = { if (!resetting) resetStep = 1 },
                 )
             }

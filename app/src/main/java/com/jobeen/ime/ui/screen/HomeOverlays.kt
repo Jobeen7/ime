@@ -183,7 +183,9 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
     val keyboardController = LocalSoftwareKeyboardController.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    var closing by remember { mutableStateOf(false) }
     fun dismiss(after: () -> Unit = {}) {
+        closing = true
         keyboardController?.hide()
         scope.launch {
             sheetState.hide()
@@ -192,6 +194,9 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
         }
     }
     LaunchedEffect(Unit) {
+        // 等底表落位再聚焦弹键盘：同帧触发两段动画错拍重叠。
+        kotlinx.coroutines.delay(350)
+        if (closing) return@LaunchedEffect
         focusRequester.requestFocus()
         keyboardController?.show()
     }
@@ -209,7 +214,8 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .imePadding()
+                // 不加 imePadding：底表窗口本身随键盘上移，再加一层
+                // 内边距是双重避让，键盘滑动时逐帧错拍。
                 .navigationBarsPadding()
                 .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                 .background(prismColors.card)

@@ -118,21 +118,21 @@ class NavigationAudit20261216Test {
         assertFalse(main.contains("pendingDeepLinkPageKey"))
     }
 
-    /** 设置落点统一设置二级页；主页钮走主页目标，文案不变。 */
+    /** 设置落点统一主页设置卡；主页钮走主页目标，文案不变。 */
     @Test
-    fun settingsLanding_unifiedToSettingsHub() {
+    fun settingsLanding_unifiedToHome() {
         val panel = source(
             "app/src/main/java/com/jobeen/ime/input/PanelActionListener.kt",
         )
         val panelSettings = panel.substringAfter("PanelAction.Settings ->")
             .substringBefore("PanelAction.SchemaSettings")
-        assertTrue(panelSettings.contains("SettingsHubActivity"))
+        assertTrue(panelSettings.contains("MainActivity"))
         val key = source(
             "app/src/main/java/com/jobeen/ime/input/KeyActionListener.kt",
         )
         val settingsAction = key.substringAfter("is KeyboardAction.SettingsAction ->")
             .substringBefore("is KeyboardAction.SystemSettingsAction")
-        assertTrue(settingsAction.contains("SettingsHubActivity"))
+        assertTrue(settingsAction.contains("MainActivity"))
         // 主页钮仍回主页，不与设置动作共用落点。
         val panelBoard = source(
             "app/src/main/java/com/jobeen/ime/input/keyboard/impl/PanelKeyboard.kt",
