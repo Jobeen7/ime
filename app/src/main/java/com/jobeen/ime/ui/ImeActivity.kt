@@ -254,8 +254,9 @@ abstract class ImeActivity : ComponentActivity() {
                         }
                     }
 
-                    // 全页底栏：悬浮玻璃胶囊，5 个页签，任何页面都在。
-                    LiquidPrismDock(
+                    // 全页底栏：悬浮玻璃胶囊，5 个页签；试打/搜索覆盖层
+                    // 打开时隐藏，不压在键盘上方。
+                    if (!PrismDockMemory.overlayOpen) LiquidPrismDock(
                         items = dockItems(),
                         selectedIndex = dockSelectedIndex(),
                         onSelect = { idx -> onDockSelect(idx) },

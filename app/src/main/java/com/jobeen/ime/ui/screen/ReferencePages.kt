@@ -80,7 +80,7 @@ internal fun settingsPageSections(): List<HubSection> = listOf(
     HubSection(
         "外观与主题",
         listOf(
-            HubRow("skin", "键盘皮肤", "皮肤库与自定义", Icons.Outlined.Palette),
+            HubRow("skin", "键盘皮肤", "内置主题与深浅模式", Icons.Outlined.Palette),
             HubRow("app_appearance", "主题", "应用外观与主题", Icons.Outlined.DarkMode),
             HubRow("fonts", "键盘字体", "个性化键盘所使用的字体", Icons.Outlined.TextFormat),
         ),
@@ -132,6 +132,15 @@ fun ReferenceSettingsScreen(
     var fabExpanded by remember { mutableStateOf(false) }
     var testInputOpen by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(testInputOpen, searchOpen) {
+        com.jobeen.ime.ui.theme.prism.PrismDockMemory.overlayOpen =
+            testInputOpen || searchOpen
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            com.jobeen.ime.ui.theme.prism.PrismDockMemory.overlayOpen = false
+        }
+    }
     androidx.activity.compose.BackHandler(enabled = testInputOpen || searchOpen) {
         testInputOpen = false
         searchOpen = false
@@ -176,7 +185,7 @@ fun ReferenceSettingsScreen(
         // FAB 栈：旧主页的「辅助触控式悬浮钮」原样搬来（见 PrismFabStack）。
         // 放在内容之后 = 画在内容上层；底栏玻璃在 Activity 层、不归这里管，
         // 覆盖层自己留了 100dp 底部让位，不会钻到栏下。
-        if (showFab) {
+        if (showFab && !testInputOpen && !searchOpen) {
             PrismFabOverlay(
                 expanded = fabExpanded,
                 onExpandedChange = { fabExpanded = it },
@@ -249,7 +258,7 @@ internal fun settingsRootSections(): List<HubSection> = listOf(
             HubRow("toolbar", "工具栏设置", "自定义皮肤工具栏选项", Icons.Outlined.GridView),
             HubRow("keyboardMenu", "键盘菜单设置", "键盘菜单选项自定义", Icons.Outlined.Menu),
             HubRow("candidates", "候选与预测", "候选内容、窗口显示与纠错", Icons.Outlined.Spellcheck),
-            HubRow("skin", "键盘皮肤", "皮肤库与自定义", Icons.Outlined.Palette),
+            HubRow("skin", "键盘皮肤", "内置主题与深浅模式", Icons.Outlined.Palette),
         ),
     ),
 )

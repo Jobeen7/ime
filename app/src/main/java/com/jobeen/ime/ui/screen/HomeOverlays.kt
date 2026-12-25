@@ -221,6 +221,7 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
                 placeholder = { Text("在这里输入试打") },
                 shape = RoundedCornerShape(16.dp),
             )
+            if (!isImeEnabledAndDefault()) {
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "未启用或未设为默认？点此启用输入法",
@@ -235,7 +236,34 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
                     onOpenSetup()
                 },
             )
+            }
         }
+    }
+}
+
+/** 本输入法是否已启用且为默认（试打面板据此决定是否显示启用行）。 */
+@Composable
+private fun isImeEnabledAndDefault(): Boolean {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return remember {
+        runCatching {
+            val imm = context.getSystemService(
+                android.content.Context.INPUT_METHOD_SERVICE,
+            ) as android.view.inputmethod.InputMethodManager
+            val component = android.content.ComponentName(
+                context,
+                com.jobeen.ime.input.ImeInputMethodService::class.java,
+            )
+            val enabled = imm.enabledInputMethodList.any {
+                it.packageName == component.packageName &&
+                    it.serviceName == component.className
+            }
+            val currentId = android.provider.Settings.Secure.getString(
+                context.contentResolver,
+                android.provider.Settings.Secure.DEFAULT_INPUT_METHOD,
+            )
+            enabled && currentId == component.flattenToShortString()
+        }.getOrDefault(false)
     }
 }
 

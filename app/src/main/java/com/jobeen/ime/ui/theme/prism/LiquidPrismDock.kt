@@ -136,6 +136,9 @@ internal object PrismDockMemory {
      */
     var resumeTick by mutableIntStateOf(0)
 
+    /** 试打/搜索覆盖层打开时为 true：底栏隐藏，不压键盘。 */
+    var overlayOpen by androidx.compose.runtime.mutableStateOf(false)
+
     /**
      * 页面转场进度：0 = 刚进来（还没就位），1 = 就位。全局唯一。
      *

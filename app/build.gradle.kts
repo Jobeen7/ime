@@ -64,8 +64,8 @@ fun readBundledWanxiangVersionForStamp(): String {
         minSdk = 24
         //noinspection OldTargetApi
         targetSdk = 36
-        versionCode = 279
-        versionName = "1.1.21.48"
+        versionCode = 280
+        versionName = "1.1.21.49"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // 应用名/输入法名不写在 strings.xml 里：debug 需要在同一资源名上
@@ -75,6 +75,10 @@ fun readBundledWanxiangVersionForStamp(): String {
         // D-L3 构建期盖戳：内置万象版本由构建期从 resource.zip 内
         // shared/version.txt 取值生成（见文件头 readBundledWanxiangVersionForStamp），
         // 运行时只作 shared/version.txt 读不到时的兜底。
+        // 引擎库版本：与 cpp/CMakeLists.txt 的 JIME_RIME_VERSION 同值，
+        // 升引擎时两处一起改。关于页只读此常量，不触碰 native
+        // （.48 点关于页即崩，native 查询整段移除）。
+        buildConfigField("String", "RIME_VERSION", "\"1.17.0\"")
         buildConfigField(
             "String",
             "BUILTIN_SCHEMA_VERSION",

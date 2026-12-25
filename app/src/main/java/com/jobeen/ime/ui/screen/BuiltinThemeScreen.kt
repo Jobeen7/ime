@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -311,60 +310,6 @@ fun BuiltinThemeScreen(
             )
         },
     ) {
-        // 顶部双卡（当前皮肤＋浏览入口，等高）：一级菜单只留行，
-        // 点进键盘皮肤二级页才显示。两卡同高 112dp，不大小不一。
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(androidx.compose.foundation.layout.IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            com.jobeen.ime.ui.theme.prism.PrismCard(
-                modifier = Modifier.weight(1f).fillMaxSize(),
-            ) {
-                Column(modifier = Modifier.padding(10.dp)) {
-                    com.jobeen.ime.skin.library.SkinMiniPreview(
-                        palette = com.jobeen.ime.skin.library.miniPreviewPalette(
-                            KeyboardColors.resolve(context),
-                        ),
-                    )
-                    androidx.compose.foundation.layout.Spacer(
-                        Modifier.size(8.dp),
-                    )
-                    Text(
-                        text = KeyboardTheme.byId(effectiveThemeId).name,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            com.jobeen.ime.ui.theme.prism.PrismCard(
-                modifier = Modifier.weight(1f).fillMaxSize(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Outlined.Style,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp),
-                    )
-                    androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
-                    Text(
-                        text = "浏览皮肤、图标主题与主题样式",
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
-                }
-            }
-        }
-        androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
-
         // 内置主题卡（原库页 853-935：主题设置页脱钩后，库页为内置主题
         // 唯一切换入口）：暗夜＋素白合并为一张“默认”卡（浅素白／深暗夜
         // 双槽）；落日已删，不再出卡；卡片只选主题家族，深浅一律由颜色

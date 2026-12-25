@@ -103,11 +103,8 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
     // 上屏的分段耗时才落盘（filesDir/Logs/performance/perf-<日期>.jsonl），
     // 导出诊断日志时会一并打进 zip 发回。
     var diagMode by remember { mutableStateOf(DiagPrefs.isDiagnosticMode(context)) }
-    // RIME 版本真实查询：native get_version（编译期常量，不需引擎启动）。
-    val rimeVersion = remember {
-        runCatching { com.jobeen.ime.engine.rime.core.Rime.getVersion() }
-            .getOrDefault("—")
-    }
+    // RIME 版本：编译期常量（与引擎库同版），打开关于页不触碰 native。
+    val rimeVersion = BuildConfig.RIME_VERSION
 
     if (showLicenses) {
         LicenseScreen(onBack = { showLicenses = false })

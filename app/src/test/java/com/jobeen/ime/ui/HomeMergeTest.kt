@@ -88,7 +88,7 @@ class HomeMergeTest {
         assertEquals("输入方案", byKey["schema"]?.title)
         assertEquals("切换与导入导出方案", byKey["schema"]?.subtitle)
         assertEquals("键盘皮肤", byKey["skin"]?.title)
-        assertEquals("皮肤库与自定义", byKey["skin"]?.subtitle)
+        assertEquals("内置主题与深浅模式", byKey["skin"]?.subtitle)
     }
 
     /** 主页与设置合并：八分类整套，顺序与含项钉死。 */

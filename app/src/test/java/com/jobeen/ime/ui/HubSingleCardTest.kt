@@ -55,7 +55,7 @@ class HubSingleCardTest {
         assertEquals("工具栏设置", byKey["toolbar"]?.title)
         assertEquals("自定义皮肤工具栏选项", byKey["toolbar"]?.subtitle)
         assertEquals("键盘皮肤", byKey["skin"]?.title)
-        assertEquals("皮肤库与自定义", byKey["skin"]?.subtitle)
+        assertEquals("内置主题与深浅模式", byKey["skin"]?.subtitle)
     }
 
     /** 文件页：两组带标题卡，四行顺序不变。 */
@@ -230,7 +230,8 @@ class HubSingleCardTest {
         assertTrue(filterSettingsSearch(index, "语音与 AI").any { it.key == "voice" })
     }
 
-    /** 关于页：无「应用信息」行、无「随应用内置」，RIME 版本真实查询。 */
+    /** 关于页：无「应用信息」行、无「随应用内置」，RIME 版本为编译期常量，
+     * 打开关于页不触碰 native（.48 点关于即崩，native 查询整段移除）。 */
     @Test
     fun aboutScreen_noPlaceholderVersion() {
         val about = sourceText(
@@ -238,7 +239,18 @@ class HubSingleCardTest {
         )
         assertTrue(!about.contains("随应用内置"))
         assertTrue(!about.contains("title = \"应用信息\""))
-        assertTrue(about.contains("Rime.getVersion()"))
+        assertTrue(about.contains("BuildConfig.RIME_VERSION"))
+        assertTrue(!about.contains("getVersion()"))
+    }
+
+    /** 键盘皮肤页：无顶部双卡，只留皮肤卡网格。 */
+    @Test
+    fun skinScreen_noTopDoubleCards() {
+        val skin = sourceText(
+            "app/src/main/java/com/jobeen/ime/ui/screen/BuiltinThemeScreen.kt",
+        )
+        assertTrue(!skin.contains("浏览皮肤、图标主题与主题样式"))
+        assertTrue(!skin.contains("顶部双卡"))
     }
 
     private fun sourceText(relative: String): String {
