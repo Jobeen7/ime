@@ -18,7 +18,6 @@
         <activity android:name=".ui.FileBrowserActivity" android:exported="true" android:permission="android.permission.DUMP" tools:replace="android:exported" />
         <activity android:name=".ui.SchemaSettingsActivity" android:exported="true" android:permission="android.permission.DUMP" tools:replace="android:exported" />
         <activity android:name=".ui.SchemeUpdateActivity" android:exported="true" android:permission="android.permission.DUMP" tools:replace="android:exported" />
-        <activity android:name=".ui.RimeActivity" android:exported="true" android:permission="android.permission.DUMP" tools:replace="android:exported" />
         <activity android:name=".ui.ClipboardActivity" android:exported="true" android:permission="android.permission.DUMP" tools:replace="android:exported" />
         <activity android:name=".ui.PhraseActivity" android:exported="true" android:permission="android.permission.DUMP" tools:replace="android:exported" />
         <activity android:name=".ui.AiActivity" android:exported="true" android:permission="android.permission.DUMP" tools:replace="android:exported" />

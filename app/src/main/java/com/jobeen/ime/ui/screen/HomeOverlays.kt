@@ -34,7 +34,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +48,6 @@ import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.theme.prism.prismColors
 import com.jobeen.ime.ui.theme.prism.prismType
-import kotlinx.coroutines.launch
 
 /**
  * 设置搜索索引（纯数据，可单测）：全部入口行去重（同 key 同标题只留
@@ -169,11 +167,11 @@ internal fun SettingsSearchOverlay(
 }
 
 /**
- * 试打面板：ModalBottomSheet 底部表（照参照 v0.0.1.34
- * TestInputPanelSheet：skipPartiallyExpanded、透明容器、
- * scrim 黑 0.18）+ 输入框，打开即聚焦弹键盘试打。旧瞬时
- * if 挂载与键盘滑动错拍重影；改底表后进出走表自身动画，
- * 关闭在 onDismiss（动画后）才卸载。
+ * 试打面板：ModalBottomSheet 底部表（照参照 TestInputPanelSheet：
+ * skipPartiallyExpanded、透明容器、scrim 黑 0.18）+ 输入框。
+ * 时序照参照原样：打开即聚焦弹键盘、内容 imePadding 随键盘
+ * inset 同步上移、关闭立即隐藏键盘并卸载。延迟聚焦／去
+ * imePadding／等表动画再卸载都会让表与键盘错拍重影。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -182,21 +180,12 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
-    var closing by remember { mutableStateOf(false) }
     fun dismiss(after: () -> Unit = {}) {
-        closing = true
         keyboardController?.hide()
-        scope.launch {
-            sheetState.hide()
-            onClose()
-            after()
-        }
+        onClose()
+        after()
     }
     LaunchedEffect(Unit) {
-        // 等底表落位再聚焦弹键盘：同帧触发两段动画错拍重叠。
-        kotlinx.coroutines.delay(350)
-        if (closing) return@LaunchedEffect
         focusRequester.requestFocus()
         keyboardController?.show()
     }
@@ -214,8 +203,7 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                // 不加 imePadding：底表窗口本身随键盘上移，再加一层
-                // 内边距是双重避让，键盘滑动时逐帧错拍。
+                .imePadding()
                 .navigationBarsPadding()
                 .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                 .background(prismColors.card)

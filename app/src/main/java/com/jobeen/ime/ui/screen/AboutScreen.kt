@@ -371,7 +371,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                 Box(
                     modifier = Modifier
                         .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                        .background(androidx.compose.ui.graphics.Color.White)
+                        .background(prismColors.fill)
                         .clickable(
                             interactionSource = remember {
                                 androidx.compose.foundation.interaction.MutableInteractionSource()
@@ -384,8 +384,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                     Text(
                         text = "$versionName($versionCode)",
                         fontSize = 14.sp,
-                        // 白底胶囊配深字，深色模式下也读得出。
-                        color = androidx.compose.ui.graphics.Color(0xFF3A3A3C),
+                        color = prismColors.label,
                     )
                 }
             }

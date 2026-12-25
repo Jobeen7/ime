@@ -6,7 +6,6 @@ import android.content.Context
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -37,8 +36,7 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 
 /**
- * RIME 页：只含 Lee 定的 6 项，不加日志、不加简繁切换。
- * 部署 = 与 FAB 部署同一动作（Activity 传入）；同步 = 目录同步（同 FAB 同步）；
+ * RIME 页：部署/同步动作只在方案卡与 FAB，本页不重复两行。
  * 方案重置 = 与关于页同一重置动作（AppReset.resetToInitialState）；
  * 方案列表管理 = 跳转现有管理页；通知开关 = 键盘 RIME 通知；
  * 同步文件夹与完整远程路径均可点按编辑：文件夹名是目录同步的远端
@@ -50,10 +48,6 @@ import timber.log.Timber
 @Composable
 fun RimeScreen(
     onBack: () -> Unit,
-    deployRunning: Boolean,
-    onDeploy: () -> Unit,
-    syncRunning: Boolean,
-    onSync: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -137,30 +131,8 @@ fun RimeScreen(
         onBack = onBack,
     ) {
             // 3 张无组标题裸卡、卡间 20dp、无分隔线无›：
-            // 部署/同步/重置、通知开关（无说明）、同步目录。
+            // 方案重置、通知开关（无说明）、同步目录。
             ScreenComponent.GroupCard {
-                com.jobeen.ime.ui.theme.prism.PrismRow(
-                    horizontalPadding = 0.dp,
-                    title = stringResource(R.string.rime_deploy),
-                    subtitle = if (deployRunning) {
-                        stringResource(R.string.rime_deploy_running)
-                    } else {
-                        null
-                    },
-                    showChevron = false,
-                    onClick = { if (!deployRunning) onDeploy() },
-                )
-                com.jobeen.ime.ui.theme.prism.PrismRow(
-                    horizontalPadding = 0.dp,
-                    title = stringResource(R.string.rime_sync),
-                    subtitle = if (syncRunning) {
-                        stringResource(R.string.rime_sync_running)
-                    } else {
-                        null
-                    },
-                    showChevron = false,
-                    onClick = { if (!syncRunning) onSync() },
-                )
                 com.jobeen.ime.ui.theme.prism.PrismRow(
                     horizontalPadding = 0.dp,
                     title = stringResource(R.string.rime_reset),

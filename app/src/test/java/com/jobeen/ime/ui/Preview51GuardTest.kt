@@ -51,14 +51,10 @@ class Preview51GuardTest {
     }
 
     @Test
-    fun fabFanout_noHeightAnimation_testSheetNoImePadding() {
+    fun fabFanout_noHeightAnimation() {
         val fab = codeOf("app/src/main/java/com/jobeen/ime/ui/screen/PrismFabStack.kt")
         assertFalse(fab.contains("expandVertically(\n"))
         assertFalse(fab.contains("shrinkVertically("))
         assertTrue(fab.contains("slideInVertically("))
-        val overlay = codeOf("app/src/main/java/com/jobeen/ime/ui/screen/HomeOverlays.kt")
-            .substringAfter("fun TestInputOverlay")
-        assertFalse(overlay.contains(".imePadding()"))
-        assertTrue(overlay.contains("delay(350)"))
     }
 }

@@ -79,6 +79,7 @@ class MainActivity : ImeActivity() {
      * 深链靠 action 参数定种类（2026-12-16 核查）。
      */
     private var pendingDeepLink = mutableStateOf<DeepLinkRouter.Target?>(null)
+    private var rimeRequest = mutableStateOf(0)
 
     /**
      * 引导（Init／Setup）未完成标记：冷启动深链先记下目标，
@@ -107,6 +108,7 @@ class MainActivity : ImeActivity() {
         // 底栏高亮重对齐由 ImeActivity.onResume
         // 的 resumeTick++ 覆盖，重建是多余的。
         handleDeepLink(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_RIME, false)) rimeRequest.value++
     }
 
     // POST_NOTIFICATIONS 申请（WO52 13.1）：Android 13+ 运行时申请，
@@ -130,7 +132,10 @@ class MainActivity : ImeActivity() {
         // C-L-12：只在全新创建时处理 deep link——重建（旋转等，
         // savedInstanceState 非空）时 intent 里仍是旧 deep link，
         // 再跑一次会二次跳转；新 intent 照常走 onNewIntent。
-        if (savedInstanceState == null) handleDeepLink(intent)
+        if (savedInstanceState == null) {
+            handleDeepLink(intent)
+            if (intent.getBooleanExtra(EXTRA_OPEN_RIME, false)) rimeRequest.value++
+        }
         // 跟随系统主题的迁移已落到共享入口
         // KeyboardManager.Theme（getMode 读即迁移）：此处在
         // setContent 之前再显式迁一次，组合副作用不再留在
@@ -157,7 +162,7 @@ class MainActivity : ImeActivity() {
         pageKey: String,
         params: Map<String, String> = emptyMap(),
     ) {
-        SettingsRoutes.open(this, pageKey, params)
+        if (pageKey == "rime") rimeRequest.value++ else SettingsRoutes.open(this, pageKey, params)
     }
 
     @Composable
@@ -182,6 +187,7 @@ class MainActivity : ImeActivity() {
         ReferenceSettingsScreen(
             onOpen = ::openSettingsPage,
             showFab = true,
+            rimeRequest = rimeRequest.value,
             deployRunning = deployRunning,
             syncRunning = syncRunning,
             // 与 RIME 页同口径：走引擎统一部署路径，不直连会话 deploy()
@@ -202,8 +208,9 @@ class MainActivity : ImeActivity() {
         )
     }
 
-    private companion object {
-        const val FAB_SESSION_NAME = "home-fab"
+    companion object {
+        private const val FAB_SESSION_NAME = "home-fab"
+        const val EXTRA_OPEN_RIME = "open_rime"
     }
 
     private fun isImeConfigured(): Boolean {

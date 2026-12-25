@@ -63,7 +63,7 @@ object SettingsRoutes {
             "setup_guide" -> start(context, Intent(context, SetupActivity::class.java))
             "schema" -> start(context, Intent(context, SchemaSettingsActivity::class.java))
             "scheme_update" -> start(context, Intent(context, SchemeUpdateActivity::class.java))
-            "rime" -> start(context, Intent(context, RimeActivity::class.java))
+            "rime" -> start(context, Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_RIME, true))
             "candidates" -> start(context, Intent(context, PredictionSettingsActivity::class.java))
             "keyboard" -> start(context, Intent(context, KeyboardSettingsActivity::class.java))
             "keyboard_behavior" -> start(

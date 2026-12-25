@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import com.jobeen.ime.ui.theme.prism.PrismMotion
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,7 +62,7 @@ internal fun settingsPageSections(): List<HubSection> = listOf(
         "输入方案与引擎",
         listOf(
             HubRow("schema", "输入方案", "切换与导入导出方案", Icons.Outlined.LibraryBooks),
-            HubRow("rime", "RIME 部署", "重新部署方案与词库", Icons.Outlined.Refresh),
+            HubRow("rime", "RIME", "部署、同步与通知", Icons.Outlined.Refresh),
             HubRow("scheme_update", "方案更新", "检查并同步方案更新", Icons.Outlined.Download),
         ),
     ),
@@ -126,12 +127,21 @@ fun ReferenceSettingsScreen(
     syncRunning: Boolean = false,
     onDeploy: () -> Unit = {},
     onSync: () -> Unit = {},
+    rimeRequest: Int = 0,
 ) {
     // FAB 扇出态：宿主持有；不跨重建恢复（恢复展开是弹出问题之一），
     // 切页/进子页（ON_STOP）与返回键都先收起。
     var fabExpanded by remember { mutableStateOf(false) }
     var testInputOpen by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
+    // RIME 项迁主页设置卡二级页：独立页已删，行点按在此展开。
+    var rimeOpen by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(rimeRequest) {
+        if (rimeRequest > 0) rimeOpen = true
+    }
+    fun openKey(key: String) {
+        if (key == "rime") rimeOpen = true else onOpen(key)
+    }
     androidx.compose.runtime.LaunchedEffect(testInputOpen, searchOpen) {
         com.jobeen.ime.ui.theme.prism.PrismDockMemory.overlayOpen =
             testInputOpen || searchOpen
@@ -144,6 +154,9 @@ fun ReferenceSettingsScreen(
     // 试打底表自带返回关闭（动画后卸载）；这里只收搜索覆盖层。
     androidx.activity.compose.BackHandler(enabled = searchOpen) {
         searchOpen = false
+    }
+    androidx.activity.compose.BackHandler(enabled = rimeOpen) {
+        rimeOpen = false
     }
     androidx.activity.compose.BackHandler(enabled = fabExpanded) {
         fabExpanded = false
@@ -162,7 +175,7 @@ fun ReferenceSettingsScreen(
         HomeDashboard(
             onOpen = { key ->
                 fabExpanded = false
-                onOpen(key)
+                openKey(key)
             },
             onKeyboard = {
                 fabExpanded = false
@@ -185,7 +198,7 @@ fun ReferenceSettingsScreen(
         // FAB 栈：旧主页的「辅助触控式悬浮钮」原样搬来（见 PrismFabStack）。
         // 放在内容之后 = 画在内容上层；底栏玻璃在 Activity 层、不归这里管，
         // 覆盖层自己留了 100dp 底部让位，不会钻到栏下。
-        if (showFab && !testInputOpen && !searchOpen) {
+        if (showFab && !testInputOpen && !searchOpen && !rimeOpen) {
             PrismFabOverlay(
                 expanded = fabExpanded,
                 onExpandedChange = { fabExpanded = it },
@@ -203,9 +216,17 @@ fun ReferenceSettingsScreen(
             exit = androidx.compose.animation.fadeOut(animationSpec = tween(150, easing = PrismMotion.EaseOutCubic)),
         ) {
             SettingsSearchOverlay(
-                onOpen = onOpen,
+                onOpen = ::openKey,
                 onClose = { searchOpen = false },
             )
+        }
+        if (rimeOpen) {
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier.fillMaxSize()
+                    .background(com.jobeen.ime.ui.theme.prism.prismColors.page),
+            ) {
+                RimeScreen(onBack = { rimeOpen = false })
+            }
         }
         if (testInputOpen) {
             TestInputOverlay(
@@ -229,7 +250,7 @@ internal fun settingsRootSections(): List<HubSection> = listOf(
             HubRow("keyboardMenu", "键盘菜单设置", "键盘菜单选项自定义", Icons.Outlined.Menu),
             HubRow("candidates", "候选与预测", "候选内容、窗口显示与纠错", Icons.Outlined.Spellcheck),
             HubRow("skin", "键盘皮肤", "内置主题与深浅模式", Icons.Outlined.Palette),
-            HubRow("rime", "RIME 部署", "重新部署方案与词库", Icons.Outlined.Refresh),
+            HubRow("rime", "RIME", "部署、同步与通知", Icons.Outlined.Refresh),
         ),
     ),
 )

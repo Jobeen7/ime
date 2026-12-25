@@ -589,7 +589,7 @@ object ScreenComponent {
                     androidx.compose.material3.Icon(
                         imageVector = it,
                         contentDescription = null,
-                        tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                        tint = prismColors.secondaryLabel,
                         modifier = Modifier.size(22.dp),
                     )
                 }
