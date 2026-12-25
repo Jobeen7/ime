@@ -376,7 +376,7 @@ fun PrismFabOverlay(
                     .offset { IntOffset(displayX.roundToInt(), displayY.roundToInt()) }
                     .size(60.dp)
                     .alpha(fabAlpha)
-                    .pointerInput(containerSize) {
+                    .pointerInput(Unit) {
                         detectDragGestures(
                             onDragStart = {
                                 touch()
@@ -427,6 +427,10 @@ fun PrismFabOverlay(
                             indication = null,
                             interactionSource = fabInteractionSource,
                         ) {
+                            // 拖动与点按同手势双触发：dragging 时点按直接
+                            // 让路（只查 lastDragEndMs 时 clickable 先于
+                            // onDragEnd 跑，守卫查了个寂寞，展开翻两次闪烁）。
+                            if (dragging) return@clickable
                             // 刚拖完的松手不算点按：小拖动松手不误触弹出。
                             if (System.currentTimeMillis() - lastDragEndMs < 300 &&
                                 dragDistancePx > 0f

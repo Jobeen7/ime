@@ -44,7 +44,9 @@ fun LicenseScreen(onBack: () -> Unit) {
 
     LaunchedEffect(Unit) {
         files = withContext(Dispatchers.IO) {
-            val names = context.assets.list("licenses")?.toList().orEmpty()
+            val names = runCatching {
+                context.assets.list("licenses")?.toList().orEmpty()
+            }.getOrDefault(emptyList())
             // 索引排最前，其余按文件名排序
             names.sortedWith(compareBy({ it != INDEX_FILE }, { it }))
         }

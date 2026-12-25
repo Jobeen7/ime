@@ -19,7 +19,9 @@ import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.TextFormat
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import com.jobeen.ime.ui.theme.prism.PrismMotion
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -141,8 +143,8 @@ fun ReferenceSettingsScreen(
             com.jobeen.ime.ui.theme.prism.PrismDockMemory.overlayOpen = false
         }
     }
-    androidx.activity.compose.BackHandler(enabled = testInputOpen || searchOpen) {
-        testInputOpen = false
+    // 试打底表自带返回关闭（动画后卸载）；这里只收搜索覆盖层。
+    androidx.activity.compose.BackHandler(enabled = searchOpen) {
         searchOpen = false
     }
     androidx.activity.compose.BackHandler(enabled = fabExpanded) {
@@ -195,7 +197,13 @@ fun ReferenceSettingsScreen(
                 onSync = onSync,
             )
         }
-        if (searchOpen) {
+        // 搜索覆盖层淡入 300/淡出 150（退出短于进入，EaseOutCubic）；
+        // 分类切换保持瞬时，不在此加交叉淡入。
+        androidx.compose.animation.AnimatedVisibility(
+            visible = searchOpen,
+            enter = androidx.compose.animation.fadeIn(animationSpec = tween(300, easing = PrismMotion.EaseOutCubic)),
+            exit = androidx.compose.animation.fadeOut(animationSpec = tween(150, easing = PrismMotion.EaseOutCubic)),
+        ) {
             SettingsSearchOverlay(
                 onOpen = onOpen,
                 onClose = { searchOpen = false },

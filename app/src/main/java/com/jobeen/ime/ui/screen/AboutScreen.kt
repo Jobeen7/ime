@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -336,13 +337,23 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
             ) {
-                androidx.compose.foundation.Image(
-                    painter = androidx.compose.ui.res.painterResource(R.mipmap.ic_launcher),
-                    contentDescription = null,
+                // 自适应图标 XML 不能走 painterResource（API 26+ 抛
+                // IllegalArgumentException，关于页一开就崩）：改光栅前景
+                // 叠白色背景层圆角容器，72dp 形态与留白不变。
+                Box(
                     modifier = Modifier
-                        .height(72.dp)
-                        .padding(0.dp),
-                )
+                        .size(72.dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                        .background(androidx.compose.ui.graphics.Color.White),
+                ) {
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(
+                            R.drawable.ic_application_logo,
+                        ),
+                        contentDescription = null,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = "Jime 输入法",

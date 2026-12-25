@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 
 import android.app.Activity
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -96,6 +97,15 @@ abstract class ImeActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 窗口转场一次设死（照参照 v0.0.1.34）：API 34+ 的
+        // overridePendingTransition 压不住窗口转场，五页签独立
+        // Activity 切页叠一层系统转场与内容 300ms 滑动打架重影；
+        // OPEN/CLOSE 双路置零覆盖底栏/直达/返回，<34 走各处
+        // overridePendingTransition(0, 0) 兜底。
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+        }
         createdAppearanceMode = AppAppearance.getMode(this)
         if (useEdgeToEdge) enableEdgeToEdge()
         onCreateBeforeContent(savedInstanceState)

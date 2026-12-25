@@ -23,7 +23,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,12 +42,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.theme.prism.prismColors
 import com.jobeen.ime.ui.theme.prism.prismType
+import kotlinx.coroutines.launch
 
 /**
  * 设置搜索索引（纯数据，可单测）：全部入口行去重（同 key 同标题只留
@@ -163,27 +169,42 @@ internal fun SettingsSearchOverlay(
 }
 
 /**
- * 试打面板：底部覆盖卡＋输入框，打开即聚焦弹键盘试打；
- * 关闭收键盘。形态照参照测试输入面板。
+ * 试打面板：ModalBottomSheet 底部表（照参照 v0.0.1.34
+ * TestInputPanelSheet：skipPartiallyExpanded、透明容器、
+ * scrim 黑 0.18）+ 输入框，打开即聚焦弹键盘试打。旧瞬时
+ * if 挂载与键盘滑动错拍重影；改底表后进出走表自身动画，
+ * 关闭在 onDismiss（动画后）才卸载。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {}) {
     var text by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(prismColors.page.copy(alpha = 0.35f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) {
-                keyboardController?.hide()
-                onClose()
-            },
-        contentAlignment = Alignment.BottomCenter,
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    fun dismiss(after: () -> Unit = {}) {
+        keyboardController?.hide()
+        scope.launch {
+            sheetState.hide()
+            onClose()
+            after()
+        }
+    }
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+        keyboardController?.show()
+    }
+    ModalBottomSheet(
+        onDismissRequest = {
+            keyboardController?.hide()
+            onClose()
+        },
+        sheetState = sheetState,
+        containerColor = Color.Transparent,
+        tonalElevation = 0.dp,
+        scrimColor = Color.Black.copy(alpha = 0.18f),
+        dragHandle = null,
     ) {
         Column(
             modifier = Modifier
@@ -192,10 +213,6 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
                 .navigationBarsPadding()
                 .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                 .background(prismColors.card)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) {}
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -206,10 +223,7 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
                     color = prismColors.label,
                     modifier = Modifier.weight(1f),
                 )
-                OverlayRoundButton(Icons.Outlined.Close, "关闭试打") {
-                    keyboardController?.hide()
-                    onClose()
-                }
+                OverlayRoundButton(Icons.Outlined.Close, "关闭试打") { dismiss() }
             }
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
@@ -230,11 +244,7 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
                 modifier = Modifier.clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                ) {
-                    keyboardController?.hide()
-                    onClose()
-                    onOpenSetup()
-                },
+                ) { dismiss { onOpenSetup() } },
             )
             }
         }
