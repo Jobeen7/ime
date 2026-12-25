@@ -215,8 +215,10 @@ class HubSingleCardTest {
     fun settingsRoot_singleCardWithCandidates() {
         val sections = settingsRootSections()
         assertEquals(1, sections.size)
-        assertEquals("candidates", sections[0].rows.last().key)
-        assertEquals(7, sections[0].rows.size)
+        assertTrue(sections[0].rows.any { it.key == "candidates" })
+        // 键盘皮肤入口须在设置根页可见（曾只剩八分类全览里）
+        assertEquals("skin", sections[0].rows.last().key)
+        assertEquals(8, sections[0].rows.size)
     }
 
     /** 设置搜索：按标题/副标题/分类过滤，空查询无结果。 */

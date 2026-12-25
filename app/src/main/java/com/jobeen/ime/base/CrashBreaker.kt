@@ -28,6 +28,9 @@ internal const val JOURNAL_FILE_NAME = "crash_journal.txt"
 /** 熔断 trip 文件名（内容为熔断时刻 epochMs 单行）。 */
 internal const val TRIP_FILE_NAME = "crash_breaker_trip.txt"
 
+/** 熔断所属版本文件名：升版即清旧熔断，旧版崩溃不拦已修复的新版。 */
+internal const val VERSION_FILE_NAME = "crash_breaker_version.txt"
+
 /** 熔断计数窗口：10 秒。 */
 internal const val CRASH_WINDOW_MS = 10_000L
 
@@ -195,13 +198,43 @@ internal fun crashBreakerGated(journalFile: File, tripFile: File, nowMs: Long): 
     return false
 }
 
+/**
+ * 按版本熔断判定：记录版本与当前 versionCode 不同（升/降版）时，
+ * 旧版崩溃日志与 trip 一并清除并记新版本——修复版不被旧版崩溃
+ * 拦住（.46 崩溃熔断拦 .47 引擎、初始化页静默转圈即此）。
+ * 首次无记录时只记版本、不清日志（同版崩溃仍熔断）。
+ */
+internal fun crashBreakerGatedForVersion(dir: File, versionCode: Long, nowMs: Long): Boolean {
+    val versionFile = File(dir, VERSION_FILE_NAME)
+    val stored = runCatching { versionFile.readText().trim().toLongOrNull() }.getOrNull()
+    if (stored != null && stored != versionCode) {
+        File(dir, JOURNAL_FILE_NAME).delete()
+        File(dir, TRIP_FILE_NAME).delete()
+    }
+    if (stored != versionCode) {
+        runCatching {
+            dir.mkdirs()
+            versionFile.writeText(versionCode.toString())
+        }
+    }
+    return crashBreakerGated(
+        File(dir, JOURNAL_FILE_NAME),
+        File(dir, TRIP_FILE_NAME),
+        nowMs,
+    )
+}
+
 /** 引擎启动是否被崩溃熔断拦住（filesDir 取不到时不拦：拦不住也比误拦好）。 */
 fun isEngineSetupGated(context: Context): Boolean {
     val filesDir = context.filesDir ?: return false
     val dir = CrashTrap.crashDir(filesDir)
-    return crashBreakerGated(
-        File(dir, JOURNAL_FILE_NAME),
-        File(dir, TRIP_FILE_NAME),
-        System.currentTimeMillis(),
-    )
+    val vc = runCatching {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            info.longVersionCode
+        } else {
+            @Suppress("DEPRECATION") info.versionCode.toLong()
+        }
+    }.getOrDefault(0L)
+    return crashBreakerGatedForVersion(dir, vc, System.currentTimeMillis())
 }

@@ -77,11 +77,24 @@ class InitActivity : ImeActivity() {
             mutableLongStateOf(SystemClock.elapsedRealtime())
         }
         LaunchedEffect(timeoutAttempt) {
-            val remaining = INIT_TIMEOUT_MS -
-                (SystemClock.elapsedRealtime() - timeoutStartMs)
-            if (remaining > 0) delay(remaining)
-            if (app.state.value != ImeApplication.AppState.Finished) {
-                timedOut = true
+            // 分阶段超时：引擎未开始（资源/启动）180 秒未推进即呈现
+            // 超时，不再陪跑部署上限转 30 分钟；进入引擎部署后才
+            // 用部署上限。轮询状态推进，阶段切换自动换时限。
+            while (true) {
+                val state = app.state.value
+                if (state == ImeApplication.AppState.Finished ||
+                    state == ImeApplication.AppState.Failed
+                ) break
+                val limit = if (state == ImeApplication.AppState.EngineStarting) {
+                    INIT_TIMEOUT_MS
+                } else {
+                    PRE_ENGINE_TIMEOUT_MS
+                }
+                if (SystemClock.elapsedRealtime() - timeoutStartMs >= limit) {
+                    timedOut = true
+                    break
+                }
+                delay(1_000L)
             }
         }
 
@@ -239,6 +252,9 @@ class InitActivity : ImeActivity() {
          * 直接取上限 1800 秒，绝不短于任何一次合法部署。
          */
         private const val INIT_TIMEOUT_MS = 1_800_000L
+
+        /** 引擎开始前（资源释放/启动）超时：180 秒。 */
+        private const val PRE_ENGINE_TIMEOUT_MS = 180_000L
     }
 }
 

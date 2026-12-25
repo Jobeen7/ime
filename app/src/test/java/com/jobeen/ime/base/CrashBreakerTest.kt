@@ -208,4 +208,20 @@ class CrashBreakerTest {
         assertFalse(crashBreakerGated(journal, trip, now))
         assertEquals(100, journal.readLines().size)
     }
+
+    @Test
+    fun gate_versionChange_clearsOldTripAndJournal() {
+        val dir = tmp.newFolder("crash-vc")
+        val now = 6_000_000L
+        File(dir, JOURNAL_FILE_NAME).writeText("${now-1000} java\n${now-2000} java\n${now-3000} java\n")
+        File(dir, TRIP_FILE_NAME).writeText(now.toString())
+        File(dir, VERSION_FILE_NAME).writeText("277")
+        // 升版后旧版崩溃熔断不得拦新版引擎
+        assertFalse(crashBreakerGatedForVersion(dir, 278L, now))
+        assertFalse(File(dir, TRIP_FILE_NAME).exists())
+        assertEquals("278", File(dir, VERSION_FILE_NAME).readText())
+        // 同版仍熔断
+        File(dir, JOURNAL_FILE_NAME).writeText("${now-1000} java\n${now-2000} java\n${now-3000} java\n")
+        assertTrue(crashBreakerGatedForVersion(dir, 278L, now))
+    }
 }

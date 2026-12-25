@@ -77,7 +77,14 @@ object AppStartup {
                 BackupManager.reconcileInterruptedRestore()
             }
             if (resourcesReady) {
-                runStep("setupEngine") { setupEngine(context) }
+                val engineReady = runStep("setupEngine") { setupEngine(context) }
+                if (!engineReady) {
+                    val app = context.applicationContext as ImeApplication
+                    if (app.state.value != ImeApplication.AppState.Failed) {
+                        app.reportStartupError("引擎启动失败，请导出诊断日志后重试")
+                        app.notifyState(ImeApplication.AppState.Failed)
+                    }
+                }
             } else {
                 (context.applicationContext as ImeApplication).notifyState(
                     ImeApplication.AppState.Failed,
@@ -138,6 +145,11 @@ object AppStartup {
         if (isEngineSetupGated(context)) {
             android.util.Log.w("AppStartup", "Engine setup gated by crash breaker; retry after cooldown")
             Timber.w("Engine setup gated by crash breaker; retry after cooldown")
+            // 熔断必须呈现为失败态：旧代码静默 return，状态永停
+            // Starting/ResourcePreparing，初始化页转圈 30 分钟。
+            val gatedApp = context.applicationContext as ImeApplication
+            gatedApp.reportStartupError("短时间内多次崩溃，引擎已暂停启动；稍后重新打开应用再试")
+            gatedApp.notifyState(ImeApplication.AppState.Failed)
             return
         }
         val app = context.applicationContext as ImeApplication
