@@ -126,13 +126,13 @@ class NavigationAudit20261216Test {
         )
         val panelSettings = panel.substringAfter("PanelAction.Settings ->")
             .substringBefore("PanelAction.SchemaSettings")
-        assertTrue(panelSettings.contains("MainActivity"))
+        assertTrue(panelSettings.contains("SettingsHubActivity"))
         val key = source(
             "app/src/main/java/com/jobeen/ime/input/KeyActionListener.kt",
         )
         val settingsAction = key.substringAfter("is KeyboardAction.SettingsAction ->")
             .substringBefore("is KeyboardAction.SystemSettingsAction")
-        assertTrue(settingsAction.contains("MainActivity"))
+        assertTrue(settingsAction.contains("SettingsHubActivity"))
         // 主页钮仍回主页，不与设置动作共用落点。
         val panelBoard = source(
             "app/src/main/java/com/jobeen/ime/input/keyboard/impl/PanelKeyboard.kt",

@@ -798,6 +798,10 @@ class Rime : RimeApi, RimeLifecycleOwner {
         @JvmStatic
         external fun syncUserData(): Boolean
 
+        /** 引擎库版本号（native RimeGetVersion，只读常量，不需 bootstrap）。 */
+        @JvmStatic
+        external fun getVersion(): String
+
         @JvmStatic
         external fun processKey(keycode: Int, mask: Int): Boolean
 

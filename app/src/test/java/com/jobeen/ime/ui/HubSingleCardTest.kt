@@ -3,6 +3,9 @@
 package com.jobeen.ime.ui
 
 import com.jobeen.ime.ui.screen.filePageSections
+import com.jobeen.ime.ui.screen.filterSettingsSearch
+import com.jobeen.ime.ui.screen.settingsRootSections
+import com.jobeen.ime.ui.screen.settingsSearchIndex
 import com.jobeen.ime.ui.screen.settingsPageSections
 import com.jobeen.ime.ui.screen.toolPageSections
 import java.io.File
@@ -31,7 +34,7 @@ class HubSingleCardTest {
         assertEquals(
             listOf("schema", "rime", "scheme_update", "keyboard", "keyboard_behavior",
                 "candidates", "skin", "app_appearance", "fonts", "toolbar",
-                "keyboardMenu", "symbol_bar", "voice", "ai", "userdict", "phrase",
+                "keyboardMenu", "voice", "ai", "userdict", "phrase",
                 "clipboard", "backup", "files", "stats", "about"),
             sections.flatMap { it.rows }.map { it.key },
         )
@@ -84,14 +87,14 @@ class HubSingleCardTest {
         assertEquals("管理用户词库与同步", byKey["userdict"]?.subtitle)
     }
 
-    /** 工具页：一张卡，五行，分类重排后顺序。 */
+    /** 工具页：一张卡，四行（统计删至高级与关于），分类重排后顺序。 */
     @Test
     fun toolPage_singleSectionFiveRowsInOrder() {
         val sections = toolPageSections()
         assertEquals(1, sections.size)
         assertEquals("", sections[0].title)
         assertEquals(
-            listOf("phrase", "clipboard", "ai", "voice", "stats"),
+            listOf("phrase", "clipboard", "ai", "voice"),
             sections[0].rows.map { it.key },
         )
     }
@@ -106,8 +109,6 @@ class HubSingleCardTest {
         assertEquals("常用语及变量、标签、分类管理", byKey["phrase"]?.subtitle)
         assertEquals("剪贴板", byKey["clipboard"]?.title)
         assertEquals("剪贴板监听、历史与规则", byKey["clipboard"]?.subtitle)
-        assertEquals("输入统计", byKey["stats"]?.title)
-        assertEquals("查看输入字数、速度与准确率", byKey["stats"]?.subtitle)
         assertEquals("命令面板", byKey["ai"]?.title)
         assertEquals("AI 服务商、指令与离线翻译", byKey["ai"]?.subtitle)
         assertEquals("语音输入", byKey["voice"]?.title)
@@ -128,7 +129,7 @@ class HubSingleCardTest {
         // 合并页分类与文件／工具页签入口重复呈现，跨页键可重复。
         val allKeys = pages.flatMap { sections -> sections.flatMap { it.rows } }
             .map { it.key }
-        assertEquals(30, allKeys.size)
+        assertEquals(28, allKeys.size)
     }
 
     /** 分组标题：仅文件两组有标题，主页／设置／工具无标题。 */
@@ -196,7 +197,6 @@ class HubSingleCardTest {
             "app/src/main/java/com/jobeen/ime/ui/screen/AboutScreen.kt",
         )
         val markers = listOf(
-            "title = \"应用信息\"",
             "title = \"RIME 版本\"",
             "title = \"主题\"",
             "title = \"使用开源库列表\"",
@@ -208,6 +208,35 @@ class HubSingleCardTest {
         val positions = markers.map { about.indexOf(it) }
         assertTrue(positions.all { it >= 0 })
         assertEquals(positions.sorted(), positions)
+    }
+
+    /** 设置根页一张卡：候选与预测并入主卡，不单独成卡。 */
+    @Test
+    fun settingsRoot_singleCardWithCandidates() {
+        val sections = settingsRootSections()
+        assertEquals(1, sections.size)
+        assertEquals("candidates", sections[0].rows.last().key)
+        assertEquals(7, sections[0].rows.size)
+    }
+
+    /** 设置搜索：按标题/副标题/分类过滤，空查询无结果。 */
+    @Test
+    fun settingsSearch_filter() {
+        val index = settingsSearchIndex()
+        assertTrue(filterSettingsSearch(index, "").isEmpty())
+        assertTrue(filterSettingsSearch(index, "候选").any { it.key == "candidates" })
+        assertTrue(filterSettingsSearch(index, "语音与 AI").any { it.key == "voice" })
+    }
+
+    /** 关于页：无「应用信息」行、无「随应用内置」，RIME 版本真实查询。 */
+    @Test
+    fun aboutScreen_noPlaceholderVersion() {
+        val about = sourceText(
+            "app/src/main/java/com/jobeen/ime/ui/screen/AboutScreen.kt",
+        )
+        assertTrue(!about.contains("随应用内置"))
+        assertTrue(!about.contains("title = \"应用信息\""))
+        assertTrue(about.contains("Rime.getVersion()"))
     }
 
     private fun sourceText(relative: String): String {

@@ -548,6 +548,11 @@ Java_com_jobeen_ime_engine_rime_core_Rime_syncUserData(JNIEnv *, jclass) {
     return RimeEngine::instance().syncUserData();
 }
 
+JNIEXPORT jstring JNICALL
+Java_com_jobeen_ime_engine_rime_core_Rime_getVersion(JNIEnv *env, jclass) {
+    return jni::makeString(env, rime_get_api()->get_version());
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_jobeen_ime_engine_rime_core_Rime_processKey(
         JNIEnv *, jclass, jint keycode, jint mask) {

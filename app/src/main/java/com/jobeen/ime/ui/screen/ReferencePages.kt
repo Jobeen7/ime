@@ -90,7 +90,6 @@ internal fun settingsPageSections(): List<HubSection> = listOf(
         listOf(
             HubRow("toolbar", "工具栏设置", "自定义皮肤工具栏选项", Icons.Outlined.GridView),
             HubRow("keyboardMenu", "键盘菜单设置", "键盘菜单选项自定义", Icons.Outlined.Menu),
-            HubRow("symbol_bar", "符号栏设置", "配置键盘下方符号栏的按键内容与符号类型", Icons.Outlined.TextFields),
         ),
     ),
     HubSection(
@@ -131,6 +130,12 @@ fun ReferenceSettingsScreen(
     // FAB 扇出态：宿主持有；不跨重建恢复（恢复展开是弹出问题之一），
     // 切页/进子页（ON_STOP）与返回键都先收起。
     var fabExpanded by remember { mutableStateOf(false) }
+    var testInputOpen by remember { mutableStateOf(false) }
+    var searchOpen by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = testInputOpen || searchOpen) {
+        testInputOpen = false
+        searchOpen = false
+    }
     androidx.activity.compose.BackHandler(enabled = fabExpanded) {
         fabExpanded = false
     }
@@ -152,11 +157,11 @@ fun ReferenceSettingsScreen(
             },
             onKeyboard = {
                 fabExpanded = false
-                onOpen("setup_guide")
+                testInputOpen = true
             },
             onSearch = {
                 fabExpanded = false
-                onOpen("settings")
+                searchOpen = true
             },
             deployRunning = deployRunning,
             syncRunning = syncRunning,
@@ -179,6 +184,18 @@ fun ReferenceSettingsScreen(
                 syncRunning = syncRunning,
                 onDeploy = onDeploy,
                 onSync = onSync,
+            )
+        }
+        if (searchOpen) {
+            SettingsSearchOverlay(
+                onOpen = onOpen,
+                onClose = { searchOpen = false },
+            )
+        }
+        if (testInputOpen) {
+            TestInputOverlay(
+                onClose = { testInputOpen = false },
+                onOpenSetup = { onOpen("setup_guide") },
             )
         }
     }
@@ -231,12 +248,6 @@ internal fun settingsRootSections(): List<HubSection> = listOf(
             HubRow("fonts", "键盘字体", "个性化键盘所使用的字体", Icons.Outlined.TextFormat),
             HubRow("toolbar", "工具栏设置", "自定义皮肤工具栏选项", Icons.Outlined.GridView),
             HubRow("keyboardMenu", "键盘菜单设置", "键盘菜单选项自定义", Icons.Outlined.Menu),
-            HubRow("symbol_bar", "符号栏设置", "配置键盘下方符号栏的按键内容与符号类型", Icons.Outlined.TextFields),
-        ),
-    ),
-    HubSection(
-        "",
-        listOf(
             HubRow("candidates", "候选与预测", "候选内容、窗口显示与纠错", Icons.Outlined.Spellcheck),
         ),
     ),
@@ -288,7 +299,6 @@ internal fun toolPageSections(): List<HubSection> = listOf(
             HubRow("clipboard", "剪贴板", "剪贴板监听、历史与规则", Icons.Outlined.ContentPaste),
             HubRow("ai", "命令面板", "AI 服务商、指令与离线翻译", Icons.Outlined.AutoAwesome),
             HubRow("voice", "语音输入", "语音输入、识别服务商与插件", Icons.Outlined.VolumeUp),
-            HubRow("stats", "输入统计", "查看输入字数、速度与准确率", Icons.Outlined.BarChart),
         ),
     ),
 )

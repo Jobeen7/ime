@@ -567,11 +567,22 @@ object ScreenComponent {
     fun ActionRow(
         title: String,
         subtitle: String? = null,
+        icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
         trailing: (@Composable () -> Unit)? = null,
     ) {
         PrismRow(
             title = title,
             subtitle = subtitle,
+            leading = icon?.let {
+                {
+                    androidx.compose.material3.Icon(
+                        imageVector = it,
+                        contentDescription = null,
+                        tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            },
             onClick = null,
             showChevron = false,
             horizontalPadding = 0.dp,

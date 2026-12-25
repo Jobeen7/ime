@@ -31,10 +31,18 @@ object SkinLibraryPrefs {
         return SkinColorMode.parse(raw)
     }
 
-    fun setColorMode(context: Context, mode: SkinColorMode) {
+    fun setColorMode(
+        context: Context,
+        mode: SkinColorMode,
+        syncAppAppearance: Boolean = true,
+    ) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
             putString(KEY_COLOR_MODE, mode.stored)
         }
-        com.jobeen.ime.ui.theme.AppAppearanceState.setModeFromSkin(context, mode)
+        // 主页明暗双钮只切键盘皮肤深浅，不动整个应用主题色；
+        // 皮肤页的深浅选择仍同步应用外观（既有口径）。
+        if (syncAppAppearance) {
+            com.jobeen.ime.ui.theme.AppAppearanceState.setModeFromSkin(context, mode)
+        }
     }
 }

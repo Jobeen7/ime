@@ -102,7 +102,7 @@ class AuditFix20261216Test {
         assertTrue(t9Row.contains("SymbolBarKind.T9.name"))
         assertFalse(t9Row.contains("SymbolBarKind.NUMBER"))
         // 设置二级页不重复挂 symbol_bar 行。
-        assertTrue(settingsPageSections().flatMap { it.rows }.any { it.key == "symbol_bar" })
+        assertTrue(settingsPageSections().flatMap { it.rows }.none { it.key == "symbol_bar" })
     }
 
     /** A3：键盘面板关于分支直达 AboutActivity，不绕深链。 */
@@ -201,15 +201,15 @@ class AuditFix20261216Test {
             filePageSections(), toolPageSections(),
         )
         val rows = pages.flatMap { sections -> sections.flatMap { it.rows } }
-        assertEquals(30, rows.size)
+        assertEquals(28, rows.size)
         assertEquals(
             listOf(
                 "输入方案", "RIME 部署", "方案更新", "键盘设置", "输入行为",
                 "候选与预测", "键盘皮肤", "主题", "键盘字体", "工具栏设置",
-                "键盘菜单设置", "符号栏设置", "语音输入", "命令面板", "用户词库",
+                "键盘菜单设置", "语音输入", "命令面板", "用户词库",
                 "常用语", "剪贴板", "备份与恢复", "文件管理", "输入统计", "关于",
                 "文件管理", "方案更新", "备份与恢复", "用户词库",
-                "常用语", "剪贴板", "命令面板", "语音输入", "输入统计",
+                "常用语", "剪贴板", "命令面板", "语音输入",
             ),
             rows.map { it.title },
         )

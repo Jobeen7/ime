@@ -742,6 +742,8 @@ fun KeyboardSettingsScreen(onBack: () -> Unit, initialCategory: String? = null) 
             KeyboardCategory.SOUND -> {
                 SoundCard()
                 Spacer(Modifier.height(20.dp))
+                HapticsCard()
+                Spacer(Modifier.height(20.dp))
             }
             KeyboardCategory.HAPTICS -> {
                 HapticsCard()

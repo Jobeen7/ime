@@ -14,7 +14,6 @@ import com.jobeen.ime.input.keyboard.key.KeyboardAction
 import com.jobeen.ime.input.panel.PanelAction
 import com.jobeen.ime.input.panel.PanelListener
 import com.jobeen.ime.input.panel.component.TextEditView
-import com.jobeen.ime.ui.MainActivity
 import com.jobeen.ime.ui.SchemaSettingsActivity
 import com.jobeen.ime.base.speech.SherpaSpeechClient
 import com.jobeen.ime.base.speech.cloud.BuiltinPlugins
@@ -94,9 +93,9 @@ class PanelActionListener(
                 !CandidateManager.isTraditionalChineseEnabled(service),
             )
 
-            // 键盘菜单「设置」落主页合并页（主页与设置已合并）。
+            // 键盘菜单「设置」落设置签。
             PanelAction.Settings -> service.startActivity(
-                Intent(service, MainActivity::class.java).apply {
+                Intent(service, com.jobeen.ime.ui.SettingsHubActivity::class.java).apply {
                     addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or
                             Intent.FLAG_ACTIVITY_CLEAR_TOP or

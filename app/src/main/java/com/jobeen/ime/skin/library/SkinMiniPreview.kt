@@ -56,30 +56,87 @@ data class MiniPreviewKey(val weight: Float, val kind: MiniKeyKind, val label: S
  * 颜色相同，故此降级不构成错绘）。
  */
 fun layoutPreviewRows(baseLayout: List<List<KeyDef>>): List<List<MiniPreviewKey>>? {
-    val rows = baseLayout.mapNotNull { row ->
-        if (row.isEmpty()) return@mapNotNull null
-        val rawWeights = row.map { def ->
-            val w = def.appearance.percentWidth
+    // 跨行键（九宫格侧栏 rowSpan=3、回车 rowSpan=2）后续行没有
+    // 对应键定义：不占位后续行键位整体左移、与首行对不齐（真机
+    // 「我的键盘」预览错位根因）。按列位置记录跨行占位，后续行在
+    // 同列插入等宽占位键，列网格与真实键盘一致。
+    val spans = mutableListOf<SpanPlaceholder>()
+    val rows = baseLayout.mapIndexedNotNull { rowIndex, row ->
+        if (row.isEmpty()) return@mapIndexedNotNull null
+        val cells = mutableListOf<Pair<Int, KeyDef?>>()
+        var col = 0
+        for (def in row) {
+            while (spans.any { it.col == col && rowIndex in it.rows }) {
+                cells += col to null
+                col++
+            }
+            cells += col to def
+            val span = def.appearance.rowSpan
+            if (span > 1) {
+                spans += SpanPlaceholder(
+                    col = col,
+                    rows = (rowIndex + 1) until (rowIndex + span),
+                    weight = def.appearance.percentWidth,
+                    kind = previewKind(def),
+                    label = previewLabel(def),
+                )
+            }
+            col++
+        }
+        while (spans.any { it.col == col && rowIndex in it.rows }) {
+            cells += col to null
+            col++
+        }
+        val rawWeights = cells.map { (c, def) ->
+            val w = def?.appearance?.percentWidth
+                ?: spans.first { it.col == c && rowIndex in it.rows }.weight
             if (w.isFinite() && w > 0f) w else 0f
         }
         val total = rawWeights.sum()
         val weights = if (total > 0f) {
             rawWeights.map { it / total }
         } else {
-            List(row.size) { 1f / row.size }
+            List(cells.size) { 1f / cells.size }
         }
-        row.mapIndexed { index, def ->
-            val kind = when {
-                def.appearance.variant == KeyDef.Appearance.Variant.Accent -> MiniKeyKind.ACCENT
-                def.appearance.variant == KeyDef.Appearance.Variant.Alternative -> MiniKeyKind.SPECIAL
-                def.appearance is KeyDef.Appearance.SidePannel -> MiniKeyKind.SPECIAL
-                else -> MiniKeyKind.KEY
+        cells.mapIndexed { index, (c, def) ->
+            if (def != null) {
+                MiniPreviewKey(weights[index], previewKind(def), previewLabel(def))
+            } else {
+                val span = spans.first { it.col == c && rowIndex in it.rows }
+                MiniPreviewKey(weights[index], span.kind, span.label)
             }
-            val label = (def.appearance as? KeyDef.Appearance.Text)?.displayText ?: ""
-            MiniPreviewKey(weights[index], kind, label)
         }
     }
     return rows.ifEmpty { null }
+}
+
+private data class SpanPlaceholder(
+    val col: Int,
+    val rows: IntRange,
+    val weight: Float,
+    val kind: MiniKeyKind,
+    val label: String,
+)
+
+private fun previewKind(def: KeyDef): MiniKeyKind = when {
+    def.appearance.variant == KeyDef.Appearance.Variant.Accent -> MiniKeyKind.ACCENT
+    def.appearance.variant == KeyDef.Appearance.Variant.Alternative -> MiniKeyKind.SPECIAL
+    def.appearance is KeyDef.Appearance.SidePannel -> MiniKeyKind.SPECIAL
+    else -> MiniKeyKind.KEY
+}
+
+/** 图标键无文字标签时按 viewId 给字形，预览不留空白键。 */
+private fun previewLabel(def: KeyDef): String {
+    val text = (def.appearance as? KeyDef.Appearance.Text)?.displayText.orEmpty()
+    if (text.isNotEmpty()) return text
+    if (def.appearance is KeyDef.Appearance.SidePannel) return "，"
+    return when (def.appearance.viewId) {
+        com.jobeen.ime.R.id.button_backspace -> "⌫"
+        com.jobeen.ime.R.id.button_return -> "⏎"
+        com.jobeen.ime.R.id.button_lang -> "中/英"
+        com.jobeen.ime.R.id.button_space -> ""
+        else -> ""
+    }
 }
 
 /** 通用示意行转带权行（等分，供无绑定布局的卡片用）。 */

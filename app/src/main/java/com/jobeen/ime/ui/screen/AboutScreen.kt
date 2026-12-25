@@ -1,12 +1,18 @@
 package com.jobeen.ime.ui.screen
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Engineering
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -96,6 +103,11 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
     // 上屏的分段耗时才落盘（filesDir/Logs/performance/perf-<日期>.jsonl），
     // 导出诊断日志时会一并打进 zip 发回。
     var diagMode by remember { mutableStateOf(DiagPrefs.isDiagnosticMode(context)) }
+    // RIME 版本真实查询：native get_version（编译期常量，不需引擎启动）。
+    val rimeVersion = remember {
+        runCatching { com.jobeen.ime.engine.rime.core.Rime.getVersion() }
+            .getOrDefault("—")
+    }
 
     if (showLicenses) {
         LicenseScreen(onBack = { showLicenses = false })
@@ -322,6 +334,48 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
             // 顶部合计 20dp；更新卡条件出现时占首卡位、其后隔 16dp。
             Spacer(Modifier.height(8.dp))
 
+            // 顶部对照形态：图标居中＋名称＋版本胶囊（点胶囊检查更新）。
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+            ) {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(R.mipmap.ic_launcher),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .height(72.dp)
+                        .padding(0.dp),
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "Jime 输入法",
+                    fontSize = 22.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    color = prismColors.label,
+                )
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .background(prismColors.fill)
+                        .clickable(
+                            interactionSource = remember {
+                                androidx.compose.foundation.interaction.MutableInteractionSource()
+                            },
+                            indication = null,
+                            enabled = !checkingUpdate && !BuildConfig.DEBUG,
+                        ) { checkUpdate() }
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = "$versionName($versionCode)",
+                        fontSize = 14.sp,
+                        color = prismColors.secondaryLabel,
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+
             // 查到新版后在行内内联展开（随版本号点按触发，逻辑不变）：
             // 一行版本信息 + 操作按钮，下载中时下方再出一行进度条。
             // 只有点「检查更新」才会走到这里。
@@ -382,20 +436,50 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
             // 功能入口全保留（原 hero 的版本点按与 logo 点按分别由
             // 应用信息行与运行日志行承接）。
             GroupCard {
-                NavRow(
-                    title = "应用信息",
-                    value = "$versionName($versionCode)",
-                    enabled = !checkingUpdate && !BuildConfig.DEBUG,
-                    onClick = { checkUpdate() },
-                )
                 ActionRow(
                     title = "RIME 版本",
+                    icon = Icons.Outlined.Engineering,
                     trailing = {
-                        Text(
-                            text = "随应用内置",
-                            fontSize = 15.sp,
-                            color = prismColors.secondaryLabel,
-                        )
+                        Row(
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = rimeVersion,
+                                fontSize = 15.sp,
+                                color = prismColors.secondaryLabel,
+                            )
+                            Spacer(Modifier.padding(horizontal = 4.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                                    .clickable(
+                                        interactionSource = remember {
+                                            androidx.compose.foundation.interaction
+                                                .MutableInteractionSource()
+                                        },
+                                        indication = null,
+                                    ) {
+                                        val clipboard = context.getSystemService(
+                                            android.content.Context.CLIPBOARD_SERVICE,
+                                        ) as android.content.ClipboardManager
+                                        clipboard.setPrimaryClip(
+                                            android.content.ClipData.newPlainText(
+                                                "RIME 版本",
+                                                rimeVersion,
+                                            ),
+                                        )
+                                        toast("已复制")
+                                    }
+                                    .padding(6.dp),
+                            ) {
+                                androidx.compose.material3.Icon(
+                                    imageVector = Icons.Outlined.ContentCopy,
+                                    contentDescription = "复制 RIME 版本",
+                                    tint = prismColors.secondaryLabel,
+                                    modifier = Modifier.height(18.dp),
+                                )
+                            }
+                        }
                     },
                 )
                 // 主题入口归关于页（关于 → 主题 → 配色列表）。

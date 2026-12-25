@@ -103,7 +103,7 @@ class HomeMergeTest {
         assertEquals(
             listOf("schema", "rime", "scheme_update", "keyboard", "keyboard_behavior",
                 "candidates", "skin", "app_appearance", "fonts", "toolbar",
-                "keyboardMenu", "symbol_bar", "voice", "ai", "userdict", "phrase",
+                "keyboardMenu", "voice", "ai", "userdict", "phrase",
                 "clipboard", "backup", "files", "stats", "about"),
             sections.flatMap { it.rows }.map { it.key },
         )

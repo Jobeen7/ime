@@ -35,7 +35,6 @@ import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.SentimentSatisfied
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +51,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
@@ -63,24 +61,18 @@ import com.jobeen.ime.input.stats.InputStats
 import com.jobeen.ime.skin.library.MiniKeyKind
 import com.jobeen.ime.skin.library.SkinColorMode
 import com.jobeen.ime.skin.library.SkinLibraryPrefs
-import com.jobeen.ime.skin.library.SkinMiniPreview
 import com.jobeen.ime.skin.library.builtinPreviewRows
 import com.jobeen.ime.skin.library.miniPreviewPalette
 import com.jobeen.ime.skin.library.previewLayoutForName
-import com.jobeen.ime.ui.theme.prism.GlassStyle
-import com.jobeen.ime.ui.theme.prism.GlassSurface
 import com.jobeen.ime.ui.theme.prism.PrismCard
 import com.jobeen.ime.ui.theme.prism.PrismChevron
 import com.jobeen.ime.ui.theme.prism.PrismCorner
-import com.jobeen.ime.ui.theme.prism.PrismHairline
 import com.jobeen.ime.ui.theme.prism.prismColors
 import com.jobeen.ime.ui.theme.prism.prismType
-import java.util.Locale
-import kotlin.math.roundToLong
 
 /**
- * 主页仪表盘：品牌顶栏＋方案卡／今日统计／我的键盘／皮肤区四段，
- * 只放四段；八分类组在设置页（底栏设置签），不在主页堆行。
+ * 主页仪表盘：品牌顶栏＋方案卡／我的键盘两段，
+ * 只放两段；八分类组在设置页（底栏设置签），不在主页堆行。
  * 数据全读真实值：目录名、今日统计、生效主题名、最近主布局；
  * 顶栏右两圆钮照实拍：键盘钮进启用引导、搜索钮进设置页分类。
  */
@@ -98,7 +90,6 @@ fun HomeDashboard(
     val context = LocalContext.current
     val colors = prismColors
     val stats = remember { InputStats.snapshot(InputStats.Period.DAY) }
-    val streak = remember { InputStats.homeStreakDays() }
     val dirName = remember {
         SchemeDirs.currentDirName(context).let {
             if (it == SchemeDirs.INITIAL_DIR) "默认" else it
@@ -175,9 +166,9 @@ fun HomeDashboard(
                 color = colors.label,
                 modifier = Modifier.weight(1f),
             )
-            HomeRoundButton(Icons.Outlined.Keyboard, "启用与试打", onKeyboard)
+            HomeRoundButton(Icons.Outlined.Keyboard, "试打", onKeyboard)
             Spacer(Modifier.width(12.dp))
-            HomeRoundButton(Icons.Outlined.Search, "设置", onSearch)
+            HomeRoundButton(Icons.Outlined.Search, "搜索设置", onSearch)
         }
 
         // 内容列横向 16dp、无 spacedBy 叠加：段间距即 Spacer 本身
@@ -250,98 +241,7 @@ fun HomeDashboard(
         }
         Spacer(Modifier.height(12.dp))
 
-        // 段2 今日统计卡：整卡进输入统计页。
-        PrismCard {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { onOpen("stats") }
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "输入统计 · 今日输入",
-                        style = prismType.subheadline,
-                        color = colors.secondaryLabel,
-                        modifier = Modifier.weight(1f),
-                    )
-                    HomeBadge(
-                        "有效 ${stats.total.typingMs / 1000} 秒 · 连续 $streak 天",
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    PrismChevron()
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "${stats.total.chars}",
-                        style = prismType.largeTitle,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.label,
-                    )
-                    Text(
-                        text = "字",
-                        style = prismType.body,
-                        color = colors.label,
-                        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    HomeBadge("共 ${stats.total.commits} 次上屏")
-                }
-                Spacer(Modifier.height(12.dp))
-                PrismHairline()
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-                ) {
-                    HomeMetric(
-                        "均速",
-                        stats.avgSpeed?.roundToLong()?.toString() ?: "—",
-                        "字/分",
-                        Modifier.weight(1f),
-                    )
-                    HomeMetric(
-                        "击键",
-                        if (stats.total.typingMs > 0) {
-                            String.format(
-                                Locale.US,
-                                "%.1f",
-                                stats.total.keypresses * 1000.0 / stats.total.typingMs,
-                            )
-                        } else {
-                            "—"
-                        },
-                        "键/秒",
-                        Modifier.weight(1f),
-                    )
-                    HomeMetric(
-                        "码长",
-                        if (stats.total.chars > 0) {
-                            String.format(
-                                Locale.US,
-                                "%.1f",
-                                stats.total.keypresses.toDouble() / stats.total.chars,
-                            )
-                        } else {
-                            "—"
-                        },
-                        "键/字",
-                        Modifier.weight(1f),
-                    )
-                    HomeMetric(
-                        "键准",
-                        stats.accuracy?.let { "${(it * 100).roundToLong()}%" } ?: "—",
-                        "回改 ${stats.total.corrections}",
-                        Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-
-        // 段3 我的键盘：真实配色与最近布局预览，当前使用读真值。
+        // 段2 我的键盘：真实配色与最近布局预览，当前使用读真值。
         PrismCard {
             Column(
                 modifier = Modifier
@@ -374,6 +274,10 @@ fun HomeDashboard(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(PrismCorner.md))
                         .background(palette.background)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { onOpen("skin") }
                         .padding(8.dp),
                 ) {
                     Row(
@@ -455,7 +359,11 @@ fun HomeDashboard(
                             selected = !effectiveDark,
                             onClick = {
                                 colorMode = SkinColorMode.LIGHT
-                                SkinLibraryPrefs.setColorMode(context, SkinColorMode.LIGHT)
+                                SkinLibraryPrefs.setColorMode(
+                                    context,
+                                    SkinColorMode.LIGHT,
+                                    syncAppAppearance = false,
+                                )
                             },
                         ) {
                             Icon(
@@ -469,7 +377,11 @@ fun HomeDashboard(
                             selected = effectiveDark,
                             onClick = {
                                 colorMode = SkinColorMode.DARK
-                                SkinLibraryPrefs.setColorMode(context, SkinColorMode.DARK)
+                                SkinLibraryPrefs.setColorMode(
+                                    context,
+                                    SkinColorMode.DARK,
+                                    syncAppAppearance = false,
+                                )
                             },
                         ) {
                             Icon(
@@ -480,92 +392,6 @@ fun HomeDashboard(
                             )
                         }
                     }
-                }
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-
-        // 段4 皮肤区：当前皮肤真名＋浏览入口，两卡都进皮肤页。
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { onOpen("skin") }
-                .padding(horizontal = 4.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "键盘皮肤",
-                style = prismType.body,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.label,
-                modifier = Modifier.weight(1f),
-            )
-            PrismChevron()
-        }
-        Spacer(Modifier.height(4.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            GlassSurface(
-                modifier = Modifier.weight(1f),
-                cornerRadius = PrismCorner.menu,
-                style = GlassStyle.regular(colors.isDark),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { onOpen("skin") }
-                        .padding(10.dp),
-                ) {
-                    SkinMiniPreview(palette = palette)
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = themeName,
-                        style = prismType.footnote,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.label,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            GlassSurface(
-                modifier = Modifier.weight(1f),
-                cornerRadius = PrismCorner.menu,
-                style = GlassStyle.regular(colors.isDark),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(112.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { onOpen("skin") }
-                        .padding(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Style,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "浏览皮肤、图标主题与主题样式",
-                        style = prismType.footnote,
-                        color = colors.secondaryLabel,
-                        textAlign = TextAlign.Center,
-                    )
                 }
             }
         }
@@ -628,48 +454,7 @@ private fun HomePill(text: String, enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun HomeBadge(text: String) {
-    val colors = prismColors
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(colors.fill)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-    ) {
-        Text(
-            text = text,
-            style = prismType.caption1,
-            color = colors.secondaryLabel,
-            maxLines = 1,
-        )
-    }
-}
 
-@Composable
-private fun HomeMetric(title: String, value: String, unit: String, modifier: Modifier) {
-    val colors = prismColors
-    // 四指标居中列：题 footnote 13、值 title3 20 半粗、单位 caption1。
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = title, style = prismType.footnote, color = colors.secondaryLabel, maxLines = 1)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = value,
-            style = prismType.title3,
-            fontWeight = FontWeight.SemiBold,
-            color = colors.label,
-            maxLines = 1,
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = unit,
-            style = prismType.caption1,
-            color = colors.secondaryLabel,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
 
 @Composable
 private fun ModeButton(
