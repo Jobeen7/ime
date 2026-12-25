@@ -723,16 +723,22 @@ abstract class KeyView(
         // 淡出被打断（浮层覆盖/脱窗）时兜底归零，防按压层残影。
         addListener(object : android.animation.AnimatorListenerAdapter() {
             override fun onAnimationCancel(animation: Animator) {
-                if (!isPressed) forceResetPressedVisual()
+                // 只归零视觉，绝不回调用 forceResetPressedVisual：
+                // 后者再 cancel 本动画器会无限重入取消回调直至栈溢出。
+                if (!isPressed) resetPressedVisualOnly()
             }
         })
     }
 
-    /** 强制复位按压视觉：UP 丢失时由全局扫查调用，不依赖事件送达。 */
-    fun forceResetPressedVisual() {
-        bgAnimator?.cancel()
+    /** 先摘引用再取消：取消回调重入时拿不到动画器，断递归。 */
+    private fun cancelBgAnimator() {
+        val animator = bgAnimator
         bgAnimator = null
-        if (isPressed) setPressed(false)
+        animator?.cancel()
+    }
+
+    /** 只归零按压视觉，不碰动画器（取消回调专用）。 */
+    private fun resetPressedVisualOnly() {
         pressedLayerAlpha = 0
         animTarget?.alpha = 0
         val bg = appearanceView.background
@@ -741,6 +747,15 @@ abstract class KeyView(
         }
         pressedFaceView?.visibility = android.view.View.GONE
         wasPressed = false
+    }
+
+    /** 强制复位按压视觉：UP 丢失时由全局扫查调用，不依赖事件送达。 */
+    fun forceResetPressedVisual() {
+        cancelBgAnimator()
+        if (isPressed) setPressed(false)
+        // setPressed(false) 可能新启淡出动画，一并取消防残影。
+        cancelBgAnimator()
+        resetPressedVisualOnly()
     }
 
     /** 上次已发面色诊断的签名（快照＋键＋来源＋取值）：变化才重发，压住按压态重建的重复行。 */
@@ -855,8 +870,7 @@ abstract class KeyView(
         }
         val layered = LayerDrawable(arrayOf(normalBg, pressedBg))
         // 换背景先停在途按压动画，防旧动画器改新层透明度闪灰。
-        bgAnimator?.cancel()
-        bgAnimator = null
+        cancelBgAnimator()
         pressedBg.alpha = 0
         pressedLayerAlpha = 0
         appearanceView.background = layered
@@ -1302,7 +1316,7 @@ abstract class KeyView(
             onPressedChanged?.invoke(this)
         }
 
-        bgAnimator?.cancel()
+        cancelBgAnimator()
 
         val pressedDrawable = bg.getDrawable(1) ?: return
         // 动画器池化复用：旧实现每次按压新建 1 个、每次抬起新建 3 个
@@ -1331,8 +1345,7 @@ abstract class KeyView(
         // runnable 收尾覆盖：分离时取消，避免动画继续改已脱窗按键的
         // 按压层透明度；重挂后下一次状态变化会经 drawableStateChanged
         // 重新启动动画器池，不影响复用
-        bgAnimator?.cancel()
-        bgAnimator = null
+        cancelBgAnimator()
         // 按压手势被切断时（长按切键盘、窗口收起等）抬起信号不会再
         // 送达本 View，wasPressed 与按压层会锁死在按压态，重挂后无
         // 状态变化触发淡出（符号键残影）。这里强制复位到已抬起终态：
@@ -1340,8 +1353,7 @@ abstract class KeyView(
         // 取消并把按压层直接归零，保证脱窗后无动画残留
         if (isPressed) {
             setPressed(false)
-            bgAnimator?.cancel()
-            bgAnimator = null
+            cancelBgAnimator()
         }
         if (pressedLayerAlpha != 0) {
             pressedLayerAlpha = 0
@@ -1425,7 +1437,7 @@ abstract class KeyView(
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         if (bordered) return
         if (def.viewId == button_space) {
-            bgAnimator?.cancel()
+            cancelBgAnimator()
             val bkgRadius = dp(3f)
             val minHeight = dp(26)
             val hInset = dp(10)
