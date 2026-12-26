@@ -77,7 +77,8 @@ interface AiChatClient {
  *   （翻译／润色／改语气／回复这类改写活不需要推理，思考只拖首字）；
  *   只对已知支持该字段的服务商／模型发（[supportsThinkingToggle]），
  *   未知网关不发，免得严格校验的网关整请求 400。用户在
- *   customParametersJSON 里显式写了 thinking 时以用户的为准、不覆盖。
+ *   已装机行 customParametersJSON 残留 thinking enabled 时强制覆盖，
+ *   否则关思考形同虚设（真机实证思考涨到千字）。
  * - [maxOutputTokens]：本次输出封顶（按指令算）；与 provider 的
  *   maxOutputTokens 同时存在时取小者。
  */
@@ -101,7 +102,9 @@ fun supportsThinkingToggle(provider: AIProvider, modelId: String): Boolean {
         return true
     }
     val model = modelId.lowercase()
-    return model.startsWith("glm-") || model.startsWith("deepseek-")
+    if (model.contains("glm-") || model.contains("deepseek")) return true
+    val name = provider.name.lowercase()
+    return name.contains("glm") || name.contains("deepseek") || name.contains("智谱")
 }
 
 /** [AiChatClient.stream] 的纯请求构造结果（不发请求，可单测）。 */
@@ -173,11 +176,9 @@ fun buildChatRequest(
             }
         }
         put("stream", true)
-        // 关思考：指令层要求＋已知支持＋用户没在自定义参数里显式
-        // 写 thinking，三者齐了才发（用户显式写了以用户的为准）。
-        if (options.disableThinking && custom?.containsKey("thinking") != true &&
-            supportsThinkingToggle(provider, modelId)
-        ) {
+        // 关思考：指令层要求＋已知支持就发，并覆盖自定义参数里
+        // 残留的 thinking enabled（已装机行强制更新，场景回复不走此路）。
+        if (options.disableThinking && supportsThinkingToggle(provider, modelId)) {
             putJsonObject("thinking") { put("type", "disabled") }
         }
         // 输出封顶：provider 设定与指令封顶取小者；都没设不发。

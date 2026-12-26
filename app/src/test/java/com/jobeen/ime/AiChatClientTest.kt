@@ -312,7 +312,7 @@ class AiChatClientTest {
         assertTrue(json.parseToJsonElement(glm.bodyJson).jsonObject.containsKey("thinking"))
         // 未知网关＋未知模型：不发，免严格校验整请求 400。
         val unknown = buildChatRequest(
-            provider(baseURL = "https://gateway.example.com"),
+            provider(baseURL = "https://gateway.example.com").copy(name = "Gateway"),
             "some-model", emptyList(), options,
         )
         assertFalse(json.parseToJsonElement(unknown.bodyJson).jsonObject.containsKey("thinking"))
@@ -324,10 +324,10 @@ class AiChatClientTest {
         )
         assertFalse(
             supportsThinkingToggle(
-                provider(baseURL = "https://gateway.example.com"), "some-model",
+                provider(baseURL = "https://gateway.example.com").copy(name = "Gateway"), "some-model",
             ),
         )
-        // 用户自定义参数显式写了 thinking：以用户的为准、不覆盖。
+        // 已装机行自定义参数残留 thinking enabled：改写类强制覆盖为 disabled。
         val custom = buildChatRequest(
             provider().copy(
                 customParametersJSON = "{\"thinking\":{\"type\":\"enabled\"}}",
@@ -335,7 +335,7 @@ class AiChatClientTest {
             "deepseek-v4-flash", emptyList(), options,
         )
         assertEquals(
-            "enabled",
+            "disabled",
             json.parseToJsonElement(custom.bodyJson).jsonObject["thinking"]!!
                 .jsonObject["type"]!!.jsonPrimitive.content,
         )

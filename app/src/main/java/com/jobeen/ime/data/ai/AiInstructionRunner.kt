@@ -248,7 +248,7 @@ class AiInstructionRunner(
             instruction, systemPrompt, userPrompt,
             client.stream(
                 provider, modelId, messages,
-                instructionRequestOptions(instruction.id, inputToSend),
+                instructionRequestOptions(instruction.id, inputToSend, instruction.name, instruction.systemPromptID),
             ),
             truncatedChars,
         )
@@ -269,22 +269,35 @@ class AiInstructionRunner(
  * - 自定义指令：不关思考、不封顶（用户自建的活可能正需要
  *   推理与长输出），只受 provider 自己的 maxOutputTokens 约束。
  */
-fun instructionRequestOptions(instructionId: String, input: String): AiRequestOptions =
-    when (instructionId) {
-        AiSeeds.TRANSLATE_ID, AiSeeds.POLISH_ID, AiSeeds.TONE_ID -> AiRequestOptions(
-            disableThinking = true,
-            maxOutputTokens = scaledOutputCap(input),
-        )
-        AiSeeds.REPLY_ID -> AiRequestOptions(
-            disableThinking = true,
-            maxOutputTokens = 1024,
-        )
-        AiSeeds.SCENARIO_REPLY_ID -> AiRequestOptions(
-            disableThinking = false,
-            maxOutputTokens = 8192,
-        )
+fun instructionRequestOptions(
+    instructionId: String,
+    input: String,
+    name: String = "",
+    systemPromptID: String? = null,
+): AiRequestOptions {
+    // 已装机行可能经备份还原换了 id：按名称／种子系统提示词 id
+    // 同样认出内置指令，关思考不因 id 漂移失效。场景回复除外。
+    val kind = when {
+        instructionId == AiSeeds.SCENARIO_REPLY_ID || name == "场景回复" ||
+            systemPromptID == "00000000-0000-4000-8000-000000000007" -> "scenario"
+        instructionId == AiSeeds.REPLY_ID || name == "回复" ||
+            systemPromptID == "00000000-0000-4000-8000-000000000006" -> "reply"
+        instructionId in setOf(AiSeeds.TRANSLATE_ID, AiSeeds.POLISH_ID, AiSeeds.TONE_ID) ||
+            name in setOf("翻译", "润色", "改写语气", "改语气") ||
+            systemPromptID in setOf(
+                "00000000-0000-4000-8000-000000000003",
+                "00000000-0000-4000-8000-000000000004",
+                "00000000-0000-4000-8000-000000000005",
+            ) -> "rewrite"
+        else -> "custom"
+    }
+    return when (kind) {
+        "rewrite" -> AiRequestOptions(disableThinking = true, maxOutputTokens = scaledOutputCap(input))
+        "reply" -> AiRequestOptions(disableThinking = true, maxOutputTokens = 1024)
+        "scenario" -> AiRequestOptions(disableThinking = false, maxOutputTokens = 8192)
         else -> AiRequestOptions()
     }
+}
 
 /** 改写类输出封顶（纯函数）：输入估算 token 的 2 倍＋512，钳 1024–16384。 */
 internal fun scaledOutputCap(input: String): Int {
