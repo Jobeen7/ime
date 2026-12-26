@@ -79,9 +79,9 @@ internal class EngineMessageChannel {
     /** 易变类：状态快照，丢中间帧可由同类更新值合流；其余皆为控制类 */
     private fun EngineMessage.isVolatile(): Boolean = when (this) {
         is EngineMessage.Candidates -> !append
-        is EngineMessage.Composition, is EngineMessage.InlinePreedit,
-        is EngineMessage.DynamicPreedit, is EngineMessage.PossibleCandidatePinYin,
-        is EngineMessage.CandidateMenu -> true
+        is EngineMessage.InlinePreedit,
+        is EngineMessage.DynamicPreedit,
+        is EngineMessage.PossibleCandidatePinYin -> true
         else -> false
     }
 

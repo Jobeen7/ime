@@ -3,6 +3,13 @@
 package com.jobeen.ime
 
 import com.jobeen.ime.data.ai.AiChatMessage
+import com.jobeen.ime.data.ai.AiRequestOptions
+import com.jobeen.ime.data.ai.ProgressRenderThrottle
+import com.jobeen.ime.data.ai.isRetryableHttpCode
+import com.jobeen.ime.data.ai.preconnectUrl
+import com.jobeen.ime.data.ai.retryDelayMs
+import com.jobeen.ime.data.ai.shouldPreconnect
+import com.jobeen.ime.data.ai.supportsThinkingToggle
 import com.jobeen.ime.data.ai.AiStreamEvent
 import com.jobeen.ime.data.ai.OkHttpAiChatClient
 import com.jobeen.ime.data.ai.SseParser
@@ -44,7 +51,7 @@ import org.junit.Test
  * AI 流式请求单测（WO52 9.1）：请求构造（纯函数）＋SSE 解析（纯函数）
  * ＋真 OkHttp 客户端对 JDK 内置 HttpServer（mock 服务端，不引
  * MockWebServer——无此依赖）：验 Bearer 头、body 字段、流式增量、
- * usage、错误分支与缺 token 不发请求。
+ * 思考字数、错误分支与缺 token 不发请求。
  */
 class AiChatClientTest {
 
@@ -216,10 +223,9 @@ class AiChatClientTest {
         val body = json.parseToJsonElement(built.bodyJson).jsonObject
         assertEquals("deepseek-v4-flash", body["model"]!!.jsonPrimitive.content)
         assertEquals(true, body["stream"]!!.jsonPrimitive.boolean)
-        assertEquals(
-            true,
-            body["stream_options"]!!.jsonObject["include_usage"]!!.jsonPrimitive.boolean,
-        )
+        // usage 无消费方，不再发 stream_options.include_usage（砍死载荷）。
+        assertFalse(body.containsKey("stream_options"))
+        assertFalse(body.containsKey("thinking"))
         val messages = body["messages"]!!.jsonArray
         assertEquals(1, messages.size)
         assertEquals("user", messages[0].jsonObject["role"]!!.jsonPrimitive.content)
@@ -249,26 +255,143 @@ class AiChatClientTest {
     }
 
     @Test
-    fun sseParser_deltaUsageDone() {
+    fun sseParser_deltaReasoningDone() {
         val parser = SseParser()
-        assertEquals(null, parser.feed(": ping"))
-        assertEquals(null, parser.feed(""))
+        assertEquals(emptyList<AiStreamEvent>(), parser.feed(": ping"))
+        assertEquals(emptyList<AiStreamEvent>(), parser.feed(""))
         assertEquals(
-            AiStreamEvent.Delta("你好"),
+            listOf(AiStreamEvent.Delta("你好")),
             parser.feed("data: {\"choices\":[{\"delta\":{\"content\":\"你好\"}}]}"),
         )
         assertEquals(
-            AiStreamEvent.Delta("世界"),
+            listOf(AiStreamEvent.Delta("世界")),
             parser.feed("data:{\"choices\":[{\"delta\":{\"content\":\"世界\"}}]}"),
         )
-        // 空 content 不产事件；脏行跳过不中断
-        assertEquals(null, parser.feed("data: {\"choices\":[{\"delta\":{}}]}"))
-        assertEquals(null, parser.feed("data: {not json"))
+        // 思考增量只产字数、不带原文；同 chunk 先思考后正文。
         assertEquals(
-            AiStreamEvent.Usage(10, 20, 30),
-            parser.feed("data: {\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":20,\"total_tokens\":30}}"),
+            listOf(AiStreamEvent.Reasoning(4)),
+            parser.feed(
+                "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"想一想想\"}}]}",
+            ),
         )
-        assertEquals(AiStreamEvent.Done, parser.feed("data: [DONE]"))
+        assertEquals(
+            listOf(AiStreamEvent.Reasoning(2), AiStreamEvent.Delta("答")),
+            parser.feed(
+                "data: {\"choices\":[{\"delta\":" +
+                    "{\"reasoning_content\":\"想想\",\"content\":\"答\"}}]}",
+            ),
+        )
+        // 空 content 不产事件；脏行与 usage 行跳过不中断
+        assertEquals(
+            emptyList<AiStreamEvent>(),
+            parser.feed("data: {\"choices\":[{\"delta\":{}}]}"),
+        )
+        assertEquals(emptyList<AiStreamEvent>(), parser.feed("data: {not json"))
+        assertEquals(
+            emptyList<AiStreamEvent>(),
+            parser.feed("data: {\"usage\":{\"prompt_tokens\":10}}"),
+        )
+        assertEquals(listOf(AiStreamEvent.Done), parser.feed("data: [DONE]"))
+    }
+
+    @Test
+    fun buildRequest_disableThinkingOnlyForKnownProviders() {
+        val options = AiRequestOptions(disableThinking = true, maxOutputTokens = 1024)
+        // 已知支持：域名命中或模型名前缀命中才发 thinking disabled。
+        val known = buildChatRequest(provider(), "deepseek-v4-flash", emptyList(), options)
+        val knownBody = json.parseToJsonElement(known.bodyJson).jsonObject
+        assertEquals(
+            "disabled",
+            knownBody["thinking"]!!.jsonObject["type"]!!.jsonPrimitive.content,
+        )
+        assertEquals(1024, knownBody["max_tokens"]!!.jsonPrimitive.int)
+        val glm = buildChatRequest(
+            provider(baseURL = "https://open.bigmodel.cn/api/paas/v4"),
+            "glm-4.7-flash", emptyList(), options,
+        )
+        assertTrue(json.parseToJsonElement(glm.bodyJson).jsonObject.containsKey("thinking"))
+        // 未知网关＋未知模型：不发，免严格校验整请求 400。
+        val unknown = buildChatRequest(
+            provider(baseURL = "https://gateway.example.com"),
+            "some-model", emptyList(), options,
+        )
+        assertFalse(json.parseToJsonElement(unknown.bodyJson).jsonObject.containsKey("thinking"))
+        // 网关转发已知模型：按模型名前缀发。
+        assertTrue(
+            supportsThinkingToggle(
+                provider(baseURL = "https://gateway.example.com"), "glm-4.7-flash",
+            ),
+        )
+        assertFalse(
+            supportsThinkingToggle(
+                provider(baseURL = "https://gateway.example.com"), "some-model",
+            ),
+        )
+        // 用户自定义参数显式写了 thinking：以用户的为准、不覆盖。
+        val custom = buildChatRequest(
+            provider().copy(
+                customParametersJSON = "{\"thinking\":{\"type\":\"enabled\"}}",
+            ),
+            "deepseek-v4-flash", emptyList(), options,
+        )
+        assertEquals(
+            "enabled",
+            json.parseToJsonElement(custom.bodyJson).jsonObject["thinking"]!!
+                .jsonObject["type"]!!.jsonPrimitive.content,
+        )
+        // 输出封顶取 provider 与指令的小者。
+        val capped = buildChatRequest(
+            provider().copy(maxOutputTokens = 512),
+            "m", emptyList(), options,
+        )
+        assertEquals(
+            512,
+            json.parseToJsonElement(capped.bodyJson).jsonObject["max_tokens"]!!
+                .jsonPrimitive.int,
+        )
+    }
+
+    @Test
+    fun retryPolicy_429And5xxOnly() {
+        assertTrue(isRetryableHttpCode(429))
+        assertTrue(isRetryableHttpCode(500))
+        assertTrue(isRetryableHttpCode(503))
+        assertFalse(isRetryableHttpCode(401))
+        assertFalse(isRetryableHttpCode(400))
+        // 5xx：500/1000ms；429 无 Retry-After：2s/4s；有则以它为准钳 1–15s。
+        assertEquals(500L, retryDelayMs(500, 1, null))
+        assertEquals(1000L, retryDelayMs(500, 2, null))
+        assertEquals(2000L, retryDelayMs(429, 1, null))
+        assertEquals(4000L, retryDelayMs(429, 2, null))
+        assertEquals(3000L, retryDelayMs(429, 1, 3))
+        assertEquals(1000L, retryDelayMs(429, 1, 0))
+        assertEquals(15000L, retryDelayMs(429, 1, 999))
+    }
+
+    @Test
+    fun preconnect_urlAndTtl() {
+        assertEquals("https://api.deepseek.com/", preconnectUrl(provider()))
+        assertEquals(
+            "https://open.bigmodel.cn/",
+            preconnectUrl(provider(baseURL = "https://open.bigmodel.cn/api/paas/v4")),
+        )
+        // 没填 token／地址不合规：不发无谓请求。
+        assertEquals(null, preconnectUrl(provider(token = "")))
+        assertEquals(null, preconnectUrl(provider(baseURL = "http://api.deepseek.com")))
+        assertTrue(shouldPreconnect(null, 1000L))
+        assertFalse(shouldPreconnect(1000L, 1000L + 60_000L))
+        assertTrue(shouldPreconnect(1000L, 1000L + 4 * 60_000L))
+    }
+
+    @Test
+    fun progressRenderThrottle_firstImmediateThenInterval() {
+        val throttle = ProgressRenderThrottle(intervalMs = 50)
+        assertTrue(throttle.shouldRender(1000L))
+        assertFalse(throttle.shouldRender(1010L))
+        assertFalse(throttle.shouldRender(1049L))
+        assertTrue(throttle.shouldRender(1050L))
+        assertFalse(throttle.shouldRender(1051L))
+        assertTrue(throttle.shouldRender(2000L))
     }
 
     @Test
@@ -284,7 +407,7 @@ class AiChatClientTest {
             val out = exchange.responseBody.bufferedWriter()
             out.write("data: {\"choices\":[{\"delta\":{\"content\":\"你\"}}]}\n\n")
             out.write("data: {\"choices\":[{\"delta\":{\"content\":\"好\"}}]}\n\n")
-            out.write("data: {\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2,\"total_tokens\":5}}\n\n")
+            out.write("data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"想想\"}}]}\n\n")
             out.write("data: [DONE]\n\n")
             out.flush()
             out.close()
@@ -304,7 +427,7 @@ class AiChatClientTest {
             assertEquals(true, body["stream"]!!.jsonPrimitive.boolean)
             assertTrue(events.contains(AiStreamEvent.Delta("你")))
             assertTrue(events.contains(AiStreamEvent.Delta("好")))
-            assertTrue(events.contains(AiStreamEvent.Usage(3, 2, 5)))
+            assertTrue(events.contains(AiStreamEvent.Reasoning(2)))
             assertTrue(events.contains(AiStreamEvent.Done))
         } finally {
             server.stop(0)
@@ -410,6 +533,45 @@ class AiChatClientTest {
             assertEquals(3, hits)
             assertTrue(events.contains(AiStreamEvent.Delta("你")))
             assertTrue(events.contains(AiStreamEvent.Done))
+            assertTrue(events.none { it is AiStreamEvent.Error })
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    /** 429 限流可重试：首包前 429（Retry-After: 1）后 200，应成功、共 2 次请求。 */
+    @Test
+    fun client_retriesOn429ThenSucceeds() = runBlocking {
+        var hits = 0
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v1/chat/completions") { exchange ->
+            hits++
+            if (hits < 2) {
+                val body = "{\"error\":{\"message\":\"rate limited\"}}".toByteArray()
+                exchange.responseHeaders.set("Retry-After", "1")
+                exchange.sendResponseHeaders(429, body.size.toLong())
+                exchange.responseBody.write(body)
+                exchange.responseBody.close()
+            } else {
+                exchange.responseHeaders.set("Content-Type", "text/event-stream")
+                exchange.sendResponseHeaders(200, 0)
+                val out = exchange.responseBody.bufferedWriter()
+                out.write("data: {\"choices\":[{\"delta\":{\"content\":\"你\"}}]}\n\n")
+                out.write("data: [DONE]\n\n")
+                out.flush()
+                out.close()
+            }
+        }
+        server.start()
+        try {
+            val port = server.address.port
+            val events = OkHttpAiChatClient().stream(
+                provider(baseURL = "http://127.0.0.1:$port"),
+                "deepseek-v4-flash",
+                listOf(AiChatMessage("user", "hi")),
+            ).toList()
+            assertEquals(2, hits)
+            assertTrue(events.contains(AiStreamEvent.Delta("你")))
             assertTrue(events.none { it is AiStreamEvent.Error })
         } finally {
             server.stop(0)

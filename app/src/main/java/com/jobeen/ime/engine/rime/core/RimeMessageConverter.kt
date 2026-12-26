@@ -5,7 +5,6 @@ package com.jobeen.ime.engine.rime.core
 import com.jobeen.ime.engine.data.EngineMessage
 import com.jobeen.ime.engine.data.SystemSegmentSymbol
 import com.jobeen.ime.engine.data.UserSegmentSymbol
-import timber.log.Timber
 
 /**
  * 将 [RimeMessage] 翻译为用户可消费的 [EngineMessage]。
@@ -13,7 +12,13 @@ import timber.log.Timber
  * [BaseRimeMessageConverter] 由各方案实现定制。
  */
 interface RimeMessageConverter {
-    fun convert(message: RimeMessage<*>): EngineMessage
+    /**
+     * 转换；返回 null 表示该消息只做转换期副作用（组字快照／
+     * 键帽过滤状态）、无下游消费方，不外发——旧 Composition／
+     * CandidateMenu／Unknown 三类死消息每键整表拷贝后被消费端
+     * else 分支丢弃，现整类删除。
+     */
+    fun convert(message: RimeMessage<*>): EngineMessage?
 }
 
 
@@ -60,7 +65,7 @@ abstract class BaseRimeMessageConverter : RimeMessageConverter {
 
     protected abstract val splitter: SyllableSpellingSplitter
 
-    override fun convert(message: RimeMessage<*>): EngineMessage = when (message) {
+    override fun convert(message: RimeMessage<*>): EngineMessage? = when (message) {
         is RimeMessage.CommitTextMessage -> {
             EngineMessage.Commit(message.data.text.orEmpty(), direct = message.direct)
         }
@@ -70,9 +75,7 @@ abstract class BaseRimeMessageConverter : RimeMessageConverter {
             KeycapFilterState.onComposition(
                 compositionHasUnresolvedDigitSegment(message.data)
             )
-            val preedit = message.data.preedit.orEmpty()
-            val cursor = mapPreeditCursor(preedit, message.data.cursorPos)
-            EngineMessage.Composition(preedit, cursor)
+            null
         }
 
         is RimeMessage.CandidateListMessage -> {
@@ -108,24 +111,7 @@ abstract class BaseRimeMessageConverter : RimeMessageConverter {
             )
         }
 
-        is RimeMessage.CandidateMenuMessage -> {
-            EngineMessage.CandidateMenu(
-                isLastPage = message.data.isLastPage,
-                pageSize = message.data.pageSize,
-                pageNumber = message.data.pageNumber,
-                selectKeys = message.data.selectKeys,
-                selectLabels = message.data.selectLabels.asIterable().toList(),
-                highlightedCandidateIndex = message.data.highlightedCandidateIndex,
-                candidates = message.data.candidates.mapIndexed { index, item ->
-                    EngineMessage.CandidateMenu.Candidate(
-                        index = index,
-                        text = item.text,
-                        comment = item.comment,
-                        label = item.label,
-                        type = item.type,
-                    )
-                })
-        }
+        is RimeMessage.CandidateMenuMessage -> null
 
         is RimeMessage.InlinePreeditMessage -> {
             EngineMessage.InlinePreedit(message.data)
@@ -161,15 +147,9 @@ abstract class BaseRimeMessageConverter : RimeMessageConverter {
             EngineMessage.Depoly(deployState)
         }
 
-        is RimeMessage.OptionMessage -> {
-            EngineMessage.Unknown
-        }
+        is RimeMessage.OptionMessage -> null
 
-        else -> {
-            // 只记消息类型不记内容：data 可能携带组字/候选原文
-            Timber.d("EngineMessage.Unknown type=%s", message.javaClass.simpleName)
-            EngineMessage.Unknown
-        }
+        else -> null
     }
 
     private fun buildDynamicPreedit(composition: CompositionProto): EngineMessage {
@@ -394,17 +374,6 @@ internal object KeycapFilterState {
             candidates
         }
 }
-
-/**
- * 预编辑光标映射（纯函数，WO38 E1-10/2）：Rime 原生 caret 是 preedit
- * 串内的字符下标（preedit 为组字码，ASCII；下标与字符下标同一口
- * 径），原地直通。钳制只防越界脏值：有效输入（0..preedit.length）
- * 一字不动，与旧内联直通行为逐值一致；负值／超长值收敛到串内，
- * 不再把非法光标透传给下游（下游按光标取 preedit 子串／判定删码
- * 右侧时越界即错位）。
- */
-internal fun mapPreeditCursor(preedit: String, cursorPos: Int): Int =
-    cursorPos.coerceIn(0, preedit.length)
 
 /**
  * 键帽序列判定：单个基字符（0-9、#、*）＋可选的 U+FE0F（变体选择符）

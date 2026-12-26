@@ -56,6 +56,12 @@ class CommandPanelView(
     /** 运行开始时刻（elapsedRealtime，单调时钟，计时用）。 */
     private var runStartMs: Long = 0L
 
+    /** 本轮已收到的思考字数（状态行显示；正文开始后保留，让等待构成可见）。 */
+    private var thinkingChars: Int = 0
+
+    /** 首个正文字到达的耗时毫秒（未到为 null；状态行显示「首字 X.Xs」）。 */
+    private var firstTokenMs: Long? = null
+
     /** 每秒刷新一次状态行已过时间（松烟式：3 秒后显示 m:ss＋取消）。 */
     private val elapsedTicker: Runnable = Runnable {
         if (!running) return@Runnable
@@ -63,11 +69,11 @@ class CommandPanelView(
         postDelayed(elapsedTicker, 1000)
     }
 
-    /** 状态行文本（纯 UI）：3 秒内只显示“正在…”，3 秒后追加已过时间 m:ss。 */
+    /** 状态行文本（纯 UI）：3 秒内只显示“正在…”，3 秒后追加已过时间 m:ss；思考字数／首字耗时有值即附在后面。 */
     private fun updateStatusText() {
         val elapsedSeconds = (android.os.SystemClock.elapsedRealtime() - runStartMs) / 1000
         val elapsed = formatElapsed(elapsedSeconds)
-        statusView.text = if (shouldShowElapsed(elapsedSeconds)) {
+        val base = if (shouldShowElapsed(elapsedSeconds)) {
             if (runningInstructionName.isNotBlank()) {
                 context.getString(R.string.ai_running_named_elapsed, runningInstructionName, elapsed)
             } else {
@@ -80,6 +86,29 @@ class CommandPanelView(
                 context.getString(R.string.ai_running)
             }
         }
+        val extras = buildList {
+            if (thinkingChars > 0) {
+                add(context.getString(R.string.ai_thinking_chars, thinkingChars))
+            }
+            firstTokenMs?.let {
+                add(context.getString(R.string.ai_first_token, formatFirstToken(it)))
+            }
+        }
+        statusView.text = if (extras.isEmpty()) base else base + " · " + extras.joinToString(" · ")
+    }
+
+    /** 思考字数更新（调用方累计后传入；只在变化时重刷状态行）。 */
+    fun setThinkingChars(chars: Int) {
+        if (!running || chars == thinkingChars) return
+        thinkingChars = chars
+        updateStatusText()
+    }
+
+    /** 首个正文字到达：记耗时并刷状态行（只记第一次）。 */
+    fun noteFirstToken() {
+        if (!running || firstTokenMs != null) return
+        firstTokenMs = android.os.SystemClock.elapsedRealtime() - runStartMs
+        updateStatusText()
     }
 
     /** 关闭 × 用主题 error 语义色（跟随主题，不硬编码红色值）。 */
@@ -372,6 +401,8 @@ class CommandPanelView(
         if (isRunning) {
             runningInstructionName = instructionName
             runStartMs = android.os.SystemClock.elapsedRealtime()
+            thinkingChars = 0
+            firstTokenMs = null
             updateStatusText()
             statusRow.visibility = View.VISIBLE
             cancelView.visibility = View.VISIBLE
@@ -603,6 +634,10 @@ class CommandPanelView(
         /** 是否已到显示已过时间的时刻（纯函数，可单测）。 */
         fun shouldShowElapsed(elapsedSeconds: Long): Boolean =
             elapsedSeconds >= ELAPSED_SHOWN_AFTER_SECONDS
+
+        /** 首字耗时格式（纯函数，可单测）：秒，一位小数，如 2.3s。 */
+        fun formatFirstToken(ms: Long): String =
+            String.format(java.util.Locale.ROOT, "%.1fs", ms / 1000.0)
 
         /**
          * 输入取数口径（纯函数，可单测）：优先输入框选中文字，

@@ -66,6 +66,12 @@ object AiSeeds {
     /** 场景回复指令 id（命令面板“场景回复”入口；宿主微调与面板分支按此 id 认）。 */
     const val SCENARIO_REPLY_ID = "00000000-0000-4000-8000-000000000205"
 
+    /** 四条改写类内置指令 id（关思考＋输出封顶按此认，见 AiInstructionRunner）。 */
+    const val TRANSLATE_ID = "00000000-0000-4000-8000-000000000201"
+    const val POLISH_ID = "00000000-0000-4000-8000-000000000202"
+    const val TONE_ID = "00000000-0000-4000-8000-000000000203"
+    const val REPLY_ID = "00000000-0000-4000-8000-000000000204"
+
     val providers: List<AIProvider> = listOf(
         AIProvider(
             id = "00000000-0000-4000-8000-000000000101",

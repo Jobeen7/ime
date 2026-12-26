@@ -2079,7 +2079,7 @@ class KeyboardWindowView(
         runCatching {
             BuiltinPlugins.ensure(store, { name ->
                 context.assets.open(name).use { it.readBytes() }
-            }, secrets)
+            }, secrets, oncePerProcess = true)
         }
         if (!store.isOptIn()) return false
         val preferred = store.getPreferred() ?: return false

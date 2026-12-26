@@ -425,6 +425,8 @@
     <string name="ai_running_named">正在%1$s…</string>
     <string name="ai_running_elapsed">正在生成… %1$s</string>
     <string name="ai_running_named_elapsed">正在%1$s… %2$s</string>
+    <string name="ai_thinking_chars">思考 %1$d 字</string>
+    <string name="ai_first_token">首字 %1$s</string>
     <string name="ai_cancel">取消</string>
     <string name="ai_speed_test">测速</string>
     <string name="ai_speed_test_note">固定句测速：你好，很高兴认识你。</string>

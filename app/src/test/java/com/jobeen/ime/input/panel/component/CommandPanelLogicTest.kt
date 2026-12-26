@@ -102,4 +102,13 @@ class CommandPanelLogicTest {
         assertTrue(CommandPanelView.shouldShowElapsed(60))
         assertEquals(3L, CommandPanelView.ELAPSED_SHOWN_AFTER_SECONDS)
     }
+
+    /** 首字耗时格式：秒、一位小数。 */
+    @Test
+    fun firstTokenFormat() {
+        assertEquals("0.0s", CommandPanelView.formatFirstToken(0))
+        assertEquals("0.4s", CommandPanelView.formatFirstToken(400))
+        assertEquals("2.3s", CommandPanelView.formatFirstToken(2300))
+        assertEquals("12.0s", CommandPanelView.formatFirstToken(12000))
+    }
 }

@@ -179,7 +179,7 @@ class PanelActionListener(
         runCatching {
             BuiltinPlugins.ensure(store, { name ->
                 context.assets.open(name).use { it.readBytes() }
-            }, secrets)
+            }, secrets, oncePerProcess = true)
         }
         val plugins = store.list()
         val preferred = store.getPreferred()

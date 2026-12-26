@@ -8,6 +8,8 @@ import com.jobeen.ime.R
 import com.jobeen.ime.base.feedback.InputFeedbacks
 import com.jobeen.ime.data.ai.AiInstructionContext
 import com.jobeen.ime.data.ai.AiInstructionRunner
+import com.jobeen.ime.data.ai.AiPreconnect
+import com.jobeen.ime.data.ai.ProgressRenderThrottle
 import com.jobeen.ime.data.ai.AiRepository
 import com.jobeen.ime.data.ai.AiStreamEvent
 import com.jobeen.ime.data.ai.JevMemoryRepository
@@ -1493,7 +1495,18 @@ class KawaiiPanel(
         appScope.launch {
             val instructions = withContext(Dispatchers.IO) {
                 aiRepository.ensureSeeded()
-                aiRepository.getInstructions()
+                val list = aiRepository.getInstructions()
+                // 预连接：指令将用的服务商 origin 先把 TCP＋TLS
+                // 建进共享连接池（无鉴权 HEAD、不带内容，见
+                // AiPreconnect）；用户点运行＋确认的几秒里连接
+                // 已热，正式请求省握手。失败静默、不挡面板。
+                runCatching {
+                    val usedIds = list.mapNotNull { it.providerID }.toSet()
+                    val providers = aiRepository.getProviders()
+                        .filter { it.id in usedIds || it.isDefault }
+                    providers.forEach { AiPreconnect.warm(it) }
+                }
+                list
             }
             commandPanelView.setInstructions(instructions)
         }
@@ -1698,11 +1711,25 @@ class KawaiiPanel(
                             context.getString(R.string.ai_input_truncated, run.truncatedInputChars),
                         )
                     }
+                    // 流式渲染节流：首字立即上屏，其后至多 50ms
+                    // 一帧；思考只累计字数进状态行，不进结果文本。
+                    val throttle = ProgressRenderThrottle()
+                    var thinkingChars = 0
                     run.events.collect { event ->
                         when (event) {
                             is AiStreamEvent.Delta -> {
+                                if (acc.isEmpty()) commandPanelView.noteFirstToken()
                                 acc.append(event.text)
-                                commandPanelView.setProgressText(acc.toString())
+                                if (throttle.shouldRender(
+                                        android.os.SystemClock.elapsedRealtime(),
+                                    )
+                                ) {
+                                    commandPanelView.setProgressText(acc.toString())
+                                }
+                            }
+                            is AiStreamEvent.Reasoning -> {
+                                thinkingChars += event.chars
+                                commandPanelView.setThinkingChars(thinkingChars)
                             }
                             is AiStreamEvent.Error -> error = event
                             else -> Unit
@@ -1791,11 +1818,25 @@ class KawaiiPanel(
                             context.getString(R.string.ai_input_truncated, run.truncatedInputChars),
                         )
                     }
+                    // 流式渲染节流：首字立即上屏，其后至多 50ms
+                    // 一帧；思考只累计字数进状态行，不进结果文本。
+                    val throttle = ProgressRenderThrottle()
+                    var thinkingChars = 0
                     run.events.collect { event ->
                         when (event) {
                             is AiStreamEvent.Delta -> {
+                                if (acc.isEmpty()) commandPanelView.noteFirstToken()
                                 acc.append(event.text)
-                                commandPanelView.setProgressText(acc.toString())
+                                if (throttle.shouldRender(
+                                        android.os.SystemClock.elapsedRealtime(),
+                                    )
+                                ) {
+                                    commandPanelView.setProgressText(acc.toString())
+                                }
+                            }
+                            is AiStreamEvent.Reasoning -> {
+                                thinkingChars += event.chars
+                                commandPanelView.setThinkingChars(thinkingChars)
                             }
                             is AiStreamEvent.Error -> error = event
                             else -> Unit

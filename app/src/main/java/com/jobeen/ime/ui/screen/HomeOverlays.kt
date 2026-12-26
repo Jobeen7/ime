@@ -25,10 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -169,19 +167,17 @@ internal fun SettingsSearchOverlay(
 }
 
 /**
- * 试打面板：ModalBottomSheet 底部表（照参照 TestInputPanelSheet：
- * skipPartiallyExpanded、透明容器、scrim 黑 0.18）+ 输入框。
- * 时序照参照原样：打开即聚焦弹键盘、内容 imePadding 随键盘
- * inset 同步上移、关闭立即隐藏键盘并卸载。延迟聚焦／去
- * imePadding／等表动画再卸载都会让表与键盘错拍重影。
+ * 试打面板：同窗口即时卡片，点击马上弹出。
+ * 旧形态 ModalBottomSheet 是独立窗口、自带进场动画，与键盘窗口
+ * 两套动画必错拍（分段弹出、中间帧重影压字，.50-.53 三轮未根治）。
+ * 同窗口无进场动画：卡片同帧出现，imePadding 随键盘 inset 同步
+ * 上移，表与键盘同一表面进出；关闭即时隐藏键盘并卸载。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {}) {
     var text by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     fun dismiss(after: () -> Unit = {}) {
         keyboardController?.hide()
         onClose()
@@ -191,24 +187,27 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
         focusRequester.requestFocus()
         keyboardController?.show()
     }
-    ModalBottomSheet(
-        onDismissRequest = {
-            keyboardController?.hide()
-            onClose()
-        },
-        sheetState = sheetState,
-        containerColor = Color.Transparent,
-        tonalElevation = 0.dp,
-        scrimColor = Color.Black.copy(alpha = 0.18f),
-        dragHandle = null,
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.18f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { dismiss() },
     ) {
         Column(
             modifier = Modifier
+                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .imePadding()
                 .navigationBarsPadding()
                 .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                 .background(prismColors.card)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) {}
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -232,16 +231,16 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
                 shape = RoundedCornerShape(PrismCorner.md),
             )
             if (!isImeEnabledAndDefault()) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "未启用或未设为默认？点此启用输入法",
-                style = prismType.footnote,
-                color = prismColors.secondaryLabel,
-                modifier = Modifier.clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { dismiss { onOpenSetup() } },
-            )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "未启用或未设为默认？点此启用输入法",
+                    style = prismType.footnote,
+                    color = prismColors.secondaryLabel,
+                    modifier = Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { dismiss { onOpenSetup() } },
+                )
             }
         }
     }
@@ -299,3 +298,5 @@ private fun OverlayRoundButton(
         )
     }
 }
+
+

@@ -67,6 +67,8 @@ import com.jobeen.ime.ui.theme.prism.LocalGlassBackdrop
 import com.jobeen.ime.ui.theme.prism.PrismBackButton
 import com.jobeen.ime.ui.theme.prism.PrismBackdrop
 import com.jobeen.ime.ui.theme.prism.PrismMetrics
+import com.jobeen.ime.ui.theme.prism.LiquidGlassMode
+import com.jobeen.ime.ui.theme.prism.PrismThemeSettings
 import com.jobeen.ime.ui.theme.prism.rememberLifecycleGatedLayerBackdrop
 import com.jobeen.ime.ui.theme.prism.PrismMotion
 import com.jobeen.ime.ui.theme.prism.prismColors
@@ -146,7 +148,13 @@ private val ScaffoldDockReserve = 104.dp
 @Composable
 fun GlassPageRoot(content: @Composable () -> Unit) {
     val outer = LocalGlassBackdrop.current
-    val own = if (outer == null) rememberLifecycleGatedLayerBackdrop() else null
+    val own = if (outer == null) {
+        rememberLifecycleGatedLayerBackdrop(
+            PrismThemeSettings.liquidGlass != LiquidGlassMode.NONE,
+        )
+    } else {
+        null
+    }
     val effective = outer ?: own
     Box(Modifier.fillMaxSize()) {
         if (own != null) {
@@ -560,7 +568,9 @@ fun SettingsDialog(
       // 所以必须在弹窗窗口内重建一份）。
       // P2-6b: 弹窗背板同样只在可见时存在
       // （见 rememberLifecycleGatedLayerBackdrop）。
-      val dialogBackdrop = com.jobeen.ime.ui.theme.prism.rememberLifecycleGatedLayerBackdrop()
+      val dialogBackdrop = com.jobeen.ime.ui.theme.prism.rememberLifecycleGatedLayerBackdrop(
+          PrismThemeSettings.liquidGlass != LiquidGlassMode.NONE,
+      )
       Box(
           modifier = androidx.compose.ui.Modifier
               .fillMaxSize()

@@ -189,7 +189,13 @@ fun LiquidPrismDock(
     /** 上游 的 floatingNavigationBar：true 悬浮胶囊，false 通栏贴底。 */
     floating: Boolean = true,
 ) {
-    val backdrop = glassBackdrop ?: LocalGlassBackdrop.current ?: return
+    // 玻璃档位＝无时背板不建（见 rememberLifecycleGatedLayer-
+    // Backdrop 门控）：背板为 null 但 glassOff 时底栏照常画实色
+    // 条，不能整条 return 消失；非 glassOff 又无背板（不可见
+    // 期背板已释放）才不画。
+    val glassOffEarly = PrismThemeSettings.liquidGlass == LiquidGlassMode.NONE
+    val backdrop = glassBackdrop ?: LocalGlassBackdrop.current
+    if (backdrop == null && !glassOffEarly) return
     val colors = prismColors
     val tabsCount = items.size.coerceAtLeast(1)
     val hasSelection = selectedIndex in items.indices
@@ -376,7 +382,7 @@ fun LiquidPrismDock(
                         )
                     } else {
                         Modifier.drawBackdrop(
-                    backdrop = backdrop,
+                    backdrop = backdrop!!,
                     shape = { dockShape },
                     effects = {
                         // 底栏 = `LiquidGlassStyle.pill`。
@@ -468,7 +474,7 @@ fun LiquidPrismDock(
                             Modifier
                         } else {
                             Modifier.drawBackdrop(
-                        backdrop = backdrop,
+                        backdrop = backdrop!!,
                         shape = { Capsule() },
                         effects = {
                             // `LiquidGlassStyle.lens`：refraction -4.3（负值＝凸起镜头，

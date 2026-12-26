@@ -16,7 +16,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -37,7 +36,12 @@ data class AiChatMessage(val role: String, val content: String)
 /** 流式事件。`Error.code` 供 UI 映射文案：`missing_token`／`http`／`network`；`messageRes` 非空时 UI 优先用它解析文案（L-44）。 */
 sealed interface AiStreamEvent {
     data class Delta(val text: String) : AiStreamEvent
-    data class Usage(val promptTokens: Int, val completionTokens: Int, val totalTokens: Int) : AiStreamEvent
+
+    /**
+     * 思考增量（只带字数、不带思考原文）：状态行显示「思考 N 字」，
+     * 让等待可见；思考原文不进 UI、不落盘。
+     */
+    data class Reasoning(val chars: Int) : AiStreamEvent
     data object Done : AiStreamEvent
     data class Error(
         val message: String = "",
@@ -51,15 +55,53 @@ sealed interface AiStreamEvent {
  *
  * 请求（单子原文）：`baseURL`＋`apiPath` 追加 `chat`／`completions`；
  * 请求头 `Content-Type: application/json` 与 `Authorization: Bearer <apiToken>`；
- * body：`model`、`messages: [{role, content}]`、`stream: true`、
- * `stream_options: {include_usage: true}`，另有 maxOutputTokens／温度
- * 等可选字段（只在 provider 设了值时发）。
+ * body：`model`、`messages: [{role, content}]`、`stream: true`，
+ * 另有 max_tokens／温度等可选字段（只在设了值时发）。不发
+ * `stream_options.include_usage`：usage 无消费方，纯属多一帧载荷。
  *
  * 走现有 OkHttp 4.12.1，不新增网络库。`buildRequest` 与 [SseParser] 是
  * 纯函数，可主机单测；只有 [OkHttpAiChatClient] 碰网络。
  */
 interface AiChatClient {
-    fun stream(provider: AIProvider, modelId: String, messages: List<AiChatMessage>): Flow<AiStreamEvent>
+    fun stream(
+        provider: AIProvider,
+        modelId: String,
+        messages: List<AiChatMessage>,
+        options: AiRequestOptions = AiRequestOptions(),
+    ): Flow<AiStreamEvent>
+}
+
+/**
+ * 单次请求的生成选项（指令层决定，见 AiInstructionRunner）：
+ * - [disableThinking]：发 `thinking: {type: "disabled"}` 关思考
+ *   （翻译／润色／改语气／回复这类改写活不需要推理，思考只拖首字）；
+ *   只对已知支持该字段的服务商／模型发（[supportsThinkingToggle]），
+ *   未知网关不发，免得严格校验的网关整请求 400。用户在
+ *   customParametersJSON 里显式写了 thinking 时以用户的为准、不覆盖。
+ * - [maxOutputTokens]：本次输出封顶（按指令算）；与 provider 的
+ *   maxOutputTokens 同时存在时取小者。
+ */
+data class AiRequestOptions(
+    val disableThinking: Boolean = false,
+    val maxOutputTokens: Int? = null,
+)
+
+/**
+ * 是否已知支持 `thinking: {type: disabled}`（纯函数，可单测）：
+ * 内置两家（智谱 open.bigmodel.cn、DeepSeek api.deepseek.com，
+ * 官方文档均载明该字段）或模型名以 glm-／deepseek- 开头
+ * （自建网关转发这两家模型时同样认）。其余不发。
+ */
+fun supportsThinkingToggle(provider: AIProvider, modelId: String): Boolean {
+    val host = runCatching { java.net.URI(provider.baseURL.trim()).host }
+        .getOrNull()?.lowercase().orEmpty()
+    if (host == "open.bigmodel.cn" || host.endsWith(".bigmodel.cn") ||
+        host == "api.deepseek.com" || host.endsWith(".deepseek.com")
+    ) {
+        return true
+    }
+    val model = modelId.lowercase()
+    return model.startsWith("glm-") || model.startsWith("deepseek-")
 }
 
 /** [AiChatClient.stream] 的纯请求构造结果（不发请求，可单测）。 */
@@ -97,7 +139,12 @@ fun isAllowedBaseUrl(raw: String): Boolean {
 }
 
 /** 拼 Chat Completions 请求：URL、Bearer 头、body JSON。 */
-fun buildChatRequest(provider: AIProvider, modelId: String, messages: List<AiChatMessage>): BuiltChatRequest {
+fun buildChatRequest(
+    provider: AIProvider,
+    modelId: String,
+    messages: List<AiChatMessage>,
+    options: AiRequestOptions = AiRequestOptions(),
+): BuiltChatRequest {
     // C-L-15：拼 URL 前同样校验（备份还原的老配置也可能带公网 http）。
     require(isAllowedBaseUrl(provider.baseURL)) { "仅支持 https 或局域网 http" }
     // URL 从解析后的组件拼（scheme／主机归一小写、IPv6 主机补
@@ -112,13 +159,13 @@ fun buildChatRequest(provider: AIProvider, modelId: String, messages: List<AiCha
     val base = "${uri.scheme.lowercase()}://$hostPart$portPart$basePath"
     val path = provider.apiPath.trim('/').let { if (it.isEmpty()) "" else "/$it" }
     val url = "$base$path/chat/completions"
+    val custom = provider.customParametersJSON?.takeIf { it.isNotBlank() }?.let { raw ->
+        runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull()
+    }
     val body = buildJsonObject {
         // customParametersJSON 先合入，再写死 model/messages/stream 等
         // 关键字段——自定义参数改不了这几个（防把 stream 关掉）。
-        provider.customParametersJSON?.takeIf { it.isNotBlank() }?.let { raw ->
-            runCatching { Json.parseToJsonElement(raw) as? JsonObject }
-                .getOrNull()?.forEach { (k, v) -> put(k, v) }
-        }
+        custom?.forEach { (k, v) -> put(k, v) }
         put("model", modelId)
         putJsonArray("messages") {
             for (m in messages) {
@@ -126,8 +173,19 @@ fun buildChatRequest(provider: AIProvider, modelId: String, messages: List<AiCha
             }
         }
         put("stream", true)
-        putJsonObject("stream_options") { put("include_usage", true) }
-        if (provider.maxOutputTokens > 0) put("max_tokens", provider.maxOutputTokens)
+        // 关思考：指令层要求＋已知支持＋用户没在自定义参数里显式
+        // 写 thinking，三者齐了才发（用户显式写了以用户的为准）。
+        if (options.disableThinking && custom?.containsKey("thinking") != true &&
+            supportsThinkingToggle(provider, modelId)
+        ) {
+            putJsonObject("thinking") { put("type", "disabled") }
+        }
+        // 输出封顶：provider 设定与指令封顶取小者；都没设不发。
+        val maxTokens = listOfNotNull(
+            provider.maxOutputTokens.takeIf { it > 0 },
+            options.maxOutputTokens?.takeIf { it > 0 },
+        ).minOrNull()
+        if (maxTokens != null) put("max_tokens", maxTokens)
         provider.temperature?.let { put("temperature", it) }
         provider.presencePenalty?.let { put("presence_penalty", it) }
         provider.frequencyPenalty?.let { put("frequency_penalty", it) }
@@ -140,29 +198,34 @@ fun buildChatRequest(provider: AIProvider, modelId: String, messages: List<AiCha
 }
 
 /**
- * SSE 行解析器（纯函数，可单测）：每次喂一行，返回事件或 null。
- * 处理 `data: {...}`（choices[0].delta.content → Delta；
- * usage → Usage）、`data: [DONE]` → Done；其余行忽略；
+ * SSE 行解析器（纯函数，可单测）：每次喂一行，返回事件列表（可空）。
+ * 处理 `data: {...}`（choices[0].delta.reasoning_content →
+ * Reasoning 字数、delta.content → Delta；同一 chunk 两者都有时
+ * 先思考后正文）、`data: [DONE]` → Done；其余行忽略；
  * 解析失败的 chunk 跳过不中断流（服务端偶发脏行不应断掉整段回复）。
  */
 class SseParser {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun feed(line: String): AiStreamEvent? {
-        val data = line.removePrefix("data:").trimStart().takeIf { line.startsWith("data:") } ?: return null
-        if (data == "[DONE]") return AiStreamEvent.Done
-        if (data.isEmpty()) return null
-        val element = runCatching { json.parseToJsonElement(data) as? JsonObject }.getOrNull() ?: return null
-        element["usage"]?.takeIf { it !is JsonNull }?.jsonObject?.let { usage ->
-            val prompt = usage["prompt_tokens"]?.jsonPrimitive?.intOrNull ?: 0
-            val completion = usage["completion_tokens"]?.jsonPrimitive?.intOrNull ?: 0
-            val total = usage["total_tokens"]?.jsonPrimitive?.intOrNull ?: prompt + completion
-            return AiStreamEvent.Usage(prompt, completion, total)
-        }
+    fun feed(line: String): List<AiStreamEvent> {
+        if (!line.startsWith("data:")) return emptyList()
+        val data = line.removePrefix("data:").trimStart()
+        if (data == "[DONE]") return listOf(AiStreamEvent.Done)
+        if (data.isEmpty()) return emptyList()
+        val element = runCatching { json.parseToJsonElement(data) as? JsonObject }
+            .getOrNull() ?: return emptyList()
         val delta = element["choices"]?.jsonArray?.firstOrNull()
-            ?.jsonObject?.get("delta")?.jsonObject?.get("content")
+            ?.jsonObject?.get("delta")?.jsonObject ?: return emptyList()
+        val events = mutableListOf<AiStreamEvent>()
+        delta["reasoning_content"]?.takeIf { it !is JsonNull }
             ?.jsonPrimitive?.contentOrNull
-        return delta?.takeIf { it.isNotEmpty() }?.let { AiStreamEvent.Delta(it) }
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { events.add(AiStreamEvent.Reasoning(it.length)) }
+        delta["content"]?.takeIf { it !is JsonNull }
+            ?.jsonPrimitive?.contentOrNull
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { events.add(AiStreamEvent.Delta(it)) }
+        return events
     }
 }
 
@@ -236,17 +299,23 @@ class OkHttpAiChatClient(
 
         /**
          * 首包前重试：流式调用只在首个 Delta 发出前可重试（首包后
-         * 响应流已消费、无法重放）。只重试两类：网络异常
-         * （IOException，如连接失败）与服务端 5xx；4xx 不重试
-         * （客户端问题，重试无用）。最多 3 次尝试（1 次初试＋
-         * 2 次重试），退避 500ms、1000ms（指数）；退避用 delay，
+         * 响应流已消费、无法重放）。只重试三类：网络异常
+         * （IOException，如连接失败）、服务端 5xx 与 429 限流
+         * （免费档并发满时常见，退避后重试常能过）；其余 4xx
+         * 不重试（客户端问题，重试无用）。最多 3 次尝试（1 次
+         * 初试＋2 次重试）；退避见 [retryDelayMs]，用 delay，
          * 取消时直接抛 CancellationException，不吞取消。
          */
         internal const val MAX_STREAM_ATTEMPTS = 3
         internal const val RETRY_BASE_DELAY_MS = 500L
     }
 
-    override fun stream(provider: AIProvider, modelId: String, messages: List<AiChatMessage>): Flow<AiStreamEvent> = flow {
+    override fun stream(
+        provider: AIProvider,
+        modelId: String,
+        messages: List<AiChatMessage>,
+        options: AiRequestOptions,
+    ): Flow<AiStreamEvent> = flow {
         // C-L-15：地址不合规则不发请求（与保存时校验同口径）。
         if (!isAllowedBaseUrl(provider.baseURL)) {
             emit(AiStreamEvent.Error("", "bad_base_url", com.jobeen.ime.R.string.ai_base_url_scheme_error))
@@ -258,7 +327,7 @@ class OkHttpAiChatClient(
             emit(AiStreamEvent.Error("请先在服务商设置里填写 API Token", "missing_token"))
             return@flow
         }
-        val built = buildChatRequest(provider, modelId, messages)
+        val built = buildChatRequest(provider, modelId, messages, options)
         val timeoutSeconds = provider.requestTimeout.takeIf { it > 0 }?.toLong() ?: 60L
         val client = okHttp.newBuilder()
             .connectTimeout(timeoutSeconds, TimeUnit.SECONDS)
@@ -299,12 +368,18 @@ class OkHttpAiChatClient(
             }
             response.use { resp ->
                 if (!resp.isSuccessful) {
-                    // 5xx 才重试（服务端瞬时故障）；4xx 直接报 http 错。
-                    // use 的 finally 会先关响应体，再执行 continue。
-                    if (resp.code >= 500 && attempt < MAX_STREAM_ATTEMPTS &&
+                    // 5xx／429 才重试（服务端瞬时故障／限流）；其余
+                    // 4xx 直接报 http 错。use 的 finally 会先关响应
+                    // 体，再执行 continue。429 退避尊重 Retry-After。
+                    if (isRetryableHttpCode(resp.code) && attempt < MAX_STREAM_ATTEMPTS &&
                         currentCoroutineContext().isActive
                     ) {
-                        delay(RETRY_BASE_DELAY_MS shl (attempt - 1))
+                        delay(
+                            retryDelayMs(
+                                resp.code, attempt,
+                                resp.header("Retry-After")?.toLongOrNull(),
+                            ),
+                        )
                         continue@attemptLoop
                     }
                     // 错误体最多读 4KB：网关出错时可能返回整页 HTML，全量读入是无谓的内存分配。
@@ -342,11 +417,103 @@ class OkHttpAiChatClient(
                         emit(AiStreamEvent.Error("", "response_too_large", com.jobeen.ime.R.string.ai_response_too_large))
                         return@flow
                     }
-                    parser.feed(line)?.let { emit(it) }
+                    for (event in parser.feed(line)) emit(event)
                 }
                 emit(AiStreamEvent.Done)
                 return@flow
             }
         }
     }.flowOn(Dispatchers.IO)
+}
+
+/** HTTP 状态是否值得首包前重试（纯函数，可单测）：429 限流与 5xx。 */
+internal fun isRetryableHttpCode(code: Int): Boolean = code == 429 || code >= 500
+
+/**
+ * 重试退避（纯函数，可单测）：5xx／网络类 500ms、1000ms 指数；
+ * 429 退得更久（2s、4s，限流窗口通常以秒计，500ms 重试只会
+ * 再撞限流），服务端给了 Retry-After 秒数时以它为准、钳在
+ * 1–15 秒（防服务端给天文数字把等待拖死）。
+ */
+internal fun retryDelayMs(code: Int, attempt: Int, retryAfterSeconds: Long?): Long {
+    if (code == 429) {
+        retryAfterSeconds?.let { return it.coerceIn(1L, 15L) * 1000L }
+        return 2000L shl (attempt - 1).coerceIn(0, 2)
+    }
+    return OkHttpAiChatClient.RETRY_BASE_DELAY_MS shl (attempt - 1).coerceIn(0, 2)
+}
+
+/**
+ * 流式进度渲染节流：Delta 可能每几毫秒来一个，逐个整段重赋
+ * TextView／重组 Compose 是纯浪费（人眼也看不过来）。首个
+ * Delta 立即渲染（首字感知不打折），其后至多每 [intervalMs]
+ * 渲染一次；流结束时调用方把全文再赋一次收尾，不丢尾巴。
+ */
+class ProgressRenderThrottle(private val intervalMs: Long = 50L) {
+    private var lastRenderMs: Long = Long.MIN_VALUE
+
+    fun shouldRender(nowMs: Long): Boolean {
+        if (lastRenderMs == Long.MIN_VALUE || nowMs - lastRenderMs >= intervalMs) {
+            lastRenderMs = nowMs
+            return true
+        }
+        return false
+    }
+}
+
+/**
+ * 预连接目标（纯函数，可单测）：服务商 origin 的根地址。
+ * 地址不合规（C-L-15）或没填 token（跑不了指令）时返回 null，
+ * 不发无谓请求。预连接只建 TCP＋TLS、不带 token、不带任何
+ * 内容——面板打开时先把连接热好，用户点运行＋确认的几秒里
+ * 连接已在池中，正式请求省掉握手那一段。
+ */
+internal fun preconnectUrl(provider: AIProvider): String? {
+    if (provider.apiToken.isBlank() || !isAllowedBaseUrl(provider.baseURL)) return null
+    val uri = java.net.URI(provider.baseURL.trim())
+    val host = uri.host.lowercase()
+    val hostPart = if (':' in host && !host.startsWith("[")) "[$host]" else host
+    val portPart = if (uri.port == -1) "" else ":${uri.port}"
+    return "${uri.scheme.lowercase()}://$hostPart$portPart/"
+}
+
+/** 同一 origin 两次预连接的最小间隔：OkHttp 连接池保活约 5 分钟，4 分钟内不重复热。 */
+internal const val PRECONNECT_TTL_MS = 4L * 60 * 1000
+
+/** 是否该预连接（纯函数，可单测）：从未热过或已过 TTL。 */
+internal fun shouldPreconnect(lastWarmedMs: Long?, nowMs: Long): Boolean =
+    lastWarmedMs == null || nowMs - lastWarmedMs >= PRECONNECT_TTL_MS
+
+/**
+ * 命令面板预连接：面板打开时对指令将用的服务商 origin 发一个
+ * 无鉴权 HEAD 把连接建进共享连接池。失败静默（正式请求自会
+ * 报错），失败时清掉时间戳，下次开面板再试。同一 origin
+ * TTL 内只热一次，防反复开关面板刷请求。
+ */
+object AiPreconnect {
+    private val warmedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** 发起预连接返回 true；TTL 内已热／不该热返回 false。 */
+    fun warm(provider: AIProvider, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val url = preconnectUrl(provider) ?: return false
+        if (!shouldPreconnect(warmedAt[url], nowMs)) return false
+        warmedAt[url] = nowMs
+        val client = OkHttpAiChatClient.sharedClient.newBuilder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build()
+        val request = Request.Builder().url(url).head().build()
+        client.newCall(request).enqueue(object : okhttp3.Callback {
+            override fun onFailure(call: okhttp3.Call, e: IOException) {
+                warmedAt.remove(url, nowMs)
+            }
+
+            override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                response.close()
+            }
+        })
+        return true
+    }
 }

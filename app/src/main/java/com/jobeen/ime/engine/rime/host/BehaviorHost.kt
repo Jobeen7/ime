@@ -17,7 +17,6 @@ import com.jobeen.ime.engine.rime.core.IRimeJob
 import com.jobeen.ime.engine.rime.core.KeyMapping
 import com.jobeen.ime.engine.rime.core.RimeApi
 import com.jobeen.ime.skin.layout.CompactGrouping
-import timber.log.Timber
 
 class BehaviorHost(val rimeJob: IRimeJob) : IBehaviorHost {
     private val emptyInput = ""
@@ -74,8 +73,6 @@ class BehaviorHost(val rimeJob: IRimeJob) : IBehaviorHost {
      */
     private suspend fun RimeApi.pushBuiltInput() {
         val input = build()
-        // 只记长度不记原文：组字内容是用户输入，打进日志等于把打字内容落盘
-        Timber.d("rimeJob.sendJob setInput: len=%d", input.length)
         if (input.startsWith("/")) {
             setInput(input)
             return

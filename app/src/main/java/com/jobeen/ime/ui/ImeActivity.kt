@@ -37,6 +37,7 @@ import com.jobeen.ime.ui.theme.prism.LocalGlassBackdrop
 import com.jobeen.ime.ui.theme.prism.PrismDockItem
 import com.jobeen.ime.ui.theme.prism.PrismDockMemory
 import com.jobeen.ime.ui.theme.prism.PrismMotion
+import com.jobeen.ime.ui.theme.prism.LiquidGlassMode
 import com.jobeen.ime.ui.theme.prism.PrismThemeSettings
 import com.jobeen.ime.ui.theme.prism.TabAnimation
 import androidx.compose.foundation.layout.padding
@@ -133,8 +134,12 @@ abstract class ImeActivity : ComponentActivity() {
             //               于是滚动时行文字会真的从底栏玻璃内部穿过。
             // P2-6b: 背板图层只在可见时存在——onStop 时离组释放显存，
             // onStart 时重建（见 rememberLifecycleGatedLayerBackdrop）。
-            val bgBackdrop = rememberLifecycleGatedLayerBackdrop()
-            val contentBackdrop = rememberLifecycleGatedLayerBackdrop()
+            // 玻璃档位＝无时不建背板：无人采样，全屏录制纯浪费
+            // （底栏／卡片走实色，见 LiquidPrismDock glassOff）。
+            val glassEnabled =
+                PrismThemeSettings.liquidGlass != LiquidGlassMode.NONE
+            val bgBackdrop = rememberLifecycleGatedLayerBackdrop(glassEnabled)
+            val contentBackdrop = rememberLifecycleGatedLayerBackdrop(glassEnabled)
             // 订阅主题状态：切换主题只重组、不重建 Activity，交叉淡入才有画面。
             AppAppearanceState.observe()
             ImeTheme(themeMode = AppAppearance.themeMode(this), dynamicColor = AppAppearanceState.useDynamicColor(this)) {

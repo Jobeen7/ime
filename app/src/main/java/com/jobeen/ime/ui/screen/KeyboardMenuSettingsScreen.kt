@@ -20,9 +20,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,6 +52,7 @@ import com.jobeen.ime.ui.theme.prism.PrismGlassMenu
 import com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem
 import com.jobeen.ime.ui.theme.prism.PrismHairline
 import com.jobeen.ime.ui.theme.prism.PrismMoreButton
+import com.jobeen.ime.ui.theme.prism.topBarMenuOffset
 import com.jobeen.ime.ui.theme.prism.prismColors
 import com.jobeen.ime.ui.theme.prism.prismType
 import kotlin.math.roundToInt
@@ -83,11 +81,9 @@ private fun keyboardMenuDesc(id: String): String = when (id) {
 
 /**
  * 键盘菜单设置页：无组标题单张 Hc 卡，每行＝22dp 主题色图标＋标题＋
- * 副标题（动作说明）＋复制钮＋›＋拖动手柄（长按整行拖动排序，
+ * 副标题（动作说明）＋›＋拖动手柄（长按整行拖动排序，
  * DragReorderState）；点行进详情页（详情内删除）；右上角横三点：
  * 可添加／恢复默认；卡下说明。
- * 注：复制钮按形态保留并尝试插入副本，但现有配置抉择对重复 id
- * 去重（取首次），复制不产生第二份——不改存储口径，见报告。
  */
 @Composable
 fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
@@ -125,34 +121,39 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
         },
         actions = {
             if (!inSubPage) {
-                Box {
-                    PrismMoreButton(
-                        contentDescription = stringResource(R.string.more),
-                        onClick = { menuOpen = true },
-                    )
-                    PrismGlassMenu(
-                        expanded = menuOpen,
-                        onDismiss = { menuOpen = false },
-                        items = buildList {
-                            add(
-                                PrismGlassMenuItem(
-                                    stringResource(R.string.keyboard_menu_addable_title),
-                                ) {
-                                    menuOpen = false
-                                    showAddPage = true
-                                },
-                            )
-                            add(
-                                PrismGlassMenuItem(
-                                    stringResource(R.string.keyboard_menu_restore),
-                                ) {
-                                    menuOpen = false
-                                    persist(KeyboardMenuConfigOps.defaultIds())
-                                },
-                            )
-                        },
-                    )
-                }
+                PrismMoreButton(
+                    contentDescription = stringResource(R.string.more),
+                    onClick = { menuOpen = true },
+                )
+            }
+        },
+        overlay = {
+            // 弹层必须走全屏 overlay：挂顶栏 actions 盒内会被裁切，
+            // 只剩遮罩盖住标题（.53 实拍错误）。
+            if (!inSubPage) {
+                PrismGlassMenu(
+                    expanded = menuOpen,
+                    onDismiss = { menuOpen = false },
+                    offset = topBarMenuOffset(),
+                    items = buildList {
+                        add(
+                            PrismGlassMenuItem(
+                                stringResource(R.string.keyboard_menu_addable_title),
+                            ) {
+                                menuOpen = false
+                                showAddPage = true
+                            },
+                        )
+                        add(
+                            PrismGlassMenuItem(
+                                stringResource(R.string.keyboard_menu_restore),
+                            ) {
+                                menuOpen = false
+                                persist(KeyboardMenuConfigOps.defaultIds())
+                            },
+                        )
+                    },
+                )
             }
         },
     ) {
@@ -312,23 +313,6 @@ fun KeyboardMenuSettingsScreen(onBack: () -> Unit) {
                                         color = prismColors.secondaryLabel,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clickable {
-                                            val next = ids.toMutableList()
-                                            next.add(index + 1, id)
-                                            persist(next)
-                                        },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.ContentCopy,
-                                        contentDescription = "复制",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(19.dp),
                                     )
                                 }
                                 PrismChevron()

@@ -373,16 +373,6 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
         data class CandidatesReady(val requestId: Long, val message: EngineMessage.Candidates) :
             Action
 
-        data class PossibleCandidatePinYinSnapshot(
-            val candidatePinYinType: String,
-            val currentInput: String,
-            val confirmedLen: Int,
-            /** WO52 1.5：native t9PinyinList 的原始串（空格连接）；非 T9 段为 null。 */
-            val t9ListRaw: String? = null,
-            /** 紧凑键盘（14/18 键）分组；非空时侧栏走 Kotlin 紧凑展开，t9ListRaw 为 null。 */
-            val compactGrouping: CompactGrouping? = null,
-        ) : Action
-
         data object Reset : Action
         data class SelectCandidatePinYin(val pinYin: CandidatePinYin) : Action
         data object Segment : Action
@@ -1562,26 +1552,51 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
             if (!PinYinUtil.isValidType(schemaCached.candidateKind)) {
                 return@sendJob
             }
-            // WO52 1.5：T9 段的拼音列表取自 native t9PinyinList（按空格
-            // 切分）；全拼段仍走既有 Kotlin 计算。raw 串随快照动作下发，
-            // 切分与配对在 reduce 里做。紧凑键盘（14/18 键）不走 native
-            // T9 表（9 键分组）：分组随快照下发，reduce 里走 Kotlin
-            // 紧凑展开（BehaviorHost.possibleCompactPinYin）。
+            // 拼音快照并入本 job：读 native、算列表、发消息一气
+            // 呵成，不再经 reduce 队列二次跳转（每键少一次队列
+            // 往返）。BehaviorHost.possiblePinYin／possibleCompact-
+            // PinYin 自带 queueLock、任意线程安全；消息通道易变
+            // 类合流且线程安全。reset 与在途 job 的竞态与旧实现
+            // 同级，下一帧 InlinePreedit 自愈，不加代次机制。
+            // WO52 1.5：T9 段以 native 列表为准绳（按空格切分）；
+            // raw/position 仍取 Kotlin 侧同一段的计算（BehaviorHost
+            // 队列坐标，native 只有会话输入坐标）。两者同源同算法，
+            // 正常恒一致；native 多出的拼音无队列坐标可配对、丢弃
+            // （宁可漏，不可错）。紧凑键盘（14/18 键）以 Kotlin
+            // 紧凑展开为准（native T9 表是 9 键分组，不参与）；
+            // 非 T9 段走既有 Kotlin 计算。
+            val candidateKind = schemaCached.candidateKind
             val grouping = compactGrouping
             val t9ListRaw = if (grouping != null) {
                 null
-            } else if (schemaCached.candidateKind == PinYinUtil.CandidateKindT9) {
+            } else if (candidateKind == PinYinUtil.CandidateKindT9) {
                 t9PinyinList()
             } else {
                 null
             }
             val currentInput = getRawInput()
             val confirmedLen = getInputConfirmedPosition()
-            dispatchAction(
-                Action.PossibleCandidatePinYinSnapshot(
-                    schemaCached.candidateKind, currentInput, confirmedLen, t9ListRaw, grouping
-                )
-            )
+            val pinYins = when {
+                grouping != null -> {
+                    behaviorHosted?.possibleCompactPinYin(
+                        grouping, currentInput, confirmedLen
+                    ) ?: emptyList()
+                }
+                t9ListRaw != null -> {
+                    val native = parseT9PinyinList(t9ListRaw)
+                    val local = behaviorHosted?.possiblePinYin(
+                        candidateKind, currentInput, confirmedLen
+                    ) ?: emptyList()
+                    val byPinYin = local.associateBy { it.pinYin }
+                    native.mapNotNull { byPinYin[it] }
+                }
+                else -> {
+                    behaviorHosted?.possiblePinYin(
+                        candidateKind, currentInput, confirmedLen
+                    ) ?: emptyList()
+                }
+            }
+            emitMessage(EngineMessage.PossibleCandidatePinYin(pinYins))
         }
     }
 
@@ -1795,37 +1810,6 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
 
             is Action.EmitMessage -> emitMessage(action.message)
 
-            is Action.PossibleCandidatePinYinSnapshot -> {
-                // 紧凑键盘（14/18 键）以 Kotlin 紧凑展开为准（分组随快照
-                // 下发；native T9 表是 9 键分组，不参与）。
-                // WO52 1.5：T9 段以 native 列表为准绳（按空格切分）；
-                // raw/position 仍取 Kotlin 侧同一段的计算（BehaviorHost
-                // 队列坐标，native 只有会话输入坐标）。两者同源同算法，
-                // 正常恒一致；native 多出的拼音无队列坐标可配对、丢弃
-                // （宁可漏，不可错）。非 T9 段走既有 Kotlin 计算。
-                val pinYins = when {
-                    action.compactGrouping != null -> {
-                        behaviorHosted?.possibleCompactPinYin(
-                            action.compactGrouping, action.currentInput, action.confirmedLen
-                        ) ?: emptyList()
-                    }
-                    action.t9ListRaw != null -> {
-                        val native = parseT9PinyinList(action.t9ListRaw)
-                        val local = behaviorHosted?.possiblePinYin(
-                            action.candidatePinYinType, action.currentInput, action.confirmedLen
-                        ) ?: emptyList()
-                        val byPinYin = local.associateBy { it.pinYin }
-                        native.mapNotNull { byPinYin[it] }
-                    }
-                    else -> {
-                        behaviorHosted?.possiblePinYin(
-                            action.candidatePinYinType, action.currentInput, action.confirmedLen
-                        ) ?: emptyList()
-                    }
-                }
-                emitMessage(EngineMessage.PossibleCandidatePinYin(pinYins))
-            }
-
             is Action.CandidatesReady -> {
                 if (action.requestId == state.latestCandidateRequestId.get()) {
                     // 首屏版本号：取 restoreCandidates 的 requestId。
@@ -1974,7 +1958,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
 
     /**
      * 引擎未处理按键的透传：native 拒绝的按键原先经 converter 落到
-     * EngineMessage.Unknown，在消费端被直接丢弃，目标应用收不到
+     * 死消息，在转换端直接丢弃，目标应用收不到
      * （个别按键在应用里无反应）。这里按 Android 键事件补发给输入连接。
      * 修饰键状态由 [KeyModifiers.metaState] 还原；Release 修饰只补发抬起。
      * 映射不回 Android 键码的（[KeyMapping.Key_VoidSymbol] 等）原始键码在
@@ -2132,7 +2116,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
             forwardUnhandledKey(message)
             return
         }
-        val msg = EngineMessageConverter.convert(message)
+        val msg = EngineMessageConverter.convert(message) ?: return
         // 打字上屏的预测在函数尾部发起（见尾部说明）：发起点落在
         // emitMessage 之后，预测 job 内读到的是落屏后的真实前文
         // （含本次上屏词），不在此同步读前文——那会让本次上屏在
@@ -2296,9 +2280,17 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                                     }
                                 }
                             }.getOrNull()
-                            grammarLanguage?.let {
-                                Timber.d("predictionManager load model %s.gram", it)
-                                predictionManager?.loadModels(modelDir, sharedDataDir, it)
+                            grammarLanguage?.let { language ->
+                                // 模型加载移出 jobs 队列：37MB mmap＋
+                                // load＋GramDb 构造不再堵按键 job；
+                                // 收尾（triggerHook／applyOptions 等）
+                                // 不等它。并发两轮加载由
+                                // PredictionManager 代次守卫防旧覆盖新。
+                                scope.launch(Dispatchers.IO) {
+                                    predictionManager?.loadModels(
+                                        modelDir, sharedDataDir, language,
+                                    )
+                                }
                             }
 
                             if (triggerHook) {

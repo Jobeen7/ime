@@ -719,10 +719,19 @@ object WebDavSync {
      * 列序投票（全量采样）：返回（码在前票数，词在前票数）。
      * 供 [decideUserDbColumnOrder] 与快照内容判定共用。
      */
-    internal fun countColumnOrderVotes(text: String): Pair<Int, Int> {
+    internal fun countColumnOrderVotes(text: String): Pair<Int, Int> =
+        countColumnOrderVotes(text.lineSequence())
+
+    /**
+     * 列序投票（流式版）：逐行吃 [lines]，不整段入内存——下载
+     * 文件上限 64MB，整段读＋转 String＋StringBuilder 转换的
+     * 峰值数百 MB，是 largeHeap 的主因；流式两趟（投票一趟、
+     * 转换一趟）峰值只剩单行。
+     */
+    internal fun countColumnOrderVotes(lines: Sequence<String>): Pair<Int, Int> {
         var codeFirstVotes = 0
         var phraseFirstVotes = 0
-        text.lineSequence().forEach { raw ->
+        lines.forEach { raw ->
             val line = raw.trimEnd()
             if (line.isEmpty() || line.startsWith("#")) return@forEach
             val cols = line.split('\t')
@@ -758,52 +767,106 @@ object WebDavSync {
         return codeFirstVotes > phraseFirstVotes && codeFirstVotes > 0
     }
 
-    internal fun convertUserDbSnapshot(bytes: ByteArray): ByteArray {
-        var text = bytes.toString(Charsets.UTF_8)
-        if (text.startsWith("\uFEFF")) text = text.substring(1)
-        // 文件级列序只作无法判定行的兜底（见下）；每行先按自己的列序解析。
-        val codeFirst = decideUserDbColumnOrder(text)
-        val out = StringBuilder(text.length)
-        text.lineSequence().forEach { raw ->
-            val line = raw.trimEnd()
-            if (line.isEmpty() || line.startsWith("#")) {
-                out.append(line).append('\n')
-                return@forEach
-            }
-            val cols = line.split('\t')
-            if (cols.size < 2) return@forEach
-            val first = cols[0].trim()
-            val second = cols[1].trim()
-            if (first.isEmpty() || second.isEmpty()) return@forEach
-            // 按行判断列序：同一文件可混合码在前行（快照格式）与词在前行
-            // （userdict 格式），整文件一票定列序会把少数派整批错转置
-            // （诊断 jime-diag-20261118-190538：20484 行词在前被错成码在前，
-            // 校验按 BAD_CODE 跳过 → 停 PUT 守卫中止上传）。第一列像拼音且
-            // 第二列含汉字 → 这行码在前，转置；第一列含汉字且第二列像拼音 →
-            // 这行词在前，原样保留；无法判定 → 沿用文件级判定（与旧行为一致）。
-            // 与列序投票同口径：判定前先去声调。
-            val firstNorm = stripPinyinTones(first)
-            val secondNorm = stripPinyinTones(second)
-            val lineCodeFirst = when {
-                isPinyinCode(firstNorm) && containsCjk(second) -> true
-                containsCjk(first) && isPinyinCode(secondNorm) -> false
-                else -> codeFirst
-            }
-            val phrase = if (lineCodeFirst) second else first
-            // 编码去声调后写入，与手机端无声调的查询编码对齐（如 "chen yào" → "chen yao"）
-            val code = stripPinyinTones(if (lineCodeFirst) first else second)
-            out.append(phrase).append('\t').append(code)
-            // 快照权重是 "c=<次数> d=<...> t=<...>"，不是整数：原样带过去
-            // 会被合并校验按 BAD_WEIGHT 整行跳过（诊断里 23413 行就是
-            // 这么丢的）。取 c= 的次数作整数权重（使用次数即排序权重）；
-            // 整数权重原样保留；既无 c= 又不是整数时去掉权重列（导入用
-            // 默认权重），不让整行被跳过。
-            val weight = cols.getOrNull(2)?.trim().orEmpty()
-            val intWeight = weight.toIntOrNull() ?: snapshotCount(weight)
-            if (weight.isNotEmpty() && intWeight != null) out.append('\t').append(intWeight)
-            out.append('\n')
+    /** 快照内容判定（流式版）：逐行投票，不整段入内存。 */
+    internal fun isSnapshotContentFile(file: File): Boolean {
+        val (codeFirstVotes, phraseFirstVotes) = file.bufferedReader(Charsets.UTF_8).use {
+            countColumnOrderVotes(it.lineSequence())
         }
-        return out.toString().toByteArray(Charsets.UTF_8)
+        return codeFirstVotes > phraseFirstVotes && codeFirstVotes > 0
+    }
+
+    /**
+     * 逐行转置（纯函数）：返回转换后的行（不带换行），null 表示
+     * 该行跳过。空行／注释行原样返回（trimEnd 后）。
+     * [codeFirst] 是文件级投票结果，只作无法判定行的兜底。
+     */
+    internal fun convertSnapshotLine(raw: String, codeFirst: Boolean): String? {
+        val line = raw.trimEnd()
+        if (line.isEmpty() || line.startsWith("#")) return line
+        val cols = line.split('\t')
+        if (cols.size < 2) return null
+        val first = cols[0].trim()
+        val second = cols[1].trim()
+        if (first.isEmpty() || second.isEmpty()) return null
+        // 按行判断列序：同一文件可混合码在前行（快照格式）与词在前行
+        // （userdict 格式），整文件一票定列序会把少数派整批错转置
+        // （诊断 jime-diag-20261118-190538：20484 行词在前被错成码在前，
+        // 校验按 BAD_CODE 跳过 → 停 PUT 守卫中止上传）。第一列像拼音且
+        // 第二列含汉字 → 这行码在前，转置；第一列含汉字且第二列像拼音 →
+        // 这行词在前，原样保留；无法判定 → 沿用文件级判定（与旧行为一致）。
+        // 与列序投票同口径：判定前先去声调。
+        val firstNorm = stripPinyinTones(first)
+        val secondNorm = stripPinyinTones(second)
+        val lineCodeFirst = when {
+            isPinyinCode(firstNorm) && containsCjk(second) -> true
+            containsCjk(first) && isPinyinCode(secondNorm) -> false
+            else -> codeFirst
+        }
+        val phrase = if (lineCodeFirst) second else first
+        // 编码去声调后写入，与手机端无声调的查询编码对齐（如 "chen yào" → "chen yao"）
+        val code = stripPinyinTones(if (lineCodeFirst) first else second)
+        val out = StringBuilder()
+        out.append(phrase).append('\t').append(code)
+        // 快照权重是 "c=<次数> d=<...> t=<...>"，不是整数：原样带过去
+        // 会被合并校验按 BAD_WEIGHT 整行跳过（诊断里 23413 行就是
+        // 这么丢的）。取 c= 的次数作整数权重（使用次数即排序权重）；
+        // 整数权重原样保留；既无 c= 又不是整数时去掉权重列（导入用
+        // 默认权重），不让整行被跳过。
+        val weight = cols.getOrNull(2)?.trim().orEmpty()
+        val intWeight = weight.toIntOrNull() ?: snapshotCount(weight)
+        if (weight.isNotEmpty() && intWeight != null) out.append('\t').append(intWeight)
+        return out.toString()
+    }
+
+    /**
+     * 快照转置（流式版）：两趟逐行——第一趟投票定文件级列序，
+     * 第二趟逐行转换写 [output]。峰值内存单行量级，不再整段
+     * readBytes＋UTF-16 String＋StringBuilder（64MB 文件峰值
+     * 数百 MB）。与旧整段版的唯一差异：文件以换行结尾时旧版
+     * lineSequence 多出一个空行段、回写多一个空行；流式版不
+     * 产这个空行（导入侧空行本就跳过，无语义差）。
+     */
+    internal fun convertUserDbSnapshotFile(input: File, output: File) {
+        val (codeFirstVotes, phraseFirstVotes) =
+            input.bufferedReader(Charsets.UTF_8).use {
+                countColumnOrderVotes(it.lineSequence())
+            }
+        val codeFirst = codeFirstVotes >= phraseFirstVotes
+        Timber.i("userdb snapshot column order: codeFirst=$codeFirst " +
+                "(votes code-first=$codeFirstVotes, phrase-first=$phraseFirstVotes)")
+        input.bufferedReader(Charsets.UTF_8).use { reader ->
+            output.bufferedWriter(Charsets.UTF_8).use { writer ->
+                var firstLine = true
+                reader.lineSequence().forEach { raw ->
+                    var line = raw
+                    if (firstLine) {
+                        firstLine = false
+                        if (line.startsWith("\uFEFF")) line = line.substring(1)
+                    }
+                    convertSnapshotLine(line, codeFirst)?.let { converted ->
+                        writer.write(converted)
+                        writer.write("\n")
+                    }
+                }
+            }
+        }
+    }
+
+    /** 就地转置：转到同目录临时文件再替换原文件（rename 失败时流式拷贝回）。 */
+    internal fun convertUserDbSnapshotInPlace(file: File) {
+        val converted = File(file.parentFile, file.name + ".converted")
+        try {
+            convertUserDbSnapshotFile(file, converted)
+            if (!converted.renameTo(file)) {
+                converted.inputStream().use { input ->
+                    file.outputStream().use { output -> input.copyTo(output) }
+                }
+                converted.delete()
+            }
+        } catch (e: Exception) {
+            converted.delete()
+            throw e
+        }
     }
 
     /** 快照权重 "c=<次数> d=<...> t=<...>" 里的次数；没有可解析的 c= 返回 null。 */
@@ -939,11 +1002,12 @@ object WebDavSync {
                 // 会漏转，之后整批校验按列序整批拒绝（上传失败）或
                 // 行级全跳过（下载 0 条）。 .userdb.txt 保持原有行为
                 // （恒转置，列序由转置内投票定）。
-                val rawBytes = tempFile.readBytes()
+                // 流式判定＋流式转置：不整段入内存（见
+                // convertUserDbSnapshotFile），largeHeap 已删。
                 if (remoteFile.endsWith(".userdb.txt", ignoreCase = true) ||
-                    isSnapshotContent(rawBytes.toString(Charsets.UTF_8))
+                    isSnapshotContentFile(tempFile)
                 ) {
-                    tempFile.writeBytes(convertUserDbSnapshot(rawBytes))
+                    convertUserDbSnapshotInPlace(tempFile)
                 }
                 // 合并安全流程（UserDictMergeSafety）：批级问题（格式/
                 // 词典归属/列序）不合格整批不写；行级问题只跳过该行、

@@ -24,7 +24,7 @@ class PredictionManager internal constructor(
     private val modelFactory: ModelFactory = RealModelFactory,
 ) {
 
-    // 两字段在 rime job 线程写（loadModels/destroy）、Default 线程读
+    // 两字段在加载线程写（loadModels/destroy）、Default 线程读
     // （makePredictions/重排打分），无锁交接靠 @Volatile 保证可见性
     @Volatile
     private var prediction: Prediction? = null
@@ -57,6 +57,14 @@ class PredictionManager internal constructor(
      */
     @Volatile
     private var destroyed = false
+
+    /**
+     * 加载代次：模型加载已移出引擎 jobs 队列（见 RimeEngine
+     * Finish 收尾），两次部署的加载可能并发构造；后发起的一轮
+     * 代次更大，先发起的旧构造即使后完成也不许覆盖新模型，
+     * 收尾时按代次复检、旧构造直接销毁。
+     */
+    private val loadGeneration = java.util.concurrent.atomic.AtomicLong(0)
 
     /** 模型构造步（P1-1 方向 A）：只建实例、不碰共享字段。 */
     internal interface ModelFactory {
@@ -113,8 +121,15 @@ class PredictionManager internal constructor(
      */
     suspend fun loadModels(modelDir: File, sharedDataDir: File, language: String?) {
         if (destroyed) return
+        val generation = loadGeneration.incrementAndGet()
         val built = modelFactory.build(modelDir, sharedDataDir, language)
         mutex.withLock {
+            if (generation != loadGeneration.get()) {
+                // 已被更新一轮加载取代：旧构造销毁、不动字段，
+                // 当前模型继续服务到新构造完成。
+                built.prediction?.destroy()
+                return@withLock
+            }
             if (destroyed) {
                 // E-L5 收尾复检（新位置）：destroy() 可能在本轮构造期间
                 // 置位；已销毁时旧模型与新模型一并销毁，不滞留在已销毁

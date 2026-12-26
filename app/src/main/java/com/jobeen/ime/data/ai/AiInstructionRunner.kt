@@ -7,6 +7,7 @@ import com.jobeen.ime.data.database.AIInstruction
 import com.jobeen.ime.data.database.AIProvider
 import com.jobeen.ime.data.database.AISystemPrompt
 import com.jobeen.ime.data.database.AIUserPrompt
+import com.jobeen.ime.data.database.AiSeeds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
@@ -245,7 +246,48 @@ class AiInstructionRunner(
         }
         return AiInstructionRun(
             instruction, systemPrompt, userPrompt,
-            client.stream(provider, modelId, messages), truncatedChars,
+            client.stream(
+                provider, modelId, messages,
+                instructionRequestOptions(instruction.id, inputToSend),
+            ),
+            truncatedChars,
         )
     }
+}
+
+/**
+ * 按指令的生成选项（纯函数，可单测）：
+ * - 翻译／润色／改语气／回复：改写活不需要推理，关思考
+ *   （思考 token 全在首字之前，关掉直接省掉那一段等待；
+ *   场景回复保留思考待 A/B，不动）。
+ * - 输出封顶按指令形态：翻译／润色／改语气输出与输入同量级，
+ *   封顶＝输入估算 token×2＋512（中英互译 token 量级相当，
+ *   2 倍余量足够），钳在 1024–16384，防模型跑飞长篇；
+ *   回复只要 1–3 句，封顶 1024；场景回复固定格式（意图／
+ *   风险／建议＋12 条短候选）正文不足千字，但思考 token
+ *   计入 max_tokens，封顶放宽到 8192 只防跑飞、不截正文。
+ * - 自定义指令：不关思考、不封顶（用户自建的活可能正需要
+ *   推理与长输出），只受 provider 自己的 maxOutputTokens 约束。
+ */
+fun instructionRequestOptions(instructionId: String, input: String): AiRequestOptions =
+    when (instructionId) {
+        AiSeeds.TRANSLATE_ID, AiSeeds.POLISH_ID, AiSeeds.TONE_ID -> AiRequestOptions(
+            disableThinking = true,
+            maxOutputTokens = scaledOutputCap(input),
+        )
+        AiSeeds.REPLY_ID -> AiRequestOptions(
+            disableThinking = true,
+            maxOutputTokens = 1024,
+        )
+        AiSeeds.SCENARIO_REPLY_ID -> AiRequestOptions(
+            disableThinking = false,
+            maxOutputTokens = 8192,
+        )
+        else -> AiRequestOptions()
+    }
+
+/** 改写类输出封顶（纯函数）：输入估算 token 的 2 倍＋512，钳 1024–16384。 */
+internal fun scaledOutputCap(input: String): Int {
+    val inputTokens = (estimateTokenQuarters(input) + 3) / 4
+    return (inputTokens * 2 + 512).coerceIn(1024, 16384)
 }

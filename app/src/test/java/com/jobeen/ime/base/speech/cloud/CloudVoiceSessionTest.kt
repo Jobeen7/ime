@@ -146,6 +146,27 @@ class CloudVoiceSessionTest {
     )
 
     @Test
+    fun session_recorderStartsImmediately_preReadyAudioReplayed() {
+        // 预录：start() 返回时录音器已启动（不等宿主就绪）；
+        // 就绪前喂的音频经宿主缓冲回放，partial 照常到达。
+        val sink = RecordingSink()
+        val listener = SessionListener()
+        val recorder = FakeRecorder()
+        val script = baseScript("function audio(ctx) { cb.partial('预录'); }")
+        val s = session(script, sink, listener, recorder)
+        s.start()
+        assertTrue(recorder.started)
+        recorder.onChunk!!.invoke(byteArrayOf(0))
+        assertTrue(listener.started.await(10, TimeUnit.SECONDS))
+        val deadline = System.currentTimeMillis() + 5000
+        while (sink.calls.isEmpty() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10)
+        }
+        assertEquals(listOf("preview:预录"), sink.calls)
+        s.stop(discard = true)
+    }
+
+    @Test
     fun session_supersededLateResults_dropped() {
         // S1 世代守卫：旧会话宽限窗内窗口已开新会话，旧会话的
         // 迟到 partial 不得写进新会话的输入框，新会话自身不受影响。

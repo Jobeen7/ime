@@ -104,6 +104,25 @@ class PluginHost(
     /** 音频积压毫秒数（已投递未完成，含正在跑的一块）：投递线程增、工作线程完成时减；超上限直接丢弃，不进工作队列。 */
     private val audioBacklog = AtomicInteger(0)
 
+    /**
+     * 预录缓冲（就绪前音频）：录音在会话启动瞬间就开始（见
+     * CloudVoiceSession），脚本加载＋start 完成前的音频先存
+     * 这里，start 成功后在工作线程内按序回放，再通知就绪——
+     * 用户按下即说的话不再丢开头。回放走内联直调不进工作
+     * 队列：就绪后到达的实时块投递到队列、排在 start 任务
+     * 之后，顺序天然保住；也不占 [MAX_AUDIO_BACKLOG_MS]
+     * 积压账（突发回放整段投递会被积压上限误丢尾巴）。
+     * 有界 [MAX_PREREADY_MS]，超限丢最旧（就绪拖过 5 秒
+     * 说明连接已异常，保最近的话比保开头更有用）。
+     */
+    private val preReadyLock = Any()
+    private val preReadyAudio = ArrayDeque<Pair<String, Int>>()
+    private var preReadyMs = 0
+
+    /** start 已成功、预录已回放：此后 audio 走正常投递路。 */
+    @Volatile
+    private var ready = false
+
     /** 累计丢弃的音频块数（拥塞可观察：节流日志＋测试可读计数）。 */
     private val audioDropped = AtomicLong(0)
 
@@ -156,7 +175,21 @@ class PluginHost(
                 }
                 currentOp = "start"
                 created.callFunction("start", arrayOf(buildStartCtx()), BACKGROUND_BUDGET_MS)
-                listener.onReady()
+                // 预录回放：先在锁内摘走缓冲并置 ready（此后实时
+                // 块投递进工作队列、排在本任务之后），再内联按序
+                // 喂给脚本，最后才通知就绪。
+                val buffered = synchronized(preReadyLock) {
+                    ready = true
+                    val copy = preReadyAudio.map { it.first }
+                    preReadyAudio.clear()
+                    preReadyMs = 0
+                    copy
+                }
+                for (chunk in buffered) {
+                    if (closed) break
+                    deliverAudio(created, chunk)
+                }
+                if (!closed) listener.onReady()
             } catch (e: ScriptBudgetExceeded) {
                 onBudgetExceeded("start", e)
             } catch (e: Exception) {
@@ -180,6 +213,21 @@ class PluginHost(
     fun audio(pcmBase64: String) {
         if (closed) return
         val chunkMs = pcmBase64ToMs(pcmBase64)
+        // 就绪前先入预录缓冲（见 preReadyAudio）：start 成功后
+        // 按序回放。锁内判 ready 与 start 任务摘缓冲互斥——
+        // 一块音频要么进缓冲被回放，要么走正常投递排在
+        // start 任务之后，不重不漏、不乱序。
+        synchronized(preReadyLock) {
+            if (!ready) {
+                preReadyAudio.addLast(pcmBase64 to chunkMs)
+                preReadyMs += chunkMs
+                while (preReadyMs > MAX_PREREADY_MS && preReadyAudio.size > 1) {
+                    preReadyMs -= preReadyAudio.removeFirst().second
+                    audioDropped.incrementAndGet()
+                }
+                return
+            }
+        }
         if (audioBacklog.addAndGet(chunkMs) > MAX_AUDIO_BACKLOG_MS) {
             audioBacklog.addAndGet(-chunkMs)
             logCongestion(audioDropped.incrementAndGet())
@@ -189,18 +237,7 @@ class PluginHost(
             try {
                 val current = session ?: return@post
                 if (closed) return@post
-                try {
-                    currentOp = "audio"
-                    current.callFunction("audio", arrayOf(buildAudioCtx(pcmBase64)), EVENT_BUDGET_MS)
-                } catch (e: ScriptBudgetExceeded) {
-                    onBudgetExceeded("audio", e)
-                } catch (e: Exception) {
-                    Timber.w(
-                        "cloudVoice session failed plugin=%s op=audio err=%s",
-                        plugin.meta.id, sanitizeScriptError(e).kind,
-                    )
-                    failSession("audio_failed")
-                }
+                deliverAudio(current, pcmBase64)
             } finally {
                 audioBacklog.addAndGet(-chunkMs)
             }
@@ -209,6 +246,22 @@ class PluginHost(
             // 投递失败（已关闭或线程池已停）：任务不会跑，计数须还回去；
             // killInternal 另会把计数清零（会话已死，计数不再被读）。
             audioBacklog.addAndGet(-chunkMs)
+        }
+    }
+
+    /** 在工作线程上把一块音频喂给脚本（正常投递与预录回放共用）。 */
+    private fun deliverAudio(current: RhinoSession, pcmBase64: String) {
+        try {
+            currentOp = "audio"
+            current.callFunction("audio", arrayOf(buildAudioCtx(pcmBase64)), EVENT_BUDGET_MS)
+        } catch (e: ScriptBudgetExceeded) {
+            onBudgetExceeded("audio", e)
+        } catch (e: Exception) {
+            Timber.w(
+                "cloudVoice session failed plugin=%s op=audio err=%s",
+                plugin.meta.id, sanitizeScriptError(e).kind,
+            )
+            failSession("audio_failed")
         }
     }
 
@@ -336,6 +389,10 @@ class PluginHost(
             Timber.w("cloudVoice audio dropped total plugin=%s dropped=%d", plugin.meta.id, dropped)
         }
         audioBacklog.set(0)
+        synchronized(preReadyLock) {
+            preReadyAudio.clear()
+            preReadyMs = 0
+        }
         runCatching { networkExecutor.shutdownNow() }
         worker.shutdownNow()
     }
@@ -962,6 +1019,9 @@ class PluginHost(
          * 只是计量单位从块数换成时长，块大小变化不再静默改变预算秒数。
          */
         const val MAX_AUDIO_BACKLOG_MS = 1280
+
+        /** 预录缓冲上限（毫秒）：就绪前音频最多存 5 秒，超限丢最旧。 */
+        const val MAX_PREREADY_MS = 5000
 
         /** 网络执行器队列容量（任务数）：满了直接拒，桥接返 network_busy。 */
         const val NETWORK_QUEUE_CAPACITY = 4

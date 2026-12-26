@@ -9,8 +9,6 @@ sealed class EngineMessage {
      */
     data class Commit(val text: String, val direct: Boolean = false) : EngineMessage()
 
-    data class Composition(val preedit: String, val cursorPos: Int) : EngineMessage()
-
     /**
      * 候选批次所属的组字快照（性能第 1 条）：随候选消息下发，供
      * restoreCandidates 直接取组字码／音节／方案 id，不再经 awaitJob
@@ -75,23 +73,6 @@ sealed class EngineMessage {
 
     data class PossibleCandidatePinYin(val possibleCandidatePinYins: List<CandidatePinYin>) :
         EngineMessage()
-
-    data class CandidateMenu(
-        val pageSize: Int = 0,
-        val pageNumber: Int = 0,
-        val isLastPage: Boolean = false,
-        val highlightedCandidateIndex: Int = 0,
-        val selectKeys: String? = null,
-        val selectLabels: List<String> = listOf(),
-        val candidates: List<Candidate>,
-    ) : EngineMessage() {
-        data class Candidate(
-            val index: Int, val text: String, val comment: String, val label: String,
-            val type: String = "",
-        )
-    }
-
-    data object Unknown : EngineMessage()
 
     data class Candidate(
         val index: Int,

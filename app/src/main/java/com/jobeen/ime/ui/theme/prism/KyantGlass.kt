@@ -54,25 +54,33 @@ fun backdropActiveFor(state: Lifecycle.State): Boolean =
     state.isAtLeast(Lifecycle.State.STARTED)
 
 /**
+ * 背板是否该存在（纯函数，可单测）：可见且玻璃档位开启。
+ * 档位＝无时 GlassSurface／底栏全走实色、无人采样背板，
+ * 背板却仍全屏录制——白占一块全屏 GraphicsLayer＋每帧录制。
+ */
+fun backdropActiveFor(state: Lifecycle.State, glassEnabled: Boolean): Boolean =
+    glassEnabled && backdropActiveFor(state)
+
+/**
  * 生命周期门控的 LayerBackdrop：可见时返回背板，不可见时返回 null。
  * 下游（GlassSurface、LiquidPrismDock）本来就处理 null 背板
  * （退回实色面／不画底栏），所以停住时界面只是不渲染玻璃，
  * 恢复时背板重建、玻璃回来——可见期间外观一字不动。
  */
 @Composable
-fun rememberLifecycleGatedLayerBackdrop(): LayerBackdrop? {
+fun rememberLifecycleGatedLayerBackdrop(glassEnabled: Boolean = true): LayerBackdrop? {
     val lifecycleOwner = LocalLifecycleOwner.current
-    var active by remember(lifecycleOwner) {
+    var lifecycleActive by remember(lifecycleOwner) {
         mutableStateOf(backdropActiveFor(lifecycleOwner.lifecycle.currentState))
     }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, _ ->
-            active = backdropActiveFor(lifecycleOwner.lifecycle.currentState)
+            lifecycleActive = backdropActiveFor(lifecycleOwner.lifecycle.currentState)
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    return if (active) rememberLayerBackdrop() else null
+    return if (glassEnabled && lifecycleActive) rememberLayerBackdrop() else null
 }
 
 /**

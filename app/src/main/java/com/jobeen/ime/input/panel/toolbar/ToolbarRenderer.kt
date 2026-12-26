@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.text.TextPaint
 import android.text.TextUtils
@@ -283,23 +282,19 @@ class ToolbarRenderer(
     /**
      * 用户中央区图标覆盖（与 userCenter 同步更新）：
      * 键＝池钮 id；字符串覆盖走 iconFor（内置资产／符号名），
-     * 上传图片覆盖是调用方解好的 Drawable（位图随旧值一并回收）。
+     * 上传图片覆盖是调用方解好的 Drawable。位图所有权归调用方
+     * （KawaiiPanelView 缓存持有、失效时回收），渲染器只引用
+     * 不回收——状态切换重压同一份缓存时位图必须活着。
      */
     private var userCenterIconOverrides: Map<String, String> = emptyMap()
     private var userCenterIconDrawables: Map<String, Drawable> = emptyMap()
 
-    /** 热更新用户覆盖中央区（null＝清除，回落皮肤／默认；旧自定义位图随之回收）。 */
+    /** 热更新用户覆盖中央区（null＝清除，回落皮肤／默认）。 */
     fun updateUserCenter(
         items: List<UserCenterItem>?,
         iconOverrides: Map<String, String> = emptyMap(),
         iconDrawables: Map<String, Drawable> = emptyMap(),
     ) {
-        userCenter?.forEach { item ->
-            (item as? UserCenterItem.Custom)?.bitmap?.let { bitmap ->
-                if (!bitmap.isRecycled) bitmap.recycle()
-            }
-        }
-        recycleIconDrawables()
         userCenter = items
         userCenterIconOverrides = iconOverrides
         userCenterIconDrawables = iconDrawables
@@ -308,16 +303,7 @@ class ToolbarRenderer(
     fun clearUserCenter() {
         userCenter = null
         userCenterIconOverrides = emptyMap()
-        recycleIconDrawables()
         userCenterIconDrawables = emptyMap()
-    }
-
-    private fun recycleIconDrawables() {
-        userCenterIconDrawables.values.forEach { drawable ->
-            (drawable as? BitmapDrawable)?.bitmap?.let { bitmap ->
-                if (!bitmap.isRecycled) bitmap.recycle()
-            }
-        }
     }
 
     /** 中央区几何（与 draw／hitTest 同口径，含样式内边距与槽位排列）。 */

@@ -614,6 +614,50 @@ class BuiltinPluginsTest {
     }
 
     @Test
+    fun ensure_oncePerProcessSkipsAfterFirstFullSeed() {
+        val store = PluginStore(tempDir(), MapPrefsStore())
+        val assets = mapOf(
+            "cloud_plugins/builtin.doubao/plugin.js" to assetBytes("builtin.doubao"),
+            "cloud_plugins/builtin.nls/plugin.js" to assetBytes("builtin.nls"),
+            "cloud_plugins/builtin.tencent/plugin.js" to assetBytes("builtin.tencent"),
+        )
+        var reads = 0
+        val readAsset: (String) -> ByteArray? = { reads++; assets[it] }
+        val first = BuiltinPlugins.ensure(store, readAsset, oncePerProcess = true)
+        assertEquals(3, first.size)
+        assertEquals(3, reads)
+        // 热路径第二次：整段跳过，不读 asset、不跑种子校验。
+        val second = BuiltinPlugins.ensure(store, readAsset, oncePerProcess = true)
+        assertEquals(0, second.size)
+        assertEquals(3, reads)
+        // 设置页全查不受 once 影响（卸载后补种靠它）。
+        val full = BuiltinPlugins.ensure(store, readAsset)
+        assertEquals(3, full.size)
+        assertEquals(6, reads)
+        // 全查成功同样记账：热路径随后跳过。
+        assertEquals(
+            0,
+            BuiltinPlugins.ensure(store, readAsset, oncePerProcess = true).size,
+        )
+        assertEquals(6, reads)
+    }
+
+    @Test
+    fun ensure_oncePerProcessRetriesAfterFailure() {
+        val store = PluginStore(tempDir(), MapPrefsStore())
+        // asset 全缺：不记账，下次仍重试（不把失败钉死一进程）。
+        val failed = BuiltinPlugins.ensure(store, { null }, oncePerProcess = true)
+        assertEquals(0, failed.size)
+        val assets = mapOf(
+            "cloud_plugins/builtin.doubao/plugin.js" to assetBytes("builtin.doubao"),
+            "cloud_plugins/builtin.nls/plugin.js" to assetBytes("builtin.nls"),
+            "cloud_plugins/builtin.tencent/plugin.js" to assetBytes("builtin.tencent"),
+        )
+        val retried = BuiltinPlugins.ensure(store, { assets[it] }, oncePerProcess = true)
+        assertEquals(3, retried.size)
+    }
+
+    @Test
     fun ensure_upgradeClearsPreferredOnlyOnMetaChange() {
         val store = PluginStore(tempDir(), MapPrefsStore())
         val nls = assetBytes("builtin.nls")

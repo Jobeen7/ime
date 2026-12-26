@@ -37,16 +37,32 @@ object BuiltinPlugins {
         }
     }
 
+    /** 种子检查串行锁：ensure 全程持锁，防两路并发种子同一插件库。 */
+    private val ensureLock = Any()
+
+    /** 本进程已完整种子过的插件库目录（热路径每进程只查一次的依据）。 */
+    private val seededDirs = mutableSetOf<String>()
+
     /**
      * 种子安装全部内置插件：单个失败只记元数据日志，不影响其余项，
      * 永不抛异常（调用点在 UI／路由路径上）。
      * [readAsset] 由调用方提供（生产读 assets，单测读内存）。
+     *
+     * [oncePerProcess]：语音按键／服务商轮换等热路径传 true——
+     * 本进程已完整种子过同一插件库时直接返回空表，不再读 3 个
+     * asset、不再跑 Rhino 元数据校验（此前每次按语音键都全跑
+     * 一遍，纯属按键延迟）。设置页传 false 照常全查（卸载内置
+     * 后进设置页仍能补种）；全查成功同样记账，热路径随后跳过。
+     * 有任一失败不记账，下次仍重试。
      */
     fun ensure(
         store: PluginStore,
         readAsset: (String) -> ByteArray?,
         secrets: SecretStore? = null,
-    ): List<PluginStore.SeedResult> {
+        oncePerProcess: Boolean = false,
+    ): List<PluginStore.SeedResult> = synchronized(ensureLock) {
+        val dirKey = store.pluginsDir().absolutePath
+        if (oncePerProcess && dirKey in seededDirs) return emptyList()
         pruneRemoved(store, secrets)
         val out = ArrayList<PluginStore.SeedResult>()
         for (spec in SPECS) {
@@ -62,6 +78,11 @@ object BuiltinPlugins {
             }
             out.add(result)
         }
-        return out
+        if (out.size == SPECS.size &&
+            out.none { it is PluginStore.SeedResult.Failed }
+        ) {
+            seededDirs.add(dirKey)
+        }
+        out
     }
 }

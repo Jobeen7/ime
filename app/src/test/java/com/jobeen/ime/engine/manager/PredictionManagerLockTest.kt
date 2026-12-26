@@ -127,6 +127,39 @@ class PredictionManagerLockTest {
     }
 
     @Test
+    fun staleLoadDoesNotOverwriteNewerLoad() = runBlocking {
+        // 模型加载移出 jobs 队列后两轮可并发构造：先发起的旧轮
+        // 后完成也不许覆盖新轮（代次守卫）。
+        val factory = FakeModelFactory()
+        val manager = PredictionManager(FakeContext(), factory)
+
+        // 旧轮：门闩控速，构造中挂起。
+        val oldMarker = Prediction(File("/nonexistent-old.marisa"))
+        factory.marker = oldMarker
+        val gate = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        factory.gate = gate
+        factory.started = started
+        val staleLoading = async { manager.loadModels(dir, dir, null) }
+        started.await()
+
+        // 新轮：无门闩，先完成并赋值。注意假工厂 marker 在
+        // build 返回时读——旧轮放行后读到的也是新 marker，
+        // 故先把 marker 切到新轮、等新轮赋值，再切回旧 marker
+        // 放行旧轮，模拟旧构造产物后到。
+        val newMarker = Prediction(File("/nonexistent-new.marisa"))
+        factory.marker = newMarker
+        factory.gate = null
+        manager.loadModels(dir, dir, null)
+        assertSame(newMarker, manager.predictionForTest())
+
+        factory.marker = oldMarker
+        gate.complete(Unit)
+        staleLoading.join()
+        assertSame(newMarker, manager.predictionForTest())
+    }
+
+    @Test
     fun destroyDuringQuery_completesWithoutCrash() = runBlocking {
         // 烟雾级：竞态窗口小，循环 50 次提命中率；只断言两者都完成、
         // 无异常，不定言特定交错后的终态（destroy() 在查询持锁时

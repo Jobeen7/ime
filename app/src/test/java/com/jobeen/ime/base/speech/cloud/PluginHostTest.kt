@@ -114,6 +114,91 @@ class PluginHostTest {
         }
     }
 
+    @Test
+    fun audioBeforeReady_bufferedAndReplayedInOrder() {
+        // 预录：start 前喂的音频进缓冲，就绪后按序回放，再通知
+        // 就绪——回放的 partial 必须先于 ready 到达。
+        val script = baseScript(
+            "function audio(ctx) { cb.partial(ctx.pcmBase64); }",
+        )
+        val listener = RecordingListener()
+        val host = PluginHost(
+            fixture(script),
+            mapOf("model" to "a"),
+            MapSecretStore(),
+            FakeTransport(),
+            listener,
+            JdkBase64Codec,
+        )
+        try {
+            host.audio("AAAA")
+            host.audio("BBBB")
+            host.audio("CCCC")
+            host.start()
+            assertTrue(listener.ready.await(10, TimeUnit.SECONDS))
+            assertEquals(listOf("AAAA", "BBBB", "CCCC"), listener.partials)
+            // 就绪后实时块照常投递、排在回放之后。
+            listener.partialLatch = CountDownLatch(1)
+            host.audio("DDDD")
+            assertTrue(listener.partialLatch.await(10, TimeUnit.SECONDS))
+            assertEquals(listOf("AAAA", "BBBB", "CCCC", "DDDD"), listener.partials)
+        } finally {
+            host.kill()
+        }
+    }
+
+    @Test
+    fun audioBeforeReady_overLimitDropsOldest() {
+        // 预录上限 5 秒：超限丢最旧、保最近。单块 40ms
+        // （1280 字节→base64 1708 字符），喂 200 块＝8 秒，
+        // 回放应只剩最后 125 块（5000/40）。
+        val script = baseScript(
+            "function audio(ctx) { cb.partial(ctx.pcmBase64); }",
+        )
+        val listener = RecordingListener()
+        val host = PluginHost(
+            fixture(script),
+            mapOf("model" to "a"),
+            MapSecretStore(),
+            FakeTransport(),
+            listener,
+            JdkBase64Codec,
+        )
+        try {
+            val chunk = JdkBase64Codec.encodeToString(ByteArray(1280))
+            repeat(200) { host.audio(chunk) }
+            assertTrue(host.audioDroppedCount >= 75)
+            host.start()
+            assertTrue(listener.ready.await(10, TimeUnit.SECONDS))
+            assertEquals(125, listener.partials.size)
+        } finally {
+            host.kill()
+        }
+    }
+
+    @Test
+    fun killBeforeReady_bufferedAudioNeverReplayed() {
+        // 丢弃语义：就绪前 kill，缓冲清空、绝不回放。
+        val script = baseScript(
+            "function audio(ctx) { cb.partial(ctx.pcmBase64); }",
+        )
+        val listener = RecordingListener()
+        val host = PluginHost(
+            fixture(script),
+            mapOf("model" to "a"),
+            MapSecretStore(),
+            FakeTransport(),
+            listener,
+            JdkBase64Codec,
+        )
+        host.audio("AAAA")
+        host.kill()
+        host.start()
+        Thread.sleep(500)
+        assertEquals(emptyList<String>(), listener.partials)
+        assertEquals(1L, listener.ready.count)
+    }
+
     private fun gunzip(data: ByteArray): ByteArray {
         return java.util.zip.GZIPInputStream(data.inputStream()).use { it.readBytes() }
     }

@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * decideUserDbColumnOrder 全量采样（E-L3）：.userdb.txt 的列序判定
@@ -76,38 +77,46 @@ class UserDbColumnOrderTest {
 
     // ---- 转置：快照权重必须变成整数，否则合并校验整行跳过 ----
 
-    private fun transposed(text: String) =
-        WebDavSync.convertUserDbSnapshot(text.toByteArray(Charsets.UTF_8))
-            .toString(Charsets.UTF_8)
+    private fun transposed(text: String): String {
+        val input = File.createTempFile("userdb-in", ".txt")
+        val output = File.createTempFile("userdb-out", ".txt")
+        try {
+            input.writeText(text, Charsets.UTF_8)
+            WebDavSync.convertUserDbSnapshotFile(input, output)
+            return output.readText(Charsets.UTF_8)
+        } finally {
+            input.delete()
+            output.delete()
+        }
+    }
 
     @Test
     fun snapshotWeightsConvertToCounts() {
         // 诊断 jime-diag-20261118-162554 的原样：c= 次数作整数权重。
-        // 末尾多一个 \n 是 convertUserDbSnapshot 原有行为：输入以 \n
-        // 结尾时 lineSequence 会多出一个空行段，原样回写成 \n。
+        // 流式版不产旧整段版末尾的空行（导入侧空行本就跳过）。
         val text = "shi\t是\tc=723 d=6.14592 t=79121\n" +
             "chen\t陈\tc=14 d=0.00138093 t=79121\n" +
             "hao\t好\tc=1 d=1.67191e-47 t=79121\n"
         assertEquals(
-            "是\tshi\t723\n陈\tchen\t14\n好\thao\t1\n\n",
+            "是\tshi\t723\n陈\tchen\t14\n好\thao\t1\n",
             transposed(text),
         )
     }
 
     @Test
     fun integerWeightsAreKept() {
-        assertEquals("是\tshi\t5\n\n", transposed("shi\t是\t5\n"))
+        assertEquals("是\tshi\t5\n", transposed("shi\t是\t5\n"))
     }
 
     @Test
     fun unparseableWeightIsDroppedNotCopied() {
         // 既无 c= 又不是整数：去掉权重列，不让整行被 BAD_WEIGHT 跳过。
-        assertEquals("是\tshi\n\n", transposed("shi\t是\txyz\n"))
+        assertEquals("是\tshi\n", transposed("shi\t是\txyz\n"))
     }
 
     @Test
     fun phraseFirstFileIsNotTransposed() {
-        assertEquals("是\tshi\t5\n\n", transposed("是\tshi\t5\n"))
+        assertEquals("是\tshi\t5\n", transposed("是\tshi\t5\n"))
     }
 
     @Test
@@ -129,7 +138,7 @@ class UserDbColumnOrderTest {
             "阿\ta\n"
         assertEquals(
             "吖\tya\t723\n是\tshi\t5\n啊\ta\t2\n陈\tchen\t3\n好\thao\t1\n" +
-                "陈\tchen yao\t5\n吖\tya\n啊\ta\n锕\ta\n阿\ta\n\n",
+                "陈\tchen yao\t5\n吖\tya\n啊\ta\n锕\ta\n阿\ta\n",
             transposed(text),
         )
     }
@@ -142,6 +151,19 @@ class UserDbColumnOrderTest {
         assertTrue(WebDavSync.isSnapshotContent(snapshot))
         val phraseFirst = "是\tshi\t1\n陈\tchen\t2\n好\thao\t3\nshi\t是\t1\n"
         assertFalse(WebDavSync.isSnapshotContent(phraseFirst))
+    }
+
+    @Test
+    fun manifestHasNoLargeHeap() {
+        // WebDAV 快照转置已流式化（峰值单行量级），largeHeap
+        // 删除后不许加回——加回说明又有整段入内存的路径混进来。
+        val candidates = listOf(
+            File("src/main/AndroidManifest.xml"),
+            File("app/src/main/AndroidManifest.xml"),
+        )
+        val manifest = candidates.firstOrNull { it.isFile }
+            ?: throw AssertionError("AndroidManifest.xml not found (tried $candidates)")
+        assertFalse(manifest.readText().contains("largeHeap"))
     }
 
     @Test

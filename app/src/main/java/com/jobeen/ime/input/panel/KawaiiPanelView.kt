@@ -141,6 +141,42 @@ class KawaiiPanelView(context: Context) : View(context) {
     private var namedFunctions: Map<String, NamedFunction> = emptyMap()
 
     /**
+     * 用户工具栏缓存：状态切换近每键重压覆盖层（reapplyUser-
+     * Toolbar），此前每次都读文件＋解析 JSON＋解码图片。缓存
+     * 按配置文件与所引图片的 (mtime,length) 戳判定有效；戳
+     * 不变时只把缓存的 items／覆盖／背景重压给新渲染器，
+     * 零读盘零解图。位图所有权归本缓存，失效重建时回收旧的
+     * （渲染器只引用不回收，见 ToolbarRenderer）。
+     */
+    private class UserToolbarCache(
+        val configStamp: Pair<Long, Long>,
+        val imageStamps: Map<String, Pair<Long, Long>>,
+        val namedFunctions: Map<String, NamedFunction>,
+        val items: List<ToolbarRenderer.UserCenterItem>?,
+        val stringIconOverrides: Map<String, String>,
+        val drawableIconOverrides: Map<String, Drawable>,
+        val background: ToolbarBackground?,
+        val barBitmap: Bitmap?,
+    ) {
+        fun recycleBitmaps() {
+            items?.forEach { item ->
+                (item as? ToolbarRenderer.UserCenterItem.Custom)?.bitmap
+                    ?.takeIf { !it.isRecycled }?.recycle()
+            }
+            drawableIconOverrides.values.forEach { drawable ->
+                (drawable as? BitmapDrawable)?.bitmap
+                    ?.takeIf { !it.isRecycled }?.recycle()
+            }
+            barBitmap?.takeIf { !it.isRecycled }?.recycle()
+        }
+    }
+
+    private var userToolbarCache: UserToolbarCache? = null
+
+    private fun fileStamp(file: File): Pair<Long, Long> =
+        file.lastModified() to file.length()
+
+    /**
      * 自定义按钮手势机（工具栏编辑轮，仅自定义钮生效，池钮
      * 走既有点击路、行为零变化）：
      * - DOWN 命中自定义钮 → 记钮＋ 500ms 长按待发；
@@ -215,11 +251,30 @@ class KawaiiPanelView(context: Context) : View(context) {
      * （图片钮 display 为空时画空白，与缺图标既有行为一致）。
      */
     private fun applyUserToolbar(renderer: ToolbarRenderer) {
-        userBarBitmap?.recycle()
-        userBarBitmap = null
-        userBarBackground = null
-        val skinId = ToolbarUserStore.BUILTIN_SKIN_KEY
         val file = File(context.filesDir, ToolbarUserStore.FILE_NAME)
+        val imageDir = File(context.filesDir, ToolbarUserStore.IMAGE_DIR)
+        val configStamp = fileStamp(file)
+        val cached = userToolbarCache
+        if (cached != null && cached.configStamp == configStamp &&
+            cached.imageStamps.all { (name, stamp) ->
+                fileStamp(File(imageDir, name)) == stamp
+            }
+        ) {
+            // 缓存命中：只重压，不读盘不解图（状态切换热路径）。
+            namedFunctions = cached.namedFunctions
+            userBarBackground = cached.background
+            userBarBitmap = cached.barBitmap
+            if (cached.items == null) {
+                renderer.clearUserCenter()
+            } else {
+                renderer.updateUserCenter(
+                    cached.items, cached.stringIconOverrides,
+                    cached.drawableIconOverrides,
+                )
+            }
+            invalidate()
+            return
+        }
         val loaded = ToolbarUserStore.load(file)
         if (loaded.corrupt) {
             DiagLog.e(
@@ -227,59 +282,89 @@ class KawaiiPanelView(context: Context) : View(context) {
                 mapOf("errorClass" to (loaded.errorClass ?: "unknown")),
             )
         }
-        val resolved = ToolbarUserStore.resolve(skinId, loaded.data)
+        val resolved = ToolbarUserStore.resolve(
+            ToolbarUserStore.BUILTIN_SKIN_KEY, loaded.data,
+        )
         namedFunctions = loaded.data.namedFunctions
-        if (resolved == null) {
+        val imageStamps = mutableMapOf<String, Pair<Long, Long>>()
+        fun decodeTracked(name: String?, id: String): Bitmap? {
+            if (name == null) return null
+            val imageFile = File(imageDir, name)
+            imageStamps[name] = fileStamp(imageFile)
+            return decodeToolbarImage(imageFile, id)
+        }
+        var items: List<ToolbarRenderer.UserCenterItem>? = null
+        var stringIconOverrides: Map<String, String> = emptyMap()
+        var drawableIconOverrides: Map<String, Drawable> = emptyMap()
+        var background: ToolbarBackground? = null
+        var barBitmap: Bitmap? = null
+        if (resolved != null) {
+            val builtItems = resolved.buttons.map { button ->
+                when (button) {
+                    is EffectiveToolbarButton.Pool ->
+                        ToolbarRenderer.UserCenterItem.Pool(button.action)
+                    is EffectiveToolbarButton.Custom -> {
+                        val def = button.def
+                        val bitmap = if (def.kind == CustomDisplayKind.IMAGE) {
+                            decodeTracked(
+                                ToolbarUserStore.sanitizeImageFile(def.imageFile),
+                                def.id,
+                            )
+                        } else null
+                        ToolbarRenderer.UserCenterItem.Custom(def, bitmap)
+                    }
+                }
+            }
+            items = builtItems
+            // 按按钮图标覆盖：字符串值（内置资产／符号名）原样传渲染层；
+            // 上传图片值（image:<basename>）在此解码成 Drawable 传过去，
+            // 解码失败（文件丢了／坏了）时该项不传、按钮回落默认图标。
+            // 只处理列内池钮的覆盖，自定义钮图标走定义本身、悬空项忽略。
+            val strings = mutableMapOf<String, String>()
+            val drawables = mutableMapOf<String, Drawable>()
+            for (item in builtItems) {
+                val pool = item as? ToolbarRenderer.UserCenterItem.Pool ?: continue
+                val id = ToolbarConfig.POOL.find { it.action == pool.action }?.id
+                    ?: continue
+                val iconId = resolved.iconOverrides[id] ?: continue
+                if (iconId.startsWith(ToolbarUserStore.IMAGE_ICON_PREFIX)) {
+                    val bitmap = decodeTracked(
+                        ToolbarUserStore.sanitizeImageFile(
+                            iconId.removePrefix(ToolbarUserStore.IMAGE_ICON_PREFIX),
+                        ),
+                        id,
+                    )
+                    if (bitmap != null) {
+                        drawables[id] = BitmapDrawable(context.resources, bitmap)
+                    }
+                } else if (iconId.isNotBlank()) {
+                    strings[id] = iconId
+                }
+            }
+            stringIconOverrides = strings
+            drawableIconOverrides = drawables
+            background = resolved.background
+            val bg = resolved.background
+            if (bg is ToolbarBackground.Image) {
+                barBitmap = decodeTracked(
+                    ToolbarUserStore.sanitizeImageFile(bg.file), "background",
+                )
+            }
+        }
+        // 旧缓存位图在新缓存建成后回收（新旧不共享位图）。
+        val oldCache = userToolbarCache
+        userToolbarCache = UserToolbarCache(
+            configStamp, imageStamps, namedFunctions, items,
+            stringIconOverrides, drawableIconOverrides, background, barBitmap,
+        )
+        userBarBackground = background
+        userBarBitmap = barBitmap
+        if (items == null) {
             renderer.clearUserCenter()
-            return
+        } else {
+            renderer.updateUserCenter(items, stringIconOverrides, drawableIconOverrides)
         }
-        val imageDir = File(context.filesDir, ToolbarUserStore.IMAGE_DIR)
-        val items = resolved.buttons.map { button ->
-            when (button) {
-                is EffectiveToolbarButton.Pool -> ToolbarRenderer.UserCenterItem.Pool(button.action)
-                is EffectiveToolbarButton.Custom -> {
-                    val def = button.def
-                    val bitmap = if (def.kind == CustomDisplayKind.IMAGE) {
-                        val name = ToolbarUserStore.sanitizeImageFile(def.imageFile)
-                        if (name == null) null else decodeToolbarImage(File(imageDir, name), def.id)
-                    } else null
-                    ToolbarRenderer.UserCenterItem.Custom(def, bitmap)
-                }
-            }
-        }
-        // 按按钮图标覆盖：字符串值（内置资产／符号名）原样传渲染层；
-        // 上传图片值（image:<basename>）在此解码成 Drawable 传过去，
-        // 解码失败（文件丢了／坏了）时该项不传、按钮回落默认图标。
-        // 只处理列内池钮的覆盖，自定义钮图标走定义本身、悬空项忽略。
-        val stringIconOverrides = mutableMapOf<String, String>()
-        val drawableIconOverrides = mutableMapOf<String, Drawable>()
-        for (item in items) {
-            val pool = item as? ToolbarRenderer.UserCenterItem.Pool ?: continue
-            val id = ToolbarConfig.POOL.find { it.action == pool.action }?.id ?: continue
-            val iconId = resolved.iconOverrides[id] ?: continue
-            if (iconId.startsWith(ToolbarUserStore.IMAGE_ICON_PREFIX)) {
-                val name = ToolbarUserStore.sanitizeImageFile(
-                    iconId.removePrefix(ToolbarUserStore.IMAGE_ICON_PREFIX),
-                )
-                val bitmap = if (name == null) null else decodeToolbarImage(
-                    File(imageDir, name), id,
-                )
-                if (bitmap != null) {
-                    drawableIconOverrides[id] = BitmapDrawable(context.resources, bitmap)
-                }
-            } else if (iconId.isNotBlank()) {
-                stringIconOverrides[id] = iconId
-            }
-        }
-        renderer.updateUserCenter(items, stringIconOverrides, drawableIconOverrides)
-        userBarBackground = resolved.background
-        val bg = resolved.background
-        if (bg is ToolbarBackground.Image) {
-            val name = ToolbarUserStore.sanitizeImageFile(bg.file)
-            userBarBitmap = if (name == null) null else decodeToolbarImage(
-                File(imageDir, name), "background",
-            )
-        }
+        oldCache?.recycleBitmaps()
         invalidate()
     }
 

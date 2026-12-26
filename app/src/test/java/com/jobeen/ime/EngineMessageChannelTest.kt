@@ -45,9 +45,9 @@ class EngineMessageChannelTest {
 
     /** 填充易变消息：模拟真实扇出（每键多条易变消息），三种易变类轮换。 */
     private fun filler(i: Int): EngineMessage = when (i % 3) {
-        0 -> EngineMessage.Composition(preedit = "f$i", cursorPos = 0)
+        0 -> EngineMessage.InlinePreedit("f$i")
         1 -> EngineMessage.Candidates(list = emptyList(), highlighted = 0, page = 0)
-        else -> EngineMessage.CandidateMenu(candidates = emptyList())
+        else -> EngineMessage.PossibleCandidatePinYin(emptyList())
     }
 
     private fun burstSequence(): List<EngineMessage> = (0 until 99).map { i ->
@@ -87,15 +87,15 @@ class EngineMessageChannelTest {
 
             // 等订阅建立后再发哨兵：无订阅者时易变消息直投即逝
             awaitUntil { channel.subscriptionCount.value >= 1 }
-            channel.emit(EngineMessage.Composition("sentinel", 0))
+            channel.emit(EngineMessage.InlinePreedit("sentinel"))
             collectorBusy.await()
 
             // 生产者快速连发 99 条易变消息（易变路径从不挂起）
             burstSequence().forEach { channel.emit(it) }
 
             // 释放收集者：排空缓冲（哨兵 + 64 条入缓冲）后，待补
-            // 发槽内每类最新值被逐个补发：Composition / Candidates /
-            // CandidateMenu 各一条 + DynamicPreedit 的 FULL
+            // 发槽内每类最新值被逐个补发：InlinePreedit / Candidates /
+            // PossibleCandidatePinYin 各一条 + DynamicPreedit 的 FULL
             releaseCollector.complete(Unit)
             awaitUntil { receivedCount.get() == 69 }
 
@@ -121,7 +121,7 @@ class EngineMessageChannelTest {
             }
 
             awaitUntil { channel.subscriptionCount.value >= 1 }
-            val all = listOf(EngineMessage.Composition("sentinel", 0)) + burstSequence()
+            val all = listOf(EngineMessage.InlinePreedit("sentinel")) + burstSequence()
             for ((idx, msg) in all.withIndex()) {
                 channel.emit(msg)
                 // 慢速：等收集者确认收到本条再发下一条，缓冲不积压
@@ -153,7 +153,7 @@ class EngineMessageChannelTest {
             }
 
             awaitUntil { channel.subscriptionCount.value >= 1 }
-            channel.emit(EngineMessage.Composition("sentinel", 0))
+            channel.emit(EngineMessage.InlinePreedit("sentinel"))
             collectorBusy.await()
 
             // 易变突发灌满缓冲后，控制类 Commit 的 emit 挂起等待
@@ -220,7 +220,7 @@ class EngineMessageChannelTest {
             }
         }
         awaitUntil { channel.subscriptionCount.value >= 1 }
-        channel.emit(EngineMessage.Composition("sentinel", 0))
+        channel.emit(EngineMessage.InlinePreedit("sentinel"))
         collectorBusy.await()
         return StallRig(
             channel, scope, receivedCount, receivedPreedits,
@@ -320,12 +320,12 @@ class EngineMessageChannelTest {
             }
 
             awaitUntil { channel.subscriptionCount.value >= 1 }
-            channel.emit(EngineMessage.Composition("sentinel", 0))
+            channel.emit(EngineMessage.InlinePreedit("sentinel"))
             collectorBusy.await()
 
-            // 灌满缓冲（64 条入缓冲、其余覆盖 Composition 槽），
+            // 灌满缓冲（64 条入缓冲、其余覆盖 InlinePreedit 槽），
             // 再发一条组字：直投失败、进 DynamicPreedit 待补发槽
-            repeat(70) { channel.emit(EngineMessage.Composition("f$it", 0)) }
+            repeat(70) { channel.emit(EngineMessage.InlinePreedit("f$it")) }
             channel.emit(preedit(oldText))
 
             // 生产侧：收集者开始排空（第 2 条交付进入 onMessage）

@@ -101,7 +101,7 @@ class RowStyleUnificationGuardTest {
         assertEquals(0, countOf(screen("VoiceSettingsScreen.kt"), "GroupDivider()"))
         assertEquals(0, countOf(screen("RimeScreen.kt"), "GroupDivider()"))
         assertTrue(countOf(screen("SchemeUpdateScreen.kt"), "GroupDivider()") >= 5)
-        assertTrue(countOf(screen("ToolbarScreen.kt"), "PrismHairline()") >= 2)
+        assertTrue(countOf(screen("ToolbarScreen.kt"), "PrismHairline()") >= 1)
     }
 
     /** 日志顶栏 4 个动作全是 PrismIconButton，不再有 M3 IconButton。 */

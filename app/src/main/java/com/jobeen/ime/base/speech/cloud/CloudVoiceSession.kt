@@ -89,7 +89,11 @@ class CloudVoiceGeneration {
 /**
  * 云端语音会话：录音采集 → 插件宿主 → 文本收尾。
  *
- * 时序：宿主就绪后才开始采集（就绪前喂的音频宿主会丢弃）；
+ * 时序：会话启动瞬间即开始采集（与界面浮层同刻，麦克风开
+ * 的时机与用户所见一致）；宿主就绪前的音频由宿主预录缓冲
+ * 存下、就绪后按序回放（见 PluginHost 预录缓冲），按下
+ * 即说不丢开头。就绪通知（onStarted）仍在宿主就绪时发，
+ * 失败回落本地的判定口径不变。
  * 插件自结束／失败／超时停用时先停采集、再结算、再通知视图；
  * 视图显式停止时视图自己负责界面收尾，会话只结算文本。
  * 停止后一切宿主与采集回调一律丢弃，不串入下一会话；
@@ -180,14 +184,6 @@ class CloudVoiceSession(
             listener = object : PluginHost.Listener {
                 override fun onReady() {
                     if (stopped) return
-                    recorder = recorderFactory(
-                        { chunk -> onRecorderChunk(chunk) },
-                        { amp -> postMain { if (isCurrentGeneration()) listener.onAmplitude(amp) } },
-                        { onRecorderInitFailed() },
-                        { onRecorderCaptureFailed() },
-                        { onRecorderFocusLost() },
-                    )
-                    recorder?.start()
                     postMain { listener.onStarted() }
                 }
 
@@ -275,6 +271,17 @@ class CloudVoiceSession(
             base64 = codec,
         )
         host = created
+        // 预录：宿主启动前先开录音，就绪前的音频进宿主预录
+        // 缓冲、就绪后按序回放。录音器先于宿主 start 建立，
+        // 首块音频到达时 host 已赋值、不会丢。
+        recorder = recorderFactory(
+            { chunk -> onRecorderChunk(chunk) },
+            { amp -> postMain { if (isCurrentGeneration()) listener.onAmplitude(amp) } },
+            { onRecorderInitFailed() },
+            { onRecorderCaptureFailed() },
+            { onRecorderFocusLost() },
+        )
+        recorder?.start()
         created.start()
     }
 
@@ -304,7 +311,10 @@ class CloudVoiceSession(
             stopped = true
             stopRecorder()
             settle.stop(discard = true)
-            host?.stop()
+            // 丢弃即杀：预录缓冲随 kill 清空，绝不把已丢弃的
+            // 音频再回放给脚本／发往云端（旧 stop 会排在 start
+            // 任务后，先回放预录再调 stop，与丢弃语义相悖）。
+            host?.kill()
             host = null
             return
         }

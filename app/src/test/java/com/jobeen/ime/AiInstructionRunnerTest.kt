@@ -7,6 +7,9 @@ import com.jobeen.ime.data.ai.AiChatMessage
 import com.jobeen.ime.data.ai.AiDataSource
 import com.jobeen.ime.data.ai.AiInstructionContext
 import com.jobeen.ime.data.ai.AiInstructionRunner
+import com.jobeen.ime.data.ai.AiRequestOptions
+import com.jobeen.ime.data.ai.instructionRequestOptions
+import com.jobeen.ime.data.ai.scaledOutputCap
 import com.jobeen.ime.data.ai.AiStreamEvent
 import com.jobeen.ime.data.ai.dedupInstructionContext
 import com.jobeen.ime.data.ai.extraPayloadForConfirmation
@@ -66,17 +69,44 @@ class AiInstructionRunnerTest {
         var lastProvider: AIProvider? = null
         var lastModelId: String? = null
         var lastMessages: List<AiChatMessage>? = null
+        var lastOptions: AiRequestOptions? = null
 
         override fun stream(
             provider: AIProvider,
             modelId: String,
             messages: List<AiChatMessage>,
+            options: AiRequestOptions,
         ): Flow<AiStreamEvent> {
             lastProvider = provider
             lastModelId = modelId
             lastMessages = messages
+            lastOptions = options
             return flowOf(AiStreamEvent.Delta("ok"), AiStreamEvent.Done)
         }
+    }
+
+    @Test
+    fun instructionOptions_rewriteDisablesThinkingScenarioKeeps() {
+        // 翻译／润色／改语气／回复关思考；场景回复保留思考待 A/B。
+        for (id in listOf(
+            AiSeeds.TRANSLATE_ID, AiSeeds.POLISH_ID,
+            AiSeeds.TONE_ID, AiSeeds.REPLY_ID,
+        )) {
+            assertTrue(instructionRequestOptions(id, "你好").disableThinking)
+        }
+        val scenario = instructionRequestOptions(AiSeeds.SCENARIO_REPLY_ID, "你好")
+        assertEquals(false, scenario.disableThinking)
+        assertEquals(8192, scenario.maxOutputTokens)
+        assertEquals(1024, instructionRequestOptions(AiSeeds.REPLY_ID, "你好").maxOutputTokens)
+        // 自定义指令：不关思考、不封顶。
+        val custom = instructionRequestOptions("custom-id", "你好")
+        assertEquals(false, custom.disableThinking)
+        assertEquals(null, custom.maxOutputTokens)
+        // 改写封顶随输入缩放、钳 1024–16384。
+        assertEquals(1024, scaledOutputCap("你好"))
+        assertEquals(16384, scaledOutputCap("你".repeat(100_000)))
+        val mid = scaledOutputCap("你".repeat(2000))
+        assertTrue(mid in 1025..16383)
     }
 
     @Test

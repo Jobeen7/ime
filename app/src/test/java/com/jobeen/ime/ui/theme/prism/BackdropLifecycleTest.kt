@@ -52,4 +52,13 @@ class BackdropLifecycleTest {
     fun backdropActiveFor_resumed_isTrue() {
         assertTrue(backdropActiveFor(Lifecycle.State.RESUMED))
     }
+
+    @Test
+    fun backdropActiveFor_glassOff_neverBuilds() {
+        // 玻璃档位＝无：无人采样背板，可见也不建（省全屏录制）。
+        assertFalse(backdropActiveFor(Lifecycle.State.RESUMED, glassEnabled = false))
+        assertFalse(backdropActiveFor(Lifecycle.State.STARTED, glassEnabled = false))
+        assertTrue(backdropActiveFor(Lifecycle.State.RESUMED, glassEnabled = true))
+        assertFalse(backdropActiveFor(Lifecycle.State.CREATED, glassEnabled = true))
+    }
 }

@@ -50,6 +50,7 @@ import com.jobeen.ime.R
 import com.jobeen.ime.data.ai.AiInstructionRunner
 import com.jobeen.ime.data.ai.AiRepository
 import com.jobeen.ime.data.ai.AiStreamEvent
+import com.jobeen.ime.data.ai.ProgressRenderThrottle
 import com.jobeen.ime.data.ai.JevMemoryRepository
 import com.jobeen.ime.data.ai.MemoryCounts
 import com.jobeen.ime.data.ai.dedupInstructionContext
@@ -1094,11 +1095,19 @@ fun AiSettingsScreen(
                         return@launch
                     }
                     val acc = StringBuilder()
+                    // 流式渲染节流（与命令面板同口径）：首字立即
+                    // 显示，其后至多 50ms 一帧，结束再赋全文收尾。
+                    val throttle = ProgressRenderThrottle()
                     run.events.collect { event ->
                         when (event) {
                             is AiStreamEvent.Delta -> {
                                 acc.append(event.text)
-                                runResult = acc.toString()
+                                if (throttle.shouldRender(
+                                        android.os.SystemClock.elapsedRealtime(),
+                                    )
+                                ) {
+                                    runResult = acc.toString()
+                                }
                             }
                             is AiStreamEvent.Error -> {
                                 runErrorEvent = event
@@ -1106,6 +1115,7 @@ fun AiSettingsScreen(
                             else -> Unit
                         }
                     }
+                    runResult = acc.toString()
                     running = false
                 }
             },

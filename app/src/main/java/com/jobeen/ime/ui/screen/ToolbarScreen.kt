@@ -22,13 +22,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
 import com.jobeen.ime.ui.theme.prism.PrismChevron
-import com.jobeen.ime.ui.theme.prism.PrismGlassMenu
-import com.jobeen.ime.ui.theme.prism.PrismGlassMenuItem
 import com.jobeen.ime.ui.theme.prism.PrismHairline
 import com.jobeen.ime.ui.theme.prism.PrismIconButton
 import com.jobeen.ime.ui.theme.prism.PrismMetrics
-import com.jobeen.ime.ui.theme.prism.PrismMoreButton
-import com.jobeen.ime.ui.theme.prism.topBarMenuOffset
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -157,7 +153,6 @@ fun ToolbarScreen(onBack: () -> Unit) {
     // 页签下标直接保存；草稿列用上方的保存器。
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var editReady by rememberSaveable { mutableStateOf(false) }
-    var moreOpen by remember { mutableStateOf(false) }
     var deleteConfirmRef by rememberSaveable { mutableStateOf<String?>(null) }
     // 编辑目标列：null＝当前皮肤默认列；toolbarId＝该自定义栏的列。
     var editToolbarId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -304,42 +299,13 @@ fun ToolbarScreen(onBack: () -> Unit) {
             else onBack()
         },
         actions = {
-            // 「工具栏项」页：右上「添加」＋横三点（选择/新建自定义工具栏）。
+            // 「工具栏项」页右上只留添加；选择/新建自定义工具栏在
+            // 「键盘工具栏」页各一处，不再三点菜单重复。
             if (tab == 0) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    PrismIconButton(
-                        icon = Icons.Filled.Add,
-                        contentDescription = stringResource(R.string.toolbar_add_button),
-                        onClick = { addDialog = true },
-                    )
-                    PrismMoreButton(
-                        contentDescription = stringResource(R.string.more),
-                        onClick = { moreOpen = true },
-                    )
-                }
-            }
-        },
-        overlay = {
-            if (tab == 0) {
-                PrismGlassMenu(
-                    expanded = moreOpen,
-                    onDismiss = { moreOpen = false },
-                    offset = topBarMenuOffset(),
-                    items = buildList {
-                        add(
-                            PrismGlassMenuItem(stringResource(R.string.toolbar_select_toolbar)) {
-                                moreOpen = false
-                                selectDialog = true
-                            },
-                        )
-                        add(
-                            PrismGlassMenuItem(stringResource(R.string.toolbar_new_toolbar)) {
-                                moreOpen = false
-                                toolbarFormId = null
-                                toolbarFormOpen = true
-                            },
-                        )
-                    },
+                PrismIconButton(
+                    icon = Icons.Filled.Add,
+                    contentDescription = stringResource(R.string.toolbar_add_button),
+                    onClick = { addDialog = true },
                 )
             }
         },
@@ -359,7 +325,6 @@ fun ToolbarScreen(onBack: () -> Unit) {
                     icons = editIconDraft,
                     onListChange = ::applyEditList,
                     defOf = { data.customButtons[it] },
-                    onAdd = { addDialog = true },
                     onEditCustom = { id ->
                         customFormId = id
                         customFormOpen = true
@@ -402,7 +367,6 @@ fun ToolbarScreen(onBack: () -> Unit) {
                     data = data,
                     activeId = currentSkinState().activeToolbarId,
                     skinId = skinId,
-                    onSelect = { selectDialog = true },
                     onOpenForm = { id ->
                         toolbarFormId = id
                         toolbarFormOpen = true
@@ -414,7 +378,7 @@ fun ToolbarScreen(onBack: () -> Unit) {
                 )
             }
             else -> {
-                // 设置：一张 Hc 卡＝隐藏工具栏开关＋新建自定义工具栏行，
+                // 设置：一张 Hc 卡＝隐藏工具栏开关，
                 // 卡下灰色说明。
                 HcCard {
                     HcSwitchRow(
@@ -422,25 +386,6 @@ fun ToolbarScreen(onBack: () -> Unit) {
                         checked = data.hideToolbar,
                         onCheckedChange = { persist(data.copy(hideToolbar = it)) },
                     )
-                    PrismHairline()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp)
-                            .clickable {
-                                toolbarFormId = null
-                                toolbarFormOpen = true
-                            },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.toolbar_new_toolbar),
-                            style = prismType.callout,
-                            color = prismColors.label,
-                            modifier = Modifier.weight(1f),
-                        )
-                        PrismChevron()
-                    }
                 }
                 Text(
                     text = "换皮肤后各存各的，互不干扰；列表为空时回落皮肤或默认工具栏；" +
@@ -730,7 +675,6 @@ private fun ToolbarEditPage(
     icons: Map<String, String>,
     onListChange: (List<ToolbarButtonEntry>) -> Unit,
     defOf: (String) -> ToolbarCustomButton?,
-    onAdd: () -> Unit,
     onEditCustom: (String) -> Unit,
     onIconPick: (String) -> Unit,
 ) {
@@ -1334,24 +1278,16 @@ private fun ToolbarColorDialog(
 @Composable
 /**
  * 自定义工具栏管理页：只做新建／编辑（点行进表单，表单内删除），
- * 切换只走选择对话框（顶部“选择自定义工具栏”按钮），行内不再
+ * 切换只走选择对话框（当前栏行点按），行内不再
  * 设使用／回默认入口，避免双入口歧义。
  */
 private fun ToolbarToolbarsPage(
     data: ToolbarUserData,
     activeId: String?,
     skinId: String,
-    onSelect: () -> Unit,
     onOpenForm: (String) -> Unit,
     onNew: () -> Unit,
 ) {
-    com.jobeen.ime.ui.theme.prism.PrismWideButton(
-        text = stringResource(R.string.toolbar_select_toolbar),
-        onClick = onSelect,
-        primary = false,
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Spacer(Modifier.height(8.dp))
     SettingsGroup(title = stringResource(R.string.toolbar_custom_toolbars)) {
         if (data.customToolbars.isEmpty()) {
             Text(
@@ -2653,3 +2589,6 @@ private fun ToolbarToolbarFormDialog(
         )
     }
 }
+
+
+
