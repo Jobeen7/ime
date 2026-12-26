@@ -41,6 +41,10 @@ object PrismCorner {
     /** 胶囊按钮圆角（34dp 高按钮的半高）。 */
     val capsule = 17.dp
     val md = 16.dp
+    val corner11 = 11.dp
+    val corner12 = 12.dp
+    val corner14 = 14.dp
+    val corner26 = 26.dp
     val lg = 20.dp
     val xl = 24.dp
     val xxl = 28.dp
@@ -186,6 +190,13 @@ object PrismFixedColors {
 
     /** 迷你屏缩略图：浅色预览渐变下底色（上底色为纯白）。 */
     val thumbLightBottom = Color(0xFFE7EEF6)
+
+    // 以下为 .52 后收编的现存固定色（值不变，只移登记处）。
+    val heroChipBg = Color(0xFF9CC7F5)
+    val heroChipText = Color(0xFF1B3A6B)
+    val previewDarkBg = Color(0xFF0B0D12)
+    val previewLightBg = Color(0xFFF2F4F7)
+    val accentBlue = Color(0xFF3B82F6)
 }
 
 /** 页面背景「极光场」：玻璃面板折射的底图。纯数据，可单测。 */

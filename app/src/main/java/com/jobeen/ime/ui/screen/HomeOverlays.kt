@@ -2,6 +2,8 @@
 
 package com.jobeen.ime.ui.screen
 
+import com.jobeen.ime.ui.theme.prism.PrismCorner
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -134,7 +136,7 @@ internal fun SettingsSearchOverlay(
                     Icon(Icons.Outlined.Search, contentDescription = null)
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(PrismCorner.md),
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -227,7 +229,7 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
                     .fillMaxWidth()
                     .focusRequester(focusRequester),
                 placeholder = { Text("在这里输入试打") },
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(PrismCorner.md),
             )
             if (!isImeEnabledAndDefault()) {
             Spacer(Modifier.height(8.dp))

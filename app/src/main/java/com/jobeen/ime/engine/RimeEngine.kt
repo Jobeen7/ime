@@ -557,9 +557,6 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
     private var cachedEmailSuffixEnabled = true
 
     @Volatile
-    private var cachedCalculatorEnabled = true
-
-    @Volatile
     private var cachedPredictionEnabled = true
 
     @Volatile
@@ -569,7 +566,6 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
         cachedRerankEnabled = CandidateManager.isRerankEnabled(context)
         cachedRareCharactersEnabled = CandidateManager.isRareCharactersEnabled(context)
         cachedEmailSuffixEnabled = CandidateManager.isEmailSuffixEnabled(context)
-        cachedCalculatorEnabled = CandidateManager.isCalculatorEnabled(context)
         cachedPredictionEnabled = CandidateManager.isPredictionEnabled(context)
         cachedTraditionalChineseEnabled = CandidateManager.isTraditionalChineseEnabled(context)
     }
@@ -594,7 +590,6 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
         CandidateManager.KEY_RERANK_ENABLED,
         CandidateManager.KEY_RARE_CHARACTERS_ENABLED,
         CandidateManager.KEY_EMAIL_SUFFIX_ENABLED,
-        CandidateManager.KEY_CALCULATOR_ENABLED,
         CandidateManager.KEY_PREDICTION_ENABLED,
         CandidateManager.KEY_TRADITIONAL_ENABLED,
     )
@@ -2726,8 +2721,6 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                 val calculatorPrefix: List<Candidate> = runCatching {
                     if (state.latestCandidateRequestId.get() != requestId) {
                         emptyList()
-                    } else if (!cachedCalculatorEnabled) {
-                        emptyList()
                     } else {
                         calculatorPrefixCandidates(msg.composition.firstRawInput, msg.composition.preedit)
                     }
@@ -3080,7 +3073,6 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
         val c = commit[0]
         if (!c.isDigit() && c != '.' && c !in "+-*/×÷−√%()" && c != '='
         ) return emptyList()
-        if (!cachedCalculatorEnabled) return emptyList()
         val before = peekTextBeforeCursor(64, expectedGen = fieldGen) ?: return emptyList()
         val resolved = CalculatorExpression.resolveCommittedCandidate(before) ?: return emptyList()
         return calculatorCommittedCandidates(resolved)

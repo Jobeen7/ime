@@ -2,6 +2,8 @@
 
 package com.jobeen.ime.ui.screen
 
+import com.jobeen.ime.ui.theme.prism.PrismCorner
+
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -181,7 +183,7 @@ fun AppearanceScreen(
                         .align(Alignment.BottomEnd)
                         .padding(end = 20.dp, bottom = 112.dp)
                         .height(52.dp)
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(PrismCorner.menu))
                         .background(MaterialTheme.colorScheme.primary)
                         .clickable {
                             pendingFontRole = null

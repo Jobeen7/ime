@@ -202,9 +202,11 @@ class ConfirmOverlay(
         cardY: Float = Float.NaN,
         centerHorizontal: Boolean = false,
         centerVertical: Boolean = false,
+        maxLines: Int = 4,
     ) {
         this.onConfirm = onConfirm
         this.onCancel = onCancel
+        messageView.maxLines = maxLines
         messageView.text = message
         messageView.visibility = View.VISIBLE
         btnContainer.visibility = View.VISIBLE

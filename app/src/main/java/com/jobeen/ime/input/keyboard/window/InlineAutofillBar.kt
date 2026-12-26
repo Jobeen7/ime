@@ -75,9 +75,11 @@ internal class InlineAutofillBar(context: Context) : FrameLayout(context) {
     }
     private val chipRow = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
     }
     private val pinnedRow = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
     }
 
     init {
@@ -102,13 +104,37 @@ internal class InlineAutofillBar(context: Context) : FrameLayout(context) {
     fun setSuggestions(pinned: List<View>, scrollable: List<View>) {
         chipRow.removeAllViews()
         pinnedRow.removeAllViews()
-        scrollable.forEach { chipRow.addView(it) }
-        pinned.forEach { pinnedRow.addView(it) }
+        // 胶囊定高 40dp、垂直居中（条高 48dp）：不定高时
+        // InlineContentView 按内容度量，背景被压扁、文字图标溢出
+        // 胶囊（2026-12-26 真机截图「错位」）。
+        val chipH = (CHIP_HEIGHT_DP * resources.displayMetrics.density).toInt()
+        val gap = (8 * resources.displayMetrics.density).toInt()
+        scrollable.forEach {
+            chipRow.addView(
+                it,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, chipH,
+                ).apply { marginStart = gap },
+            )
+        }
+        pinned.forEach {
+            pinnedRow.addView(
+                it,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, chipH,
+                ).apply { marginEnd = gap },
+            )
+        }
         pinnedRow.measure(
             MeasureSpec.UNSPECIFIED,
             MeasureSpec.UNSPECIFIED,
         )
         chipScroll.setPadding(0, 0, pinnedRow.measuredWidth, 0)
+    }
+
+    companion object {
+        /** 内联胶囊高度（dp）：条高 48dp 内上下各留 4dp。 */
+        const val CHIP_HEIGHT_DP = 40
     }
 
     /** 清空胶囊并释放视图（InlineContentView 随 detach 由框架回收）。 */

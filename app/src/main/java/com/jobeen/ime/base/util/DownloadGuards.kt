@@ -50,6 +50,13 @@ internal fun availableBytes(dir: File?): Long {
  * 调用方按无镜像处理，不猜。已是镜像地址时同样返回 null，
  * 避免主备来回倒。
  */
+/**
+ * 镜像放行条件（.52 审查收窄降级）：无登记摘要时禁止走第三方
+ * 代理镜像，只许直连；有摘要强校验时镜像内容仍被摘要锚定。
+ */
+internal fun mirrorAllowed(expectedSha256: String): Boolean =
+    expectedSha256.trim().length == 64
+
 internal fun mirrorDownloadUrl(primaryUrl: String): String? {
     val rest = when {
         primaryUrl.startsWith(PRIMARY_PROXY_PREFIX) ->

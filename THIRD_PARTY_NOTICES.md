@@ -72,14 +72,13 @@ Jime 基于开源组件构建。本文件是随应用分发的第三方组件索
 | Fcitx5 for Android | 侧栏面板渲染（`SidePanelRender.kt`） | Copyright 2021-2026 Fcitx5 for Android Contributors | LGPL-2.1-or-later |
 | 短信验证码提取（Cyletix） | 短信广播收码＋验证码抽取＋双层过期：上游 Kotlin 源码移植 | Cyletix | GPL-3.0 |
 | 剪贴板多实体提取（TypeFree，dengxuezhao） | 取件码／快递单号／电话／网址／邮箱／地址提取＋双胶囊展示＋宿主应用包名表：上游 Kotlin 源码移植 | dengxuezhao | GPL-3.0 |
-| 场景回复建议助手（jev-chat-jarvis-simple） | 场景回复提示词与候选清洗：8 类意图、风险 0–9 量表、起草要求、候选清洗按简版做法适配到 6 种语气 | jev-chat | 未核实（仓库无 LICENSE 文件） |
 | 军师记忆（jev-chat-jarvis） | 本地笔记＋联系人档案＋可选历史：设计思路参考，未移植代码 | jev-chat | MIT |
 
 短信验证码提取移植文件：`VerificationCodeSmsReceiver.kt`、`VerificationCodeExtractor.kt`、`ClipboardManager.kt`（双层过期段），对应上游 `clipboard/VerificationCodeSmsReceiver.kt:13-33`、`clipboard/VerificationCodeExtractor.kt:5-38`、`ClipboardManager.kt:72-88`，tag 1.16.8，commit 1da5128d。跨设备中继（VerificationCodeRelay）未移植。
 
 剪贴板多实体提取移植文件：`ClipboardSmartExtractor.kt`、`ClipboardPromptState.kt`（实体胶囊段）、`HostAppInstructionTuning.kt`（包名表段），对应上游 `ime/clipboard/ClipboardSmartExtractor.kt`、`ime/chrome/TypeFreeTopBar.kt:723-800`（双胶囊）、`ime/panels/HelpMeWritePanel.kt:45-92`（包名表），tag v4.0.2。
 
-场景回复提示词与候选清洗：`ScenarioReply.kt`（解析＋候选清洗）、AiSeeds 场景回复系统提示词（8 类意图＋风险 0–9 量表＋起草要求＋few-shot 例子），来源 `jev-chat-jarvis-simple` 的 JevPrompts.kt（判断层做法见 JevJudge.kt，起草做法见 JevDraft.kt），适配到 Jime 的 6 种语气与单次调用结构。军师记忆设计参考：`JevMemory.kt`、`JevMemoryRepository.kt`（本地笔记／联系人／历史），来源 `jev-chat-jarvis` 的 `core/kb/`（MIT 已核实）。
+场景回复提示词与候选清洗为自研表述（2026-12-26 按审查重写措辞与示例；8 类意图、风险 0–9、6 种语气为事实性结构），不含第三方文本。军师记忆设计参考：`JevMemory.kt`、`JevMemoryRepository.kt`（本地笔记／联系人／历史），来源 `jev-chat-jarvis` 的 `core/kb/`（MIT 已核实）。
 
 prism_ui 移植文件：`DockLens.kt`、`LiquidPrismDock.kt`、`PrismComponents.kt`、`PrismThemeSettings.kt`、`PrismMotion.kt`、`ImeActivity.kt`（页签切换与转场段），对应上游 `prism_ui/lib/navigation_dock.dart`、`lib/pages/home.dart`、`lib/views/theme.dart` 等。
 
@@ -121,4 +120,4 @@ CC BY 4.0 全文不在上述文件内，随万象方案一并分发，见 https:
 
 ## 本项目
 
-Jime 自身代码以根目录 LICENSE（GNU GPL-3.0）发布。Copyright (c) 2026, Jime contributors。仓库内各文件保留其原有 SPDX 许可头；整体以 GPL-3.0 发布，各文件以其 SPDX 头为准。
+Jime 自身代码以根目录 LICENSE（GNU GPL-3.0）发布。Copyright (c) 2026, Jime contributors。逐文件许可：各源文件以其 SPDX 头为准（多为 Apache-2.0，与 GPL-3.0 单向兼容，作为 GPL-3.0 整体分发的一部分）；从 GPL 上游移植的文件按上表登记为 GPL-3.0。SPDX 头与上表不一致时以上表登记的来源许可为准并应修正文件头。

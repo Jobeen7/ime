@@ -55,7 +55,12 @@ class ExternalActionActivity : Activity() {
             is ExternalActionDispatcher.Resolved.SetClipboard -> {
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 com.jobeen.ime.data.manager.ClipboardManager.markSelfWritten(resolved.text)
-                clipboard.setPrimaryClip(ClipData.newPlainText("text", resolved.text))
+                // 外部写入标敏感（.52 审查）：防剪贴板预览/同步外流。
+                val clip = ClipData.newPlainText("text", resolved.text)
+                clip.description.extras = android.os.PersistableBundle().apply {
+                    putBoolean("android.content.extra.IS_SENSITIVE", true)
+                }
+                clipboard.setPrimaryClip(clip)
             }
         }
         finish()

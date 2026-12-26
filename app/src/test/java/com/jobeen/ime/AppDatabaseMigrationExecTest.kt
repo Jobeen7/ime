@@ -23,15 +23,15 @@ import org.junit.Test
  * SQLite 引擎，见 [CliSupportSQLiteDatabase]），断言新表结构＋
  * 旧数据不丢＋种子落盘。
  *
- * 范围：schema JSON 只导出到 v10（app/schemas 下 10–24.json），
- * 故执行链从 v10 起跑（10→24 共 14 段）；1→10 无 JSON 建库，仍由
- * [AppDatabaseMigrationTest.migrationChain_covers14to24] 的反射
+ * 范围：schema JSON 从 v10 起导出（app/schemas 下 10–25.json），
+ * 故执行链从 v10 起跑（10→25 共 15 段）；1→10 无 JSON 建库，仍由
+ * [AppDatabaseMigrationTest.migrationChain_covers14to25] 的反射
  * 链连续性覆盖。仓库外脚本
  * ~/workspace/system/wo52-g6-migration-check.py 只作补充，不再是
  * 唯一端到端证据。
  *
  * 脚本功能删除后：16→17 与 18→19 均为空迁移（只保链连续／只升
- * 版）；10→24 全链不再新建脚本四表，18→19 后旧库里的四表成孤表。
+ * 版）；10→25 全链不再新建脚本四表，18→19 后旧库里的四表成孤表。
  * AI apiToken 加密：19→20 同为空迁移（列名／类型不变），见
  * [migrate_19to20_aiTokenPlaintextPreserved]——旧明文行原样保留，
  * 形态转换由 AiRepository 在首次访问时做（主机无 Keystore，迁移

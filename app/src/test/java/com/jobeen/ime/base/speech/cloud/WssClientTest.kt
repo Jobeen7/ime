@@ -104,7 +104,7 @@ class WssClientTest {
     }
 
     private fun connect(server: FakeServer, listener: RecordingListener) =
-        StreamingWssClient { _, _ -> Socket("127.0.0.1", server.port) }
+        StreamingWssClient { _, _, register -> Socket("127.0.0.1", server.port).also(register) }
             .connect("wss://asr.example.com/ws?x=1", mapOf("Authorization" to "Bearer t"), listener)
 
     private fun frameHeader(fin: Boolean, opcode: Int, length: Long): ByteArray {

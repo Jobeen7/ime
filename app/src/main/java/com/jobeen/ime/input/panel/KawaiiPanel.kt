@@ -13,6 +13,7 @@ import com.jobeen.ime.data.ai.AiStreamEvent
 import com.jobeen.ime.data.ai.JevMemoryRepository
 import com.jobeen.ime.data.ai.MemoryMatch
 import com.jobeen.ime.data.ai.buildMemoryContext
+import com.jobeen.ime.data.ai.memoryPreviewLines
 import com.jobeen.ime.data.ai.dedupInstructionContext
 import com.jobeen.ime.data.ai.extraPayloadForConfirmation
 import com.jobeen.ime.data.ai.parseScenarioReply
@@ -1630,8 +1631,11 @@ class KawaiiPanel(
             // 查服务商／记忆期间用户已离开面板：确认框不再弹出。
             if (state != State.CommandPanel) return@launch
             val memoryCount = match.notes.size + match.contacts.size + match.history.size
+            // 确认框列出将发送的记忆命中项预览（.52 审查），
+            // 不再只报条数；预览与实际拼入的背景同源同批。
             val memoryNote = if (memoryCount > 0) {
-                context.getString(R.string.ai_scenario_memory_note, memoryCount)
+                context.getString(R.string.ai_scenario_memory_note, memoryCount) +
+                    "\n" + memoryPreviewLines(match).joinToString("\n")
             } else {
                 ""
             }
@@ -1644,6 +1648,7 @@ class KawaiiPanel(
                     memoryNote,
                 ),
                 onConfirm = { runScenarioReply(instruction, clipboard, match) },
+                maxLines = 16,
             )
         }
     }

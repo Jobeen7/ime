@@ -2,6 +2,8 @@
 
 package com.jobeen.ime.ui.screen
 
+import com.jobeen.ime.ui.theme.prism.PrismFixedColors
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -150,14 +152,14 @@ fun HomeDashboard(
                         modifier = Modifier
                             .size(44.dp)
                             // 固定浅蓝块＋深蓝箭头，不随配色走（对端同值）。
-                            .background(Color(0xFF9CC7F5), RoundedCornerShape(14.dp)),
+                            .background(PrismFixedColors.heroChipBg, RoundedCornerShape(PrismCorner.corner14)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = "→",
                             style = prismType.title3,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1B3A6B),
+                            color = PrismFixedColors.heroChipText,
                         )
                     }
                     Spacer(Modifier.width(12.dp))

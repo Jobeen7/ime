@@ -157,6 +157,13 @@ fun defaultAmbient(colors: PrismColors, accent: Color): PrismAmbient = if (color
     )
 }
 
+/** drawAurora 的 Brush 单槽缓存（.52 审查：每帧重构渐变是纯分配）。 */
+private object AuroraBrushCache {
+    var key: List<Any?>? = null
+    var wash: Brush? = null
+    var blobs: List<Brush> = emptyList()
+}
+
 /** 画极光场。[parallax] 为相对面板位置的错位量（px），模拟玻璃折射。 */
 fun DrawScope.drawAurora(
     ambient: PrismAmbient,
@@ -164,21 +171,21 @@ fun DrawScope.drawAurora(
     scale: Float = 1.06f,
 ) {
     drawRect(ambient.base)
-    drawRect(
-        Brush.verticalGradient(
+    val cacheKey = listOf(ambient, size, parallax, scale)
+    if (AuroraBrushCache.key != cacheKey) {
+        val shortSide = minOf(size.width, size.height)
+        AuroraBrushCache.key = cacheKey
+        AuroraBrushCache.wash = Brush.verticalGradient(
             listOf(ambient.topWash, Color.Transparent),
             endY = size.height * 0.55f,
-        ),
-    )
-    val shortSide = minOf(size.width, size.height)
-    ambient.blobs.forEach { blob ->
-        val c = Offset(
-            size.width * blob.cx + parallax.x,
-            size.height * blob.cy + parallax.y,
         )
-        val r = shortSide * blob.radius * scale
-        drawCircle(
-            brush = Brush.radialGradient(
+        AuroraBrushCache.blobs = ambient.blobs.map { blob ->
+            val c = Offset(
+                size.width * blob.cx + parallax.x,
+                size.height * blob.cy + parallax.y,
+            )
+            val r = shortSide * blob.radius * scale
+            Brush.radialGradient(
                 // 中段加一个停靠点，边缘收紧：模糊后才有色带层次，不是一片糊。
                 colorStops = arrayOf(
                     0.00f to blob.color,
@@ -187,7 +194,19 @@ fun DrawScope.drawAurora(
                 ),
                 center = c,
                 radius = r,
-            ),
+            )
+        }
+    }
+    AuroraBrushCache.wash?.let { drawRect(it) }
+    val shortSide = minOf(size.width, size.height)
+    ambient.blobs.forEachIndexed { index, blob ->
+        val c = Offset(
+            size.width * blob.cx + parallax.x,
+            size.height * blob.cy + parallax.y,
+        )
+        val r = shortSide * blob.radius * scale
+        drawCircle(
+            brush = AuroraBrushCache.blobs[index],
             radius = r,
             center = c,
         )

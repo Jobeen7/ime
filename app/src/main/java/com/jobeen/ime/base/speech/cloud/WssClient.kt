@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 package com.jobeen.ime.base.speech.cloud
 
 import okio.ByteString.Companion.toByteString
@@ -41,7 +43,11 @@ import javax.net.ssl.SSLSocketFactory
  * onFailure），本地 close 不发终局回调（与旧口径一致）。
  */
 internal class StreamingWssClient(
-    private val socketOpener: (host: String, port: Int) -> Socket = ::openTlsSocket,
+    private val socketOpener: (
+        host: String,
+        port: Int,
+        register: (Socket) -> Unit,
+    ) -> Socket = ::openTlsSocket,
 ) {
     fun connect(
         url: String,
@@ -127,7 +133,15 @@ internal class StreamingWssClient(
         private fun run() {
             var peerClosed = false
             try {
-                val openedSocket = socketOpener(host, port)
+                // socket 一创建即登记：close() 在 DNS/TCP/TLS 握手
+                // 期间也能关掉它打断阻塞（.52 审查）。
+                val openedSocket = socketOpener(host, port) { created ->
+                    val closeNow = synchronized(lock) {
+                        socket = created
+                        terminated
+                    }
+                    if (closeNow) runCatching { created.close() }
+                }
                 synchronized(lock) {
                     if (terminated) {
                         runCatching { openedSocket.close() }
@@ -148,7 +162,7 @@ internal class StreamingWssClient(
                     }
                     pendingBytes = 0
                 }
-                openedSocket.soTimeout = 0
+                openedSocket.soTimeout = IDLE_TIMEOUT_MS
                 peerClosed = readFrames(input)
             } catch (e: Exception) {
                 // 含超限断开、协议错误、TLS／网络失败：统一走失败终局，
@@ -238,8 +252,23 @@ internal class StreamingWssClient(
         private fun readFrames(input: InputStream): Boolean {
             var fragmentOpcode = -1
             var fragment = ByteArrayOutputStream()
+            var pingOutstanding = false
             while (true) {
-                val first = input.read()
+                val first = try {
+                    input.read()
+                } catch (e: java.net.SocketTimeoutException) {
+                    // 空闲超时（帧边界）：发 ping 探活；已发 ping 仍
+                    // 无任何数据回来即判定对端静默死亡，断开不挂线程。
+                    if (pingOutstanding) throw IOException("idle timeout")
+                    pingOutstanding = true
+                    synchronized(lock) {
+                        if (!terminated && !closeSent) {
+                            runCatching { writeFrameLocked(OP_PING, ByteArray(0)) }
+                        }
+                    }
+                    continue
+                }
+                pingOutstanding = false
                 if (first < 0) return false
                 val second = readByteOrThrow(input)
                 val fin = first and 0x80 != 0
@@ -378,6 +407,7 @@ internal class StreamingWssClient(
         private val CLOSE_NORMAL = byteArrayOf(0x03, 0xE8.toByte())
         private const val WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
         private const val HANDSHAKE_TIMEOUT_MS = 30_000
+        private const val IDLE_TIMEOUT_MS = 120_000
         private const val MAX_HEADER_BYTES = 16 * 1024
         private const val MAX_PENDING_MESSAGES = 128
         private const val MAX_PENDING_BYTES = 4 * 1024 * 1024
@@ -393,18 +423,26 @@ internal class StreamingWssClient(
          * 生产连接：SSRF 守卫解析（滤私网）→ 逐地址连 IP → SNI＋
          * 端点识别验主机名。任一地址通即用，全败抛最后一个错误。
          */
-        private fun openTlsSocket(host: String, port: Int): Socket {
+        private fun openTlsSocket(
+            host: String,
+            port: Int,
+            register: (Socket) -> Unit,
+        ): Socket {
             val addresses = SsrfGuardDns().lookup(host)
             var lastError: Exception? = null
             for (address in addresses) {
                 var socket: SSLSocket? = null
                 try {
                     socket = SSLSocketFactory.getDefault().createSocket() as SSLSocket
+                    register(socket)
                     socket.sslParameters = socket.sslParameters.apply {
                         serverNames = arrayListOf<javax.net.ssl.SNIServerName>(SNIHostName(host))
                         endpointIdentificationAlgorithm = "HTTPS"
                     }
                     socket.connect(InetSocketAddress(address, port), 15_000)
+                    // TLS 握手读超时须在 startHandshake 前设（.52 审查：
+                    // 此前握手无超时，对端不发 ServerHello 即永久阻塞）。
+                    socket.soTimeout = 15_000
                     socket.startHandshake()
                     return socket
                 } catch (e: Exception) {

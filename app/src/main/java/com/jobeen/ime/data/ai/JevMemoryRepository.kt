@@ -38,18 +38,29 @@ class JevMemoryRepository(
         history = history.count(),
     )
 
-    suspend fun insertNote(note: JevNote) = notes.insert(note)
-    suspend fun updateNote(note: JevNote) = notes.update(note)
-    suspend fun deleteNote(id: String) = notes.deleteById(id)
+    // 匹配快照缓存（.52 审查 P3-4）：场景回复不再每次全表读；
+    // 本仓库的写路径使缓存失效（设置页与匹配共用同一单例）。
+    @Volatile private var notesCache: List<JevNote>? = null
+    @Volatile private var contactsCache: List<JevContact>? = null
 
-    suspend fun insertContact(contact: JevContact) = contacts.insert(contact)
-    suspend fun updateContact(contact: JevContact) = contacts.update(contact)
-    suspend fun deleteContact(id: String) = contacts.deleteById(id)
+    private fun invalidateMatchCache() {
+        notesCache = null
+        contactsCache = null
+    }
+
+    suspend fun insertNote(note: JevNote) { notes.insert(note); invalidateMatchCache() }
+    suspend fun updateNote(note: JevNote) { notes.update(note); invalidateMatchCache() }
+    suspend fun deleteNote(id: String) { notes.deleteById(id); invalidateMatchCache() }
+
+    suspend fun insertContact(contact: JevContact) { contacts.insert(contact); invalidateMatchCache() }
+    suspend fun updateContact(contact: JevContact) { contacts.update(contact); invalidateMatchCache() }
+    suspend fun deleteContact(id: String) { contacts.deleteById(id); invalidateMatchCache() }
 
     suspend fun deleteHistory(id: Long) = history.deleteById(id)
 
     /** 一键清空：三张表全删（同一事务）。 */
     suspend fun clearAll() {
+        invalidateMatchCache()
         db.withTransaction {
             notes.deleteAll()
             contacts.deleteAll()
@@ -85,8 +96,8 @@ class JevMemoryRepository(
      * 匹配本身是纯函数，见 [matchMemoryLists]。
      */
     suspend fun matchMemory(message: String): MemoryMatch {
-        val noteList = notes.getAll()
-        val contactList = contacts.getAll()
+        val noteList = notesCache ?: notes.getAll().also { notesCache = it }
+        val contactList = contactsCache ?: contacts.getAll().also { contactsCache = it }
         // 先按文本粗筛一次；历史关时直接返回这一遍的结果，不重复过滤。
         val firstPass = matchMemoryLists(message, noteList, contactList, emptyMap())
         if (!isHistoryEnabled()) return firstPass
@@ -110,6 +121,9 @@ class JevMemoryRepository(
 
         /** 每个联系人最多带上的历史条数。 */
         const val MAX_HISTORY_PER_CONTACT = 5
+
+        /** 单条记忆拼进提示词的字符上限（.52 审查：只限条数不限长）。 */
+        const val MAX_ITEM_CHARS = 500
 
         @Volatile
         private var instance: JevMemoryRepository? = null
@@ -189,16 +203,38 @@ fun buildMemoryContext(match: MemoryMatch): String {
             val relation = contact.relationship.trim().takeIf { it.isNotEmpty() }
                 ?.let { "（$it）" }.orEmpty()
             val note = contact.note.trim().takeIf { it.isNotEmpty() }
-                ?.let { "，备注：$it" }.orEmpty()
-            add("联系人：${contact.name}$relation$note")
+                ?.let { "，备注：${truncateMemoryText(it)}" }.orEmpty()
+            add("联系人：${truncateMemoryText(contact.name, 100)}$relation$note")
         }
         for (note in match.notes) {
             val title = note.title.trim().takeIf { it.isNotEmpty() } ?: "未命名"
-            add("笔记「$title」：${note.content.trim()}")
+            add("笔记「${truncateMemoryText(title, 100)}」：${truncateMemoryText(note.content.trim())}")
         }
         for (record in match.history) {
-            add("${record.speaker}以前说过：${record.text.trim()}")
+            add("${truncateMemoryText(record.speaker, 100)}以前说过：${truncateMemoryText(record.text.trim())}")
         }
     }
     return lines.joinToString("\n") + "\n\n"
+}
+
+/** 单条记忆截断（纯函数）：超限截断加省略号，防长笔记撑爆提示词。 */
+fun truncateMemoryText(text: String, limit: Int = JevMemoryRepository.MAX_ITEM_CHARS): String =
+    if (text.length <= limit) text else text.take(limit) + "…"
+
+/**
+ * 确认框记忆预览（纯函数，.52 审查）：列出将随请求发送的命中项
+ * （联系人称呼、笔记标题、历史发言人＋首段），用户确认前看得到
+ * 实际发送范围，不再只报条数。
+ */
+fun memoryPreviewLines(match: MemoryMatch): List<String> = buildList {
+    for (contact in match.contacts) {
+        add("联系人：${truncateMemoryText(contact.name.trim(), 50)}")
+    }
+    for (note in match.notes) {
+        val title = note.title.trim().ifEmpty { "未命名" }
+        add("笔记「${truncateMemoryText(title, 50)}」：${truncateMemoryText(note.content.trim().replace('\n', ' '), 60)}")
+    }
+    for (record in match.history) {
+        add("历史（${truncateMemoryText(record.speaker.trim(), 50)}）：${truncateMemoryText(record.text.trim().replace('\n', ' '), 60)}")
+    }
 }

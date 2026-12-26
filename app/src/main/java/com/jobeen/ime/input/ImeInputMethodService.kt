@@ -666,25 +666,98 @@ class ImeInputMethodService : InputMethodService() {
 
     /**
      * 内联自动填充（Android 11+）：向密码管理器声明可接受的胶囊规格。
-     * 样式只声明 v1 版本（空 Style＝渲染细节交密码管理器自带样式），
-     * 尺寸上限＝条区（全宽×条高），数量上限 6。API 30 以下框架不调用。
-     * 与 JIME 已有「内联建议」（幽灵文本）无关，是另一功能。
+     * 样式按官方 InlineSuggestionUi 示例数值（胶囊横向 padding 13dp、
+     * 标题 16sp、副标题 14sp、单图标胶囊透明底＋图标上限 24dp）；
+     * 空 Style 时三星 Pass 等提供方自带样式与本条区尺寸对不上，
+     * 胶囊背景压扁、文字图标溢出（2026-12-26 真机截图「错位」）。
+     * 尺寸：胶囊定高 40dp（条高 48dp 内居中），宽上限为屏宽留出
+     * pinned 槽后的 320dp 封顶，不再给全宽让胶囊拉长。
+     * API 30 以下框架不调用。与「内联建议」（幽灵文本）无关。
      */
+    // ViewStyle 等 Builder 方法被 autofill 1.1.0 误标 RestrictedApi，
+    // 官方 InlineSuggestionUi 示例正是这样调用，抑制该误报。
+    @android.annotation.SuppressLint("RestrictedApi")
     @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.R)
     override fun onCreateInlineSuggestionsRequest(
         extras: android.os.Bundle,
     ): android.view.inputmethod.InlineSuggestionsRequest? {
         val metrics = resources.displayMetrics
-        val styles = androidx.autofill.inline.UiVersions.newStylesBuilder()
-            .addStyle(androidx.autofill.inline.v1.InlineSuggestionUi.newStyleBuilder().build())
+        fun dp(value: Int): Int = (value * metrics.density).roundToInt()
+        val night = (resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val titleColor = if (night) Color.parseColor("#FFE8EAED")
+            else Color.parseColor("#FF202124")
+        val subtitleColor = if (night) Color.parseColor("#99E8EAED")
+            else Color.parseColor("#99202124")
+        val style = androidx.autofill.inline.v1.InlineSuggestionUi.newStyleBuilder()
+            .setSingleIconChipStyle(
+                androidx.autofill.inline.common.ViewStyle.Builder()
+                    .setBackgroundColor(Color.TRANSPARENT)
+                    .setPadding(0, 0, 0, 0)
+                    .setLayoutMargin(0, 0, 0, 0)
+                    .build(),
+            )
+            .setSingleIconChipIconStyle(
+                androidx.autofill.inline.common.ImageViewStyle.Builder()
+                    .setMaxWidth(dp(24))
+                    .setMaxHeight(dp(24))
+                    .setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER)
+                    .setLayoutMargin(0, 0, 0, 0)
+                    .build(),
+            )
+            .setChipStyle(
+                androidx.autofill.inline.common.ViewStyle.Builder()
+                    .setBackground(
+                        android.graphics.drawable.Icon.createWithResource(
+                            this, R.drawable.inline_chip_background,
+                        ),
+                    )
+                    .setPadding(dp(13), 0, dp(13), 0)
+                    .build(),
+            )
+            .setStartIconStyle(
+                androidx.autofill.inline.common.ImageViewStyle.Builder()
+                    .setMaxWidth(dp(24))
+                    .setMaxHeight(dp(24))
+                    .setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER)
+                    .setLayoutMargin(0, 0, 0, 0)
+                    .build(),
+            )
+            .setTitleStyle(
+                androidx.autofill.inline.common.TextViewStyle.Builder()
+                    .setLayoutMargin(dp(4), 0, dp(4), 0)
+                    .setTextColor(titleColor)
+                    .setTextSize(16f)
+                    .build(),
+            )
+            .setSubtitleStyle(
+                androidx.autofill.inline.common.TextViewStyle.Builder()
+                    .setLayoutMargin(0, 0, dp(4), 0)
+                    .setTextColor(subtitleColor)
+                    .setTextSize(14f)
+                    .build(),
+            )
+            .setEndIconStyle(
+                androidx.autofill.inline.common.ImageViewStyle.Builder()
+                    .setMaxWidth(dp(24))
+                    .setMaxHeight(dp(24))
+                    .setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER)
+                    .setLayoutMargin(0, 0, 0, 0)
+                    .build(),
+            )
             .build()
+        val styles = androidx.autofill.inline.UiVersions.newStylesBuilder()
+            .addStyle(style)
+            .build()
+        val chipH = dp(
+            com.jobeen.ime.input.keyboard.window.InlineAutofillBar.CHIP_HEIGHT_DP,
+        )
+        val maxChipW = minOf(metrics.widthPixels - dp(72), dp(320))
+            .coerceAtLeast(dp(120))
         val spec = android.widget.inline.InlinePresentationSpec.Builder(
-            android.util.Size(0, 0),
-            android.util.Size(
-                metrics.widthPixels,
-                (com.jobeen.ime.input.keyboard.window.KeyboardWindowView.PANEL_HEIGHT_DP *
-                    metrics.density).roundToInt(),
-            ),
+            android.util.Size(dp(40), chipH),
+            android.util.Size(maxChipW, chipH),
         ).setStyle(styles).build()
         return android.view.inputmethod.InlineSuggestionsRequest.Builder(listOf(spec))
             .setMaxSuggestionCount(6)
@@ -721,9 +794,12 @@ class ImeInputMethodService : InputMethodService() {
         val scrollViews =
             java.util.Collections.synchronizedList(mutableListOf<android.view.View>())
         val remaining = java.util.concurrent.atomic.AtomicInteger(suggestions.size)
+        // 膨胀尺寸定高 40dp（与 spec 一致）：WRAP_CONTENT 高会让
+        // 提供方按内容压扁胶囊背景（真机「错位」截图）。
         val size = android.util.Size(
             android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            (com.jobeen.ime.input.keyboard.window.InlineAutofillBar.CHIP_HEIGHT_DP *
+                resources.displayMetrics.density).roundToInt(),
         )
         for (suggestion in suggestions) {
             val pinned = suggestion.info?.isPinned == true

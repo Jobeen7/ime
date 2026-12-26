@@ -135,7 +135,8 @@ fun ReferenceSettingsScreen(
     var testInputOpen by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
     // RIME 项迁主页设置卡二级页：独立页已删，行点按在此展开。
-    var rimeOpen by remember { mutableStateOf(false) }
+    // 跨 Activity/进程重建恢复二级页（.52 审查）。
+    var rimeOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(rimeRequest) {
         if (rimeRequest > 0) rimeOpen = true
     }

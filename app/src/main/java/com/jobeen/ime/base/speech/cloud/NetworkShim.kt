@@ -161,7 +161,7 @@ class SsrfGuardDns(
 }
 
 /** 解析出的地址是否属于私网／回环／链路本地／保留段（应被过滤）。 */
-private fun isPrivateOrReservedAddress(address: InetAddress): Boolean {
+internal fun isPrivateOrReservedAddress(address: InetAddress): Boolean {
     val bytes = address.address
     if (bytes.size == 4) {
         return isPrivateIpv4(
@@ -184,24 +184,47 @@ private fun isPrivateOrReservedAddress(address: InetAddress): Boolean {
             )
         }
         if (address.isLoopbackAddress || address.isLinkLocalAddress) return true
-        val first = bytes[0].toInt() and 0xFF
-        val second = bytes[1].toInt() and 0xFF
-        if (first == 0xFC || first == 0xFD) return true // fc00::/7 唯一本地
-        if (first == 0xFE && (second and 0xC0) == 0xC0) return true // fec0::/10 站本地（已弃用）
+        if (address.isMulticastAddress) return true // ff00::/8
+        val u = IntArray(16) { bytes[it].toInt() and 0xFF }
+        if (u[0] == 0xFC || u[0] == 0xFD) return true // fc00::/7 唯一本地
+        if (u[0] == 0xFE && (u[1] and 0xC0) == 0xC0) return true // fec0::/10 站本地（已弃用）
         if (bytes.all { it == 0.toByte() }) return true // :: 未指定
+        if (u[0] == 0x01 && u[1] == 0 && u[2] == 0 && u[3] == 0) return true // 100::/64 丢弃
+        if (u[0] == 0x20 && u[1] == 0x01 && u[2] == 0x0D && u[3] == 0xB8) return true // 2001:db8::/32 文档
+        if (u[0] == 0x20 && u[1] == 0x01 && u[2] == 0x00 && (u[3] and 0xF0) == 0x10) return true // 2001:10::/28 ORCHID（弃用）
+        if (u[0] == 0x20 && u[1] == 0x01 && u[2] == 0x00 && (u[3] and 0xF0) == 0x20) return true // 2001:20::/28 ORCHIDv2
+        if (u[0] == 0x20 && u[1] == 0x01 && u[2] == 0x00 && u[3] == 0x02) return true // 2001:2::/48 基准测试
+        // NAT64 64:ff9b::/96 与 64:ff9b:1::/48：按内嵌 IPv4 判定
+        if (u[0] == 0x00 && u[1] == 0x64 && u[2] == 0xFF && u[3] == 0x9B) {
+            return isPrivateIpv4(u[12], u[13], u[14], u[15])
+        }
+        // 6to4 2002::/16：内嵌 IPv4 在第 2-5 字节
+        if (u[0] == 0x20 && u[1] == 0x02) return isPrivateIpv4(u[2], u[3], u[4], u[5])
+        // Teredo 2001::/32：内嵌服务器 IPv4 在第 4-7 字节
+        if (u[0] == 0x20 && u[1] == 0x01 && u[2] == 0 && u[3] == 0) {
+            return isPrivateIpv4(u[4], u[5], u[6], u[7])
+        }
         return address.isSiteLocalAddress // 兜底（含实现相关的站本地判定）
     }
     return false
 }
 
-/** IPv4 私网／回环／链路本地／未指定段（任务口径＋ 0.0.0.0/8）。 */
-private fun isPrivateIpv4(a: Int, b: Int, c: Int, d: Int): Boolean {
-    return a == 10 ||
+/** IPv4 非全球单播段（IANA 特殊用途表，.52 审查补全）。 */
+internal fun isPrivateIpv4(a: Int, b: Int, c: Int, d: Int): Boolean {
+    return a == 10 || // 私网
         (a == 172 && b in 16..31) ||
         (a == 192 && b == 168) ||
-        a == 127 ||
-        (a == 169 && b == 254) ||
-        a == 0
+        a == 127 || // 回环
+        (a == 169 && b == 254) || // 链路本地
+        a == 0 || // 本网络
+        (a == 100 && b in 64..127) || // 100.64/10 共享地址（CGNAT）
+        (a == 192 && b == 0 && c == 0) || // 192.0.0.0/24 协议分配
+        (a == 192 && b == 0 && c == 2) || // TEST-NET-1
+        (a == 198 && b == 51 && c == 100) || // TEST-NET-2
+        (a == 203 && b == 0 && c == 113) || // TEST-NET-3
+        (a == 198 && b in 18..19) || // 198.18/15 基准测试
+        (a == 192 && b == 88 && c == 99) || // 6to4 中继（弃用）
+        a in 224..255 // 组播＋保留（含广播）
 }
 
 /**
@@ -318,6 +341,17 @@ class NetworkShim(
         const val MAX_REQUEST_BODY = 1024 * 1024
         const val MAX_RESPONSE_BODY = 5 * 1024 * 1024
         const val MAX_WS_MESSAGE = 256 * 1024
+
+        /**
+         * Base64 解码前预检（.52 审查）：按非空白字符数估解码后
+         * 字节上限，超限在分配字节数组前拒绝。估算是上界（padding
+         * 只会更小），不会误拒限内输入；解码后仍由调用方复核。
+         */
+        fun base64DecodedWithinLimit(encoded: String, limitBytes: Int): Boolean {
+            var chars = 0L
+            for (ch in encoded) if (!ch.isWhitespace()) chars++
+            return chars / 4 * 3 + 3 <= limitBytes
+        }
         const val MAX_HEADER_VALUE = 4096
     }
 }

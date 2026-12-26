@@ -2,6 +2,8 @@
 
 package com.jobeen.ime.ui.screen
 
+import com.jobeen.ime.ui.theme.prism.PrismCorner
+
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -654,7 +656,7 @@ private fun BuiltinThemeCard(
     // LocalMonetCardColor 虽然是半透明，但它是「一块平色」，背后极光不会折射；
     // 换成 GlassSurface 后与页面其它卡片同材质，描边单独画在玻璃之上。
     // 皮肤页不随二三级改版：卡圆角保持 26dp，不跟 listGroup 令牌走。
-    val cardShape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp)
+    val cardShape = androidx.compose.foundation.shape.RoundedCornerShape(PrismCorner.corner26)
     com.jobeen.ime.ui.theme.prism.GlassSurface(
         modifier = modifier.clickable(enabled = enabled, onClick = onClick),
         cornerRadius = 26.dp,

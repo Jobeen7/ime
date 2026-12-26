@@ -52,7 +52,6 @@ class MessageHandler(
                 // 打字上屏入账（拦截态已在上方 return，不落屏不登记；
                 // 空提交由 record 忽略）：下滑撤销在污染会话内凭此
                 // 整段直删，不再把命运交给编辑器撤销栈。
-                if (effects.recordUndo) TypedUndoLedger.record(message.text)
                 // 新文字落屏即作废「上滑清掉的文字」的恢复未来（通用
                 // 撤销语义）：清完又打了字，那段就不再是最后一次编辑，
                 // 下滑不该再把旧文字插回当前光标处。
@@ -73,6 +72,8 @@ class MessageHandler(
                         )
                     }
                 }
+                // 入账在成对光标回退之后：指纹绑定的是最终光标位置。
+                if (effects.recordUndo) TypedUndoLedger.record(message.text, ic)
                 // 连发 Commit（如连打上屏）不必每条都同步探针：与选区路径
                 // 共用 24ms 合并通道，窗口内只探最后一次（探针每次直探，
                 // 无帧缓存可命中旧结果，见清点 S14）

@@ -677,6 +677,7 @@ object InputStats {
         }
     }
     private var pendingFlush: ScheduledFuture<*>? = null
+    private var lastFlushRequestMs: Long = 0L
 
     /** 应用启动时调用一次（filesDir 锚定存储目录，并读回已有数据）。 */
     fun configure(filesDir: File) {
@@ -1583,7 +1584,9 @@ object InputStats {
                 }
             },
         )
-        val schemes = day.schemes.toMutableMap()
+        @Suppress("UNCHECKED_CAST")
+        val schemes = (day.schemes as? MutableMap<String, Counters>)
+            ?: day.schemes.toMutableMap()
         val prev = schemes[currentScheme] ?: Counters()
         schemes[currentScheme] = prev.copy(
             commits = prev.commits + commitsAdd,
@@ -1608,26 +1611,33 @@ object InputStats {
         // 永不原地改）：每键全量复制小时表／类别／热力／布局表
         // 是按键热路径上的纯分配。
         val hours = if (commitsAdd > 0 && hour in 0 until 24) {
-            day.hours.toMutableList().also { it[hour] += commitsAdd }
+            @Suppress("UNCHECKED_CAST")
+            ((day.hours as? MutableList<Long>) ?: day.hours.toMutableList())
+                .also { it[hour] += commitsAdd }
         } else {
             day.hours
         }
         val categories = if (category != null) {
-            day.categories.toMutableMap().also {
+            @Suppress("UNCHECKED_CAST")
+            ((day.categories as? MutableMap<String, Long>)
+                ?: day.categories.toMutableMap()).also {
                 it[category.name] = (it[category.name] ?: 0L) + keypressesAdd
             }
         } else {
             day.categories
         }
         val heat = if (heatKey != null && keypressesAdd > 0L) {
-            day.heat.toMutableMap().also {
+            @Suppress("UNCHECKED_CAST")
+            ((day.heat as? MutableMap<String, Long>) ?: day.heat.toMutableMap()).also {
                 it[heatKey] = (it[heatKey] ?: 0L) + keypressesAdd
             }
         } else {
             day.heat
         }
         val layoutPresses = if (layoutPress != null && keypressesAdd > 0L) {
-            day.layoutPresses.toMutableMap().also {
+            @Suppress("UNCHECKED_CAST")
+            ((day.layoutPresses as? MutableMap<String, Long>)
+                ?: day.layoutPresses.toMutableMap()).also {
                 it[layoutPress] = (it[layoutPress] ?: 0L) + keypressesAdd
             }
         } else {
@@ -1640,15 +1650,41 @@ object InputStats {
         days[key] = DayRecord(total, schemes, hours, categories, heat, layoutPresses)
     }
 
+    /**
+     * 防抖落盘（.52 审查热路径）：已有待刷任务时不再每键取消重建；
+     * 任务到期时若距最后按键未满防抖窗，顺延剩余时间再刷，
+     * 语义与旧「每键重置 5 秒」一致，任务对象每窗只建一个。
+     */
     private fun scheduleFlush() {
         if (statsDir == null) return
         synchronized(lock) {
-            pendingFlush?.cancel(false)
+            lastFlushRequestMs = clockMs()
+            if (pendingFlush != null) return
             pendingFlush = schedulerLazy.value.schedule(
-                { flush() },
+                { flushWhenIdle() },
                 FLUSH_DEBOUNCE_MS, TimeUnit.MILLISECONDS,
             )
         }
+    }
+
+    private fun flushWhenIdle() {
+        val remaining = synchronized(lock) {
+            val idle = clockMs() - lastFlushRequestMs
+            if (lastFlushRequestMs > 0L && idle < FLUSH_DEBOUNCE_MS) {
+                FLUSH_DEBOUNCE_MS - idle
+            } else {
+                0L
+            }
+        }
+        if (remaining > 0L) {
+            synchronized(lock) {
+                pendingFlush = schedulerLazy.value.schedule(
+                    { flushWhenIdle() }, remaining, TimeUnit.MILLISECONDS,
+                )
+            }
+            return
+        }
+        flush()
     }
 
     private fun loadLocked() {
@@ -1705,7 +1741,16 @@ object InputStats {
         burstPeak15Date = burstPeak15Date,
         burstPeak60Chars = burstPeak60Chars,
         burstPeak60Date = burstPeak60Date,
-        days = HashMap(days),
+        days = days.mapValues { (_, day) ->
+            DayRecord(
+                total = day.total,
+                schemes = HashMap(day.schemes),
+                hours = day.hours.toList(),
+                categories = HashMap(day.categories),
+                heat = HashMap(day.heat),
+                layoutPresses = HashMap(day.layoutPresses),
+            )
+        },
     )
 
     /** 须在 lock 内调用（导出／校验路径；落盘走 flush 的锁外序列化）。 */

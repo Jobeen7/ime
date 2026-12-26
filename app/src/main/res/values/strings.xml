@@ -1,6 +1,4 @@
 <resources>
-    <string name="hero_app_name">Jime</string>
-    <string name="about_version_pill">版本 %1$s(%2$d)</string>
     <!-- app_name 由 build.gradle.kts 的 resValue 生成（debug 为 Jime Debug），不在此定义 -->
 
     <string name="key_sound">启用按键音</string>
@@ -225,17 +223,11 @@
     <string name="about_diag_failed">导出失败，请重试</string>
     <string name="about_diag_empty">暂无日志可导出</string>
     <string name="about_diag_mode">诊断模式</string>
-    <string name="about_diag_mode_desc">开启后记录按键到上屏的耗时，用于排查输入延迟</string>
     <string name="about_reset">重置应用设置</string>
     <string name="about_reset_footnote">重置后回到默认安装状态：仅内置 Lite 方案可用，全部方案目录、WebDAV 绑定与学习词全部清除。</string>
     <string name="rime_title">RIME</string>
-    <string name="rime_deploy">部署</string>
-    <string name="rime_deploy_running">部署中…</string>
-    <string name="rime_sync">同步</string>
-    <string name="rime_sync_running">同步中…</string>
     <string name="rime_reset">方案重置</string>
     <string name="rime_notice">键盘显示 RIME 通知</string>
-    <string name="rime_notice_desc">部署/同步完成后，下次打开键盘时在键盘区提示一次。关闭后不再提示。</string>
     <string name="rime_sync_folder">同步文件夹</string>
     <string name="rime_sync_folder_path">完整远程路径</string>
     <string name="rime_sync_folder_unconfigured">未配置 WebDAV，配置后此处显示完整远程路径</string>
@@ -256,7 +248,6 @@
     <string name="about_reset_confirm">确认重置</string>
     <string name="about_reset_busy">正在重置…</string>
     <string name="about_reset_failed">重置失败，请重试</string>
-    <string name="about_description_text">Jime 是一款简洁、高效的智能拼音输入法，支持多种输入方案，致力于提供流畅舒适的输入体验。</string>
     <string name="update_available">发现新版本</string>
     <string name="update_latest">当前已是最新版本</string>
     <string name="update_check_failed">检查更新失败</string>
@@ -515,8 +506,6 @@
     <string name="rare_characters_enable">生僻字</string>
     <string name="rare_characters_enable_desc">候选优先显示生僻字</string>
     <!-- F15 计算器候选 -->
-    <string name="calculator_title">计算器</string>
-    <string name="row_sub_calculator">输入算式时在候选栏首位显示结果</string>
     <string name="menu_traditional_chinese">繁体输入</string>
     <string name="menu_emoji_input">表情输入</string>
     <string name="menu_ascii_mode">英文输入</string>
@@ -750,14 +739,12 @@
     <string name="skin_lib_custom_theme_full">自定义主题已满</string>
     <string name="skin_lib_no_theme_to_overwrite">没有可覆盖的自定义主题。</string>
     <string name="skin_lib_choose_theme_to_overwrite">请选择一个要覆盖的自定义主题：</string>
-    <string name="app_appearance">应用外观</string>
 
     <!-- 主题键盘·外观对话框（2026-11-07 按视频定稿重设计）：标题／三标签／实时预览提示。 -->
     <!-- 跟随说明（2026-11-07 按视频定稿重设计；2026-11-13 方案 A：按状态分支，开短句、关长句）。 -->
     <!-- 皮肤库页布局回退常驻提示（K-M4，2026-11-13）：与诊断屏文案一致。 -->
     <!-- 工具栏编辑（App 内，2026-10-29）：页名／列表／表单／动作名／槽位名 -->
     <string name="toolbar_title">工具栏</string>
-    <string name="toolbar_current">当前工具栏</string>
     <string name="toolbar_default">默认工具栏</string>
     <string name="toolbar_button_count">%1$d 个按钮</string>
     <!-- 组标题右侧 ＋ 按钮的短文案（长版「新建命名功能」放不下）。 -->
@@ -813,7 +800,6 @@
     <string name="toolbar_border_width">边框粗细</string>
     <string name="toolbar_pressed_color">按下颜色</string>
     <string name="toolbar_pressed_default">默认</string>
-    <string name="toolbar_icon">图标</string>
     <string name="toolbar_icon_title">选择图标</string>
     <string name="toolbar_icon_default">默认</string>
     <string name="toolbar_icon_builtin">内置图标</string>
@@ -858,13 +844,9 @@
     <string name="keyboard_menu_title">键盘菜单设置</string>
     <string name="keyboard_menu_note">修改在下次打开键盘菜单时生效；全部移出后菜单为空。</string>
     <!-- 2026-12-06 键盘菜单设置页重做：分组标题与操作 -->
-    <string name="keyboard_menu_order_title">菜单顺序</string>
     <string name="keyboard_menu_addable_title">可添加</string>
-    <string name="keyboard_menu_misc_title">其他</string>
     <string name="keyboard_menu_empty">菜单里还没有任何入口</string>
-    <string name="keyboard_menu_add">添加</string>
     <string name="keyboard_menu_restore">恢复默认菜单</string>
-    <string name="keyboard_menu_restore_desc">回到出厂的菜单顺序与内容</string>
     <string name="action_commit_direct">提交文字</string>
     <string name="action_literal_newline">换行</string>
     <string name="action_enter">回车</string>
@@ -967,7 +949,6 @@
     <string name="color_blue">蓝色</string>
     <string name="color_orange">橙色</string>
     <string name="color_custom">自定义颜色</string>
-    <string name="fonts_title">字体</string>
     <string name="font_import_failed">导入失败：文件无效、格式不支持或超过 32MB。</string>
     <string name="font_role_key">按键文字</string>
     <string name="font_role_candidate">候选文字</string>

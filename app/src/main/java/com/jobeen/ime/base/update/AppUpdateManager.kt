@@ -87,6 +87,12 @@ object AppUpdateManager {
             Timber.w("App update URL rejected: not https")
             return@withContext null
         }
+        // APK 是最高危资产：登记摘要缺失/不合法即拒绝下载，
+        // 不降级放行（.52 审查；与方案包 S2 口径区别对待）。
+        if (!isValidSha256(expectedSha256)) {
+            Timber.w("App update rejected: missing or invalid SHA-256")
+            return@withContext null
+        }
         val target = targetFile(context, apkName)
         val partial = File(target.parentFile, target.name + ".part")
         var call: Call? = null
@@ -123,11 +129,7 @@ object AppUpdateManager {
                     return@withContext null
                 }
                 var downloaded = 0L
-                val digest = if (expectedSha256.isNotBlank()) {
-                    DigestUtil.newSha256Digest()
-                } else {
-                    null
-                }
+                val digest = DigestUtil.newSha256Digest()
                 body.byteStream().use { input ->
                     partial.outputStream().use { out ->
                         val buffer = ByteArray(256 * 1024)
@@ -143,7 +145,7 @@ object AppUpdateManager {
                                 )
                             }
                             out.write(buffer, 0, read)
-                            digest?.update(buffer, 0, read)
+                            digest.update(buffer, 0, read)
                             downloaded += read
                             onProgress(downloaded, total)
                         }
@@ -164,9 +166,9 @@ object AppUpdateManager {
                 }
                 // 完整性校验：GitHub 提供了资产 SHA-256 时必须逐字节一致，
                 // 只验大小挡不住同长度的内容替换/损坏
-                if (digest != null) {
+                run {
                     val actual = DigestUtil.hexDigest(digest)
-                    if (!actual.equals(expectedSha256, ignoreCase = true)) {
+                    if (!actual.equals(expectedSha256.trim(), ignoreCase = true)) {
                         Timber.w("App update SHA-256 mismatch")
                         partial.delete()
                         return@withContext null
@@ -199,6 +201,10 @@ object AppUpdateManager {
             if (locked) downloadMutex.unlock()
         }
     }
+
+    /** 登记摘要须为 64 位十六进制（纯函数，供单测）。 */
+    internal fun isValidSha256(value: String): Boolean =
+        value.trim().let { it.length == 64 && it.all { c -> c.isDigit() || c.lowercaseChar() in 'a'..'f' } }
 
     /** APK 硬上限：现行包几十 MB，512 MiB 已是数量级冗余，只拦失控流。 */
     internal const val MAX_APK_BYTES = 512L * 1024 * 1024

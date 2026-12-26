@@ -174,9 +174,9 @@ class ScenarioReplyTest {
     @Test
     fun systemPromptContainsRiskScaleIntentsAndExamples() {
         val prompt = AiSeeds.systemPrompts.first { it.name == "场景回复" }
-        // 风险量表逐字取自简版（0 与 9 两端锚点）。
-        assertTrue(prompt.body.contains("0 完全没风险，怎么回都行"))
-        assertTrue(prompt.body.contains("9 极度危险，先别回，想清楚再说"))
+        // 风险量表自研表述（0 与 9 两端锚点，.53 重写）。
+        assertTrue(prompt.body.contains("0 随便回都不会出事"))
+        assertTrue(prompt.body.contains("9 先别急着回，想清楚再说"))
         // 8 类意图（暧昧/对象场景版）都在。
         for (intent in listOf(
             "闲聊", "关心问候", "示好调情", "想你了", "约见面", "抱怨不满", "要解释", "确认关系",
@@ -184,9 +184,8 @@ class ScenarioReplyTest {
             assertTrue("系统提示词应含意图“$intent”", prompt.body.contains(intent))
         }
         // few-shot 例子（中性对话，无真实用户信息）。
-        assertTrue(prompt.body.contains("在干嘛呢"))
-        assertTrue(prompt.body.contains("你昨天说好给我打电话，结果又没打"))
-        assertTrue(prompt.body.contains("我们现在到底算什么关系"))
+        assertTrue(prompt.body.contains("周末去爬山不"))
+        assertTrue(prompt.body.contains("你怎么又不回消息"))
     }
 
     @Test

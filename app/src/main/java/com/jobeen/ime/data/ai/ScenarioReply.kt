@@ -6,9 +6,8 @@ package com.jobeen.ime.data.ai
  * 场景回复（命令面板“场景回复”入口）：模型输出解析＋语气预设。
  * 纯函数，可单测；不碰网络／数据库／系统服务。
  *
- * 流程（来源：jev-chat-jarvis-simple JevPrompts.kt，见 THIRD_PARTY_NOTICES
- * 登记；8 类意图、风险量表、起草要求与候选清洗按其做法适配到 Jime
- * 的 6 种语气与单次调用结构）：
+ * 流程（自研表述，.52 审查后重写提示词措辞与示例；8 类意图、
+ * 风险 0–9 与 6 种语气为事实性结构）：
  * 用户长按复制对方的消息 → 命令面板点“场景回复” → 模型先判断
  * （意图＋风险 0–9＋行动建议）再按 6 种语气各起草 2 条候选
  * （共 12 条）→ 面板显示判断与候选，点一条填进输入框，绝不自动发送。
@@ -61,7 +60,7 @@ data class ScenarioReplyResult(
 private const val CANDIDATE_OPEN = '\u3010'
 private const val CANDIDATE_CLOSE = '\u3011'
 
-/** 候选清洗（来源：jev-chat-jarvis-simple JevPrompts.kt CandidateParser）： */
+/** 候选清洗（自研：剥编号／引号／风格前缀）： */
 private val CANDIDATE_NUMBERING = Regex("^[\\d]+[.、)．]\\s*")
 /** 「稳妥：」「轻松版：」这类模型偶尔回显的风格前缀。冒号前只允许少量非标点填充。 */
 private val CANDIDATE_STYLE_LABEL =

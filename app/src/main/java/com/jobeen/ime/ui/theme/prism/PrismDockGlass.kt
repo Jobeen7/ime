@@ -55,6 +55,7 @@ import com.kyant.backdrop.RuntimeShader
 import com.kyant.backdrop.asComposeShader
 import com.kyant.backdrop.isRuntimeShaderSupported
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -442,7 +443,7 @@ internal class PrismDockDragAnimation(
             emit(valueAnimation.value)
             withFrameNanos { }
         }
-    }
+    }.distinctUntilChanged()
 
     private fun updateVelocity() {
         velocityTracker.addPosition(

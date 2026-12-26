@@ -25,6 +25,14 @@ EXPECTED_VERSION_NAME="${2:?usage: verify_release.sh <apk> <versionName> <versio
 EXPECTED_VERSION_CODE="${3:?usage: verify_release.sh <apk> <versionName> <versionCode>}"
 EXPECTED_SIGNER_SHA256="511831cbb45c4248d15508c0ca1fe563799b31be2b45ac07b40ded6bf9a44744"
 EXPECTED_RESOURCE_SHA256="0ddfa9684b07e813fece508345c7ad2327b32fe81ce32782602894db528e3af2"
+# 登记一致性（.52 审查）：常量须与 tools/wanxiang-builtin/README.md
+# 登记的 sha256 一致，不一致即失败（防手工同步漂移）。
+REGISTRY_SHA256="$(sed -n 's/.*sha256：`\([0-9a-f]\{64\}\)`.*/\1/p' "$(dirname "$0")/wanxiang-builtin/README.md" | head -1)"
+if [ -n "$REGISTRY_SHA256" ] && [ "$REGISTRY_SHA256" != "$EXPECTED_RESOURCE_SHA256" ]; then
+    echo "[FAIL] resource sha registry mismatch (script=$EXPECTED_RESOURCE_SHA256 registry=$REGISTRY_SHA256)"
+    echo "VERDICT: FAILED"
+    exit 1
+fi
 # 自编 sherpa-onnx 库（关 TTS）在 APK lib/arm64-v8a 下的未压缩字节数
 EXPECTED_SHERPA_JNI=3514248
 EXPECTED_SHERPA_CAPI=3265488

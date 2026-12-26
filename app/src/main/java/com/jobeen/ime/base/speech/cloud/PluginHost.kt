@@ -427,6 +427,9 @@ class PluginHost(
         val url = asJsString(args.getOrNull(0)) ?: return errorResult("bad_args")
         val headers = readHeaders(args.getOrNull(1)) ?: return errorResult("bad_args")
         val bodyBase64 = asJsString(args.getOrNull(2)) ?: return errorResult("bad_args")
+        if (!NetworkShim.base64DecodedWithinLimit(bodyBase64, NetworkShim.MAX_REQUEST_BODY)) {
+            return errorResult("body_too_large")
+        }
         val body = runCatching {
             base64.decode(bodyBase64)
         }.getOrNull() ?: return errorResult("bad_body")
@@ -497,6 +500,9 @@ class PluginHost(
         })
         ws.put("sendBytes", ws, BridgeFunction { sendArgs ->
             val encoded = asJsString(sendArgs.getOrNull(0)) ?: return@BridgeFunction false
+            if (!NetworkShim.base64DecodedWithinLimit(encoded, NetworkShim.MAX_WS_MESSAGE)) {
+                return@BridgeFunction false
+            }
             val bytes = runCatching {
                 base64.decode(encoded)
             }.getOrNull() ?: return@BridgeFunction false

@@ -13,7 +13,6 @@ object CandidateManager {
     const val KEY_RERANK_ENABLED = "rerank_enabled"
     const val KEY_EMAIL_SUFFIX_ENABLED = "email_suffix_enabled"
     /** 计算器候选开关（F15，默认开，独立开关）：关时算式不再注入候选栏首位。 */
-    const val KEY_CALCULATOR_ENABLED = "calculator_enabled"
     const val KEY_RARE_CHARACTERS_ENABLED = "rare_characters_enabled"
     const val KEY_SHOW_INDEX = "show_index"
     const val KEY_SHOW_COMMENT = "show_comment"
@@ -64,9 +63,7 @@ object CandidateManager {
         }
     }
 
-    /** 计算器候选恒开（2026-12-25 他令：删开关行、保留功能默认开；
-     *  已存关闭值忽略，不再读偏好）。 */
-    fun isCalculatorEnabled(context: Context): Boolean = true
+    // 计算器候选恒开（2026-12-25 他令删开关）；残留键/函数已删（.52 审查）。
 
     fun setPredictionEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {

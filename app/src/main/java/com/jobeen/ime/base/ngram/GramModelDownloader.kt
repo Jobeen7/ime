@@ -6,6 +6,7 @@ import com.jobeen.ime.base.util.appContext
 import com.jobeen.ime.base.util.availableBytes
 import com.jobeen.ime.base.util.DigestUtil
 import com.jobeen.ime.base.util.hasEnoughSpace
+import com.jobeen.ime.base.util.mirrorAllowed
 import com.jobeen.ime.base.util.mirrorDownloadUrl
 import com.jobeen.ime.engine.rime.data.CrossProcessUserDataLock
 import com.jobeen.ime.engine.rime.data.DataManager
@@ -381,6 +382,7 @@ object GramModelDownloader {
         onProgress: (Long, Long) -> Unit,
     ): Boolean {
         if (downloadFile(url, target, expectedSha256, onProgress)) return true
+        if (!mirrorAllowed(expectedSha256)) return false
         val mirror = mirrorDownloadUrl(url) ?: return false
         Timber.w("Ngram model download failed on primary URL, retrying via mirror")
         return downloadFile(mirror, target, expectedSha256, onProgress)

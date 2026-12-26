@@ -2,6 +2,10 @@
 
 package com.jobeen.ime.ui.screen
 
+import com.jobeen.ime.ui.theme.prism.PrismFixedColors
+
+import com.jobeen.ime.ui.theme.prism.PrismCorner
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -438,7 +442,7 @@ fun HcPreviewBox(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color.Black.copy(alpha = 0.34f), RoundedCornerShape(12.dp))
+            .background(Color.Black.copy(alpha = 0.34f), RoundedCornerShape(PrismCorner.corner12))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         content = content,
     )
@@ -449,7 +453,7 @@ fun HcPreviewBox(
 fun HcCandidateChip(text: String, modifier: Modifier = Modifier, fontScale: Float = 1f) {
     Box(
         modifier = modifier
-            .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+            .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(PrismCorner.sm))
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
         Text(
@@ -533,12 +537,12 @@ private fun HcPreviewPanel(
         modifier = modifier
             .background(
                 color = Color.White.copy(alpha = if (selected) 0.04f else 0.02f),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(PrismCorner.corner12),
             )
             .border(
                 width = if (selected) 1.2.dp else 0.6.dp,
                 color = if (selected) accent else prismColors.separator,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(PrismCorner.corner12),
             )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             // B2：预览强调按当前选中状态，未选栏整体压暗。
@@ -687,13 +691,13 @@ fun HcCandidateBarPreview(
     showAdd: Boolean = true,
 ) {
     val dark = prismColors.isDark
-    val bg = if (dark) Color(0xFF0B0D12) else Color(0xFFF2F4F7)
+    val bg = if (dark) PrismFixedColors.previewDarkBg else PrismFixedColors.previewLightBg
     val fg = if (dark) Color.White else prismColors.label
     val overlay = if (dark) Color.White else Color.Black
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(bg, RoundedCornerShape(12.dp))
+            .background(bg, RoundedCornerShape(PrismCorner.corner12))
             .padding(6.dp),
     ) {
         Row(
@@ -715,7 +719,7 @@ fun HcCandidateBarPreview(
                 modifier = Modifier
                     .weight(1f)
                     .height(32.dp)
-                    .background(overlay.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
+                    .background(overlay.copy(alpha = 0.10f), RoundedCornerShape(PrismCorner.md))
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -737,7 +741,7 @@ fun HcCandidateBarPreview(
                 Box(
                     modifier = Modifier
                         .size(24.dp)
-                        .background(Color(0xFF3B82F6), CircleShape),
+                        .background(PrismFixedColors.accentBlue, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("↑", style = prismType.footnote, color = Color.White)
@@ -749,7 +753,7 @@ fun HcCandidateBarPreview(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(30.dp)
-                .background(overlay.copy(alpha = 0.06f), RoundedCornerShape(8.dp))
+                .background(overlay.copy(alpha = 0.06f), RoundedCornerShape(PrismCorner.sm))
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -803,7 +807,7 @@ internal fun HcTabRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(PrismCorner.corner14))
             .background(prismColors.fill)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -815,7 +819,7 @@ internal fun HcTabRow(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 44.dp)
-                    .clip(RoundedCornerShape(11.dp))
+                    .clip(RoundedCornerShape(PrismCorner.corner11))
                     .background(
                         if (selected) accent.copy(alpha = 0.18f) else Color.Transparent,
                     )

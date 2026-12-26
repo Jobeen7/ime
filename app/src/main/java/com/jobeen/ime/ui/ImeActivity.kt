@@ -326,8 +326,12 @@ abstract class ImeActivity : ComponentActivity() {
     /** 返回同样置零系统转场，避免新旧窗口平移重影（2026-12-16 真机视频）。 */
     override fun finish() {
         super.finish()
-        @Suppress("DEPRECATION")
-        overridePendingTransition(0, 0)
+        // API 34+ 已在 onCreate 用 overrideActivityTransition 置零；
+        // 旧系统才走已废弃的 overridePendingTransition 兜底。
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, 0)
+        }
     }
 
     /**
@@ -338,14 +342,22 @@ abstract class ImeActivity : ComponentActivity() {
      */
     override fun startActivity(intent: Intent) {
         super.startActivity(intent)
-        @Suppress("DEPRECATION")
-        overridePendingTransition(0, 0)
+        // API 34+ 已在 onCreate 用 overrideActivityTransition 置零；
+        // 旧系统才走已废弃的 overridePendingTransition 兜底。
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, 0)
+        }
     }
 
     override fun startActivity(intent: Intent, options: Bundle?) {
         super.startActivity(intent, options)
-        @Suppress("DEPRECATION")
-        overridePendingTransition(0, 0)
+        // API 34+ 已在 onCreate 用 overrideActivityTransition 置零；
+        // 旧系统才走已废弃的 overridePendingTransition 兜底。
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, 0)
+        }
     }
 
     /**
@@ -416,8 +428,12 @@ abstract class ImeActivity : ComponentActivity() {
         // 一起平移，底栏跟着滑走，玻璃背板断开再接上，录屏里看就是「玻璃没了」。
         // 现在窗口转场一律置零（瞬间换页、底栏留在原位），切换动效改由内容层
         // 自己做：FADE 走淡入＋轻微上移，SLIDE 走横向滑入，底栏始终不动。
-        @Suppress("DEPRECATION")
-        overridePendingTransition(0, 0)
+        // API 34+ 已在 onCreate 用 overrideActivityTransition 置零；
+        // 旧系统才走已废弃的 overridePendingTransition 兜底。
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, 0)
+        }
     }
 
 

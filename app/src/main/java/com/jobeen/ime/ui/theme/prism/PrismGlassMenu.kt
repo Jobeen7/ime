@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 package com.jobeen.ime.ui.theme.prism
 
 import androidx.compose.animation.core.Animatable

@@ -43,7 +43,10 @@ object TypedUndoLedger {
     /** 恢复核对时多读的前文锚点长度：与语音账本同口径（尾 16 字） */
     private const val ANCHOR_CHARS = 16
 
-    private data class Entry(val text: String)
+    /** 上下文指纹窗口（与清字账本同值）。 */
+    internal const val POSITION_CONTEXT_CHARS = 256
+
+    private data class Entry(val text: String, val contextBefore: String? = null)
 
     private data class RedoUnit(
         val combinedText: String,
@@ -100,13 +103,23 @@ object TypedUndoLedger {
         return !beforeText.endsWith(composingText)
     }
 
-    /** 登记一段刚真正落到编辑器里的打字上屏文字；空串忽略 */
+    /**
+     * 登记一段刚真正落到编辑器里的打字上屏文字；空串忽略。
+     * [ic] 非空时现读光标前窗口作上下文指纹绑定（与清字账本同
+     * 口径）：撤销时窗口须与登记时逐字一致，光标移到别处即使
+     * 后缀相同也不删（.52 审查）；移回原处指纹复合，仍可撤销。
+     * 不传 ic（单测）时无绑定，走旧的后缀判定。
+     */
     @Synchronized
-    fun record(text: String) {
+    fun record(text: String, ic: InputConnection? = null) {
         if (text.isEmpty()) return
         // 新编辑作废恢复未来（通用撤销语义，与语音账本同口径）
         redoUnits.clear()
-        entries.addLast(Entry(text))
+        val context = ic?.let {
+            runCatching { it.getTextBeforeCursor(POSITION_CONTEXT_CHARS, 0)?.toString() }
+                .getOrNull()
+        }
+        entries.addLast(Entry(text, context))
         while (entries.size > MAX_ENTRIES) entries.removeFirst()
     }
 
@@ -162,6 +175,14 @@ object TypedUndoLedger {
         val selected = runCatching { ic.getSelectedText(0) }.getOrNull()
         if (!selected.isNullOrEmpty()) return false
         val entry = synchronized(this) { entries.lastOrNull() } ?: return false
+        // 上下文绑定核对：登记时有指纹则当前窗口须逐字一致，
+        // 否则安全空操作（条目保留，移回原处仍可撤销）。
+        if (entry.contextBefore != null) {
+            val window = runCatching {
+                ic.getTextBeforeCursor(POSITION_CONTEXT_CHARS, 0)?.toString()
+            }.getOrNull()
+            if (!decideContextMatch(window, entry.contextBefore)) return false
+        }
         val before = runCatching {
             ic.getTextBeforeCursor(entry.text.length + ANCHOR_CHARS, 0)?.toString()
         }.getOrNull()
@@ -220,6 +241,10 @@ object TypedUndoLedger {
      */
     internal fun decideTypedUndoDelete(beforeText: CharSequence?, entry: String): Int =
         VoiceUndoLedger.decideUndoDelete(beforeText, entry)
+
+    /** 纯判定：当前光标前窗口与登记指纹逐字一致才算同一位置。 */
+    internal fun decideContextMatch(window: String?, recorded: String): Boolean =
+        window != null && window == recorded
 
     /**
      * 纯判定（恢复）：与语音账本恢复判定同一条（见

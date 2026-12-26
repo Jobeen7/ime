@@ -1,5 +1,9 @@
 package com.jobeen.ime.ui.screen
 
+import com.jobeen.ime.ui.theme.prism.PrismType
+
+import com.jobeen.ime.ui.theme.prism.PrismCorner
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +38,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.jobeen.ime.ui.theme.prism.prismColors
 import com.jobeen.ime.BuildConfig
 import com.jobeen.ime.R
@@ -349,7 +352,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                 Box(
                     modifier = Modifier
                         .size(72.dp)
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(PrismCorner.md))
                         .background(androidx.compose.ui.graphics.Color.White),
                 ) {
                     androidx.compose.foundation.Image(
@@ -363,7 +366,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = "Jime 输入法",
-                    fontSize = 22.sp,
+                    fontSize = PrismType.Default.title2.fontSize,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                     color = prismColors.label,
                 )
@@ -383,7 +386,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                 ) {
                     Text(
                         text = "$versionName($versionCode)",
-                        fontSize = 14.sp,
+                        fontSize = PrismType.Default.bodySmall.fontSize,
                         color = prismColors.label,
                     )
                 }
@@ -459,7 +462,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                         ) {
                             Text(
                                 text = rimeVersion,
-                                fontSize = 15.sp,
+                                fontSize = PrismType.Default.subheadline.fontSize,
                                 color = prismColors.secondaryLabel,
                             )
                             Spacer(Modifier.padding(horizontal = 4.dp))

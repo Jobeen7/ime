@@ -34,38 +34,8 @@
             column="16"/>
     </issue>
 
-    <issue
-        id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1="        bytes >= 1024 * 1024 -> String.format(&quot;%.1f MB&quot;, bytes / 1024f / 1024f)"
-        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/jobeen/ime/ui/screen/AppFilesScreen.kt"
-            line="72"
-            column="33"/>
-    </issue>
 
-    <issue
-        id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1="        bytes >= 1024 -> String.format(&quot;%.1f KB&quot;, bytes / 1024f)"
-        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/jobeen/ime/ui/screen/AppFilesScreen.kt"
-            line="73"
-            column="26"/>
-    </issue>
 
-    <issue
-        id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1="            return String.format(template, agg.count, agg.avg, unit, agg.max)"
-        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/jobeen/ime/input/panel/component/PerformancePanelView.kt"
-            line="274"
-            column="20"/>
-    </issue>
 
     <issue
         id="InlinedApi"

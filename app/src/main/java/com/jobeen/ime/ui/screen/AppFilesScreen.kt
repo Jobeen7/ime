@@ -71,8 +71,8 @@ fun AppFilesScreen(onBack: () -> Unit) {
 private fun readableSize(file: File): String {
     val bytes = runCatching { file.length() }.getOrDefault(0L)
     return when {
-        bytes >= 1024 * 1024 -> String.format("%.1f MB", bytes / 1024f / 1024f)
-        bytes >= 1024 -> String.format("%.1f KB", bytes / 1024f)
+        bytes >= 1024 * 1024 -> String.format(java.util.Locale.US, "%.1f MB", bytes / 1024f / 1024f)
+        bytes >= 1024 -> String.format(java.util.Locale.US, "%.1f KB", bytes / 1024f)
         else -> "$bytes B"
     }
 }

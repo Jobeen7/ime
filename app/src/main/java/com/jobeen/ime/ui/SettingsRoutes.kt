@@ -35,8 +35,17 @@ object SettingsRoutes {
         openPage(context, pageKey, params)
         // 系统默认转场会把新旧窗口一起平移，两页同屏重影
         // （2026-12-16 真机视频）；与页签转场同口径置零。
-        @Suppress("DEPRECATION")
-        (context as? android.app.Activity)?.overridePendingTransition(0, 0)
+        val activity = context as? android.app.Activity
+        if (activity != null) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                activity.overrideActivityTransition(
+                    android.app.Activity.OVERRIDE_TRANSITION_OPEN, 0, 0,
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                activity.overridePendingTransition(0, 0)
+            }
+        }
     }
 
     /** 统一栈口径起页：复用栈内已有实例并清掉其上页面。 */

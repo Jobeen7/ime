@@ -58,8 +58,16 @@ jobs:
       - name: Rebuild resource.zip
         run: bash tools/wanxiang-builtin/build-resource.sh
 
+      - name: Ensure sqlite3 (migration exec tests must not skip)
+        run: |
+          command -v sqlite3 || (sudo apt-get update && sudo apt-get install -y sqlite3)
+          sqlite3 --version
+
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest
+        run: |
+          ./gradlew testDebugUnitTest
+          echo "Migration exec tests executed:"
+          grep -h 'tests=' app/build/test-results/testDebugUnitTest/TEST-com.jobeen.ime.AppDatabaseMigrationExecTest.xml | head -1
 
       - name: Lint
         run: ./gradlew lint

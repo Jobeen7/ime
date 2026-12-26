@@ -40,12 +40,18 @@ import org.junit.Assume
 class CliSupportSQLiteDatabase(private val dbFile: File) : SupportSQLiteDatabase {
 
     companion object {
-        /** sqlite3 不在 PATH 时跳过（不红）：执行环境须自带 sqlite3。 */
+        /**
+         * sqlite3 缺失处理（.52 审查）：CI 环境必须存在，缺失直接
+         * 失败（不许全绿跳过造假信心）；本地缺失才跳过并醒目标注。
+         */
         fun assumeSqlite3Available() {
             val ok = runCatching {
                 ProcessBuilder("sqlite3", "--version")
                     .redirectErrorStream(true).start().waitFor(10, TimeUnit.SECONDS)
             }.getOrDefault(false)
+            if (!ok && System.getenv("CI") == "true") {
+                throw AssertionError("CI 环境缺 sqlite3，迁移执行测试不得跳过")
+            }
             Assume.assumeTrue("本机无 sqlite3 二进制，跳过迁移执行测试", ok)
         }
     }

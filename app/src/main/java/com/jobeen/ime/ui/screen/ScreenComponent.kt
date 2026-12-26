@@ -2,6 +2,8 @@
 
 package com.jobeen.ime.ui.screen
 
+import com.jobeen.ime.ui.theme.prism.PrismType
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.Spring
@@ -434,7 +436,7 @@ object ScreenComponent {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = current,
-                        fontSize = 15.sp,
+                        fontSize = PrismType.Default.subheadline.fontSize,
                         color = prismColors.secondaryLabel,
                         maxLines = 1,
                     )
@@ -795,7 +797,7 @@ object ScreenComponent {
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(PrismCorner.sm))
                                 .clickable { onSelect(index) }
                                 .background(
                                     if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
