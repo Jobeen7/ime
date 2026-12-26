@@ -40,17 +40,14 @@ class Preview55GuardTest {
     }
 
     @Test
-    fun testInput_opaqueFullPage_noScrim_noImeTravel() {
+    fun testInput_bottomSheet_noImeTravel() {
         val code = codeOf("app/src/main/java/com/jobeen/ime/ui/screen/HomeOverlays.kt")
             .substringAfter("fun TestInputOverlay")
             .substringBefore("fun isImeEnabledAndDefault")
-        // 全屏不透明页底，主页文字零透出。
-        assertTrue(code.contains(".background(prismColors.page)"))
-        // 无半透明遮罩、无底部锚定、无 imePadding 随键盘上移。
+        // .56：全屏页被对照底部表取代（用户令），守卫随新规格改。
+        assertTrue(code.contains("ModalBottomSheet("))
         assertFalse(code.contains("Color.Black.copy"))
-        assertFalse(code.contains("Alignment.BottomCenter"))
         assertFalse(code.contains(".imePadding()"))
-        assertFalse(code.contains("ModalBottomSheet"))
         assertFalse(code.contains("delay("))
     }
 }

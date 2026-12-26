@@ -68,9 +68,8 @@ class Preview54GuardTest {
     fun testInput_sameWindowInstant_noBottomSheet() {
         val code = codeOf("app/src/main/java/com/jobeen/ime/ui/screen/HomeOverlays.kt")
             .substringAfter("fun TestInputOverlay")
-        // 独立窗口底部表与键盘两套动画必错拍；同窗口即时卡片，
-        // 点击马上弹出，imePadding 随键盘 inset 同步。
-        assertFalse(code.contains("ModalBottomSheet"))
+        // .56：试打改对照底部表形态（用户令）；内容不做 imePadding。
+        assertTrue(code.contains("ModalBottomSheet"))
         assertFalse(code.contains(".imePadding()"))
     }
 }

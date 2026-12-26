@@ -5,6 +5,7 @@ package com.jobeen.ime.ui.screen
 import com.jobeen.ime.ui.theme.prism.PrismCorner
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -24,10 +26,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +48,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
@@ -165,17 +177,22 @@ internal fun SettingsSearchOverlay(
 }
 
 /**
- * 试打页：全屏不透明页，输入框置顶，点击同帧整页出现、关闭同帧
- * 消失。键盘只在页面底部滑入滑出（系统键盘动画本身），页面不随
- * inset 移动、无半透明遮罩透出主页文字，中间帧无重影不压字。
- * 旧形态（独立窗口底部表／同窗口底部卡+imePadding）都让卡片在
- * 键盘动画期间横穿主页，.50-.54 多轮未根治，整段弃用。
+ * 测试输入底部表：形态照对照源码整套抄——底部表 skipPartiallyExpanded
+ * （对照 skipCollapsed）+不可拖（无拖拽柄）、标题「测试输入」+关闭、
+ * 文本/数字/密码三签切换输入类型、输入框贴键盘上方；面板内边距
+ * 12dp、顶角 8dp、标题 18sp 粗体、签文 13sp 圆角 6dp 间隔 8dp、
+ * 输入框最小高 48dp 文 16sp 内边距 14dp（对照面板源码逐项数值）。
+ * 表为独立窗口，内容不做 imePadding 横穿主页；打开即聚焦弹键盘、
+ * 关闭藏键盘同帧卸载，无延迟动画，中间帧不重影。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {}) {
     var text by remember { mutableStateOf("") }
+    var typeIndex by remember { mutableStateOf(0) }
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     fun dismiss(after: () -> Unit = {}) {
         keyboardController?.hide()
         onClose()
@@ -185,44 +202,157 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
         focusRequester.requestFocus()
         keyboardController?.show()
     }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(prismColors.page)
-            .statusBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+    val types = listOf(
+        Triple("文本", "输入文本", Icons.Outlined.TextFields),
+        Triple("数字", "输入数字", Icons.Outlined.Tag),
+        Triple("密码", "输入密码", Icons.Outlined.Lock),
+    )
+    ModalBottomSheet(
+        onDismissRequest = { dismiss() },
+        sheetState = sheetState,
+        dragHandle = null,
+        shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
+        containerColor = prismColors.page,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "试打",
-                style = prismType.body,
-                fontWeight = FontWeight.SemiBold,
-                color = prismColors.label,
-                modifier = Modifier.weight(1f),
-            )
-            OverlayRoundButton(Icons.Outlined.Close, "关闭试打") { dismiss() }
-        }
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .focusRequester(focusRequester),
-            placeholder = { Text("在这里输入试打") },
-            shape = RoundedCornerShape(PrismCorner.md),
-        )
-        if (!isImeEnabledAndDefault()) {
+                .padding(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.TextFields,
+                    contentDescription = null,
+                    tint = prismColors.secondaryLabel,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = "测试输入",
+                    style = prismType.title4,
+                    fontWeight = FontWeight.Bold,
+                    color = prismColors.label,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 8.dp),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(50))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { dismiss() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "关闭测试输入",
+                        tint = prismColors.secondaryLabel,
+                        modifier = Modifier
+                            .size(24.dp)
+                            .padding(0.dp),
+                    )
+                }
+            }
             Spacer(Modifier.height(8.dp))
-            Text(
-                text = "未启用或未设为默认？点此启用输入法",
-                style = prismType.footnote,
-                color = prismColors.secondaryLabel,
-                modifier = Modifier.clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { dismiss { onOpenSetup() } },
+            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                types.forEachIndexed { index, (label, _, icon) ->
+                    val selected = index == typeIndex
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(PrismCorner.corner6))
+                            .background(if (selected) prismColors.fill else androidx.compose.ui.graphics.Color.Transparent)
+                            .then(
+                                if (selected) Modifier
+                                else Modifier.border(1.dp, prismColors.separator, RoundedCornerShape(PrismCorner.corner6)),
+                            )
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) { typeIndex = index }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = prismColors.label,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        Text(text = label, style = prismType.footnote, color = prismColors.label)
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .focusRequester(focusRequester),
+                placeholder = { Text(types[typeIndex].second) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = types[typeIndex].third,
+                        contentDescription = null,
+                        tint = prismColors.secondaryLabel,
+                    )
+                },
+                trailingIcon = if (text.isNotEmpty()) {
+                    {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(50))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) { text = "" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "清空",
+                                tint = prismColors.secondaryLabel,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(PrismCorner.corner6),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = when (typeIndex) {
+                        1 -> KeyboardType.Number
+                        2 -> KeyboardType.Password
+                        else -> KeyboardType.Text
+                    },
+                ),
+                visualTransformation = if (typeIndex == 2) {
+                    PasswordVisualTransformation()
+                } else {
+                    VisualTransformation.None
+                },
             )
+            if (!isImeEnabledAndDefault()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "未启用或未设为默认？点此启用输入法",
+                    style = prismType.footnote,
+                    color = prismColors.secondaryLabel,
+                    modifier = Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { dismiss { onOpenSetup() } },
+                )
+            }
         }
     }
 }

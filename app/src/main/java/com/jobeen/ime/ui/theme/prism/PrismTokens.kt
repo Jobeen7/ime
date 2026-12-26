@@ -37,6 +37,7 @@ object PrismCorner {
     /** 主题页迷你屏缩略图的裁剪圆角。 */
     val thumb = 7.dp
     val sm = 8.dp
+    val corner6 = 6.dp
 
     /** 胶囊按钮圆角（34dp 高按钮的半高）。 */
     val capsule = 17.dp

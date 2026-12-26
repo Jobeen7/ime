@@ -96,8 +96,8 @@ class Preview50GuardTest {
     @Test
     fun testInput_sameWindowInstant_searchFades() {
         val overlay = codeOf("app/src/main/java/com/jobeen/ime/ui/screen/HomeOverlays.kt")
-        // .54：独立窗口底部表与键盘两套动画必错拍，改同窗口即时卡片。
-        assertFalse(overlay.substringAfter("fun TestInputOverlay").contains("ModalBottomSheet("))
+        // .56：试打改对照底部表形态（用户令），守卫随新规格改。
+        assertTrue(overlay.substringAfter("fun TestInputOverlay").contains("ModalBottomSheet("))
         assertFalse(overlay.substringAfter("fun TestInputOverlay").contains("Color.Black.copy"))
         val host = codeOf("app/src/main/java/com/jobeen/ime/ui/screen/ReferencePages.kt")
         assertTrue(host.contains("AnimatedVisibility("))
