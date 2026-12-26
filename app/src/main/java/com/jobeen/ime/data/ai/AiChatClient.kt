@@ -165,11 +165,26 @@ fun buildChatRequest(
     val custom = provider.customParametersJSON?.takeIf { it.isNotBlank() }?.let { raw ->
         runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull()
     }
+    // 智谱免费档 glm-4.7-flash 真机实证不认 thinking disabled
+    // （.57 请求体已带 disabled，思考仍涨到 842 字）：改写类
+    // 改走同平台免费无思考模型 glm-4-flash-250414（官方定价页
+    // 免费、GLM-4 系列无思考模式），构造性不再思考；场景回复
+    // 不走 disableThinking，仍用原模型保留思考。
+    val hostName = uri.host.lowercase()
+    val useNoThinkingFreeModel = options.disableThinking &&
+        (hostName == "open.bigmodel.cn" || hostName.endsWith(".bigmodel.cn")) &&
+        modelId.equals("glm-4.7-flash", ignoreCase = true)
+    val effectiveModelId = if (useNoThinkingFreeModel) "glm-4-flash-250414" else modelId
     val body = buildJsonObject {
         // customParametersJSON 先合入，再写死 model/messages/stream 等
         // 关键字段——自定义参数改不了这几个（防把 stream 关掉）。
-        custom?.forEach { (k, v) -> put(k, v) }
-        put("model", modelId)
+        custom?.forEach { (k, v) ->
+            if (useNoThinkingFreeModel && (k == "thinking" || k == "enable_thinking")) {
+                return@forEach
+            }
+            put(k, v)
+        }
+        put("model", effectiveModelId)
         putJsonArray("messages") {
             for (m in messages) {
                 add(buildJsonObject { put("role", m.role); put("content", m.content) })
@@ -178,7 +193,9 @@ fun buildChatRequest(
         put("stream", true)
         // 关思考：指令层要求＋已知支持就发，并覆盖自定义参数里
         // 残留的 thinking enabled（已装机行强制更新，场景回复不走此路）。
-        if (options.disableThinking && supportsThinkingToggle(provider, modelId)) {
+        if (options.disableThinking && !useNoThinkingFreeModel &&
+            supportsThinkingToggle(provider, modelId)
+        ) {
             putJsonObject("thinking") { put("type", "disabled") }
         }
         // 输出封顶：provider 设定与指令封顶取小者；都没设不发。

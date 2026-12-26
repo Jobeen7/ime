@@ -309,7 +309,21 @@ class AiChatClientTest {
             provider(baseURL = "https://open.bigmodel.cn/api/paas/v4"),
             "glm-4.7-flash", emptyList(), options,
         )
-        assertTrue(json.parseToJsonElement(glm.bodyJson).jsonObject.containsKey("thinking"))
+        // 智谱免费档不认 disabled（真机实证）：改写类改走免费
+        // 无思考模型，不再发 thinking 字段。
+        val glmBody = json.parseToJsonElement(glm.bodyJson).jsonObject
+        assertEquals("glm-4-flash-250414", glmBody["model"]!!.jsonPrimitive.content)
+        assertFalse(glmBody.containsKey("thinking"))
+        // 场景回复（不关思考）仍用原模型。
+        val scenario = buildChatRequest(
+            provider(baseURL = "https://open.bigmodel.cn/api/paas/v4"),
+            "glm-4.7-flash", emptyList(), AiRequestOptions(maxOutputTokens = 8192),
+        )
+        assertEquals(
+            "glm-4.7-flash",
+            json.parseToJsonElement(scenario.bodyJson).jsonObject["model"]!!
+                .jsonPrimitive.content,
+        )
         // 未知网关＋未知模型：不发，免严格校验整请求 400。
         val unknown = buildChatRequest(
             provider(baseURL = "https://gateway.example.com").copy(name = "Gateway"),
