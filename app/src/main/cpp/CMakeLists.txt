@@ -61,6 +61,28 @@ unset(_jime_nl_patch)
 unset(_jime_nl_content)
 unset(_jime_nl_patch_result)
 
+# Jime: schema list item carries "kind" (schema/kind config), read by
+# rime_data.h SchemaEntry. See patches/librime-schema-kind.patch.
+set(_jime_sk_file "${CMAKE_CURRENT_SOURCE_DIR}/deps/librime/src/rime_api.h")
+set(_jime_sk_patch "${CMAKE_CURRENT_SOURCE_DIR}/patches/librime-schema-kind.patch")
+if(EXISTS "${_jime_sk_file}" AND EXISTS "${_jime_sk_patch}")
+  file(READ "${_jime_sk_file}" _jime_sk_content)
+  if(NOT _jime_sk_content MATCHES "char\\* kind;")
+    message(STATUS "Jime: applying vendored librime patch (schema kind)")
+    execute_process(
+      COMMAND patch -p1 --forward --silent -i "${_jime_sk_patch}"
+      WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/deps/librime"
+      RESULT_VARIABLE _jime_sk_patch_result)
+    if(NOT _jime_sk_patch_result EQUAL 0)
+      message(FATAL_ERROR "Jime: failed to apply librime schema-kind patch")
+    endif()
+  endif()
+endif()
+unset(_jime_sk_file)
+unset(_jime_sk_patch)
+unset(_jime_sk_content)
+unset(_jime_sk_patch_result)
+
 set(CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake" ${CMAKE_MODULE_PATH})
 
 # general options
