@@ -71,6 +71,6 @@ class Preview54GuardTest {
         // 独立窗口底部表与键盘两套动画必错拍；同窗口即时卡片，
         // 点击马上弹出，imePadding 随键盘 inset 同步。
         assertFalse(code.contains("ModalBottomSheet"))
-        assertTrue(code.contains(".imePadding()"))
+        assertFalse(code.contains(".imePadding()"))
     }
 }

@@ -45,7 +45,7 @@ class Preview52GuardTest {
     fun testSheet_immediateFocus_imePadding_immediateClose() {
         val overlay = codeOf("app/src/main/java/com/jobeen/ime/ui/screen/HomeOverlays.kt")
             .substringAfter("fun TestInputOverlay")
-        assertTrue(overlay.contains(".imePadding()"))
+        assertFalse(overlay.contains(".imePadding()"))
         assertFalse(overlay.contains("delay("))
         assertFalse(overlay.contains("sheetState.hide()"))
     }

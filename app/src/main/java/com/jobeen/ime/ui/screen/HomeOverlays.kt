@@ -26,7 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,7 +40,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
@@ -167,11 +165,11 @@ internal fun SettingsSearchOverlay(
 }
 
 /**
- * 试打面板：同窗口即时卡片，点击马上弹出。
- * 旧形态 ModalBottomSheet 是独立窗口、自带进场动画，与键盘窗口
- * 两套动画必错拍（分段弹出、中间帧重影压字，.50-.53 三轮未根治）。
- * 同窗口无进场动画：卡片同帧出现，imePadding 随键盘 inset 同步
- * 上移，表与键盘同一表面进出；关闭即时隐藏键盘并卸载。
+ * 试打页：全屏不透明页，输入框置顶，点击同帧整页出现、关闭同帧
+ * 消失。键盘只在页面底部滑入滑出（系统键盘动画本身），页面不随
+ * inset 移动、无半透明遮罩透出主页文字，中间帧无重影不压字。
+ * 旧形态（独立窗口底部表／同窗口底部卡+imePadding）都让卡片在
+ * 键盘动画期间横穿主页，.50-.54 多轮未根治，整段弃用。
  */
 @Composable
 internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {}) {
@@ -187,61 +185,44 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
         focusRequester.requestFocus()
         keyboardController?.show()
     }
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.18f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) { dismiss() },
+            .background(prismColors.page)
+            .statusBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        Column(
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "试打",
+                style = prismType.body,
+                fontWeight = FontWeight.SemiBold,
+                color = prismColors.label,
+                modifier = Modifier.weight(1f),
+            )
+            OverlayRoundButton(Icons.Outlined.Close, "关闭试打") { dismiss() }
+        }
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it },
             modifier = Modifier
-                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .imePadding()
-                .navigationBarsPadding()
-                .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                .background(prismColors.card)
-                .clickable(
+                .focusRequester(focusRequester),
+            placeholder = { Text("在这里输入试打") },
+            shape = RoundedCornerShape(PrismCorner.md),
+        )
+        if (!isImeEnabledAndDefault()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "未启用或未设为默认？点此启用输入法",
+                style = prismType.footnote,
+                color = prismColors.secondaryLabel,
+                modifier = Modifier.clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                ) {}
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "试打",
-                    style = prismType.body,
-                    fontWeight = FontWeight.SemiBold,
-                    color = prismColors.label,
-                    modifier = Modifier.weight(1f),
-                )
-                OverlayRoundButton(Icons.Outlined.Close, "关闭试打") { dismiss() }
-            }
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester),
-                placeholder = { Text("在这里输入试打") },
-                shape = RoundedCornerShape(PrismCorner.md),
+                ) { dismiss { onOpenSetup() } },
             )
-            if (!isImeEnabledAndDefault()) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "未启用或未设为默认？点此启用输入法",
-                    style = prismType.footnote,
-                    color = prismColors.secondaryLabel,
-                    modifier = Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { dismiss { onOpenSetup() } },
-                )
-            }
         }
     }
 }
