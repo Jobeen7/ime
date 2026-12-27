@@ -757,7 +757,7 @@ private fun BuiltinThemeCard(
                         Modifier
                             .fillMaxWidth()
                             .aspectRatio(1.55f)
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(PrismCorner.corner10))
                             .background(androidx.compose.ui.graphics.Color.White)
                             .padding(4.dp),
                     ) {

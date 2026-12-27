@@ -42,6 +42,7 @@ object PrismCorner {
     /** 胶囊按钮圆角（34dp 高按钮的半高）。 */
     val capsule = 17.dp
     val md = 16.dp
+    val corner10 = 10.dp
     val corner11 = 11.dp
     val corner12 = 12.dp
     val corner14 = 14.dp
