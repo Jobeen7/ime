@@ -27,7 +27,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /** Chat Completions 的一条消息（role：system／user／assistant）。 */
@@ -101,7 +103,7 @@ fun supportsThinkingToggle(provider: AIProvider, modelId: String): Boolean {
     ) {
         return true
     }
-    val model = modelId.lowercase()
+    val model = modelId.trim().lowercase()
     if (model.contains("glm-") || model.contains("deepseek")) return true
     val name = provider.name.lowercase()
     return name.contains("glm") || name.contains("deepseek") || name.contains("智谱")
@@ -141,12 +143,98 @@ fun isAllowedBaseUrl(raw: String): Boolean {
     }
 }
 
+/** 改写类改走的免费无思考模型（官方免费、最大输出 16K、无思考模式）。 */
+internal const val NO_THINKING_FREE_MODEL = "glm-4-flash-250414"
+
+/** 无思考模型首字前失败时回退的免费思考型模型（带 thinking disabled 再试一次）。 */
+internal const val THINKING_FREE_FALLBACK_MODEL = "glm-4.7-flash"
+
+/** 无思考模型输出上限内钳制值：官方最大输出 16K，取 16000 在两种口径下都不越界。 */
+internal const val NO_THINKING_MAX_OUTPUT_TOKENS = 16000
+
+/** 智谱域判定（纯函数）：裸域与任意子域都算，.58 只认子域会漏裸域配置。 */
+internal fun isZhipuHost(host: String): Boolean =
+    host == "bigmodel.cn" || host.endsWith(".bigmodel.cn")
+
+/** 模型名归一（纯函数）：已装机行可能带空格/大小写差异，判定与发送都用归一后形态。 */
+internal fun normalizedModelId(modelId: String): String = modelId.trim().lowercase()
+
+/** 免费思考型模型（纯函数）：glm-4.7-flash*／glm-4.5-flash*；付费型（plus/air 等）不降级。 */
+internal fun isThinkingFreeModel(normalizedModelId: String): Boolean =
+    normalizedModelId.startsWith("glm-4.7-flash") ||
+        normalizedModelId.startsWith("glm-4.5-flash")
+
+/** 免费无思考模型（纯函数）：glm-4-flash*（不含 glm-4.5-flash，后者是思考型）。 */
+internal fun isNoThinkingFreeModel(normalizedModelId: String): Boolean =
+    normalizedModelId.startsWith("glm-4-flash")
+
+/**
+ * 改写类请求实际发送的模型（纯函数）：关思考＋智谱域＋免费思考型
+ * 一律改走无思考模型（真机实证免费档不认 thinking disabled，靠
+ * 换模型构造性不再思考）；已是无思考模型、付费型、场景回复
+ * （不关思考）、非智谱域一律不动（只 trim 已装机行的空格）。
+ */
+internal fun effectivePrimaryModelId(
+    provider: AIProvider,
+    modelId: String,
+    options: AiRequestOptions,
+): String {
+    val host = runCatching { java.net.URI(provider.baseURL.trim()).host }
+        .getOrNull()?.lowercase().orEmpty()
+    return if (options.disableThinking && isZhipuHost(host) &&
+        isThinkingFreeModel(normalizedModelId(modelId))
+    ) {
+        NO_THINKING_FREE_MODEL
+    } else {
+        modelId.trim()
+    }
+}
+
+/**
+ * 首字前失败时的回退模型（纯函数），无回退返回 null：只对改写类
+ * （关思考）＋智谱域＋免费模型（思考型/无思考型）成立，场景回复
+ * 与付费型不回退。主请求实际模型是无思考型则回退思考型免费模型
+ * （带 thinking disabled），反之回退无思考型——两边都是免费档，
+ * 回退不改变计费口径。
+ */
+internal fun fallbackModelId(
+    provider: AIProvider,
+    modelId: String,
+    options: AiRequestOptions,
+): String? {
+    if (!options.disableThinking) return null
+    val host = runCatching { java.net.URI(provider.baseURL.trim()).host }
+        .getOrNull()?.lowercase().orEmpty()
+    if (!isZhipuHost(host)) return null
+    val normalized = normalizedModelId(modelId)
+    if (!isThinkingFreeModel(normalized) && !isNoThinkingFreeModel(normalized)) return null
+    val effective = normalizedModelId(effectivePrimaryModelId(provider, modelId, options))
+    return if (isNoThinkingFreeModel(effective)) {
+        THINKING_FREE_FALLBACK_MODEL
+    } else {
+        NO_THINKING_FREE_MODEL
+    }
+}
+
 /** 拼 Chat Completions 请求：URL、Bearer 头、body JSON。 */
 fun buildChatRequest(
     provider: AIProvider,
     modelId: String,
     messages: List<AiChatMessage>,
     options: AiRequestOptions = AiRequestOptions(),
+): BuiltChatRequest = buildChatRequestInternal(provider, modelId, messages, options, null)
+
+/**
+ * [buildChatRequest] 的内部形态：[forcedModelId] 非空时直接用该
+ * 模型（首字前失败回退另一免费模型时用），不再走主请求切换判定；
+ * 参数剥离与封顶钳制按实际发送的模型照常生效。
+ */
+internal fun buildChatRequestInternal(
+    provider: AIProvider,
+    modelId: String,
+    messages: List<AiChatMessage>,
+    options: AiRequestOptions,
+    forcedModelId: String?,
 ): BuiltChatRequest {
     // C-L-15：拼 URL 前同样校验（备份还原的老配置也可能带公网 http）。
     require(isAllowedBaseUrl(provider.baseURL)) { "仅支持 https 或局域网 http" }
@@ -165,23 +253,32 @@ fun buildChatRequest(
     val custom = provider.customParametersJSON?.takeIf { it.isNotBlank() }?.let { raw ->
         runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull()
     }
-    // 智谱免费档 glm-4.7-flash 真机实证不认 thinking disabled
-    // （.57 请求体已带 disabled，思考仍涨到 842 字）：改写类
-    // 改走同平台免费无思考模型 glm-4-flash-250414（官方定价页
-    // 免费、GLM-4 系列无思考模式），构造性不再思考；场景回复
-    // 不走 disableThinking，仍用原模型保留思考。
-    val hostName = uri.host.lowercase()
-    val useNoThinkingFreeModel = options.disableThinking &&
-        (hostName == "open.bigmodel.cn" || hostName.endsWith(".bigmodel.cn")) &&
-        modelId.equals("glm-4.7-flash", ignoreCase = true)
-    val effectiveModelId = if (useNoThinkingFreeModel) "glm-4-flash-250414" else modelId
+    val zhipu = isZhipuHost(host)
+    val effectiveModelId = forcedModelId
+        ?: effectivePrimaryModelId(provider, modelId, options)
+    // 实际发送无思考模型时剥不兼容参数：思考类字段该模型不认，
+    // presence/frequency penalty 该平台不认（custom 与 provider
+    // 两路都剥，任一路残留都可能整请求 400）；max_tokens 钳到
+    // 该模型输出上限内。关思考时 custom 残留的思考类字段一律
+    // 剥掉（回退思考型时再由下方 thinking disabled 覆盖口径），
+    // 场景回复不关思考、参数原样保留。
+    val useNoThinkingFreeModel = options.disableThinking && zhipu &&
+        isNoThinkingFreeModel(normalizedModelId(effectiveModelId))
+    val stripPenalty = options.disableThinking && zhipu
     val body = buildJsonObject {
         // customParametersJSON 先合入，再写死 model/messages/stream 等
         // 关键字段——自定义参数改不了这几个（防把 stream 关掉）。
         custom?.forEach { (k, v) ->
-            if (useNoThinkingFreeModel && (k == "thinking" || k == "enable_thinking")) {
+            val key = k.lowercase()
+            if (options.disableThinking &&
+                (key == "thinking" || key == "enable_thinking" || key.startsWith("reasoning"))
+            ) {
                 return@forEach
             }
+            if (stripPenalty && (key == "presence_penalty" || key == "frequency_penalty")) {
+                return@forEach
+            }
+            if (useNoThinkingFreeModel && key == "max_tokens") return@forEach
             put(k, v)
         }
         put("model", effectiveModelId)
@@ -191,22 +288,34 @@ fun buildChatRequest(
             }
         }
         put("stream", true)
-        // 关思考：指令层要求＋已知支持就发，并覆盖自定义参数里
-        // 残留的 thinking enabled（已装机行强制更新，场景回复不走此路）。
+        // 关思考：指令层要求＋已知支持就发；改走无思考模型时不发
+        // （该模型无思考模式、也不认该字段），回退思考型时照发。
         if (options.disableThinking && !useNoThinkingFreeModel &&
-            supportsThinkingToggle(provider, modelId)
+            supportsThinkingToggle(provider, effectiveModelId)
         ) {
             putJsonObject("thinking") { put("type", "disabled") }
         }
-        // 输出封顶：provider 设定与指令封顶取小者；都没设不发。
-        val maxTokens = listOfNotNull(
+        // 输出封顶：provider 设定与指令封顶取小者；都没设时保留
+        // custom 的 max_tokens（非无思考路径已由 custom 合入），
+        // 无思考路径把 custom 值一并纳入钳制后写回。
+        val cappedTokens = listOfNotNull(
             provider.maxOutputTokens.takeIf { it > 0 },
             options.maxOutputTokens?.takeIf { it > 0 },
         ).minOrNull()
-        if (maxTokens != null) put("max_tokens", maxTokens)
+        if (useNoThinkingFreeModel) {
+            val customTokens = runCatching {
+                custom?.get("max_tokens")?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+            }.getOrNull()?.takeIf { it > 0 }
+            (cappedTokens ?: customTokens)
+                ?.let { put("max_tokens", it.coerceAtMost(NO_THINKING_MAX_OUTPUT_TOKENS)) }
+        } else if (cappedTokens != null) {
+            put("max_tokens", cappedTokens)
+        }
         provider.temperature?.let { put("temperature", it) }
-        provider.presencePenalty?.let { put("presence_penalty", it) }
-        provider.frequencyPenalty?.let { put("frequency_penalty", it) }
+        if (!stripPenalty) {
+            provider.presencePenalty?.let { put("presence_penalty", it) }
+            provider.frequencyPenalty?.let { put("frequency_penalty", it) }
+        }
     }
     return BuiltChatRequest(
         url = url,
@@ -309,6 +418,8 @@ internal class BoundedSseLineReader(
  */
 class OkHttpAiChatClient(
     internal val okHttp: OkHttpClient = sharedClient,
+    /** 改写类首个正文 Delta 的时限（毫秒）：超时未出首字即回退另一免费模型，见 [runPhase]。 */
+    internal val firstTokenTimeoutMs: Long = FIRST_TOKEN_TIMEOUT_MS,
 ) : AiChatClient {
 
     companion object {
@@ -326,7 +437,27 @@ class OkHttpAiChatClient(
          */
         internal const val MAX_STREAM_ATTEMPTS = 3
         internal const val RETRY_BASE_DELAY_MS = 500L
+
+        /**
+         * 改写类首字时限：免费档拥塞时排队可拖到分钟级且无首字，
+         * readTimeout（默认 60 秒）＋429/5xx 重试叠加更久。18 秒
+         * 未出首个正文 Delta 就放弃本模型、回退另一免费模型再试
+         * 一次（回退同样受此限），总等待封顶在半分钟量级，不再
+         * 让用户对着空白等分钟级。场景回复不设此限（保留思考，
+         * 首字本就晚）。
+         */
+        internal const val FIRST_TOKEN_TIMEOUT_MS = 18_000L
+
+        /** 首字看门狗共用调度器：单守护线程只做 cancel，全部请求共用不逐次建池。 */
+        internal val watchdogExecutor: ScheduledThreadPoolExecutor by lazy {
+            ScheduledThreadPoolExecutor(1) { r ->
+                Thread(r, "ai-first-token-watchdog").apply { isDaemon = true }
+            }.apply { removeOnCancelPolicy = true }
+        }
     }
+
+    /** 一轮请求（主请求或回退请求）的结局。 */
+    private enum class PhaseOutcome { COMPLETED, FALLBACK, CANCELLED }
 
     override fun stream(
         provider: AIProvider,
@@ -345,7 +476,6 @@ class OkHttpAiChatClient(
             emit(AiStreamEvent.Error("请先在服务商设置里填写 API Token", "missing_token"))
             return@flow
         }
-        val built = buildChatRequest(provider, modelId, messages, options)
         val timeoutSeconds = provider.requestTimeout.takeIf { it > 0 }?.toLong() ?: 60L
         val client = okHttp.newBuilder()
             .connectTimeout(timeoutSeconds, TimeUnit.SECONDS)
@@ -358,90 +488,246 @@ class OkHttpAiChatClient(
             // 绝对时限：慢速滴流也不能把一次调用无限拖住。
             .callTimeout(sseCallTimeoutSeconds(provider.requestTimeout), TimeUnit.SECONDS)
             .build()
+        // 取消时关掉当前这次尝试的 call（重试/回退会换 call，故用
+        // AtomicReference 始终指向最新一次；取消只关当前这次）。
+        val currentCall = AtomicReference<okhttp3.Call?>()
+        currentCoroutineContext().job.invokeOnCompletion { currentCall.get()?.cancel() }
+        val fallback = fallbackModelId(provider, modelId, options)
+        val primary = buildChatRequest(provider, modelId, messages, options)
+        val outcome = runPhase(
+            client, primary, currentCall,
+            fallbackAvailable = fallback != null,
+            firstTokenDeadline = fallback != null,
+        )
+        if (outcome == PhaseOutcome.FALLBACK && fallback != null &&
+            currentCoroutineContext().isActive
+        ) {
+            // 首字前失败回退另一免费模型再试一次：参数剥离/封顶/
+            // thinking disabled 按回退模型重新构造（见
+            // buildChatRequestInternal）；回退轮不再回退、同样受
+            // 首字时限，失败即报错，不无限拖。
+            val fallbackBuilt = buildChatRequestInternal(
+                provider, modelId, messages, options, fallback,
+            )
+            runPhase(
+                client, fallbackBuilt, currentCall,
+                fallbackAvailable = false,
+                firstTokenDeadline = true,
+            )
+        }
+    }.flowOn(Dispatchers.IO)
+
+    /**
+     * 跑一轮流式请求（含首包前重试）：Delta/Reasoning/Done/Error
+     * 直接 emit；只有首个正文 Delta 前的失败（首字超时、429/5xx
+     * 重试耗尽、网络异常耗尽、400 参数/模型不兼容、空响应）且
+     * [fallbackAvailable] 时返回 [PhaseOutcome.FALLBACK] 不 emit
+     * 终端事件，由调用方换模型再试。已出首字、用户取消一律不
+     * 回退。首字时限用看门狗线程到点 cancel 当前 call 打断阻塞
+     * 读（协程 delay 打不断 OkHttp 阻塞 IO）；看门狗只在
+     * [firstTokenDeadline] 时启用，首字到达后到点自动失效。
+     */
+    private suspend fun kotlinx.coroutines.flow.FlowCollector<AiStreamEvent>.runPhase(
+        client: OkHttpClient,
+        built: BuiltChatRequest,
+        currentCall: AtomicReference<okhttp3.Call?>,
+        fallbackAvailable: Boolean,
+        firstTokenDeadline: Boolean,
+    ): PhaseOutcome {
         val request = Request.Builder()
             .url(built.url)
             .header("Content-Type", "application/json")
             .header("Authorization", built.authorization)
             .post(built.bodyJson.toRequestBody("application/json".toMediaType()))
             .build()
-        // 取消时关掉当前这次尝试的 call（重试会换 call，故用
-        // AtomicReference 始终指向最新一次；取消只关当前这次）。
-        val currentCall = AtomicReference<okhttp3.Call?>()
-        currentCoroutineContext().job.invokeOnCompletion { currentCall.get()?.cancel() }
-        attemptLoop@ for (attempt in 1..MAX_STREAM_ATTEMPTS) {
-            val call = client.newCall(request)
-            currentCall.set(call)
-            val response = try {
-                call.execute()
-            } catch (e: IOException) {
-                // 首包前连接失败才重试；已取消不重试、不报错。
-                if (attempt < MAX_STREAM_ATTEMPTS && currentCoroutineContext().isActive) {
-                    delay(RETRY_BASE_DELAY_MS shl (attempt - 1))
-                    continue@attemptLoop
-                }
-                if (currentCoroutineContext().isActive) {
-                    emit(AiStreamEvent.Error(e.message ?: "network error", "network"))
-                }
-                return@flow
+        val deltaSeen = AtomicBoolean(false)
+        val timedOut = AtomicBoolean(false)
+        // 本轮自己的 call 引用：看门狗只 cancel 本轮的 call，迟到
+        // 触发也不会误伤回退轮/下一轮的新 call（currentCall 是跨轮的）。
+        val phaseCall = AtomicReference<okhttp3.Call?>()
+        // 单调时钟算剩余时限，系统时间跳变不影响首字判定。
+        val phaseStartNanos = System.nanoTime()
+        fun remainingMs(): Long =
+            if (firstTokenDeadline) {
+                firstTokenTimeoutMs -
+                    (System.nanoTime() - phaseStartNanos) / 1_000_000L
+            } else {
+                Long.MAX_VALUE
             }
-            response.use { resp ->
-                if (!resp.isSuccessful) {
-                    // 5xx／429 才重试（服务端瞬时故障／限流）；其余
-                    // 4xx 直接报 http 错。use 的 finally 会先关响应
-                    // 体，再执行 continue。429 退避尊重 Retry-After。
-                    if (isRetryableHttpCode(resp.code) && attempt < MAX_STREAM_ATTEMPTS &&
-                        currentCoroutineContext().isActive
+        val watchdog = if (firstTokenDeadline) {
+            watchdogExecutor.schedule(
+                {
+                    if (!deltaSeen.get()) {
+                        timedOut.set(true)
+                        // 首字恰在时限边界到达时不 cancel 已出首字的流。
+                        if (deltaSeen.get()) timedOut.set(false)
+                        else phaseCall.get()?.cancel()
+                    }
+                },
+                firstTokenTimeoutMs, TimeUnit.MILLISECONDS,
+            )
+        } else {
+            null
+        }
+        try {
+            attemptLoop@ for (attempt in 1..MAX_STREAM_ATTEMPTS) {
+                if (!currentCoroutineContext().isActive) return PhaseOutcome.CANCELLED
+                if (timedOut.get() && !deltaSeen.get()) {
+                    if (fallbackAvailable) return PhaseOutcome.FALLBACK
+                    emit(AiStreamEvent.Error("请求超时，请重试", "network"))
+                    return PhaseOutcome.COMPLETED
+                }
+                val call = client.newCall(request)
+                phaseCall.set(call)
+                currentCall.set(call)
+                val response = try {
+                    call.execute()
+                } catch (e: IOException) {
+                    if (!currentCoroutineContext().isActive) return PhaseOutcome.CANCELLED
+                    val delayMs = RETRY_BASE_DELAY_MS shl (attempt - 1).coerceIn(0, 2)
+                    if (!timedOut.get() && attempt < MAX_STREAM_ATTEMPTS &&
+                        delayMs < remainingMs()
                     ) {
-                        delay(
-                            retryDelayMs(
-                                resp.code, attempt,
-                                resp.header("Retry-After")?.toLongOrNull(),
-                            ),
-                        )
+                        delay(delayMs)
                         continue@attemptLoop
                     }
-                    // 错误体最多读 4KB：网关出错时可能返回整页 HTML，全量读入是无谓的内存分配。
-                    // request(4096) 到流末尾返回 false 不抛错，再按实际缓冲长度读；
-                    // 直接 readUtf8(4096) 会在体长不足时抛 EOF。
-                    val body = resp.body?.source()?.let { src ->
-                        runCatching { src.request(4096); src.buffer.readUtf8(src.buffer.size) }.getOrNull()
-                    }.orEmpty()
-                    val detail = runCatching {
-                        Json.parseToJsonElement(body).jsonObject["error"]
-                            ?.jsonObject?.get("message")?.jsonPrimitive?.contentOrNull
-                    }.getOrNull() ?: body.take(200)
-                    emit(AiStreamEvent.Error(detail?.ifBlank { null } ?: "HTTP ${resp.code}", "http"))
-                    return@flow
+                    if (fallbackAvailable) return PhaseOutcome.FALLBACK
+                    emit(
+                        AiStreamEvent.Error(
+                            if (timedOut.get()) "请求超时，请重试"
+                            else e.message ?: "network error",
+                            "network",
+                        ),
+                    )
+                    return PhaseOutcome.COMPLETED
                 }
-                val parser = SseParser()
-                val source = resp.body?.source() ?: return@flow
-                // 首包已出：流内再失败不重试（已发出的 Delta 无法重放）。
-                // 行长与全流总量都有上限，超限停流报错，不无界读入。
-                var totalBytes = 0L
-                val lineReader = BoundedSseLineReader(source, MAX_SSE_LINE_BYTES)
-                while (currentCoroutineContext().isActive) {
-                    val (line, lineBytes) = try {
-                        lineReader.readLine() ?: break
-                    } catch (e: IOException) {
-                        if (e.message == "SSE line too large") {
-                            emit(AiStreamEvent.Error("", "response_too_large", com.jobeen.ime.R.string.ai_response_too_large))
-                        } else {
-                            emit(AiStreamEvent.Error(e.message ?: "network error", "network"))
+                response.use { resp ->
+                    if (!currentCoroutineContext().isActive) return PhaseOutcome.CANCELLED
+                    if (timedOut.get() && !deltaSeen.get()) {
+                        if (fallbackAvailable) return PhaseOutcome.FALLBACK
+                        emit(AiStreamEvent.Error("请求超时，请重试", "network"))
+                        return PhaseOutcome.COMPLETED
+                    }
+                    if (!resp.isSuccessful) {
+                        // 5xx／429 才重试（服务端瞬时故障／限流），且
+                        // 退避不能越过首字时限（越过就直接回退/报错，
+                        // 不把等待拖过时限）；429 退避尊重 Retry-After。
+                        val delayMs = retryDelayMs(
+                            resp.code, attempt,
+                            resp.header("Retry-After")?.toLongOrNull(),
+                        )
+                        if (isRetryableHttpCode(resp.code) &&
+                            attempt < MAX_STREAM_ATTEMPTS &&
+                            currentCoroutineContext().isActive &&
+                            !timedOut.get() && delayMs < remainingMs()
+                        ) {
+                            delay(delayMs)
+                            continue@attemptLoop
                         }
-                        return@flow
+                        // 首字前 429/5xx 耗尽或 400（参数/模型不兼容，
+                        // 换另一免费模型可能过）且可回退：不报错、换模型。
+                        if (fallbackAvailable &&
+                            (isRetryableHttpCode(resp.code) || resp.code == 400)
+                        ) {
+                            return PhaseOutcome.FALLBACK
+                        }
+                        // 错误体最多读 4KB：网关出错时可能返回整页 HTML，全量读入是无谓的内存分配。
+                        // request(4096) 到流末尾返回 false 不抛错，再按实际缓冲长度读；
+                        // 直接 readUtf8(4096) 会在体长不足时抛 EOF。
+                        val body = resp.body?.source()?.let { src ->
+                            runCatching { src.request(4096); src.buffer.readUtf8(src.buffer.size) }.getOrNull()
+                        }.orEmpty()
+                        val detail = runCatching {
+                            Json.parseToJsonElement(body).jsonObject["error"]
+                                ?.jsonObject?.get("message")?.jsonPrimitive?.contentOrNull
+                        }.getOrNull() ?: body.take(200)
+                        emit(AiStreamEvent.Error(detail?.ifBlank { null } ?: "HTTP ${resp.code}", "http"))
+                        return PhaseOutcome.COMPLETED
                     }
-                    totalBytes += lineBytes
-                    if (totalBytes > MAX_SSE_TOTAL_BYTES) {
-                        emit(AiStreamEvent.Error("", "response_too_large", com.jobeen.ime.R.string.ai_response_too_large))
-                        return@flow
+                    val parser = SseParser()
+                    val source = resp.body?.source() ?: run {
+                        if (fallbackAvailable && !deltaSeen.get()) {
+                            return PhaseOutcome.FALLBACK
+                        }
+                        return PhaseOutcome.COMPLETED
                     }
-                    for (event in parser.feed(line)) emit(event)
+                    // 行长与全流总量都有上限，超限停流报错，不无界读入。
+                    var totalBytes = 0L
+                    val lineReader = BoundedSseLineReader(source, MAX_SSE_LINE_BYTES)
+                    while (currentCoroutineContext().isActive) {
+                        val (line, lineBytes) = try {
+                            lineReader.readLine() ?: break
+                        } catch (e: IOException) {
+                            if (!currentCoroutineContext().isActive) {
+                                return PhaseOutcome.CANCELLED
+                            }
+                            if (e.message == "SSE line too large") {
+                                emit(AiStreamEvent.Error("", "response_too_large", com.jobeen.ime.R.string.ai_response_too_large))
+                                return PhaseOutcome.COMPLETED
+                            }
+                            // 已出首字：流断只报错不回退（已发 Delta 无法重放）；
+                            // 首字前流断/超时：可回退换模型。
+                            if (!deltaSeen.get() && fallbackAvailable) {
+                                return PhaseOutcome.FALLBACK
+                            }
+                            emit(
+                                AiStreamEvent.Error(
+                                    if (timedOut.get() && !deltaSeen.get()) "请求超时，请重试"
+                                    else e.message ?: "network error",
+                                    "network",
+                                ),
+                            )
+                            return PhaseOutcome.COMPLETED
+                        }
+                        totalBytes += lineBytes
+                        if (totalBytes > MAX_SSE_TOTAL_BYTES) {
+                            emit(AiStreamEvent.Error("", "response_too_large", com.jobeen.ime.R.string.ai_response_too_large))
+                            return PhaseOutcome.COMPLETED
+                        }
+                        for (event in parser.feed(line)) {
+                            if (!currentCoroutineContext().isActive) {
+                                return PhaseOutcome.CANCELLED
+                            }
+                            // 首字时限已到且正文未出：迟到的事件丢弃，
+                            // 回退/报错，不让超时轮的残流冒充成功。
+                            if (timedOut.get() && !deltaSeen.get()) {
+                                if (fallbackAvailable) return PhaseOutcome.FALLBACK
+                                emit(AiStreamEvent.Error("请求超时，请重试", "network"))
+                                return PhaseOutcome.COMPLETED
+                            }
+                            when (event) {
+                                is AiStreamEvent.Delta -> {
+                                    deltaSeen.set(true)
+                                    emit(event)
+                                }
+                                is AiStreamEvent.Done -> {
+                                    // 空响应（无正文就结束）：可回退换模型，
+                                    // 否则按原口径 emit Done。
+                                    if (!deltaSeen.get() && fallbackAvailable) {
+                                        return PhaseOutcome.FALLBACK
+                                    }
+                                    emit(event)
+                                    return PhaseOutcome.COMPLETED
+                                }
+                                else -> emit(event)
+                            }
+                        }
+                    }
+                    if (!currentCoroutineContext().isActive) return PhaseOutcome.CANCELLED
+                    if (!deltaSeen.get() && fallbackAvailable) return PhaseOutcome.FALLBACK
+                    if (timedOut.get() && !deltaSeen.get()) {
+                        emit(AiStreamEvent.Error("请求超时，请重试", "network"))
+                        return PhaseOutcome.COMPLETED
+                    }
+                    emit(AiStreamEvent.Done)
+                    return PhaseOutcome.COMPLETED
                 }
-                emit(AiStreamEvent.Done)
-                return@flow
             }
+            return PhaseOutcome.COMPLETED
+        } finally {
+            watchdog?.cancel(false)
         }
-    }.flowOn(Dispatchers.IO)
+    }
 }
 
 /** HTTP 状态是否值得首包前重试（纯函数，可单测）：429 限流与 5xx。 */

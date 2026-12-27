@@ -14,13 +14,16 @@ import com.jobeen.ime.data.ai.AiStreamEvent
 import com.jobeen.ime.data.ai.OkHttpAiChatClient
 import com.jobeen.ime.data.ai.SseParser
 import com.jobeen.ime.data.ai.buildChatRequest
+import com.jobeen.ime.data.ai.fallbackModelId
 import com.jobeen.ime.data.ai.isAllowedBaseUrl
 import com.jobeen.ime.data.ai.BoundedSseLineReader
 import com.jobeen.ime.data.ai.sseCallTimeoutSeconds
 import com.jobeen.ime.data.database.AIProvider
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
@@ -363,6 +366,69 @@ class AiChatClientTest {
             json.parseToJsonElement(capped.bodyJson).jsonObject["max_tokens"]!!
                 .jsonPrimitive.int,
         )
+    }
+
+    @Test
+    fun buildRequest_noThinkingSwitchVariantsStrippingAndClamp() {
+        val options = AiRequestOptions(disableThinking = true, maxOutputTokens = 99999)
+        val zhipu = provider(baseURL = "https://open.bigmodel.cn/api/paas/v4").copy(
+            presencePenalty = 0.5,
+            frequencyPenalty = 0.5,
+            customParametersJSON = "{\"thinking\":{\"type\":\"enabled\"}," +
+                "\"enable_thinking\":true,\"reasoning_effort\":\"high\"," +
+                "\"reasoning\":{\"effort\":\"high\"},\"presence_penalty\":0.1," +
+                "\"frequency_penalty\":0.1,\"max_tokens\":99999,\"top_p\":0.9}",
+        )
+        // 模型名带空格/大小写、4.5 免费思考型、裸域与子域：一律改走无思考模型。
+        for ((baseURL, model) in listOf(
+            "https://open.bigmodel.cn/api/paas/v4" to " glm-4.7-flash ",
+            "https://open.bigmodel.cn/api/paas/v4" to "GLM-4.7-Flash",
+            "https://bigmodel.cn/api/paas/v4" to "glm-4.5-flash",
+            "https://api.bigmodel.cn/v4" to "glm-4.5-flash-250414",
+        )) {
+            val body = json.parseToJsonElement(
+                buildChatRequest(zhipu.copy(baseURL = baseURL), model, emptyList(), options).bodyJson,
+            ).jsonObject
+            assertEquals("glm-4-flash-250414", body["model"]!!.jsonPrimitive.content)
+            // 不兼容参数全剥：思考类、惩罚类（custom 与 provider 两路）。
+            for (key in listOf(
+                "thinking", "enable_thinking", "reasoning_effort", "reasoning",
+                "presence_penalty", "frequency_penalty",
+            )) {
+                assertFalse("$key 应剥掉", body.containsKey(key))
+            }
+            // 兼容参数保留；max_tokens 钳到无思考模型上限内。
+            assertEquals(0.9, body["top_p"]!!.jsonPrimitive.double, 0.0)
+            assertTrue(body["max_tokens"]!!.jsonPrimitive.int <= 16000)
+        }
+        // 已是无思考模型：模型不动，但不兼容参数照剥、封顶照钳。
+        val already = json.parseToJsonElement(
+            buildChatRequest(zhipu, " glm-4-flash-250414 ", emptyList(), options).bodyJson,
+        ).jsonObject
+        assertEquals("glm-4-flash-250414", already["model"]!!.jsonPrimitive.content)
+        assertFalse(already.containsKey("presence_penalty"))
+        assertTrue(already["max_tokens"]!!.jsonPrimitive.int <= 16000)
+        // 付费思考型不降级到免费模型；场景回复（不关思考）不动模型与参数。
+        val paid = json.parseToJsonElement(
+            buildChatRequest(zhipu, "glm-4.7-plus", emptyList(), options).bodyJson,
+        ).jsonObject
+        assertEquals("glm-4.7-plus", paid["model"]!!.jsonPrimitive.content)
+        val scenario = json.parseToJsonElement(
+            buildChatRequest(
+                zhipu, "glm-4.7-flash", emptyList(),
+                AiRequestOptions(maxOutputTokens = 8192),
+            ).bodyJson,
+        ).jsonObject
+        assertEquals("glm-4.7-flash", scenario["model"]!!.jsonPrimitive.content)
+        assertTrue(scenario.containsKey("presence_penalty"))
+        // 非智谱域同名模型不切换（网关未必有该免费模型）。
+        val gateway = json.parseToJsonElement(
+            buildChatRequest(
+                zhipu.copy(baseURL = "https://gateway.example.com"),
+                "glm-4.7-flash", emptyList(), options,
+            ).bodyJson,
+        ).jsonObject
+        assertEquals("glm-4.7-flash", gateway["model"]!!.jsonPrimitive.content)
     }
 
     @Test
@@ -731,5 +797,275 @@ class AiChatClientTest {
         val error = events.filterIsInstance<AiStreamEvent.Error>().single()
         assertEquals("network", error.code)
         assertTrue(events.none { it is AiStreamEvent.Done })
+    }
+
+    /** 回退判定（纯函数）：只对改写类＋智谱域＋免费模型成立。 */
+    @Test
+    fun fallbackModel_onlyForRewriteFreeModelsOnZhipu() {
+        val rewrite = AiRequestOptions(disableThinking = true, maxOutputTokens = 1024)
+        val zhipu = provider(baseURL = "https://open.bigmodel.cn/api/paas/v4")
+        // 主请求实际走无思考模型，失败回退思考型免费模型。
+        assertEquals("glm-4.7-flash", fallbackModelId(zhipu, " glm-4.7-flash ", rewrite))
+        assertEquals("glm-4.7-flash", fallbackModelId(zhipu, "glm-4.5-flash", rewrite))
+        assertEquals("glm-4.7-flash", fallbackModelId(zhipu, "glm-4-flash-250414", rewrite))
+        // 场景回复、付费型、非智谱域不回退。
+        assertEquals(null, fallbackModelId(zhipu, "glm-4.7-flash", AiRequestOptions()))
+        assertEquals(null, fallbackModelId(zhipu, "glm-4.7-plus", rewrite))
+        assertEquals(
+            null,
+            fallbackModelId(
+                provider(baseURL = "https://gateway.example.com"), "glm-4.7-flash", rewrite,
+            ),
+        )
+    }
+
+    private fun requestModelAndBody(chain: okhttp3.Interceptor.Chain): Pair<String, String> {
+        val buffer = Buffer()
+        chain.request().body!!.writeTo(buffer)
+        val body = buffer.readUtf8()
+        val model = json.parseToJsonElement(body).jsonObject["model"]!!
+            .jsonPrimitive.content
+        return model to body
+    }
+
+    private fun fakeResponse(
+        chain: okhttp3.Interceptor.Chain,
+        code: Int,
+        bodyText: String,
+        retryAfter: String? = null,
+    ): Response {
+        val builder = Response.Builder()
+            .request(chain.request())
+            .protocol(Protocol.HTTP_1_1)
+            .code(code).message("fake")
+            .body(object : ResponseBody() {
+                override fun contentType(): MediaType? = "text/event-stream".toMediaType()
+                override fun contentLength(): Long = -1
+                override fun source(): BufferedSource =
+                    Buffer().writeUtf8(bodyText)
+            })
+        if (retryAfter != null) builder.header("Retry-After", retryAfter)
+        return builder.build()
+    }
+
+    private fun deltaSse(text: String): String =
+        "data: {\"choices\":[{\"delta\":{\"content\":\"$text\"}}]}\n\n" +
+            "data: [DONE]\n\n"
+
+    /** 首字前 429 重试耗尽：回退另一免费模型（带 thinking disabled）再试一次成功。 */
+    @Test
+    fun client_fallbackAfter429Exhausted() = runBlocking {
+        val models = mutableListOf<String>()
+        val bodies = mutableListOf<String>()
+        val okHttp = OkHttpClient.Builder().addInterceptor(
+            Interceptor { chain ->
+                val (model, body) = requestModelAndBody(chain)
+                models.add(model)
+                bodies.add(body)
+                if (model == "glm-4-flash-250414") {
+                    fakeResponse(
+                        chain, 429,
+                        "{\"error\":{\"message\":\"rate limited\"}}", retryAfter = "1",
+                    )
+                } else {
+                    fakeResponse(chain, 200, deltaSse("好"))
+                }
+            },
+        ).build()
+        val events = OkHttpAiChatClient(okHttp).stream(
+            provider(baseURL = "https://open.bigmodel.cn/api/paas/v4")
+                .copy(presencePenalty = 0.5, frequencyPenalty = 0.5),
+            "glm-4.7-flash",
+            listOf(AiChatMessage("user", "hi")),
+            AiRequestOptions(disableThinking = true, maxOutputTokens = 1024),
+        ).toList()
+        assertEquals(
+            listOf(
+                "glm-4-flash-250414", "glm-4-flash-250414",
+                "glm-4-flash-250414", "glm-4.7-flash",
+            ),
+            models,
+        )
+        // 回退轮带 thinking disabled、且不带惩罚参数。
+        val fallbackBody = json.parseToJsonElement(bodies.last()).jsonObject
+        assertEquals(
+            "disabled",
+            fallbackBody["thinking"]!!.jsonObject["type"]!!.jsonPrimitive.content,
+        )
+        assertFalse(fallbackBody.containsKey("presence_penalty"))
+        assertFalse(fallbackBody.containsKey("frequency_penalty"))
+        assertTrue(events.contains(AiStreamEvent.Delta("好")))
+        assertTrue(events.none { it is AiStreamEvent.Error })
+    }
+
+    /** 首个正文 Delta 前超时：放弃本模型、回退另一免费模型，迟到正文不冒充成功。 */
+    @Test
+    fun client_fallbackOnFirstTokenTimeout() = runBlocking {
+        val models = mutableListOf<String>()
+        val okHttp = OkHttpClient.Builder().addInterceptor(
+            Interceptor { chain ->
+                val (model, _) = requestModelAndBody(chain)
+                models.add(model)
+                if (model == "glm-4-flash-250414") {
+                    // 假慢流：900ms 后才出首字（真 socket 会被看门狗 cancel 打断）。
+                    val slowBody = object : ResponseBody() {
+                        override fun contentType(): MediaType? =
+                            "text/event-stream".toMediaType()
+                        override fun contentLength(): Long = -1
+                        override fun source(): BufferedSource {
+                            val slow = object : okio.Source {
+                                private var done = false
+                                override fun read(sink: Buffer, byteCount: Long): Long {
+                                    if (done) return -1
+                                    Thread.sleep(900)
+                                    done = true
+                                    val bytes = deltaSse("迟").toByteArray()
+                                    sink.write(bytes)
+                                    return bytes.size.toLong()
+                                }
+                                override fun timeout(): okio.Timeout = okio.Timeout.NONE
+                                override fun close() {}
+                            }
+                            return slow.buffer()
+                        }
+                    }
+                    Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200).message("OK")
+                        .body(slowBody)
+                        .build()
+                } else {
+                    fakeResponse(chain, 200, deltaSse("快"))
+                }
+            },
+        ).build()
+        val events = OkHttpAiChatClient(okHttp, firstTokenTimeoutMs = 250).stream(
+            provider(baseURL = "https://open.bigmodel.cn/api/paas/v4"),
+            "glm-4.7-flash",
+            listOf(AiChatMessage("user", "hi")),
+            AiRequestOptions(disableThinking = true, maxOutputTokens = 1024),
+        ).toList()
+        assertEquals(listOf("glm-4-flash-250414", "glm-4.7-flash"), models)
+        assertTrue(events.contains(AiStreamEvent.Delta("快")))
+        assertFalse(events.contains(AiStreamEvent.Delta("迟")))
+        assertTrue(events.none { it is AiStreamEvent.Error })
+    }
+
+    /** 场景回复不回退：500 重试耗尽直接报错，模型不变、共 3 次请求。 */
+    @Test
+    fun client_noFallbackForScenario() = runBlocking {
+        val models = mutableListOf<String>()
+        val okHttp = OkHttpClient.Builder().addInterceptor(
+            Interceptor { chain ->
+                val (model, _) = requestModelAndBody(chain)
+                models.add(model)
+                fakeResponse(chain, 500, "{\"error\":{\"message\":\"boom\"}}")
+            },
+        ).build()
+        val events = OkHttpAiChatClient(okHttp).stream(
+            provider(baseURL = "https://open.bigmodel.cn/api/paas/v4"),
+            "glm-4.7-flash",
+            listOf(AiChatMessage("user", "hi")),
+            AiRequestOptions(maxOutputTokens = 8192),
+        ).toList()
+        assertEquals(listOf("glm-4.7-flash", "glm-4.7-flash", "glm-4.7-flash"), models)
+        assertEquals("http", events.filterIsInstance<AiStreamEvent.Error>().single().code)
+    }
+
+    /** 已出首字不回退：改写类首字后流断，只报错、共 1 次请求。 */
+    @Test
+    fun client_noFallbackAfterFirstDelta() = runBlocking {
+        var calls = 0
+        val okHttp = OkHttpClient.Builder().addInterceptor(
+            Interceptor { chain ->
+                calls++
+                val body = object : ResponseBody() {
+                    override fun contentType(): MediaType? = "text/event-stream".toMediaType()
+                    override fun contentLength(): Long = -1
+                    override fun source(): BufferedSource {
+                        var reads = 0
+                        val inner = Buffer().writeUtf8(
+                            "data: {\"choices\":[{\"delta\":{\"content\":\"你\"}}]}\n\n",
+                        )
+                        val throwing = object : ForwardingSource(inner) {
+                            override fun read(sink: Buffer, byteCount: Long): Long {
+                                if (reads++ > 0) throw IOException("stream cut")
+                                return super.read(sink, byteCount)
+                            }
+                        }
+                        return throwing.buffer()
+                    }
+                }
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200).message("OK")
+                    .body(body)
+                    .build()
+            },
+        ).build()
+        val events = OkHttpAiChatClient(okHttp).stream(
+            provider(baseURL = "https://open.bigmodel.cn/api/paas/v4"),
+            "glm-4.7-flash",
+            listOf(AiChatMessage("user", "hi")),
+            AiRequestOptions(disableThinking = true, maxOutputTokens = 1024),
+        ).toList()
+        assertEquals(1, calls)
+        assertEquals(AiStreamEvent.Delta("你"), events[0])
+        assertEquals("network", events.filterIsInstance<AiStreamEvent.Error>().single().code)
+    }
+
+    /** 用户取消不回退：首字前取消只停当前轮，不再发回退请求。 */
+    @Test
+    fun client_noFallbackOnCancel() = runBlocking {
+        var calls = 0
+        val okHttp = OkHttpClient.Builder().addInterceptor(
+            Interceptor { chain ->
+                calls++
+                val slowBody = object : ResponseBody() {
+                    override fun contentType(): MediaType? =
+                        "text/event-stream".toMediaType()
+                    override fun contentLength(): Long = -1
+                    override fun source(): BufferedSource {
+                        val slow = object : okio.Source {
+                            private var done = false
+                            override fun read(sink: Buffer, byteCount: Long): Long {
+                                if (done) return -1
+                                Thread.sleep(900)
+                                done = true
+                                val bytes = deltaSse("迟").toByteArray()
+                                sink.write(bytes)
+                                return bytes.size.toLong()
+                            }
+                            override fun timeout(): okio.Timeout = okio.Timeout.NONE
+                            override fun close() {}
+                        }
+                        return slow.buffer()
+                    }
+                }
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200).message("OK")
+                    .body(slowBody)
+                    .build()
+            },
+        ).build()
+        val events = java.util.concurrent.CopyOnWriteArrayList<AiStreamEvent>()
+        val job = launch {
+            OkHttpAiChatClient(okHttp, firstTokenTimeoutMs = 5000).stream(
+                provider(baseURL = "https://open.bigmodel.cn/api/paas/v4"),
+                "glm-4.7-flash",
+                listOf(AiChatMessage("user", "hi")),
+                AiRequestOptions(disableThinking = true, maxOutputTokens = 1024),
+            ).collect { events.add(it) }
+        }
+        delay(200)
+        job.cancel()
+        job.join()
+        assertEquals(1, calls)
+        assertTrue(events.none { it is AiStreamEvent.Delta })
+        assertTrue(events.none { it is AiStreamEvent.Error })
     }
 }
