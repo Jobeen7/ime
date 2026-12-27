@@ -92,22 +92,31 @@ data class AiRequestOptions(
 
 /**
  * 是否已知支持 `thinking: {type: disabled}`（纯函数，可单测）：
- * 内置两家（智谱 open.bigmodel.cn、DeepSeek api.deepseek.com，
- * 官方文档均载明该字段）或模型名以 glm-／deepseek- 开头
- * （自建网关转发这两家模型时同样认）。其余不发。
+ * 已知三家（智谱 open.bigmodel.cn、DeepSeek api.deepseek.com、
+ * 火山方舟 ark.*.volces.com，官方文档均载明该字段；方舟接入点
+ * 模型名形如 ep-…、不含模型族名，只能按域名认——.60 真机
+ * 诊断包实证：方舟接入点未发关思考，思考涨千字后首字超时）
+ * 或模型名含 glm-／deepseek／doubao（自建网关转发时同样认）。
+ * 其余不发。
  */
 fun supportsThinkingToggle(provider: AIProvider, modelId: String): Boolean {
     val host = runCatching { java.net.URI(provider.baseURL.trim()).host }
         .getOrNull()?.lowercase().orEmpty()
     if (host == "open.bigmodel.cn" || host.endsWith(".bigmodel.cn") ||
-        host == "api.deepseek.com" || host.endsWith(".deepseek.com")
+        host == "api.deepseek.com" || host.endsWith(".deepseek.com") ||
+        host == "volces.com" || host.endsWith(".volces.com")
     ) {
         return true
     }
     val model = modelId.trim().lowercase()
-    if (model.contains("glm-") || model.contains("deepseek")) return true
+    if (model.contains("glm-") || model.contains("deepseek") ||
+        model.contains("doubao")
+    ) {
+        return true
+    }
     val name = provider.name.lowercase()
-    return name.contains("glm") || name.contains("deepseek") || name.contains("智谱")
+    return name.contains("glm") || name.contains("deepseek") || name.contains("智谱") ||
+        name.contains("doubao") || name.contains("豆包") || name.contains("火山")
 }
 
 /** [AiChatClient.stream] 的纯请求构造结果（不发请求，可单测）。 */

@@ -327,6 +327,21 @@ class AiChatClientTest {
             json.parseToJsonElement(scenario.bodyJson).jsonObject["model"]!!
                 .jsonPrimitive.content,
         )
+        // 火山方舟接入点（模型名 ep-… 不含模型族名）：按域名发，
+        // 否则关思考不生效、思考涨千字首字超时（.60 真机诊断包）。
+        val ark = buildChatRequest(
+            provider(baseURL = "https://ark.cn-beijing.volces.com/api/v3"),
+            "ep-20261130231620-xg7np", emptyList(), options,
+        )
+        val arkBody = json.parseToJsonElement(ark.bodyJson).jsonObject
+        assertEquals(
+            "disabled",
+            arkBody["thinking"]!!.jsonObject["type"]!!.jsonPrimitive.content,
+        )
+        assertEquals(
+            "ep-20261130231620-xg7np",
+            arkBody["model"]!!.jsonPrimitive.content,
+        )
         // 未知网关＋未知模型：不发，免严格校验整请求 400。
         val unknown = buildChatRequest(
             provider(baseURL = "https://gateway.example.com").copy(name = "Gateway"),
