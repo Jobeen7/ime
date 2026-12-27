@@ -52,7 +52,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -201,8 +200,9 @@ fun BuiltinThemeScreen(
                 val sharedDir = DataManager.sharedDataDir
                 val disk = discoverSchemes(userDir, sharedDir)
                 val enabled = effectiveEnabledIds(userDir, sharedDir, disk.map { it.id })
-                val layout = disk.firstOrNull { it.id == enabled.firstOrNull() }?.layout
-                builtinPreviewRows(previewLayoutForName(layout))
+                val scheme = disk.firstOrNull { it.id == enabled.firstOrNull() }
+                // 空格面显当前方案名（真机口径，如万象九键）。
+                builtinPreviewRows(previewLayoutForName(scheme?.layout), scheme?.name.orEmpty())
             }.getOrNull()
         }
         if (rows != null) previewRows = rows
@@ -387,6 +387,8 @@ fun BuiltinThemeScreen(
                     switchCheck = builtinThemeDefaultText
                 },
                 previewRows = previewRows,
+                author = "BIN",
+                previewRes = R.drawable.skin_preview_default,
                 modifier = Modifier.weight(1f),
             )
             val monetTheme = KeyboardTheme.byId(MonetPalette.ID)
@@ -401,6 +403,8 @@ fun BuiltinThemeScreen(
                     switchCheck = monetTheme.name
                 },
                 previewRows = previewRows,
+                author = "BIN",
+                previewRes = R.drawable.skin_preview_monet,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -447,6 +451,8 @@ fun BuiltinThemeScreen(
                     switchCheck = binTheme.name
                 },
                 previewRows = previewRows,
+                author = "Claude Style",
+                previewRes = R.drawable.skin_preview_claude,
                 modifier = Modifier.weight(1f),
             )
             Box(Modifier.weight(1f))
@@ -729,6 +735,8 @@ private fun BuiltinThemeCard(
     modifier: Modifier = Modifier,
     label: String? = null,
     previewRows: List<List<MiniPreviewKey>>? = null,
+    author: String = "BIN",
+    previewRes: Int? = null,
 ) {
     val borderColor = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
     // 2026-12-06：Material 的 clip+background(LocalMonetCardColor)+border → 玻璃面。
@@ -742,10 +750,30 @@ private fun BuiltinThemeCard(
     ) {
         Column(modifier = Modifier.padding(8.dp)) {
             Box {
-                SkinMiniPreview(
-                    palette = miniPreviewPalette(theme.colors),
-                    layoutRows = previewRows,
-                )
+                // 真实键盘预览图（2026-12-27 Jobeen 令，照皮肤包形态）：
+                // 白框内整张预览图；无图时退回真实布局 Canvas 渲染。
+                if (previewRes != null) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1.55f)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                            .background(androidx.compose.ui.graphics.Color.White)
+                            .padding(4.dp),
+                    ) {
+                        Image(
+                            painter = painterResource(previewRes),
+                            contentDescription = label ?: theme.name,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                } else {
+                    SkinMiniPreview(
+                        palette = miniPreviewPalette(theme.colors),
+                        layoutRows = previewRows,
+                    )
+                }
                 if (isActive) {
                     Box(
                         modifier = Modifier
@@ -764,19 +792,42 @@ private fun BuiltinThemeCard(
                     }
                 }
             }
-            // 皮肤名字居中（2026-12-27 Jobeen 令）。
-            Text(
-                label ?: theme.name,
-                fontWeight = FontWeight.Medium,
-                fontSize = prismType.bodySmall.fontSize,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp),
-            )
+            // 名字＋作者＋启用按钮（2026-12-27 Jobeen 令，照皮肤包卡形态）。
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        label ?: theme.name,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = prismType.bodySmall.fontSize,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        author,
+                        fontSize = prismType.footnote.fontSize,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Box(
+                    Modifier
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .clickable(enabled = enabled, onClick = onClick)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        if (isActive) "使用中" else "启用",
+                        fontSize = prismType.footnote.fontSize,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
         }
         // 描边画在玻璃之上（GlassSurface 本身不带描边参数）：
         // 选中 2dp 强调色、未选中 1dp 发丝 outline。

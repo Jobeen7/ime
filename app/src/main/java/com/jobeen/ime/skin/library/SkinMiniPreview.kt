@@ -37,8 +37,22 @@ val MINI_PREVIEW_ROWS: List<List<MiniKeyKind>> = listOf(
     listOf(MiniKeyKind.KEY, MiniKeyKind.KEY, MiniKeyKind.SPECIAL, MiniKeyKind.ACCENT),
 )
 
-/** 布局感知预览的一键：行内权重（已归一化，和为 1）＋颜色种类。 */
-data class MiniPreviewKey(val weight: Float, val kind: MiniKeyKind, val label: String = "")
+/**
+ * 布局感知预览的一键：行内权重（已归一化，和为 1）＋颜色种类。
+ * [rowSpan]>1 为跨行整格键（如九宫格左栏/回车），只在首行画一次、
+ * 高度跨满所占行；[placeholder] 为跨行键在后续行的占位（只占宽、
+ * 不画键面，整格由首行那颗画完）；[subLabel] 为副标（九宫格数字在
+ * 下、26 键符号在上，[subAbove] 定上下）。
+ */
+data class MiniPreviewKey(
+    val weight: Float,
+    val kind: MiniKeyKind,
+    val label: String = "",
+    val rowSpan: Int = 1,
+    val placeholder: Boolean = false,
+    val subLabel: String = "",
+    val subAbove: Boolean = false,
+)
 
 /**
  * 从已解析布局（快照 resolvedLayout.baseLayout）派生迷你预览行
@@ -49,8 +63,8 @@ data class MiniPreviewKey(val weight: Float, val kind: MiniKeyKind, val label: S
  * - 权重非法（≤0/非有限）时该行退化为等分，绝不除零、不崩；
  * - 颜色种类只按 variant 与侧栏角色定（Accent→强调，Alternative/
  *   SidePannel→特殊，其余→普通），不猜标签含义；
- * - 跨行键（rowSpan>1，如九宫格回车）在迷你预览中只画首行：迷你图
- *   不拉通行高，属已记录的简化（见报告），不按多行重复画；
+ * - 跨行键（rowSpan>1，如九宫格左栏/回车）整格画一次跨满行高，
+ *   后续行只占位不画（2026-12-27 真机纠正：拆两格是错的）；
  * - 空布局/全空行 → null，调用方退化为通用示意行。
  *
  * 内置布局（九宫格/26 键/十五键/数字）不走此路：卡片与开发屏的
@@ -59,7 +73,7 @@ data class MiniPreviewKey(val weight: Float, val kind: MiniKeyKind, val label: S
  * 示意行只呈现配色（配色与布局无关，同一皮肤在四种内置键盘上
  * 颜色相同，故此降级不构成错绘）。
  */
-fun layoutPreviewRows(baseLayout: List<List<KeyDef>>): List<List<MiniPreviewKey>>? {
+fun layoutPreviewRows(baseLayout: List<List<KeyDef>>, spaceLabel: String = ""): List<List<MiniPreviewKey>>? {
     // 跨行键（九宫格侧栏 rowSpan=3、回车 rowSpan=2）后续行没有
     // 对应键定义：不占位后续行键位整体左移、与首行对不齐（真机
     // 「我的键盘」预览错位根因）。按列位置记录跨行占位，后续行在
@@ -82,7 +96,6 @@ fun layoutPreviewRows(baseLayout: List<List<KeyDef>>): List<List<MiniPreviewKey>
                     rows = (rowIndex + 1) until (rowIndex + span),
                     weight = def.appearance.percentWidth,
                     kind = previewKind(def),
-                    label = previewLabel(def),
                 )
             }
             col++
@@ -104,10 +117,24 @@ fun layoutPreviewRows(baseLayout: List<List<KeyDef>>): List<List<MiniPreviewKey>
         }
         cells.mapIndexed { index, (c, def) ->
             if (def != null) {
-                MiniPreviewKey(weights[index], previewKind(def), previewLabel(def))
+                val alt = def.appearance as? KeyDef.Appearance.AltText
+                MiniPreviewKey(
+                    weight = weights[index],
+                    kind = previewKind(def),
+                    label = previewLabel(def, spaceLabel),
+                    rowSpan = def.appearance.rowSpan.coerceAtLeast(1),
+                    subLabel = if (def.appearance.viewId == com.jobeen.ime.R.id.button_period) {
+                        "!?#"
+                    } else {
+                        alt?.altText.orEmpty()
+                    },
+                    subAbove = def.appearance.viewId == com.jobeen.ime.R.id.button_period ||
+                        alt?.altAbove == true,
+                )
             } else {
+                // 跨行整格键的后续行占位：只占宽不画，键面由首行整格画。
                 val span = spans.first { it.col == c && rowIndex in it.rows }
-                MiniPreviewKey(weights[index], span.kind, span.label)
+                MiniPreviewKey(weights[index], span.kind, placeholder = true)
             }
         }
     }
@@ -119,7 +146,6 @@ private data class SpanPlaceholder(
     val rows: IntRange,
     val weight: Float,
     val kind: MiniKeyKind,
-    val label: String,
 )
 
 private fun previewKind(def: KeyDef): MiniKeyKind = when {
@@ -130,15 +156,25 @@ private fun previewKind(def: KeyDef): MiniKeyKind = when {
 }
 
 /** 图标键无文字标签时按 viewId 给字形，预览不留空白键。 */
-private fun previewLabel(def: KeyDef): String {
-    val text = (def.appearance as? KeyDef.Appearance.Text)?.displayText.orEmpty()
-    if (text.isNotEmpty()) return text
-    if (def.appearance is KeyDef.Appearance.SidePannel) return "，"
+private fun previewLabel(def: KeyDef, spaceLabel: String): String {
+    // 左栏整格：真机无候选时竖排用户符号，前四格 ，。？！。
+    if (def.appearance is KeyDef.Appearance.SidePannel) return "，\n。\n？\n！"
+    val text = when (val a = def.appearance) {
+        is KeyDef.Appearance.Text -> a.displayText
+        is KeyDef.Appearance.AltText -> a.displayText
+        is KeyDef.Appearance.ImageText -> a.displayText
+        else -> ""
+    }
+    if (text.isNotEmpty()) {
+        // 句号键真机面：!?# 在上、 。 在下（副标在 layoutPreviewRows 补）。
+        return if (def.appearance.viewId == com.jobeen.ime.R.id.button_period) "。" else text
+    }
     return when (def.appearance.viewId) {
         com.jobeen.ime.R.id.button_backspace -> "⌫"
         com.jobeen.ime.R.id.button_return -> "⏎"
-        com.jobeen.ime.R.id.button_lang -> "中/英"
-        com.jobeen.ime.R.id.button_space -> ""
+        com.jobeen.ime.R.id.button_lang -> "文A"
+        // 空格面真机显当前方案名（如万象九键），由调用方传入。
+        com.jobeen.ime.R.id.button_space -> spaceLabel
         else -> ""
     }
 }
@@ -155,7 +191,7 @@ fun genericPreviewRows(): List<List<MiniPreviewKey>> =
  * 不是手抄几何：buildLayout 只取回车变体一个参数，与主题颜色无关，
  * 此处传 Normal（回车在预览中按普通键着色，不影响行/键结构）。
  *
- * 简化（与自定义布局侧一致）：跨行键只画首行；行内无宽度信息
+ * 跨行键整格跨行高画一次；行内无宽度信息
  * 的键（如 26 键字母键 percentWidth 缺省）由 layoutPreviewRows
  * 归一化为等分，不崩；侧栏键按 SidePannel 计特殊色。
  */
@@ -168,7 +204,7 @@ enum class BuiltinPreviewLayout(val label: String) {
     NUMBER("数字"),
 }
 
-fun builtinPreviewRows(layout: BuiltinPreviewLayout): List<List<MiniPreviewKey>>? {
+fun builtinPreviewRows(layout: BuiltinPreviewLayout, spaceLabel: String = ""): List<List<MiniPreviewKey>>? {
     val base = when (layout) {
         BuiltinPreviewLayout.T9 -> T9Keyboard.buildLayout(Variant.Normal)
         BuiltinPreviewLayout.QWERTY -> QwertyKeyboard.buildLayout(Variant.Normal)
@@ -177,7 +213,7 @@ fun builtinPreviewRows(layout: BuiltinPreviewLayout): List<List<MiniPreviewKey>>
         BuiltinPreviewLayout.T18 -> T18Keyboard.buildLayout(Variant.Normal)
         BuiltinPreviewLayout.NUMBER -> NumberKeyboard.buildLayout(Variant.Normal)
     }
-    return layoutPreviewRows(base)
+    return layoutPreviewRows(base, spaceLabel)
 }
 
 /** 从已解析快照配色取迷你预览调色（纯函数，可单测）。 */
@@ -243,15 +279,37 @@ fun SkinMiniPreview(
             topLeft = Offset(gap, gap),
             size = Size(w - gap * 2, stripH - gap),
         )
+        // 候选条不留空条：首选强调色＋其余候选字色（真机候选态）。
+        run {
+            val candFont = (stripH - gap) * 0.62f
+            var cx = gap * 2
+            for ((i, word) in listOf("好", "会", "和", "后").withIndex()) {
+                val color = if (i == 0) palette.accent else palette.candidateText
+                val layout = textMeasurer.measure(
+                    word,
+                    TextStyle(color = color, fontSize = with(density) { candFont.toSp() }),
+                )
+                drawText(
+                    layout,
+                    topLeft = Offset(cx, gap + ((stripH - gap) - layout.size.height) / 2f),
+                )
+                cx += layout.size.width + gap * 3
+            }
+        }
         val rowsTop = stripH + gap
         val rowH = (h - rowsTop - gap) / rows.size
         for ((rowIndex, row) in rows.withIndex()) {
             val top = rowsTop + rowIndex * rowH + gap / 2
-            val keyH = rowH - gap
             val usableW = w - gap * (row.size + 1)
             var left = gap
             for (key in row) {
                 val keyW = (usableW * key.weight).coerceAtLeast(1f)
+                if (key.placeholder) {
+                    left += keyW + gap
+                    continue
+                }
+                // 跨行整格：高度跨满所占行（含行间隙），只画一次。
+                val keyH = rowH * key.rowSpan.coerceAtMost(rows.size - rowIndex) - gap
                 val fill = when (key.kind) {
                     MiniKeyKind.KEY -> palette.key
                     MiniKeyKind.SPECIAL -> palette.special
@@ -267,32 +325,56 @@ fun SkinMiniPreview(
                 // 字号随键高、超宽自动缩到键宽内居中。
                 val label = key.label
                 if (label.isNotEmpty()) {
+                    val lines = label.split("\n")
                     val textColor = when (key.kind) {
                         MiniKeyKind.KEY -> palette.keyText
                         MiniKeyKind.SPECIAL -> palette.specialText
                         MiniKeyKind.ACCENT -> palette.accentText
                     }
-                    var fontPx = keyH * 0.46f
+                    var fontPx = if (lines.size > 1) (keyH / lines.size) * 0.62f else (rowH - gap) * 0.46f
                     var layout = measureCache.getOrPut(Triple(label, fontPx.toInt(), textColor.value)) {
                         textMeasurer.measure(
                             label,
-                            TextStyle(color = textColor, fontSize = with(density) { fontPx.toSp() }),
+                            TextStyle(color = textColor, fontSize = with(density) { fontPx.toSp() }, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
                         )
                     }
                     if (layout.size.width > keyW * 0.92f && layout.size.width > 0) {
                         fontPx *= (keyW * 0.92f) / layout.size.width
                         layout = textMeasurer.measure(
                             label,
-                            TextStyle(color = textColor, fontSize = with(density) { fontPx.toSp() }),
+                            TextStyle(color = textColor, fontSize = with(density) { fontPx.toSp() }, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
                         )
                     }
+                    val subShift = if (key.subLabel.isEmpty()) 0f else (rowH - gap) * 0.16f
                     drawText(
                         layout,
                         topLeft = Offset(
                             left + (keyW - layout.size.width) / 2f,
-                            top + (keyH - layout.size.height) / 2f,
+                            top + (keyH - layout.size.height) / 2f +
+                                if (key.subAbove) subShift else -subShift,
                         ),
                     )
+                    if (key.subLabel.isNotEmpty()) {
+                        val subFont = (rowH - gap) * 0.30f
+                        val subLayout = textMeasurer.measure(
+                            key.subLabel,
+                            TextStyle(
+                                color = textColor.copy(alpha = 0.75f),
+                                fontSize = with(density) { subFont.toSp() },
+                            ),
+                        )
+                        drawText(
+                            subLayout,
+                            topLeft = Offset(
+                                left + (keyW - subLayout.size.width) / 2f,
+                                if (key.subAbove) {
+                                    top + gap
+                                } else {
+                                    top + keyH - subLayout.size.height - gap / 2
+                                },
+                            ),
+                        )
+                    }
                 }
                 left += keyW + gap
             }
