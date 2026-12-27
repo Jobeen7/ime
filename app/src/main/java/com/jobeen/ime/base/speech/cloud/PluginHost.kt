@@ -529,7 +529,7 @@ class PluginHost(
         val shim = NetworkShim(
             allowedHosts = plugin.meta.hosts.map { it.lowercase() }.toSet(),
             authHeaders = plugin.meta.authHeaders,
-            secretResolver = { field -> secrets.get(plugin.meta.id, field) },
+            secretResolver = { field -> synchronized(secretsLock) { secrets.get(plugin.meta.id, field) } },
             transport = transport,
         )
         val handle = try {

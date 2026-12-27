@@ -74,6 +74,7 @@ class QwertyLayout26KeyTest {
             assertEquals("$id 副标", punct, alt.altText)
             assertEquals("$id 字号 22", 22f, alt.textSize, 0.001f)
             assertEquals("$id 变体 Normal", Variant.Normal, alt.variant)
+            assertTrue("$id 数字符号副标在字母上方", alt.altAbove)
             assertEquals(
                 id,
                 KeyboardAction.KeySequenceAction(alt.displayText),
@@ -82,19 +83,19 @@ class QwertyLayout26KeyTest {
             assertEquals(id, KeyboardAction.CommitAction(punct), longPressOf(def))
             assertNull("$id 默认分支无长按弹窗", popupOf(def))
         }
-        // .19 平移原样：g 主文 -2，j／l 副标 +4。
+        // 副标在上后平移镜像：g 主文 +2，j／l 副标 -4。
         assertEquals(
-            -2,
+            2,
             (byId(defaultLayout, "KEY_G").appearance as KeyDef.Appearance.AltText)
                 .mainTextTranslationY,
         )
         assertEquals(
-            4,
+            -4,
             (byId(defaultLayout, "KEY_J").appearance as KeyDef.Appearance.AltText)
                 .altTextTranslationY,
         )
         assertEquals(
-            4,
+            -4,
             (byId(defaultLayout, "KEY_L").appearance as KeyDef.Appearance.AltText)
                 .altTextTranslationY,
         )

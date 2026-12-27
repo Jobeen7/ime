@@ -117,26 +117,48 @@ fun parseScenarioReply(text: String): ScenarioReplyResult? {
     var risk: Int? = null
     var advice = ""
     val candidates = mutableListOf<ScenarioCandidate>()
+    // 多行形态：行头后正文为空时，下一无行头行是其正文
+    // （模型把候选/建议折到下一行）；已有正文后的无行头行
+    // 按原口径忽略（段标题「候选：」等不拼进上一字段）。
+    var pendingField: String? = null
+    var pendingTone: ScenarioTone? = null
+    var pendingToneLabel = ""
     for (rawLine in text.split('\n')) {
         val line = rawLine.trim()
         if (line.isEmpty()) continue
         when {
-            line.startsWith("意图：") -> intent = line.removePrefix("意图：").trim()
-            line.startsWith("意图:") -> intent = line.removePrefix("意图:").trim()
+            line.startsWith("意图：") || line.startsWith("意图:") -> {
+                intent = line.substringAfter('：').substringAfter(':').trim()
+                pendingField = if (intent.isEmpty()) "intent" else null
+                pendingTone = null
+            }
             line.startsWith("风险：") || line.startsWith("风险:") -> {
                 val digits = Regex("-?\\d+").find(
                     line.removePrefix("风险：").removePrefix("风险:"),
                 )?.value?.toIntOrNull()
                 risk = digits?.coerceIn(0, 9)
+                pendingField = null; pendingTone = null
             }
-            line.startsWith("建议：") -> advice = line.removePrefix("建议：").trim()
-            line.startsWith("建议:") -> advice = line.removePrefix("建议:").trim()
+            line.startsWith("建议：") || line.startsWith("建议:") -> {
+                advice = line.substringAfter('：').substringAfter(':').trim()
+                pendingField = if (advice.isEmpty()) "advice" else null
+                pendingTone = null
+            }
             line.startsWith(CANDIDATE_OPEN) && line.contains(CANDIDATE_CLOSE) -> {
                 val label = line.substringAfter(CANDIDATE_OPEN).substringBefore(CANDIDATE_CLOSE)
-                val tone = ScenarioTone.fromLabel(label) ?: continue
-                val candidate = cleanScenarioCandidate(
-                    line.substringAfter(CANDIDATE_CLOSE), label,
-                ) ?: continue
+                val tone = ScenarioTone.fromLabel(label)
+                val candidate = tone?.let {
+                    cleanScenarioCandidate(line.substringAfter(CANDIDATE_CLOSE), label)
+                }
+                pendingField = null
+                pendingTone = null
+                if (tone == null) continue
+                if (candidate == null) {
+                    // 行头独占一行、正文在下一行：记待填语气。
+                    pendingTone = tone
+                    pendingToneLabel = label
+                    continue
+                }
                 // 同一条候选只留首次出现（模型偶尔给两条一模一样的）；
                 // 每种语气最多 2 条，多出的丢弃（规约：6 种语气各 2 条，共 12 条）。
                 if (candidates.none { it.tone == tone && it.text == candidate } &&
@@ -145,7 +167,24 @@ fun parseScenarioReply(text: String): ScenarioReplyResult? {
                     candidates.add(ScenarioCandidate(tone, candidate))
                 }
             }
-            else -> Unit
+            else -> {
+                val tone = pendingTone
+                when {
+                    tone != null -> {
+                        val candidate = cleanScenarioCandidate(line, pendingToneLabel)
+                        pendingTone = null
+                        if (candidate != null &&
+                            candidates.none { it.tone == tone && it.text == candidate } &&
+                            candidates.count { it.tone == tone } < 2
+                        ) {
+                            candidates.add(ScenarioCandidate(tone, candidate))
+                        }
+                    }
+                    pendingField == "intent" -> { intent = line; pendingField = null }
+                    pendingField == "advice" -> { advice = line; pendingField = null }
+                    else -> Unit
+                }
+            }
         }
     }
     if (candidates.isEmpty()) return null

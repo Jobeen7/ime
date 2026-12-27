@@ -45,16 +45,16 @@ class Paints(context: Context) {
         typeface = Typeface.DEFAULT_BOLD
     }
     val candidateBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    val candidateTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { }
+    val candidateTextPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     /** 选中候选文字画笔：颜色取 panel.selectedCandidateText，其余同候选画笔。 */
-    val selectedCandidateTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { }
-    val candidateIndexPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { }
+    val selectedCandidateTextPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val candidateIndexPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     /**
      * 候选注释画笔（2026-10-29 外观轮）：注释此前与序号共用
      * indexPaint；拆分为独立画笔后注释字体可独立选（颜色仍与
      * 序号同值，外观默认不变）。
      */
-    val candidateCommentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { }
+    val candidateCommentPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     var toolbarPressedColor: Int = 0
     var toolbarIconColor: Int = 0
     /** 工具栏开关启用色（E6）：updateColors 从 panel.toolbarActived 同步。 */

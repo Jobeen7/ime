@@ -44,19 +44,24 @@ internal fun availableBytes(dir: File?): Long {
 }
 
 /**
+ * 镜像放行条件（.52 审查收窄降级）：无登记摘要时禁止走第三方
+ * 代理镜像，只许直连；有摘要强校验时镜像内容仍被摘要锚定。
+ * 摘要须是 64 位十六进制（只查长度会放行 64 个任意字符）。
+ */
+internal fun mirrorAllowed(expectedSha256: String): Boolean {
+    val digest = expectedSha256.trim()
+    return digest.length == 64 && digest.all {
+        it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F'
+    }
+}
+
+/**
  * 主下载 URL 的国内镜像候选（纯函数）：只认 GitHub 形态——
  * gh-proxy.org 代理地址与 github.com 直连地址都换成 gh-proxy.com
  * 代理；其它形态（清单服务器给的非 GitHub 链接等）返回 null，
  * 调用方按无镜像处理，不猜。已是镜像地址时同样返回 null，
  * 避免主备来回倒。
  */
-/**
- * 镜像放行条件（.52 审查收窄降级）：无登记摘要时禁止走第三方
- * 代理镜像，只许直连；有摘要强校验时镜像内容仍被摘要锚定。
- */
-internal fun mirrorAllowed(expectedSha256: String): Boolean =
-    expectedSha256.trim().length == 64
-
 internal fun mirrorDownloadUrl(primaryUrl: String): String? {
     val rest = when {
         primaryUrl.startsWith(PRIMARY_PROXY_PREFIX) ->

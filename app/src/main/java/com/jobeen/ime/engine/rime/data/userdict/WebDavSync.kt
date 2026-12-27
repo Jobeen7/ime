@@ -394,17 +394,32 @@ object WebDavSync {
         merge: UserDictMergeSafety.MergeResult,
         dictName: String,
     ): Int {
-        val lines = merge.preservedSkippedLines
-        if (lines.isEmpty()) return 0
-        uploadFile.appendText(
-            lines.joinToString(separator = "\n", postfix = "\n"),
-            Charsets.UTF_8,
-        )
+        val preserved = merge.preservedSkippedFile
+        val count = merge.preservedSkippedCount
+        if (preserved == null || count == 0) {
+            preserved?.delete()
+            return 0
+        }
+        try {
+            // 导出文件末尾可能无换行：先补换行，坏行不与末行粘连。
+            val needsNewline = uploadFile.length() > 0 &&
+                java.io.RandomAccessFile(uploadFile, "r").use { raf ->
+                    raf.seek(uploadFile.length() - 1)
+                    raf.read() != '\n'.code
+                }
+            java.io.FileOutputStream(uploadFile, true).buffered().use { out ->
+                if (needsNewline) out.write('\n'.code)
+                // 流式复制，不把保留行整段读进内存。
+                preserved.inputStream().use { it.copyTo(out) }
+            }
+        } finally {
+            preserved.delete()
+        }
         Timber.w(
             "webdav upload dict=%s preserved skipped rows=%d (bad rows kept verbatim, sync continues)",
-            dictName, lines.size,
+            dictName, count,
         )
-        return lines.size
+        return count
     }
 
     /**
@@ -463,7 +478,7 @@ object WebDavSync {
             // 场——S4）。远端文件不存在（GET 404）即首次上传、跳
             // 过合并直接新建；其余下载失败（网络/认证等）中止本
             // 次上传——没合并成就不许覆盖远端。
-            val downloadResult = downloadLocked(dictName, session)
+            val downloadResult = downloadLocked(dictName, session, preserveSkippedLines = true)
             downloadResult.exceptionOrNull()?.let { e ->
                 if (!(e is WebDavHttpException && e.httpCode == 404)) throw e
             }
@@ -494,7 +509,9 @@ object WebDavSync {
                     initialHash = initialSnapshotHash,
                     fetchHash = { fetchRemoteDictHash(fileName) },
                     mergeAndReexport = {
-                        val merged = downloadLocked(dictName, session).getOrThrow()
+                        val merged = downloadLocked(
+                            dictName, session, preserveSkippedLines = true,
+                        ).getOrThrow()
                         tempFile.delete()
                         val newCount = session.runOnReady {
                             exportUserDictLive(dictName, tempFile.absolutePath)
@@ -932,6 +949,7 @@ object WebDavSync {
         dictName: String,
         session: RimeSession,
         remoteFile: String = remoteFileName(dictName),
+        preserveSkippedLines: Boolean = false,
     ): Result<DownloadedDict> = withContext(Dispatchers.IO) {
         runCatching {
             checkConfigured()
@@ -1013,6 +1031,7 @@ object WebDavSync {
                     filesDir = appContext.filesDir,
                     cacheDir = appContext.cacheDir,
                     allowEmpty = true,
+                    preserveSkippedLines = preserveSkippedLines,
                     exportCurrent = { tmp ->
                         session.runOnReady { exportUserDictLive(dictName, tmp.absolutePath) }
                     },

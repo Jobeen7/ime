@@ -132,8 +132,8 @@ class QwertyKeyboard(
             fun letter(
                 character: String,
                 punctuation: String,
-                altTextTranslationY: Int = 2,
-                mainTextTranslationY: Int = -2,
+                altTextTranslationY: Int = -2,
+                mainTextTranslationY: Int = 2,
                 id: String? = null,
                 percentWidth: Float = 0.1f,
             ) = alphabetKey(
@@ -162,11 +162,11 @@ class QwertyKeyboard(
                     letter("s", "!", id = KeyIds.Qwerty.KEY_S, percentWidth = 1f / 9f),
                     letter("d", "@", id = KeyIds.Qwerty.KEY_D, percentWidth = 1f / 9f),
                     letter("f", "#", id = KeyIds.Qwerty.KEY_F, percentWidth = 1f / 9f),
-                    letter("g", "$", id = KeyIds.Qwerty.KEY_G, mainTextTranslationY = -2, percentWidth = 1f / 9f),
+                    letter("g", "$", id = KeyIds.Qwerty.KEY_G, mainTextTranslationY = 2, percentWidth = 1f / 9f),
                     letter("h", "%", id = KeyIds.Qwerty.KEY_H, percentWidth = 1f / 9f),
-                    letter("j", "^", id = KeyIds.Qwerty.KEY_J, altTextTranslationY = 4, percentWidth = 1f / 9f),
+                    letter("j", "^", id = KeyIds.Qwerty.KEY_J, altTextTranslationY = -4, percentWidth = 1f / 9f),
                     letter("k", "&", id = KeyIds.Qwerty.KEY_K, percentWidth = 1f / 9f),
-                    letter("l", "*", id = KeyIds.Qwerty.KEY_L, altTextTranslationY = 4, percentWidth = 1f / 9f),
+                    letter("l", "*", id = KeyIds.Qwerty.KEY_L, altTextTranslationY = -4, percentWidth = 1f / 9f),
                 ),
                 listOf(
                     capsLockKey(id = KeyIds.Qwerty.KEY_CAPS),

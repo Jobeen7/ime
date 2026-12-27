@@ -1,33 +1,33 @@
 package com.jobeen.ime.ui.screen
 
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.ContentPaste
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.Spellcheck
-import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LibraryBooks
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.LibraryBooks
+import androidx.compose.material.icons.outlined.Spellcheck
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.TextFormat
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VolumeUp
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import com.jobeen.ime.ui.theme.prism.PrismMotion
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.jobeen.ime.ui.theme.prism.PrismMotion
 
 /**
  * 主页（原设置页改名，2026-12-08）：旧主页的「输入方案」「键盘皮肤」
@@ -50,6 +50,38 @@ import androidx.compose.runtime.setValue
 internal const val MAIN_PAGE_TITLE = "主页"
 
 /**
+ * 入口行单一注册表（L5）：每行只在此定义一次（标题/副标题/图标），
+ * 主页/设置卡/文件/工具四页的 sections 只列 key 序，不再双份
+ * 手写同一行（改一处漏一处）。行序与文案与合并前逐字一致。
+ */
+private val hubRowsByKey: Map<String, HubRow> = listOf(
+    HubRow("schema", "输入方案", "切换与导入导出方案", Icons.Outlined.LibraryBooks),
+    HubRow("rime", "RIME", "部署、同步与通知", Icons.Outlined.Refresh),
+    HubRow("scheme_update", "方案更新", "检查并同步方案更新", Icons.Outlined.Download),
+    HubRow("keyboard", "键盘设置", "候选栏文字，键盘高度等调节", Icons.Outlined.Tune),
+    HubRow("keyboard_behavior", "输入行为", "符号成对、自动空格等上屏行为", Icons.Outlined.TextFields),
+    HubRow("candidates", "候选与预测", "候选内容、窗口显示与纠错", Icons.Outlined.Spellcheck),
+    HubRow("skin", "键盘皮肤", "内置主题与深浅模式", Icons.Outlined.Palette),
+    HubRow("app_appearance", "主题", "应用外观与主题", Icons.Outlined.DarkMode),
+    HubRow("fonts", "键盘字体", "个性化键盘所使用的字体", Icons.Outlined.TextFormat),
+    HubRow("toolbar", "工具栏设置", "自定义皮肤工具栏选项", Icons.Outlined.GridView),
+    HubRow("keyboardMenu", "键盘菜单设置", "键盘菜单选项自定义", Icons.Outlined.Menu),
+    HubRow("voice", "语音输入", "语音输入、识别服务商与插件", Icons.Outlined.VolumeUp),
+    HubRow("ai", "命令面板", "AI 服务商、指令与离线翻译", Icons.Outlined.AutoAwesome),
+    HubRow("userdict", "用户词库", "管理用户词库与同步", Icons.Outlined.LibraryBooks),
+    HubRow("phrase", "常用语", "常用语及变量、标签、分类管理", Icons.Outlined.TextFields),
+    HubRow("clipboard", "剪贴板", "剪贴板监听、历史与规则", Icons.Outlined.ContentPaste),
+    HubRow("backup", "备份与恢复", "应用的备份与恢复", Icons.Outlined.CloudUpload),
+    HubRow("files", "文件管理", "对文件进行浏览、编辑、删除等操作", Icons.Outlined.Folder),
+    HubRow("about", "关于", "版本、外观、日志与许可", Icons.Outlined.Info),
+    HubRow("keyboard_sound", "按键音与震动", "按键音效与触感反馈", Icons.Outlined.VolumeUp),
+    HubRow("stats", "输入统计", "查看输入字数、速度与准确率", Icons.Outlined.BarChart),
+).associateBy { it.key }
+
+internal fun hubRow(key: String): HubRow =
+    hubRowsByKey[key] ?: error("unknown hub row key: $key")
+
+/**
  * 合并页分类（纯数据，可单测）：分类名、顺序、每类含项整套按
  * 参照八任务分类实物（输入方案与引擎／键盘与按键／候选与学习／
  * 外观与主题／工具栏与菜单／语音与 AI／数据与同步／高级与关于），
@@ -61,60 +93,60 @@ internal fun settingsPageSections(): List<HubSection> = listOf(
     HubSection(
         "输入方案与引擎",
         listOf(
-            HubRow("schema", "输入方案", "切换与导入导出方案", Icons.Outlined.LibraryBooks),
-            HubRow("rime", "RIME", "部署、同步与通知", Icons.Outlined.Refresh),
-            HubRow("scheme_update", "方案更新", "检查并同步方案更新", Icons.Outlined.Download),
+            hubRow("schema"),
+            hubRow("rime"),
+            hubRow("scheme_update"),
         ),
     ),
     HubSection(
         "键盘与按键",
         listOf(
-            HubRow("keyboard", "键盘设置", "候选栏文字，键盘高度等调节", Icons.Outlined.Tune),
-            HubRow("keyboard_behavior", "输入行为", "符号成对、自动空格等上屏行为", Icons.Outlined.TextFields),
+            hubRow("keyboard"),
+            hubRow("keyboard_behavior"),
         ),
     ),
     HubSection(
         "候选与学习",
         listOf(
-            HubRow("candidates", "候选与预测", "候选内容、窗口显示与纠错", Icons.Outlined.Spellcheck),
+            hubRow("candidates"),
         ),
     ),
     HubSection(
         "外观与主题",
         listOf(
-            HubRow("skin", "键盘皮肤", "内置主题与深浅模式", Icons.Outlined.Palette),
-            HubRow("app_appearance", "主题", "应用外观与主题", Icons.Outlined.DarkMode),
-            HubRow("fonts", "键盘字体", "个性化键盘所使用的字体", Icons.Outlined.TextFormat),
+            hubRow("skin"),
+            hubRow("app_appearance"),
+            hubRow("fonts"),
         ),
     ),
     HubSection(
         "工具栏与菜单",
         listOf(
-            HubRow("toolbar", "工具栏设置", "自定义皮肤工具栏选项", Icons.Outlined.GridView),
-            HubRow("keyboardMenu", "键盘菜单设置", "键盘菜单选项自定义", Icons.Outlined.Menu),
+            hubRow("toolbar"),
+            hubRow("keyboardMenu"),
         ),
     ),
     HubSection(
         "语音与 AI",
         listOf(
-            HubRow("voice", "语音输入", "语音输入、识别服务商与插件", Icons.Outlined.VolumeUp),
-            HubRow("ai", "命令面板", "AI 服务商、指令与离线翻译", Icons.Outlined.AutoAwesome),
+            hubRow("voice"),
+            hubRow("ai"),
         ),
     ),
     HubSection(
         "数据与同步",
         listOf(
-            HubRow("userdict", "用户词库", "管理用户词库与同步", Icons.Outlined.LibraryBooks),
-            HubRow("phrase", "常用语", "常用语及变量、标签、分类管理", Icons.Outlined.TextFields),
-            HubRow("clipboard", "剪贴板", "剪贴板监听、历史与规则", Icons.Outlined.ContentPaste),
-            HubRow("backup", "备份与恢复", "应用的备份与恢复", Icons.Outlined.CloudUpload),
-            HubRow("files", "文件管理", "对文件进行浏览、编辑、删除等操作", Icons.Outlined.Folder),
+            hubRow("userdict"),
+            hubRow("phrase"),
+            hubRow("clipboard"),
+            hubRow("backup"),
+            hubRow("files"),
         ),
     ),
     HubSection(
         "高级与关于",
         listOf(
-            HubRow("about", "关于", "版本、外观、日志与许可", Icons.Outlined.Info),
+            hubRow("about"),
         ),
     ),
 )
@@ -243,15 +275,15 @@ internal fun settingsRootSections(): List<HubSection> = listOf(
     HubSection(
         "",
         listOf(
-            HubRow("keyboard", "键盘设置", "候选栏文字，键盘高度等调节", Icons.Outlined.Tune),
-            HubRow("keyboard_behavior", "输入行为", "符号成对、自动空格等上屏行为", Icons.Outlined.TextFields),
-            HubRow("keyboard_sound", "按键音与震动", "按键音效与触感反馈", Icons.Outlined.VolumeUp),
-            HubRow("fonts", "键盘字体", "个性化键盘所使用的字体", Icons.Outlined.TextFormat),
-            HubRow("toolbar", "工具栏设置", "自定义皮肤工具栏选项", Icons.Outlined.GridView),
-            HubRow("keyboardMenu", "键盘菜单设置", "键盘菜单选项自定义", Icons.Outlined.Menu),
-            HubRow("candidates", "候选与预测", "候选内容、窗口显示与纠错", Icons.Outlined.Spellcheck),
-            HubRow("skin", "键盘皮肤", "内置主题与深浅模式", Icons.Outlined.Palette),
-            HubRow("rime", "RIME", "部署、同步与通知", Icons.Outlined.Refresh),
+            hubRow("keyboard"),
+            hubRow("keyboard_behavior"),
+            hubRow("keyboard_sound"),
+            hubRow("fonts"),
+            hubRow("toolbar"),
+            hubRow("keyboardMenu"),
+            hubRow("candidates"),
+            hubRow("skin"),
+            hubRow("rime"),
         ),
     ),
 )
@@ -266,15 +298,15 @@ internal fun filePageSections(): List<HubSection> = listOf(
     HubSection(
         "文件与传输",
         listOf(
-            HubRow("files", "文件管理", "对文件进行浏览、编辑、删除等操作", Icons.Outlined.Folder),
-            HubRow("scheme_update", "方案更新", "检查并同步方案更新", Icons.Outlined.Download),
+            hubRow("files"),
+            hubRow("scheme_update"),
         ),
     ),
     HubSection(
         "数据管理",
         listOf(
-            HubRow("backup", "备份与恢复", "应用的备份与恢复", Icons.Outlined.CloudUpload),
-            HubRow("userdict", "用户词库", "管理用户词库与同步", Icons.Outlined.LibraryBooks),
+            hubRow("backup"),
+            hubRow("userdict"),
         ),
     ),
 )
@@ -298,11 +330,11 @@ internal fun toolPageSections(): List<HubSection> = listOf(
     HubSection(
         "",
         listOf(
-            HubRow("phrase", "常用语", "常用语及变量、标签、分类管理", Icons.Outlined.TextFields),
-            HubRow("clipboard", "剪贴板", "剪贴板监听、历史与规则", Icons.Outlined.ContentPaste),
-            HubRow("ai", "命令面板", "AI 服务商、指令与离线翻译", Icons.Outlined.AutoAwesome),
-            HubRow("voice", "语音输入", "语音输入、识别服务商与插件", Icons.Outlined.VolumeUp),
-            HubRow("stats", "输入统计", "查看输入字数、速度与准确率", Icons.Outlined.BarChart),
+            hubRow("phrase"),
+            hubRow("clipboard"),
+            hubRow("ai"),
+            hubRow("voice"),
+            hubRow("stats"),
         ),
     ),
 )

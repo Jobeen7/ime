@@ -18,13 +18,13 @@ import org.junit.Test
 class MainSettingsCatalogTest {
 
     @Test
-    fun catalogPageKeys_twentyOneKeysNoGhostKeys() {
-        // 21 键（含主页「设置」行 settings_hub）：已删的 scripts／skin_editor／appearance 中间页
+    fun catalogPageKeys_twentyTwoKeysNoGhostKeys() {
+        // 22 键（含主页「设置」行 settings_hub 与 keyboard_sound 直达键）：已删的 scripts／skin_editor／appearance 中间页
         // 不在键集里，深链不得指向不存在的页。
         assertEquals(
             setOf(
                 "schema", "rime", "skin", "settings_hub",
-                "keyboard", "keyboard_behavior", "candidates",
+                "keyboard", "keyboard_behavior", "keyboard_sound", "candidates",
                 "fonts", "toolbar", "keyboardMenu", "symbol_bar",
                 "files", "scheme_update", "userdict", "backup",
                 "phrase", "clipboard", "ai", "voice", "stats", "app_appearance",

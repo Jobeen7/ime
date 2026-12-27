@@ -28,7 +28,7 @@ import com.jobeen.ime.R
  */
 fun catalogPageKeys(): Set<String> = setOf(
     "schema", "rime", "skin", "settings_hub",
-    "keyboard", "keyboard_behavior", "candidates",
+    "keyboard", "keyboard_behavior", "keyboard_sound", "candidates",
     "fonts", "toolbar", "keyboardMenu", "symbol_bar",
     "files", "scheme_update", "userdict", "backup",
     "phrase", "clipboard", "ai", "voice", "stats", "app_appearance",

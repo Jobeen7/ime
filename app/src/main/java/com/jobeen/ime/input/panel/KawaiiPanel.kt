@@ -1495,18 +1495,9 @@ class KawaiiPanel(
         appScope.launch {
             val instructions = withContext(Dispatchers.IO) {
                 aiRepository.ensureSeeded()
-                val list = aiRepository.getInstructions()
-                // 预连接：指令将用的服务商 origin 先把 TCP＋TLS
-                // 建进共享连接池（无鉴权 HEAD、不带内容，见
-                // AiPreconnect）；用户点运行＋确认的几秒里连接
-                // 已热，正式请求省握手。失败静默、不挡面板。
-                runCatching {
-                    val usedIds = list.mapNotNull { it.providerID }.toSet()
-                    val providers = aiRepository.getProviders()
-                        .filter { it.id in usedIds || it.isDefault }
-                    providers.forEach { AiPreconnect.warm(it) }
-                }
-                list
+                // 预连接不在开面板时全热：点某条指令时只热该指令
+                // 将运行的服务商（见 onCommandInstructionClick）。
+                aiRepository.getInstructions()
             }
             commandPanelView.setInstructions(instructions)
         }
@@ -1572,6 +1563,8 @@ class KawaiiPanel(
             val (providerName, template) = withContext(Dispatchers.IO) {
                 val provider = instruction.providerID?.let { aiRepository.getProviderById(it) }
                     ?: aiRepository.getDefaultProvider()
+                // 只热将运行的服务商：确认框停留的几秒里连接建好。
+                provider?.let { runCatching { AiPreconnect.warm(it) } }
                 // 模板决定输入之外还发什么：确认文案须与实际载荷一致。
                 val userPrompt = instruction.userPromptID
                     ?.let { aiRepository.getUserPromptById(it) }
@@ -1637,6 +1630,8 @@ class KawaiiPanel(
             val providerName = withContext(Dispatchers.IO) {
                 val provider = instruction.providerID?.let { aiRepository.getProviderById(it) }
                     ?: aiRepository.getDefaultProvider()
+                // 只热将运行的服务商：确认框停留的几秒里连接建好。
+                provider?.let { runCatching { AiPreconnect.warm(it) } }
                 provider?.name.orEmpty()
             }
             // 记忆匹配在确认前算好：确认框里的背景条数与实际发送的一致。

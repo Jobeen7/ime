@@ -62,7 +62,7 @@ class CommandPanelView(
     /** 首个正文字到达的耗时毫秒（未到为 null；状态行显示「首字 X.Xs」）。 */
     private var firstTokenMs: Long? = null
 
-    /** 每秒刷新一次状态行已过时间（松烟式：3 秒后显示 m:ss＋取消）。 */
+    /** 每秒刷新一次状态行已过时间（上游式：3 秒后显示 m:ss＋取消）。 */
     private val elapsedTicker: Runnable = Runnable {
         if (!running) return@Runnable
         updateStatusText()
@@ -149,7 +149,7 @@ class CommandPanelView(
         setPadding(hPad, vPad, hPad, vPad)
     }
 
-    /** 运行中取消按钮：只在跑指令时显示，点按中止本次请求（松烟式等待态）。 */
+    /** 运行中取消按钮：只在跑指令时显示，点按中止本次请求（上游式等待态）。 */
     private val cancelView = TextView(context).apply {
         text = context.getString(R.string.ai_cancel)
         setTextSize(14f)
@@ -392,7 +392,7 @@ class CommandPanelView(
     /**
      * 运行中：状态行显示带指令名的进度（「正在润色…」）、各行与
      * 「运行」按钮禁点；跑完／取消恢复，进度行隐藏并清空。
-     * 松烟式等待态：开始计时，3 秒后状态行追加已过时间（m:ss，
+     * 上游式等待态：开始计时，3 秒后状态行追加已过时间（m:ss，
      * 每秒刷新）＋取消按钮；点取消由调用方中止本次请求。
      */
     fun setRunning(isRunning: Boolean, instructionName: String = "") {
@@ -624,10 +624,10 @@ class CommandPanelView(
         /** 指令列表滚动区初态可见行数（Jobeen 2026-12-09：恢复第五条，面板可滚动；只露四行，第五条滑到底才见）。 */
         const val VISIBLE_ROWS = 4
 
-        /** 3 秒后状态行开始显示已过时间（松烟 ToolPanelView 同值）。 */
+        /** 3 秒后状态行开始显示已过时间（上游 ToolPanelView 同值）。 */
         const val ELAPSED_SHOWN_AFTER_SECONDS = 3L
 
-        /** 已过时间格式 m:ss（纯函数，可单测；松烟 "%d:%02d" 同款）。 */
+        /** 已过时间格式 m:ss（纯函数，可单测；上游 "%d:%02d" 同款）。 */
         fun formatElapsed(seconds: Long): String =
             String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)
 

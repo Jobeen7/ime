@@ -87,7 +87,7 @@ class CommandPanelLogicTest {
         assertFalse(CommandPanelView.shouldReplaceSourceBeforeCursor("", null, "原文\n"))
     }
 
-    /** 等待态计时（松烟式）：m:ss 格式，3 秒后才显示已过时间。 */
+    /** 等待态计时（上游式）：m:ss 格式，3 秒后才显示已过时间。 */
     @Test
     fun elapsedFormatAndThreshold() {
         assertEquals("0:00", CommandPanelView.formatElapsed(0))

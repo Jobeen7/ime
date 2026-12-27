@@ -55,4 +55,15 @@ class CrashTrapTest {
         assertFalse(CrashTrap.isCrashFileName("last_crash.txt.bak"))
         assertFalse(CrashTrap.isCrashFileName("crash"))
     }
+
+    @org.junit.Test
+    fun parseCrashVersion_readsHeaderAndOldRecordIsNull() {
+        val text = "thread: main\ntime: 1\nprocess: com.jobeen.ime\n" +
+            "version: 1.1.21 (289)\njava.lang.Exception: x"
+        org.junit.Assert.assertEquals("1.1.21 (289)", CrashTrap.parseCrashVersion(text))
+        org.junit.Assert.assertNull(
+            CrashTrap.parseCrashVersion("thread: main\njava.lang.Exception: x"),
+        )
+    }
+
 }

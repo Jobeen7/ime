@@ -2819,8 +2819,8 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                         CandidatePreferCache.ensureLoadInBackground(ctx)
                         CandidatePreferCache.currentCache()
                     }
-                    // gram 不进重排（2026-11-17 性能 ②，按简意）：
-                    // 简意 RimeEngine.restoreCandidates 传 gramDb=null，
+                    // gram 不进重排（2026-11-17 性能 ②，按上游）：
+                    // 上游 RimeEngine.restoreCandidates 传 gramDb=null，
                     // 重排零 gram 工作，只按偏好＋长度排；预测
                     // （PredictionManager.modelPredictions）仍用 gramDb
                     // 出联想。重排每批至多 10 个候选的 gram 查询

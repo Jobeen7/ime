@@ -136,4 +136,16 @@ class MainThreadWatchdogTest {
         assertEquals(1, h.delayedPosts.size)
         assertEquals(MainThreadWatchdog.TICK_INTERVAL_MS, h.delayedPosts.single().second)
     }
+
+    @Test
+    fun suspendGapDoesNotReportLag() {
+        val h = Harness()
+        h.watchdog.start()
+        // 挂起间隙（>60s）：不是主线程阻塞，不上报；恢复后照常重投。
+        h.now = 3_600_000L
+        h.runLastTick()
+        assertEquals(emptyList<Long>(), h.lags)
+        assertEquals(1, h.delayedPosts.size)
+    }
+
 }

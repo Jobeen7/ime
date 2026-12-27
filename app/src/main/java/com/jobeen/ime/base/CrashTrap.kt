@@ -39,11 +39,19 @@ object CrashTrap {
     /** 复制到剪贴板时的截断上限（字素口径，与旧自动取回的上限一致） */
     const val MAX_CHARS = 24_000
 
-    /** 一份崩溃记录：正文与发生时间（文件落盘时间，即异常时刻） */
+    /** 一份崩溃记录：正文、发生时间（文件落盘时间）与记录标注的版本。 */
     data class PendingCrash(
         val text: String,
         val occurredAtMs: Long,
+        /** 头行 version 值（如 `1.1.21 (289)`）；旧记录无此行时为 null，UI 明示未标注。 */
+        val versionLabel: String? = null,
     )
+
+    /** 从崩溃正文头行解析版本标注（纯函数）；无 version 行返回 null。 */
+    internal fun parseCrashVersion(text: String): String? =
+        text.lineSequence().take(8)
+            .firstOrNull { it.startsWith("version: ") }
+            ?.removePrefix("version: ")?.trim()?.takeIf { it.isNotEmpty() }
 
     /**
      * 崩溃记录头行：版本号随崩溃落盘，读诊断包时一眼区分新旧崩溃
@@ -150,7 +158,11 @@ object CrashTrap {
         val latest = candidates.maxByOrNull { it.lastModified() } ?: return null
         val text = runCatching { latest.readText() }.getOrNull()
             ?.takeIf { it.isNotBlank() } ?: return null
-        return PendingCrash(text = text, occurredAtMs = latest.lastModified())
+        return PendingCrash(
+            text = text,
+            occurredAtMs = latest.lastModified(),
+            versionLabel = parseCrashVersion(text),
+        )
     }
 
     /**

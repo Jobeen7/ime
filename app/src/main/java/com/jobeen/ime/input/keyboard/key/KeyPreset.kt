@@ -11,12 +11,14 @@ import com.jobeen.ime.input.keyboard.key.KeyDef.Appearance.Variant
 /**
  * 出厂 26 键字母键（.19 原样，施工单 4：默认分支恢复此口径）：
  * 小写显示、副标为标点、字号 22；长按直接提交标点。
+ * 数字/符号副标在字母上方（2026-12-27 Jobeen 令，全皮肤一致，
+ * 与原内置皮肤同口径；九宫格数字在下不动，见 mixedAlphabetKey）。
  */
 fun alphabetKey(
     character: String,
     punctuation: String,
-    altTextTranslationY: Int = 2,
-    mainTextTranslationY: Int = -2,
+    altTextTranslationY: Int = -2,
+    mainTextTranslationY: Int = 2,
     id: String? = null,
     /** 行宽占比（缺省 0.1f；26 键 A 行首尾键取 0.15f，见行和不变量）。 */
     percentWidth: Float = 0.1f,
@@ -28,6 +30,7 @@ fun alphabetKey(
         textSize = 22f,
         altTextTranslationY = altTextTranslationY,
         mainTextTranslationY = mainTextTranslationY,
+        altAbove = true,
         variant = Variant.Normal,
         percentWidth = percentWidth,
     ), behaviors = setOf(

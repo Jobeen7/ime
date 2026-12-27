@@ -1635,8 +1635,10 @@ class AltTextKeyView(
         background = null
         includeFontPadding = true
         maxLines = 1
-        // 副文字不省略号截断：九宫格数字曾被留白挤成小点。
-        ellipsize = null
+        // 长副文字在键宽内省略号截断（constrainedWidth 钳宽）；
+        // 短数字（如九宫格副标）放得下不受影响——此前小点是
+        // 留白层吃宽所致，留白层已删，不靠关省略兜底。
+        ellipsize = TextUtils.TruncateAt.END
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, def.skinAltTextSize ?: def.altTextSize)
         setTypeface(GlobalFonts.typefaceFor(context, FontRole.KEY, Typeface.BOLD) ?: typeface, Typeface.BOLD)
         text = def.altText
@@ -1655,8 +1657,10 @@ class AltTextKeyView(
         background = null
         includeFontPadding = true
         maxLines = 1
-        // 副文字不省略号截断：九宫格数字曾被留白挤成小点。
-        ellipsize = null
+        // 长副文字在键宽内省略号截断（constrainedWidth 钳宽）；
+        // 短数字（如九宫格副标）放得下不受影响——此前小点是
+        // 留白层吃宽所致，留白层已删，不靠关省略兜底。
+        ellipsize = TextUtils.TruncateAt.END
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, def.skinAltTextSize ?: def.altTextSize)
         setTypeface(GlobalFonts.typefaceFor(context, FontRole.KEY, Typeface.BOLD) ?: typeface, Typeface.BOLD)
         text = def.skinTopText ?: ""
@@ -1699,19 +1703,23 @@ class AltTextKeyView(
     }
 
     private fun applyLayout() {
+        // 副标在上（26 键/英文）：副标 bias 0.18、主字 0.60；
+        // 副标在下（九宫格等）：主字 0.25、副标 0.8（原口径）。
+        val altAbove = (def as? KeyDef.Appearance.AltText)?.altAbove == true
         mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
             startToStart = parentId
             endToEnd = parentId
             topToTop = parentId
             bottomToBottom = parentId
-            verticalBias = 0.25f
+            verticalBias = if (altAbove) 0.60f else 0.25f
         }
         altText.updateLayoutParams<ConstraintLayout.LayoutParams> {
             startToStart = parentId
             endToEnd = parentId
             topToTop = parentId
             bottomToBottom = parentId
-            verticalBias = 0.8f
+            verticalBias = if (altAbove) 0.18f else 0.8f
+            constrainedWidth = true
         }
         topText.updateLayoutParams<ConstraintLayout.LayoutParams> {
             startToStart = parentId
@@ -1719,6 +1727,7 @@ class AltTextKeyView(
             topToTop = parentId
             bottomToBottom = parentId
             verticalBias = 0.1f
+            constrainedWidth = true
         }
 
         val altDef = def as KeyDef.Appearance.AltText

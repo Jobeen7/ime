@@ -4,6 +4,7 @@ package com.jobeen.ime.skin
 
 import com.jobeen.ime.skin.library.BuiltinPreviewLayout
 import com.jobeen.ime.skin.library.builtinPreviewRows
+import com.jobeen.ime.skin.library.previewLayoutForName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,5 +25,22 @@ class PreviewSpanAlignTest {
         assertEquals("⌫", rows[0][4].label)
         assertEquals("⏎", rows[2][4].label)
         assertTrue(rows.all { row -> kotlin.math.abs(row.sumOf { it.weight.toDouble() } - 1.0) < 0.01 })
+    }
+
+    @Test
+    fun previewLayoutForName_mapsSchemeLayout() {
+        assertEquals(BuiltinPreviewLayout.T9, previewLayoutForName("T9"))
+        assertEquals(BuiltinPreviewLayout.T9, previewLayoutForName(null))
+        // 方案未写 layout = 全键盘，不是九宫格。
+        assertEquals(BuiltinPreviewLayout.QWERTY, previewLayoutForName(""))
+        assertEquals(BuiltinPreviewLayout.QWERTY, previewLayoutForName("Qwerty"))
+        assertEquals(BuiltinPreviewLayout.T15, previewLayoutForName("T15"))
+    }
+
+    @Test
+    fun qwerty_rowsCarryRealKeyLabels() {
+        val rows = builtinPreviewRows(BuiltinPreviewLayout.QWERTY)!!
+        val labels = rows.flatten().map { it.label }
+        assertTrue(labels.containsAll(listOf("q", "w", "e", "a", "s", "z", "x")))
     }
 }

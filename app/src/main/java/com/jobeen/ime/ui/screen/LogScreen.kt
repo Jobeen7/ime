@@ -204,7 +204,13 @@ fun LogScreen(onBack: () -> Unit) {
                         .format(java.util.Date(crash.occurredAtMs))
                 }
                 Text(
-                    text = stringResource(R.string.last_crash_time, crashTimeText),
+                    // 版本明示：旧记录无版本行时标「未标注（旧记录）」，
+                    // 不让旧崩溃被误认成当前版本。
+                    text = stringResource(
+                        R.string.last_crash_time,
+                        crashTimeText,
+                        crash.versionLabel ?: "未标注（旧记录）",
+                    ),
                     color = MaterialTheme.colorScheme.error,
                     fontSize = com.jobeen.ime.ui.theme.prism.prismType.caption1.fontSize,
                     modifier = Modifier

@@ -45,7 +45,7 @@ class SecurityLowGroupCGuardTest {
     }
 
     // debug 清单：设置页导出供 adb 直启，但每条必须挂 DUMP 权限
-    // （普通应用拿不到），不许裸导出；ExternalAction 不得在此导出。
+    // （普通应用拿不到），不许裸导出；已删的外部动作页不得复活。
     @Test
     fun debugManifest_exportsOnlyBehindDumpPermission() {
         val manifest = textOf("app/src/debug/AndroidManifest.xml")

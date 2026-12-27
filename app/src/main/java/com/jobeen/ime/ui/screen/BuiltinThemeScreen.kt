@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -74,16 +75,23 @@ import com.jobeen.ime.data.keyboard.theme.MonetPalette
 import com.jobeen.ime.data.keyboard.theme.ThemeCode
 import com.jobeen.ime.data.keyboard.theme.ThemeImport
 import com.jobeen.ime.data.manager.KeyboardManager
+import com.jobeen.ime.data.manager.discoverSchemes
+import com.jobeen.ime.data.manager.effectiveEnabledIds
+import com.jobeen.ime.engine.rime.data.DataManager
 import com.jobeen.ime.skin.diag.DiagLog
 import com.jobeen.ime.skin.library.SkinColorMode
 import com.jobeen.ime.skin.library.SkinLibraryPrefs
+import com.jobeen.ime.skin.library.MiniPreviewKey
 import com.jobeen.ime.skin.library.SkinMiniPreview
-import com.jobeen.ime.skin.library.genericPreviewRows
+import com.jobeen.ime.skin.library.builtinPreviewRows
+import com.jobeen.ime.skin.library.previewLayoutForName
 import com.jobeen.ime.skin.library.miniPreviewPalette
 import com.jobeen.ime.ui.theme.prism.prismType
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * 内置皮肤选择页——取回原代码（正式版 v1.1.20 皮肤库页 `SkinLibraryScreen`
@@ -92,7 +100,7 @@ import kotlinx.coroutines.delay
  * 快照、扫码建皮肤、多选等自定义皮肤部分）。
  * 顶栏 ⋮ 菜单 7 项（2026-11-18 Jobeen 定，顺序固定）：扫码导入／分享／
  * 导出／浅色／深色／跟随系统／重置内置。分享与导出走 ThemeCode 二维码
- * 链路（简意 shareTheme／QR 对话框原样，见下）；重置内置的确认框取原
+ * 链路（上游 shareTheme／QR 对话框原样，见下）；重置内置的确认框取原
  * 库页，动作等效于默认卡的切默认双槽（原 applier.revertToDefault 已随
  * 皮肤库删除，内置页无生效皮肤可清；颜色模式不动，与确认框文案一致）。
  *
@@ -114,7 +122,7 @@ fun BuiltinThemeScreen(
     var colorMode by remember { mutableStateOf(SkinLibraryPrefs.getColorMode(context)) }
     // 顶栏 ⋮ 菜单展开态（原库页 :296）。
     var showTopMenu by remember { mutableStateOf(false) }
-    // 扫码来源选择框展开态（简意 showScanSourceDialog）。
+    // 扫码来源选择框展开态（上游 showScanSourceDialog）。
     var showScanSourceDialog by remember { mutableStateOf(false) }
     var themeId by remember {
         mutableStateOf(KeyboardManager.Keyboard.getThemeId(context))
@@ -128,7 +136,7 @@ fun BuiltinThemeScreen(
     var dialogText by remember { mutableStateOf<Pair<String, String>?>(null) }
     var pendingLegacyImport by remember { mutableStateOf<KeyboardTheme?>(null) }
     var showLegacyOverwriteDialog by remember { mutableStateOf(false) }
-    // 分享／导出用主题码与对话框态（简意 :149-151 同名 state）。
+    // 分享／导出用主题码与对话框态（上游 :149-151 同名 state）。
     var qrCodeText by remember { mutableStateOf<String?>(null) }
     var showQrDialog by remember { mutableStateOf(false) }
     // 重置内置确认框态（原库页 showResetConfirm）。
@@ -178,8 +186,29 @@ fun BuiltinThemeScreen(
     // 当前生效主题（分享／导出对象，与卡片选中态同一口径；byId 有
     // DEFAULT 兜底，恒非空——原库页“无生效皮肤”分支在此页无触发条件）。
     fun currentTheme(): KeyboardTheme = KeyboardTheme.byId(effectiveThemeId)
-    // 主题码二维码位图（简意 :~285 的派生逻辑；remember 无条件调用、
-    // 以 qrCodeText 为键，空码时为 null——简意把 remember 写在
+    // 预览用真实键盘（2026-12-27 Jobeen 令）：按当前方案的布局
+    // （启用表首个方案的 layout 字段）取该键盘出厂几何＋键面标签，
+    // 不用示意色块。读盘走 IO，读到前先按九宫格画、读到后换真实布局。
+    var previewRows by remember {
+        mutableStateOf<List<List<MiniPreviewKey>>?>(
+            builtinPreviewRows(previewLayoutForName(null)),
+        )
+    }
+    LaunchedEffect(Unit) {
+        val rows = withContext(Dispatchers.IO) {
+            runCatching {
+                val userDir = DataManager.userDataDir
+                val sharedDir = DataManager.sharedDataDir
+                val disk = discoverSchemes(userDir, sharedDir)
+                val enabled = effectiveEnabledIds(userDir, sharedDir, disk.map { it.id })
+                val layout = disk.firstOrNull { it.id == enabled.firstOrNull() }?.layout
+                builtinPreviewRows(previewLayoutForName(layout))
+            }.getOrNull()
+        }
+        if (rows != null) previewRows = rows
+    }
+    // 主题码二维码位图（上游 :~285 的派生逻辑；remember 无条件调用、
+    // 以 qrCodeText 为键，空码时为 null——上游把 remember 写在
     // takeIf?.let 里，条件变化会动 slot 表，改成键控写法）。
     val qrBitmap = remember(qrCodeText) {
         qrCodeText?.takeIf { it.isNotEmpty() }?.let { ThemeCode.toBitmap(it) }
@@ -225,7 +254,7 @@ fun BuiltinThemeScreen(
     val qrScanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
         handleScannedQrText(result.contents)
     }
-    // 相册扫码（简意 galleryLauncher 原样：GetContent 选图→解码图中
+    // 相册扫码（上游 galleryLauncher 原样：GetContent 选图→解码图中
     // 二维码→与相机扫码同一导入处理；uri 空＝取消不提示，图中无码＝
     // 无效码对话框）。
     val galleryLauncher = rememberLauncherForActivityResult(
@@ -259,8 +288,8 @@ fun BuiltinThemeScreen(
         }
     }
 
-    // ---- 当前主题的 ThemeCode 二维码分享（简意 :196-223 原样） ----
-    // 简意的 qrCodeText 由导出选择器先置位，本页在点按时现算——故码作参数
+    // ---- 当前主题的 ThemeCode 二维码分享（上游 :196-223 原样） ----
+    // 上游的 qrCodeText 由导出选择器先置位，本页在点按时现算——故码作参数
     // 传，不读尚未重组的 qrCodeText state（否则读到旧值）。
     fun shareCodeText(code: String): String {
         val theme = currentTheme()
@@ -357,6 +386,7 @@ fun BuiltinThemeScreen(
                     themeDarkId = KeyboardTheme.DARK_DEFAULT_ID
                     switchCheck = builtinThemeDefaultText
                 },
+                previewRows = previewRows,
                 modifier = Modifier.weight(1f),
             )
             val monetTheme = KeyboardTheme.byId(MonetPalette.ID)
@@ -370,6 +400,7 @@ fun BuiltinThemeScreen(
                     syncThemeMirror(monetTheme.id)
                     switchCheck = monetTheme.name
                 },
+                previewRows = previewRows,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -415,6 +446,7 @@ fun BuiltinThemeScreen(
                     themeDarkId = KeyboardTheme.BIN_DARK_ID
                     switchCheck = binTheme.name
                 },
+                previewRows = previewRows,
                 modifier = Modifier.weight(1f),
             )
             Box(Modifier.weight(1f))
@@ -447,7 +479,7 @@ fun BuiltinThemeScreen(
             ),
         )
     }
-    // 扫码来源选择（简意 :525-549 原样：相机／相册两项＋取消；
+    // 扫码来源选择（上游 :525-549 原样：相机／相册两项＋取消；
     // 相机走现有 launchQrScan()，相册走图库选图＋解码）。
     if (showScanSourceDialog) {
         SettingsDialog(
@@ -481,7 +513,7 @@ fun BuiltinThemeScreen(
             ),
         )
     }
-    // 主题二维码对话框（简意 :561-595 原样，框体用本页 SettingsDialog：
+    // 主题二维码对话框（上游 :561-595 原样，框体用本页 SettingsDialog：
     // 副标题＋主题名＋二维码图；操作：分享／复制主题码／关闭）。
     if (showQrDialog && qrBitmap != null) {
         SettingsDialog(
@@ -685,8 +717,8 @@ fun BuiltinThemeScreen(
 /**
  * 内置主题卡（原库页 1739-1801，逐字取回）：与皮肤卡同形（主题跟随卡＋
  * 迷你预览＋名称，选中态绿框＋对勾——用户 21:18 纠正，不用蓝框），无 ⋮
- * 菜单、无副标题；点按即切。预览用通用示意行只呈现配色（内置主题不
- * 绑定布局）；与同名皮肤卡的区别仅在于有无 ⋮ 菜单。
+ * 菜单、无副标题；点按即切。预览画当前方案布局的真实键盘
+ * （出厂几何＋键面标签＋主题配色）；名字居中。
  */
 @Composable
 private fun BuiltinThemeCard(
@@ -696,6 +728,7 @@ private fun BuiltinThemeCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     label: String? = null,
+    previewRows: List<List<MiniPreviewKey>>? = null,
 ) {
     val borderColor = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
     // 2026-12-06：Material 的 clip+background(LocalMonetCardColor)+border → 玻璃面。
@@ -711,7 +744,7 @@ private fun BuiltinThemeCard(
             Box {
                 SkinMiniPreview(
                     palette = miniPreviewPalette(theme.colors),
-                    layoutRows = genericPreviewRows(),
+                    layoutRows = previewRows,
                 )
                 if (isActive) {
                     Box(
@@ -731,6 +764,7 @@ private fun BuiltinThemeCard(
                     }
                 }
             }
+            // 皮肤名字居中（2026-12-27 Jobeen 令）。
             Text(
                 label ?: theme.name,
                 fontWeight = FontWeight.Medium,
@@ -738,7 +772,10 @@ private fun BuiltinThemeCard(
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 6.dp),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
             )
         }
         // 描边画在玻璃之上（GlassSurface 本身不带描边参数）：
@@ -755,7 +792,7 @@ private fun BuiltinThemeCard(
     }
 }
 
-// 从图库图片解码二维码文本（简意 decodeQrFromImage 原样）。
+// 从图库图片解码二维码文本（上游 decodeQrFromImage 原样）。
 // 两-pass 采样解码：先 inJustDecodeBounds 读尺寸，再按最长边 ≤2048
 // 算 2 的幂 inSampleSize 解码，避免原图整张进内存 OOM；流两次打开。
 private fun decodeQrFromImage(context: Context, uri: Uri): String? {

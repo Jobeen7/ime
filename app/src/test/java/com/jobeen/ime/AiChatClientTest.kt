@@ -445,14 +445,23 @@ class AiChatClientTest {
         ).jsonObject
         assertEquals("glm-4.7-flash", scenario["model"]!!.jsonPrimitive.content)
         assertTrue(scenario.containsKey("presence_penalty"))
-        // 非智谱域同名模型同样切换（.59 真机未命中，失败有回退兜底）。
+        // 非智谱域同名模型同样切换（失败有回退兜底）；带网关前缀时保留前缀。
         val gateway = json.parseToJsonElement(
             buildChatRequest(
                 zhipu.copy(baseURL = "https://gateway.example.com"),
-                "glm-4.7-flash", emptyList(), options,
+                "zhipu/glm-4.7-flash", emptyList(), options,
             ).bodyJson,
         ).jsonObject
-        assertEquals("glm-4-flash-250414", gateway["model"]!!.jsonPrimitive.content)
+        assertEquals("zhipu/glm-4-flash-250414", gateway["model"]!!.jsonPrimitive.content)
+        // penalty 只剥免费 GLM：其它模型关思考也保留惩罚参数。
+        val other = json.parseToJsonElement(
+            buildChatRequest(
+                zhipu.copy(baseURL = "https://gateway.example.com"),
+                "some-model", emptyList(), options,
+            ).bodyJson,
+        ).jsonObject
+        assertTrue(other.containsKey("presence_penalty"))
+        assertTrue(other.containsKey("frequency_penalty"))
     }
 
     @Test
@@ -823,23 +832,29 @@ class AiChatClientTest {
         assertTrue(events.none { it is AiStreamEvent.Done })
     }
 
-    /** 回退判定（纯函数）：只对改写类＋智谱域＋免费模型成立。 */
+    /** 回退判定（纯函数）：只对改写类＋免费模型成立，不按域名判定。 */
     @Test
-    fun fallbackModel_onlyForRewriteFreeModelsOnZhipu() {
+    fun fallbackModel_onlyForRewriteFreeModels() {
         val rewrite = AiRequestOptions(disableThinking = true, maxOutputTokens = 1024)
         val zhipu = provider(baseURL = "https://open.bigmodel.cn/api/paas/v4")
         // 主请求实际走无思考模型，失败回退思考型免费模型。
         assertEquals("glm-4.7-flash", fallbackModelId(zhipu, " glm-4.7-flash ", rewrite))
         assertEquals("glm-4.7-flash", fallbackModelId(zhipu, "glm-4.5-flash", rewrite))
         assertEquals("glm-4.7-flash", fallbackModelId(zhipu, "glm-4-flash-250414", rewrite))
-        // 场景回复、付费型、非智谱域不回退。
+        // 场景回复、付费型不回退。
         assertEquals(null, fallbackModelId(zhipu, "glm-4.7-flash", AiRequestOptions()))
         assertEquals(null, fallbackModelId(zhipu, "glm-4.7-plus", rewrite))
-        // 非智谱域网关转发同模型同样回退（真机 .59 切换未命中）。
+        // 网关转发带前缀：回退保留前缀，只换末段模型名。
         assertEquals(
-            "glm-4.7-flash",
+            "zhipu/glm-4.7-flash",
             fallbackModelId(
                 provider(baseURL = "https://gateway.example.com"), "zhipu/glm-4.7-flash", rewrite,
+            ),
+        )
+        assertEquals(
+            "zhipu/glm-4.7-flash",
+            fallbackModelId(
+                provider(baseURL = "https://gateway.example.com"), "zhipu/glm-4-flash-250414", rewrite,
             ),
         )
     }

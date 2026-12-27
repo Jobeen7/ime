@@ -2,8 +2,6 @@
 
 package com.jobeen.ime.ui.screen
 
-import com.jobeen.ime.ui.theme.prism.PrismCorner
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,11 +16,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -41,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +48,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -56,6 +55,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
+import com.jobeen.ime.ui.theme.prism.PrismCorner
 import com.jobeen.ime.ui.theme.prism.prismColors
 import com.jobeen.ime.ui.theme.prism.prismType
 
@@ -165,6 +165,10 @@ internal fun SettingsSearchOverlay(
                                 .filter { it.isNotEmpty() }
                                 .joinToString(" · "),
                             onClick = {
+                                // 搜索定位：先写 PendingFocus，目标页脚手架
+                                // 首次组合消费并滚动到该行/分段。
+                                PendingFocus.title = entry.title
+                                PendingFocus.sectionTitle = entry.section
                                 onClose()
                                 onOpen(entry.key)
                             },
@@ -188,8 +192,9 @@ internal fun SettingsSearchOverlay(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {}) {
-    var text by remember { mutableStateOf("") }
-    var typeIndex by remember { mutableStateOf(0) }
+    // rememberSaveable：旋转/进程重建不丢试打内容与所选类型。
+    var text by rememberSaveable { mutableStateOf("") }
+    var typeIndex by rememberSaveable { mutableStateOf(0) }
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -237,7 +242,7 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
                 )
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(48.dp)
                         .clip(RoundedCornerShape(50))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -272,6 +277,7 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                             ) { typeIndex = index }
+                            .heightIn(min = 48.dp)
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
@@ -307,7 +313,7 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
                     {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(48.dp)
                                 .clip(RoundedCornerShape(50))
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
@@ -347,10 +353,13 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
                     text = "未启用或未设为默认？点此启用输入法",
                     style = prismType.footnote,
                     color = prismColors.secondaryLabel,
-                    modifier = Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { dismiss { onOpenSetup() } },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { dismiss { onOpenSetup() } }
+                        .padding(vertical = 12.dp),
                 )
             }
         }
@@ -409,5 +418,4 @@ private fun OverlayRoundButton(
         )
     }
 }
-
 

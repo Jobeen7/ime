@@ -2,8 +2,7 @@
 <!-- 仅 debug 变体：设置页导出但挂 android.permission.DUMP
      （signature|privileged|development，adb shell 持有、普通应用
      拿不到），adb 可 am start 直启逐个点测，其他应用仍直启不了；
-     release 清单不变（设置页 exported=false）。ExternalActionActivity
-     不在此列，维持主清单的签名权限口径。 -->
+     release 清单不变（设置页 exported=false）。 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <application>

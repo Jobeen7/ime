@@ -76,6 +76,21 @@ object PerfMonitor {
     /** 排队锚点队列上限（逐键配对；超限丢最旧）。 */
     const val QUEUE_ANCHOR_CAP = 64
 
+    /** perf JSONL 单文件轮转上限（8 MiB）。 */
+    const val MAX_PERF_FILE_BYTES = 8L * 1024 * 1024
+
+    /** perf JSONL 保留文件数（按修改时间留最新，含 .1 轮转件）。 */
+    const val MAX_PERF_FILES = 7
+
+    /** 轮转清理：perf-*.jsonl(.1) 只留最新 [MAX_PERF_FILES] 个。 */
+    internal fun prunePerfFiles(dir: File) {
+        val files = dir.listFiles { f ->
+            f.isFile && f.name.startsWith("perf-") &&
+                (f.name.endsWith(".jsonl") || f.name.endsWith(".jsonl.1"))
+        }?.sortedByDescending { it.lastModified() } ?: return
+        files.drop(MAX_PERF_FILES).forEach { it.delete() }
+    }
+
     /** 常驻基础五项（诊断重开不清）；其余为探针项。 */
     private val BASE_EVENTS = setOf(
         Event.COLD_START, Event.KEY_TO_COMMIT, Event.SKIN_APPLY,
@@ -124,7 +139,9 @@ object PerfMonitor {
                 post = { r -> handler.post(r) },
                 postDelayed = { r, delayMs -> handler.postDelayed(r, delayMs) },
                 remove = { r -> handler.removeCallbacks(r) },
-                clockMs = { SystemClock.elapsedRealtime() },
+                // uptime 钟不含深睡：elapsedRealtime 含挂起间隙，
+                // 设备睡醒会误报小时级 MAIN_LAG。
+                clockMs = { SystemClock.uptimeMillis() },
                 freezeChecker = true,
                 onLag = onLag,
             )
@@ -164,8 +181,12 @@ object PerfMonitor {
     fun bindDiagnosticGate(context: Context) {
         val prefs = DiagPrefs.prefs(context)
         setDiagnosticEnabled(prefs.getBoolean(DiagPrefs.KEY_DIAGNOSTIC_MODE, false))
+        // 幂等：重复 bind 只刷新现值，不重复注册监听（旧监听
+        // 无人注销会叠加触发）。
+        if (gateListener != null) return
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { changed, key ->
-            if (key == DiagPrefs.KEY_DIAGNOSTIC_MODE) {
+            // key==null 是 clear() 全清回调，门控同样要同步。
+            if (key == null || key == DiagPrefs.KEY_DIAGNOSTIC_MODE) {
                 setDiagnosticEnabled(changed.getBoolean(DiagPrefs.KEY_DIAGNOSTIC_MODE, false))
             }
         }
@@ -379,7 +400,16 @@ object PerfMonitor {
                 dir.mkdirs()
                 val name = "perf-" +
                     SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(ts)) + ".jsonl"
-                File(dir, name).appendText(line + "\n", Charsets.UTF_8)
+                val file = File(dir, name)
+                // 单文件轮转上限：超限旧文件改名 .1（覆盖更旧），
+                // 当日新文件从头写，诊断开长跑不无界涨盘。
+                if (file.length() > MAX_PERF_FILE_BYTES) {
+                    val rotated = File(dir, "$name.1")
+                    rotated.delete()
+                    file.renameTo(rotated)
+                }
+                file.appendText(line + "\n", Charsets.UTF_8)
+                prunePerfFiles(dir)
             }
         }
     }

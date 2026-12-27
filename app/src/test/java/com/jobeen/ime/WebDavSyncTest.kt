@@ -332,17 +332,42 @@ class WebDavSyncTest {
     fun appendPreservedSkippedLines_withSkips_appendsVerbatim() {
         val f = File.createTempFile("upload", ".txt").apply { writeText("你好\tni hao\t2\n") }
         try {
+            val preserved = File.createTempFile("preserved", ".txt")
+                .apply { writeText("世界\tshi jie\t-1\n坏\tBAD\t1\n") }
             val n = WebDavSync.appendPreservedSkippedLines(
                 f,
                 UserDictMergeSafety.MergeResult(
                     importedCount = 2, skippedRows = 2,
                     skippedLineNumbers = setOf(2, 5),
-                    preservedSkippedLines = listOf("世界\tshi jie\t-1", "坏\tBAD\t1"),
+                    preservedSkippedFile = preserved,
+                    preservedSkippedCount = 2,
                 ),
                 "wanxiang_lite",
             )
             assertEquals(2, n)
             assertEquals("你好\tni hao\t2\n世界\tshi jie\t-1\n坏\tBAD\t1\n", f.readText())
+            assertTrue(!preserved.exists())
+        } finally { f.delete() }
+    }
+
+    @Test
+    fun appendPreservedSkippedLines_noTrailingNewline_insertsNewline() {
+        // 导出文件无尾换行时先补换行，坏行不与末行粘连。
+        val f = File.createTempFile("upload", ".txt").apply { writeText("你好\tni hao\t2") }
+        try {
+            val preserved = File.createTempFile("preserved", ".txt")
+                .apply { writeText("世界\tshi jie\t-1\n") }
+            val n = WebDavSync.appendPreservedSkippedLines(
+                f,
+                UserDictMergeSafety.MergeResult(
+                    importedCount = 1, skippedRows = 1,
+                    preservedSkippedFile = preserved,
+                    preservedSkippedCount = 1,
+                ),
+                "wanxiang_lite",
+            )
+            assertEquals(1, n)
+            assertEquals("你好\tni hao\t2\n世界\tshi jie\t-1\n", f.readText())
         } finally { f.delete() }
     }
 
@@ -411,6 +436,7 @@ class WebDavSyncTest {
             filesDir = filesDir,
             cacheDir = dir,
             allowEmpty = true,
+            preserveSkippedLines = true,
             exportCurrent = { tmp ->
                 tmp.writeText("旧词\tjiu ci\t4\n", Charsets.UTF_8)
                 1
@@ -437,7 +463,8 @@ class WebDavSyncTest {
             val (result, importedText) = mergeDownloaded(dir, filesDir, downloaded)
             assertEquals(2, result.importedCount)
             assertEquals(1, result.skippedRows)
-            assertEquals(listOf("世界\tshi jie\t-1"), result.preservedSkippedLines)
+            assertEquals(1, result.preservedSkippedCount)
+            assertEquals("世界\tshi jie\t-1\n", result.preservedSkippedFile!!.readText())
             assertEquals("你好\tni hao\t2\n啦啦啦\tla la\t1\n", importedText)
             val uploadFile = File(dir, "upload.txt")
                 .apply { writeText("你好\tni hao\t2\n啦啦啦\tla la\t1\n本地词\tben di ci\t1\n", Charsets.UTF_8) }
@@ -476,7 +503,8 @@ class WebDavSyncTest {
             val (result, _) = mergeDownloaded(dir, filesDir, downloaded)
             assertEquals(2, result.skippedRows)
             assertEquals(setOf(3), result.corruptSkippedLineNumbers)
-            assertEquals(listOf("世界\tshi jie\t-1"), result.preservedSkippedLines)
+            assertEquals(1, result.preservedSkippedCount)
+            assertEquals("世界\tshi jie\t-1\n", result.preservedSkippedFile!!.readText())
         } finally {
             server.stop()
             dir.deleteRecursively()
@@ -497,7 +525,8 @@ class WebDavSyncTest {
                 .apply { writeText(getRemote(client, server.url), Charsets.UTF_8) }
             val (result, _) = mergeDownloaded(dir, filesDir, downloaded)
             assertEquals(0, result.skippedRows)
-            assertTrue(result.preservedSkippedLines.isEmpty())
+            assertEquals(0, result.preservedSkippedCount)
+            assertTrue(result.preservedSkippedFile == null)
             var puts = 0
             WebDavSync.putWithRereadRetry(
                 initialHash = getRemote(client, server.url),

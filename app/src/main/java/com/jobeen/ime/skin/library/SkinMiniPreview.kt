@@ -4,11 +4,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
 import com.jobeen.ime.input.keyboard.impl.NumberKeyboard
@@ -206,7 +210,7 @@ fun miniPreviewPalette(scheme: KeyboardColors.ColorScheme): MiniPreviewPalette =
  * 基于皮肤快照的迷你预览渲染（第三组预览图方案）：
  *
  * 库里此前没有快照预览机制（只有配色二维码用的快照构建），故本实现
- * 不复用旧机制，而是直接以快照配色画 Canvas 示意键盘：候选条＋键行。
+ * 不复用旧机制，而是直接以快照配色画 Canvas 真实键盘：候选条＋带标签键行。
  * 绑定了自定义布局的皮肤画其真实行/键结构与宽度（[layoutRows]）；
  * 未绑定布局的皮肤画通用示意行（只呈现配色，不伪造内置布局几何）。
  * 刻意不画背景图——快照只记背景预处理产物引用、不持位图，卡片内
@@ -221,16 +225,19 @@ fun SkinMiniPreview(
     modifier: Modifier = Modifier,
 ) {
     val rows = layoutRows ?: genericPreviewRows()
+    val textMeasurer = rememberTextMeasurer()
+    // 标签测量缓存：同一预览重组不重复测（键为标签+字号档）。
+    val measureCache = remember { mutableMapOf<Triple<String, Int, ULong>, androidx.compose.ui.text.TextLayoutResult>() }
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(72.dp),
+            .height(92.dp),
     ) {
         val w = size.width
         val h = size.height
         drawRect(color = palette.background, size = size)
-        val gap = 4.dp.toPx()
-        val stripH = h * 0.22f
+        val gap = 3.dp.toPx()
+        val stripH = h * 0.16f
         drawRect(
             color = palette.candidateBackground,
             topLeft = Offset(gap, gap),
@@ -256,17 +263,52 @@ fun SkinMiniPreview(
                     size = Size(keyW, keyH),
                     cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
                 )
+                // 真实键面标签（字母/符号/功能字形），按种类取字色，
+                // 字号随键高、超宽自动缩到键宽内居中。
+                val label = key.label
+                if (label.isNotEmpty()) {
+                    val textColor = when (key.kind) {
+                        MiniKeyKind.KEY -> palette.keyText
+                        MiniKeyKind.SPECIAL -> palette.specialText
+                        MiniKeyKind.ACCENT -> palette.accentText
+                    }
+                    var fontPx = keyH * 0.46f
+                    var layout = measureCache.getOrPut(Triple(label, fontPx.toInt(), textColor.value)) {
+                        textMeasurer.measure(
+                            label,
+                            TextStyle(color = textColor, fontSize = with(density) { fontPx.toSp() }),
+                        )
+                    }
+                    if (layout.size.width > keyW * 0.92f && layout.size.width > 0) {
+                        fontPx *= (keyW * 0.92f) / layout.size.width
+                        layout = textMeasurer.measure(
+                            label,
+                            TextStyle(color = textColor, fontSize = with(density) { fontPx.toSp() }),
+                        )
+                    }
+                    drawText(
+                        layout,
+                        topLeft = Offset(
+                            left + (keyW - layout.size.width) / 2f,
+                            top + (keyH - layout.size.height) / 2f,
+                        ),
+                    )
+                }
                 left += keyW + gap
             }
         }
     }
 }
 
-/** 最近主布局名 → 预览布局；未知/空回落九宫格。 */
+/**
+ * 方案 layout 字段 → 预览布局：空值是全键盘（方案文件未写 layout
+ * 的口径，见 SchemeDisk）；null（尚不知当前方案）回落九宫格。
+ */
 fun previewLayoutForName(name: String?): BuiltinPreviewLayout = when (name) {
-    "Qwerty" -> BuiltinPreviewLayout.QWERTY
+    null, "T9" -> BuiltinPreviewLayout.T9
     "T14" -> BuiltinPreviewLayout.T14
     "T15" -> BuiltinPreviewLayout.T15
     "T18" -> BuiltinPreviewLayout.T18
-    else -> BuiltinPreviewLayout.T9
+    "Number" -> BuiltinPreviewLayout.NUMBER
+    else -> BuiltinPreviewLayout.QWERTY
 }

@@ -255,6 +255,8 @@ open class KeyDef(
             val altText: String,
             val altTextTranslationY: Int = 0,
             val mainTextTranslationY: Int = 0,
+            /** 副标在主字上方（26 键/英文数字符号注解）；false=下方（九宫格等原口径）。 */
+            val altAbove: Boolean = false,
             val altTextSize:Float  = 11f,
             textSize: Float,
             textStyle: Int = Typeface.NORMAL,

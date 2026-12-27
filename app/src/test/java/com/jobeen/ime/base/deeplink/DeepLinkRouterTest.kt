@@ -177,10 +177,10 @@ class DeepLinkRouterTest {
 
     @Test
     fun `catalog keys route directly`() {
-        // 深链键集与目录 21 键一致（含 settings_hub）；
+        // 深链键集与目录 22 键一致（含 settings_hub 与 keyboard_sound）；
         // 已删的 scripts／skin_editor 两键不再路由（见下）。
         val keys = catalogPageKeys()
-        assertEquals(21, keys.size)
+        assertEquals(22, keys.size)
         // 目录直配同样过敏感页门：六个敏感键不路由，其余直达自身。
         val sensitive = setOf("clipboard", "phrase", "backup", "files", "userdict", "ai")
         for (key in keys) {

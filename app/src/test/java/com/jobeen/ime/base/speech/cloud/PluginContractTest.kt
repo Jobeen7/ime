@@ -190,4 +190,39 @@ class PluginContractTest {
         assertEquals(listOf("voice.extra"), diff.capsAdded)
         assertTrue(diff.hostsRemoved.isEmpty())
     }
+
+    @Test
+    fun validate_rejectsDuplicateCapsBadDefaultsAndHeaderInjection() {
+        assertEquals(
+            PluginImportError.NO_VOICE_FEATURE,
+            PluginContract.validate(
+                validMeta().copy(capabilities = listOf("voice.asr", "voice.asr")),
+            ),
+        )
+        assertEquals(
+            PluginImportError.INVALID_SETTINGS,
+            PluginContract.validate(
+                validMeta().copy(
+                    settings = listOf(
+                        PluginSettingDecl(
+                            "mode", SettingType.SELECT, "模式",
+                            options = listOf("a", "b"), defaultValue = "c",
+                        ),
+                    ),
+                    authHeaders = emptyList(),
+                ),
+            ),
+        )
+        assertEquals(
+            PluginImportError.INVALID_AUTH,
+            PluginContract.validate(
+                validMeta().copy(
+                    authHeaders = listOf(
+                        AuthHeaderDecl("Authorization", "api_key", "Bearer\r\nX: y"),
+                    ),
+                ),
+            ),
+        )
+    }
+
 }

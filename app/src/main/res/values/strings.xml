@@ -266,7 +266,7 @@
     <string name="app_logs">运行日志</string>
     <string name="copy_logs">复制日志</string>
     <string name="copy_last_crash">复制最近崩溃信息</string>
-    <string name="last_crash_time">最近一次崩溃：%1$s</string>
+    <string name="last_crash_time">最近一次崩溃：%1$s（版本 %2$s）</string>
     <string name="crash_copied">已复制最近崩溃信息</string>
     <string name="clear_logs">清空日志</string>
     <string name="clipboard_history">历史记录</string>

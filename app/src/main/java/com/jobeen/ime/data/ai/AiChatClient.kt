@@ -23,7 +23,6 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.MediaType.Companion.toMediaType
-import timber.log.Timber
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -32,6 +31,7 @@ import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import timber.log.Timber
 
 /** Chat Completions 的一条消息（role：system／user／assistant）。 */
 data class AiChatMessage(val role: String, val content: String)
@@ -157,50 +157,60 @@ internal const val THINKING_FREE_FALLBACK_MODEL = "glm-4.7-flash"
 /** 无思考模型输出上限内钳制值：官方最大输出 16K，取 16000 在两种口径下都不越界。 */
 internal const val NO_THINKING_MAX_OUTPUT_TOKENS = 16000
 
-/** 智谱域判定（纯函数）：裸域与任意子域都算，.58 只认子域会漏裸域配置。 */
-internal fun isZhipuHost(host: String): Boolean =
-    host == "bigmodel.cn" || host.endsWith(".bigmodel.cn")
-
 /** 模型名归一（纯函数）：已装机行可能带空格/大小写差异，判定与发送都用归一后形态。 */
 internal fun normalizedModelId(modelId: String): String = modelId.trim().lowercase()
 
-/** 免费思考型模型（纯函数）：glm-4.7-flash*／glm-4.5-flash*；付费型（plus/air 等）不降级。 */
-internal fun isThinkingFreeModel(normalizedModelId: String): Boolean =
-    normalizedModelId.contains("glm-4.7-flash") ||
-        normalizedModelId.contains("glm-4.5-flash")
+/**
+ * 模型名前缀（纯函数）：网关转发常带 `zhipu/glm-…` 式前缀，
+ * 前缀是网关路由的一部分，切换/回退模型时必须原样保留，
+ * 只换末段模型名。无前缀返回空串。
+ */
+internal fun modelIdPrefix(modelId: String): String {
+    val trimmed = modelId.trim()
+    val slash = trimmed.lastIndexOf('/')
+    return if (slash >= 0) trimmed.substring(0, slash + 1) else ""
+}
 
-/** 免费无思考模型（纯函数）：glm-4-flash*（不含 glm-4.5-flash，后者是思考型）。 */
+/** 末段模型名（归一后）：判定一律看末段，前缀不参与（判定口径统一）。 */
+internal fun modelIdBaseName(modelId: String): String =
+    normalizedModelId(modelId).substringAfterLast('/')
+
+/** 免费思考型模型（纯函数）：末段 glm-4.7-flash*／glm-4.5-flash*；付费型（plus/air 等）不降级。 */
+internal fun isThinkingFreeModel(normalizedModelId: String): Boolean {
+    val base = normalizedModelId.substringAfterLast('/')
+    return base.startsWith("glm-4.7-flash") || base.startsWith("glm-4.5-flash")
+}
+
+/** 免费无思考模型（纯函数）：末段 glm-4-flash*（不含 glm-4.5-flash，后者是思考型）。 */
 internal fun isNoThinkingFreeModel(normalizedModelId: String): Boolean =
-    normalizedModelId.startsWith("glm-4-flash")
+    normalizedModelId.substringAfterLast('/').startsWith("glm-4-flash")
 
 /**
- * 改写类请求实际发送的模型（纯函数）：关思考＋智谱域＋免费思考型
- * 一律改走无思考模型（真机实证免费档不认 thinking disabled，靠
- * 换模型构造性不再思考）；已是无思考模型、付费型、场景回复
- * （不关思考）、非智谱域一律不动（只 trim 已装机行的空格）。
+ * 改写类请求实际发送的模型（纯函数）：关思考＋免费思考型一律
+ * 改走无思考模型（真机实证免费档不认 thinking disabled，靠
+ * 换模型构造性不再思考），保留原模型名前缀；已是无思考模型、
+ * 付费型、场景回复（不关思考）一律不动（只 trim 已装机行的空格）。
+ * 不按域名判定：网关转发同名模型同样切换（失败有回退兜底）。
  */
 internal fun effectivePrimaryModelId(
     provider: AIProvider,
     modelId: String,
     options: AiRequestOptions,
-): String {
-    val host = runCatching { java.net.URI(provider.baseURL.trim()).host }
-        .getOrNull()?.lowercase().orEmpty()
-    return if (options.disableThinking &&
+): String =
+    if (options.disableThinking &&
         isThinkingFreeModel(normalizedModelId(modelId))
     ) {
-        NO_THINKING_FREE_MODEL
+        modelIdPrefix(modelId) + NO_THINKING_FREE_MODEL
     } else {
         modelId.trim()
     }
-}
 
 /**
  * 首字前失败时的回退模型（纯函数），无回退返回 null：只对改写类
- * （关思考）＋智谱域＋免费模型（思考型/无思考型）成立，场景回复
- * 与付费型不回退。主请求实际模型是无思考型则回退思考型免费模型
- * （带 thinking disabled），反之回退无思考型——两边都是免费档，
- * 回退不改变计费口径。
+ * （关思考）＋免费模型（思考型/无思考型）成立，场景回复与付费型
+ * 不回退，不按域名判定。主请求实际模型是无思考型则回退思考型
+ * 免费模型（带 thinking disabled），反之回退无思考型——两边都是
+ * 免费档，回退不改变计费口径；原模型名前缀保留。
  */
 internal fun fallbackModelId(
     provider: AIProvider,
@@ -211,11 +221,12 @@ internal fun fallbackModelId(
     val normalized = normalizedModelId(modelId)
     if (!isThinkingFreeModel(normalized) && !isNoThinkingFreeModel(normalized)) return null
     val effective = normalizedModelId(effectivePrimaryModelId(provider, modelId, options))
-    return if (isNoThinkingFreeModel(effective)) {
+    val target = if (isNoThinkingFreeModel(effective)) {
         THINKING_FREE_FALLBACK_MODEL
     } else {
         NO_THINKING_FREE_MODEL
     }
+    return modelIdPrefix(modelId) + target
 }
 
 /** 拼 Chat Completions 请求：URL、Bearer 头、body JSON。 */
@@ -266,7 +277,11 @@ internal fun buildChatRequestInternal(
     // 场景回复不关思考、参数原样保留。
     val useNoThinkingFreeModel = options.disableThinking &&
         isNoThinkingFreeModel(normalizedModelId(effectiveModelId))
-    val stripPenalty = options.disableThinking
+    // penalty 只在实际发送免费 GLM 模型时剥（该平台不认）；
+    // 其余服务商/模型保留用户设的惩罚参数，不因关思考一并剥掉。
+    val stripPenalty = options.disableThinking &&
+        (useNoThinkingFreeModel ||
+            isThinkingFreeModel(normalizedModelId(effectiveModelId)))
     val body = buildJsonObject {
         // customParametersJSON 先合入，再写死 model/messages/stream 等
         // 关键字段——自定义参数改不了这几个（防把 stream 关掉）。
@@ -524,6 +539,10 @@ class OkHttpAiChatClient(
         // 不认等价参数）逐级降级重试，最终档失败才报错/回退模型。
         var thinkingParamMode = ThinkingParamMode.FULL
         var outcome: PhaseOutcome
+        // 首字截止全程共享：参数降级的多轮共用同一个截止时刻，
+        // 不再每轮重置 18 秒叠加等待；回退组另起一个共享截止。
+        val primaryDeadlineNanos =
+            System.nanoTime() + firstTokenTimeoutMs * 1_000_000L
         while (true) {
             val primary = buildChatRequestInternal(
                 provider, modelId, messages, options, null, thinkingParamMode,
@@ -538,6 +557,7 @@ class OkHttpAiChatClient(
                         ),
                     ) && thinkingParamMode.downgraded() != null,
                 firstTokenDeadline = options.disableThinking,
+                deadlineNanos = primaryDeadlineNanos,
                 disableThinking = options.disableThinking,
                 configLabel = "$hostLabel/$modelId",
             )
@@ -553,6 +573,8 @@ class OkHttpAiChatClient(
             // 逐级降级）；回退轮不再回退模型、同样受首字时限，
             // 失败即报错，不无限拖。
             var fallbackMode = ThinkingParamMode.FULL
+            val fallbackDeadlineNanos =
+                System.nanoTime() + firstTokenTimeoutMs * 1_000_000L
             while (true) {
                 val fallbackBuilt = buildChatRequestInternal(
                     provider, modelId, messages, options, fallback, fallbackMode,
@@ -564,6 +586,7 @@ class OkHttpAiChatClient(
                         !isNoThinkingFreeModel(normalizedModelId(fallback)) &&
                         fallbackMode.downgraded() != null,
                     firstTokenDeadline = true,
+                    deadlineNanos = fallbackDeadlineNanos,
                     disableThinking = options.disableThinking,
                     configLabel = "$hostLabel/$fallback",
                 )
@@ -591,6 +614,7 @@ class OkHttpAiChatClient(
         fallbackAvailable: Boolean,
         paramFallbackAvailable: Boolean = false,
         firstTokenDeadline: Boolean,
+        deadlineNanos: Long = 0L,
         disableThinking: Boolean = false,
         configLabel: String = "",
     ): PhaseOutcome {
@@ -606,25 +630,36 @@ class OkHttpAiChatClient(
         // 触发也不会误伤回退轮/下一轮的新 call（currentCall 是跨轮的）。
         val phaseCall = AtomicReference<okhttp3.Call?>()
         // 单调时钟算剩余时限，系统时间跳变不影响首字判定。
-        val phaseStartNanos = System.nanoTime()
+        // 截止时刻由调用方共享传入（参数降级多轮共用）；未传时
+        // 本轮自起一个。已过期则剩余为 0，看门狗立即触发。
+        val effectiveDeadlineNanos = if (deadlineNanos != 0L) {
+            deadlineNanos
+        } else {
+            System.nanoTime() + firstTokenTimeoutMs * 1_000_000L
+        }
         fun remainingMs(): Long =
             if (firstTokenDeadline) {
-                firstTokenTimeoutMs -
-                    (System.nanoTime() - phaseStartNanos) / 1_000_000L
+                (effectiveDeadlineNanos - System.nanoTime()) / 1_000_000L
             } else {
                 Long.MAX_VALUE
             }
+        // 首字与超时的认领锁：看门狗线程与读流线程谁先认领谁
+        // 生效，杜绝「已出首字又被 cancel」/「已超时又放行残流」竞态。
+        val firstTokenLock = Any()
         val watchdog = if (firstTokenDeadline) {
             watchdogExecutor.schedule(
                 {
-                    if (!deltaSeen.get()) {
-                        timedOut.set(true)
-                        // 首字恰在时限边界到达时不 cancel 已出首字的流。
-                        if (deltaSeen.get()) timedOut.set(false)
-                        else phaseCall.get()?.cancel()
+                    val cancel = synchronized(firstTokenLock) {
+                        if (!deltaSeen.get() && !timedOut.get()) {
+                            timedOut.set(true)
+                            true
+                        } else {
+                            false
+                        }
                     }
+                    if (cancel) phaseCall.get()?.cancel()
                 },
-                firstTokenTimeoutMs, TimeUnit.MILLISECONDS,
+                remainingMs().coerceAtLeast(0L), TimeUnit.MILLISECONDS,
             )
         } else {
             null
@@ -648,7 +683,7 @@ class OkHttpAiChatClient(
                     if (!timedOut.get() && attempt < MAX_STREAM_ATTEMPTS &&
                         delayMs < remainingMs()
                     ) {
-                        delay(delayMs)
+                        delay(minOf(delayMs, remainingMs().coerceAtLeast(0L)))
                         continue@attemptLoop
                     }
                     if (fallbackAvailable) return PhaseOutcome.FALLBACK
@@ -681,7 +716,7 @@ class OkHttpAiChatClient(
                             currentCoroutineContext().isActive &&
                             !timedOut.get() && delayMs < remainingMs()
                         ) {
-                            delay(delayMs)
+                            delay(minOf(delayMs, remainingMs().coerceAtLeast(0L)))
                             continue@attemptLoop
                         }
                         // 首字前 400／422：多半严格校验不认关思考
@@ -779,16 +814,27 @@ class OkHttpAiChatClient(
                             }
                             // 首字时限已到且正文未出：迟到的事件丢弃，
                             // 回退/报错，不让超时轮的残流冒充成功。
-                            if (timedOut.get() && !deltaSeen.get()) {
+                            // Delta 认领与看门狗同锁：认领成功后看门狗
+                            // 不再 cancel，认领失败即已超时。
+                            val deltaClaimed = if (event is AiStreamEvent.Delta) {
+                                synchronized(firstTokenLock) {
+                                    if (timedOut.get() && !deltaSeen.get()) {
+                                        false
+                                    } else {
+                                        deltaSeen.set(true)
+                                        true
+                                    }
+                                }
+                            } else {
+                                !(timedOut.get() && !deltaSeen.get())
+                            }
+                            if (!deltaClaimed) {
                                 if (fallbackAvailable) return PhaseOutcome.FALLBACK
                                 emit(AiStreamEvent.Error("请求超时，请重试", "network"))
                                 return PhaseOutcome.COMPLETED
                             }
                             when (event) {
-                                is AiStreamEvent.Delta -> {
-                                    deltaSeen.set(true)
-                                    emit(event)
-                                }
+                                is AiStreamEvent.Delta -> emit(event)
                                 is AiStreamEvent.Done -> {
                                     // 空响应（无正文就结束）：可回退换模型，
                                     // 否则按原口径 emit Done。
@@ -889,8 +935,17 @@ object AiPreconnect {
     /** 发起预连接返回 true；TTL 内已热／不该热返回 false。 */
     fun warm(provider: AIProvider, nowMs: Long = System.currentTimeMillis()): Boolean {
         val url = preconnectUrl(provider) ?: return false
-        if (!shouldPreconnect(warmedAt[url], nowMs)) return false
-        warmedAt[url] = nowMs
+        // 原子认领：并发 warm 同一 origin 只放行一个，不重复发 HEAD。
+        var claimed = false
+        warmedAt.compute(url) { _, prev ->
+            if (shouldPreconnect(prev, nowMs)) {
+                claimed = true
+                nowMs
+            } else {
+                prev
+            }
+        }
+        if (!claimed) return false
         val client = OkHttpAiChatClient.sharedClient.newBuilder()
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(5, TimeUnit.SECONDS)

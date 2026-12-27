@@ -37,7 +37,8 @@ object DiagPrefs {
             val value = prefs.getBoolean(KEY_DIAGNOSTIC_MODE, false)
             val changeListener =
                 SharedPreferences.OnSharedPreferenceChangeListener { changed, key ->
-                    if (key == KEY_DIAGNOSTIC_MODE) {
+                    // key==null 是 clear() 全清回调，缓存同样要同步。
+                    if (key == null || key == KEY_DIAGNOSTIC_MODE) {
                         cached = changed.getBoolean(KEY_DIAGNOSTIC_MODE, false)
                     }
                 }

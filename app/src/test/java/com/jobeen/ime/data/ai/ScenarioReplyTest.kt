@@ -193,4 +193,17 @@ class ScenarioReplyTest {
         assertEquals(6, ScenarioTone.LABELS.size)
         assertEquals(6, ScenarioTone.LABELS.distinct().size)
     }
+
+    @Test
+    fun multilineHeaderAloneBodyOnNextLine() {
+        val result = parseScenarioReply(
+            "意图：约见面\n建议：\n先确认时间再定地点\n" +
+                "【行/好的】\n好啊，周六见\n【正式得体】好的，周六见。",
+        )
+        checkNotNull(result)
+        assertEquals("先确认时间再定地点", result.advice)
+        assertEquals("好啊，周六见", result.candidates[0].text)
+        assertEquals(2, result.candidates.size)
+    }
+
 }

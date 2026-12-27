@@ -77,4 +77,14 @@ class DownloadGuardsTest {
         assertNull(mirrorDownloadUrl("https://github.com/"))
         assertNull(mirrorDownloadUrl("https://gh-proxy.org/"))
     }
+
+    @Test
+    fun mirrorAllowed_requires64HexDigest() {
+        assertTrue(mirrorAllowed("a".repeat(64)))
+        assertTrue(mirrorAllowed("0123456789ABCDEF".repeat(4)))
+        assertFalse(mirrorAllowed("g".repeat(64)))
+        assertFalse(mirrorAllowed("a".repeat(63)))
+        assertFalse(mirrorAllowed(""))
+    }
+
 }

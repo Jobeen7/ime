@@ -98,17 +98,22 @@ class AiInstructionRunnerTest {
         assertEquals(false, scenario.disableThinking)
         assertEquals(8192, scenario.maxOutputTokens)
         assertEquals(1024, instructionRequestOptions(AiSeeds.REPLY_ID, "你好").maxOutputTokens)
-        // 已装机行 id 被备份还原换掉时，按名称/系统提示词 id 仍认出内置改写指令。
-        assertTrue(instructionRequestOptions("restored-id", "你好", name = "润色").disableThinking)
+        // 已装机行 id 被备份还原换掉时，按种子系统提示词 id 仍认出内置改写指令；
+        // 只同名（自建「润色」）不认，不误关思考。
+        assertEquals(
+            false,
+            instructionRequestOptions("restored-id", "你好", name = "润色").disableThinking,
+        )
         assertTrue(
             instructionRequestOptions(
                 "restored-id", "你好",
                 systemPromptID = "00000000-0000-4000-8000-000000000004",
             ).disableThinking,
         )
+        // 自建同名「场景回复」同样不按名称认（按自定义口径：不关思考、不封顶）。
         assertEquals(
-            false,
-            instructionRequestOptions("restored-id", "你好", name = "场景回复").disableThinking,
+            null,
+            instructionRequestOptions("restored-id", "你好", name = "场景回复").maxOutputTokens,
         )
         // 自定义指令：不关思考、不封顶。
         val custom = instructionRequestOptions("custom-id", "你好")

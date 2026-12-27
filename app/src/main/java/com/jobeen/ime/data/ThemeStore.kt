@@ -1,21 +1,27 @@
 package com.jobeen.ime.data
 
+import com.jobeen.ime.base.util.appScope
 import com.jobeen.ime.data.keyboard.theme.KeyboardTheme
 import com.jobeen.ime.data.keyboard.theme.KeyboardThemePresets
 import com.jobeen.ime.data.theme.ReadableTheme
-import kotlinx.serialization.json.Json
 import java.io.File
-import com.jobeen.ime.base.util.appScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
 import timber.log.Timber
 
 object ThemeStore {
     private const val THEMES_FILE = "themes.json"
     const val MAX_CUSTOM_THEMES = 2
+
+    /** 状态串行锁：import/overwrite 的读-改-写与 refresh 的回填互斥。 */
+    private val stateLock = Any()
+
+    /** 写入代次：refresh 读盘前记、回填前复核，旧读不覆盖新写。 */
+    private val writeGeneration = java.util.concurrent.atomic.AtomicLong(0)
 
     // themes.json 使用可读的关键字（长 key）与 #AARRGGBB 十六进制颜色，美化排版。
     // 只认这一种现行格式：两代旧格式（长 key+Int 颜色、紧凑短 key）的
@@ -27,9 +33,14 @@ object ThemeStore {
     }
 
     fun refresh() {
+        val generation = writeGeneration.get()
         val file = File(App.themesDir, THEMES_FILE)
         if (!file.isFile) {
-            KeyboardThemePresets.setCustomThemes(emptyList())
+            synchronized(stateLock) {
+                if (writeGeneration.get() == generation) {
+                    KeyboardThemePresets.setCustomThemes(emptyList())
+                }
+            }
             return
         }
         val themes = runCatching { file.readText() }.getOrNull()?.let { text ->
@@ -45,16 +56,18 @@ object ThemeStore {
             Timber.w("ThemeStore: failed to parse %s; keeping previous custom themes", THEMES_FILE)
             return
         }
-        KeyboardThemePresets.setCustomThemes(
-            themes.take(MAX_CUSTOM_THEMES).map { it }
-        )
+        synchronized(stateLock) {
+            if (writeGeneration.get() == generation) {
+                KeyboardThemePresets.setCustomThemes(themes.take(MAX_CUSTOM_THEMES))
+            }
+        }
     }
 
     /**
      * 直接导入主题。
      * 相同 id 的主题会被原位替换；槽位未满（含已有同 id 替换）时返回 true。
      */
-    fun import(theme: KeyboardTheme): Boolean {
+    fun import(theme: KeyboardTheme): Boolean = synchronized(stateLock) {
         val current = KeyboardThemePresets.customThemes.toMutableList()
         val existingIndex = current.indexOfFirst { it.id == theme.id }
         when {
@@ -63,18 +76,21 @@ object ThemeStore {
             else -> return false
         }
         applyCustomThemes(current)
-        return true
+        true
     }
 
     /** 覆盖指定槽位的用户主题。 */
     fun overwrite(index: Int, theme: KeyboardTheme) {
-        val current = KeyboardThemePresets.customThemes.toMutableList()
-        if (index in current.indices) {
-            current[index] = theme
-        } else {
-            current.add(theme)
+        synchronized(stateLock) {
+            val current = KeyboardThemePresets.customThemes.toMutableList()
+            when {
+                index in current.indices -> current[index] = theme
+                // 槽位未满才追加；已满且下标越界不超槽写入。
+                current.size < MAX_CUSTOM_THEMES -> current.add(theme)
+                else -> return
+            }
+            applyCustomThemes(current)
         }
-        applyCustomThemes(current)
     }
 
     /** 落盘串行：写 tmp 与 rename 在同一把锁内整体执行，防并发写交错 */
@@ -90,8 +106,11 @@ object ThemeStore {
     private val writeDispatcher = Dispatchers.IO.limitedParallelism(1)
 
     private fun applyCustomThemes(themes: List<KeyboardTheme>) {
-        KeyboardThemePresets.setCustomThemes(themes.take(MAX_CUSTOM_THEMES))
-        val snapshot = themes.map { ReadableTheme.from(it) }
+        writeGeneration.incrementAndGet()
+        val capped = themes.take(MAX_CUSTOM_THEMES)
+        KeyboardThemePresets.setCustomThemes(capped)
+        // 落盘快照与内存同口径截断，不写超槽主题。
+        val snapshot = capped.map { ReadableTheme.from(it) }
         // 文件写放 IO 线程，避免阻塞主线程
         appScope.launch(writeDispatcher) {
             val file = File(App.themesDir, THEMES_FILE)

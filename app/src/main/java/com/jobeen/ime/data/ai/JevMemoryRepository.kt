@@ -43,7 +43,15 @@ class JevMemoryRepository(
     @Volatile private var notesCache: List<JevNote>? = null
     @Volatile private var contactsCache: List<JevContact>? = null
 
+    /**
+     * 缓存代次：每次失效递增。matchMemory 加载前记代次、回填
+     * 前复核——加载期间有写路径失效过，旧快照不得回填成
+     * 永久陈旧缓存（失效竞态）。
+     */
+    private val cacheGeneration = java.util.concurrent.atomic.AtomicLong(0)
+
     private fun invalidateMatchCache() {
+        cacheGeneration.incrementAndGet()
         notesCache = null
         contactsCache = null
     }
@@ -60,12 +68,14 @@ class JevMemoryRepository(
 
     /** 一键清空：三张表全删（同一事务）。 */
     suspend fun clearAll() {
-        invalidateMatchCache()
         db.withTransaction {
             notes.deleteAll()
             contacts.deleteAll()
             history.deleteAll()
         }
+        // 事务落定后才失效：事务期间的匹配读到的仍是旧数据，
+        // 提前失效会被旧快照回填（代次复核另兜一层）。
+        invalidateMatchCache()
     }
 
     /** 可选历史开关（默认关）：只记在 SharedPreferences，不进库。 */
@@ -96,8 +106,13 @@ class JevMemoryRepository(
      * 匹配本身是纯函数，见 [matchMemoryLists]。
      */
     suspend fun matchMemory(message: String): MemoryMatch {
-        val noteList = notesCache ?: notes.getAll().also { notesCache = it }
-        val contactList = contactsCache ?: contacts.getAll().also { contactsCache = it }
+        val generation = cacheGeneration.get()
+        val noteList = notesCache ?: notes.getAll().also {
+            if (cacheGeneration.get() == generation) notesCache = it
+        }
+        val contactList = contactsCache ?: contacts.getAll().also {
+            if (cacheGeneration.get() == generation) contactsCache = it
+        }
         // 先按文本粗筛一次；历史关时直接返回这一遍的结果，不重复过滤。
         val firstPass = matchMemoryLists(message, noteList, contactList, emptyMap())
         if (!isHistoryEnabled()) return firstPass

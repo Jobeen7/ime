@@ -78,6 +78,23 @@ if(EXISTS "${_jime_sk_file}" AND EXISTS "${_jime_sk_patch}")
     endif()
   endif()
 endif()
+# 已打过旧版 schema-kind patch 的 deps 缺 x.reserved 初始化
+# （旧 patch 把该行删了）：幂等补回，reserved 不留未初始化值。
+set(_jime_sk_impl "${CMAKE_CURRENT_SOURCE_DIR}/deps/librime/src/rime_api_impl.h")
+if(EXISTS "${_jime_sk_impl}")
+  file(READ "${_jime_sk_impl}" _jime_sk_impl_content)
+  if(_jime_sk_impl_content MATCHES "x\\.kind" AND
+     NOT _jime_sk_impl_content MATCHES "x\\.reserved = NULL")
+    string(REPLACE
+      "    strcpy(x.punctuation, schema.punctuation().c_str());\n    string kind_str;"
+      "    strcpy(x.punctuation, schema.punctuation().c_str());\n    x.reserved = NULL;\n    string kind_str;"
+      _jime_sk_impl_content "${_jime_sk_impl_content}")
+    file(WRITE "${_jime_sk_impl}" "${_jime_sk_impl_content}")
+    message(STATUS "Jime: restored x.reserved init in vendored librime")
+  endif()
+  unset(_jime_sk_impl_content)
+endif()
+unset(_jime_sk_impl)
 unset(_jime_sk_file)
 unset(_jime_sk_patch)
 unset(_jime_sk_content)

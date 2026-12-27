@@ -136,6 +136,9 @@ object PluginContract {
         if (meta.capabilities.size > MAX_FEATURES) {
             return PluginImportError.NO_VOICE_FEATURE
         }
+        if (meta.capabilities.toSet().size != meta.capabilities.size) {
+            return PluginImportError.NO_VOICE_FEATURE
+        }
         if (!meta.capabilities.contains(CAPABILITY_VOICE_ASR)) {
             return PluginImportError.NO_VOICE_FEATURE
         }
@@ -169,6 +172,20 @@ object PluginContract {
                 }
             }
             if (decl.defaultValue.length > 512) return PluginImportError.INVALID_SETTINGS
+            // 默认值须与类型自洽：SELECT 须在选项内、SWITCH 只认
+            // true/false、NUMBER 须可解析（空＝未设，放行）。
+            val defaultOk = when (decl.type) {
+                SettingType.SELECT ->
+                    decl.defaultValue.isEmpty() || decl.defaultValue in decl.options
+                SettingType.SWITCH ->
+                    decl.defaultValue.isEmpty() ||
+                        decl.defaultValue == "true" || decl.defaultValue == "false"
+                SettingType.NUMBER ->
+                    decl.defaultValue.isEmpty() ||
+                        decl.defaultValue.toDoubleOrNull() != null
+                SettingType.TEXT, SettingType.SECRET -> true
+            }
+            if (!defaultOk) return PluginImportError.INVALID_SETTINGS
         }
         return null
     }
@@ -188,6 +205,10 @@ object PluginContract {
             }
             if (decl.field !in secretKeys) return PluginImportError.INVALID_AUTH
             if (decl.prefix.length > 16) return PluginImportError.INVALID_AUTH
+            // prefix 进请求头值：控制字符（含 CR/LF）一律拒，防头注入。
+            if (decl.prefix.any { it.isISOControl() }) {
+                return PluginImportError.INVALID_AUTH
+            }
         }
         return null
     }

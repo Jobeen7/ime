@@ -275,15 +275,16 @@ fun instructionRequestOptions(
     name: String = "",
     systemPromptID: String? = null,
 ): AiRequestOptions {
-    // 已装机行可能经备份还原换了 id：按名称／种子系统提示词 id
-    // 同样认出内置指令，关思考不因 id 漂移失效。场景回复除外。
+    // 已装机行可能经备份还原换了 id：按种子系统提示词 id 同样
+    // 认出内置指令，关思考不因 id 漂移失效。不按名称认：用户
+    // 自建同名指令（如自建「翻译」）不是内置改写活，不得误认
+    // 关思考＋封顶。场景回复除外。
     val kind = when {
-        instructionId == AiSeeds.SCENARIO_REPLY_ID || name == "场景回复" ||
+        instructionId == AiSeeds.SCENARIO_REPLY_ID ||
             systemPromptID == "00000000-0000-4000-8000-000000000007" -> "scenario"
-        instructionId == AiSeeds.REPLY_ID || name == "回复" ||
+        instructionId == AiSeeds.REPLY_ID ||
             systemPromptID == "00000000-0000-4000-8000-000000000006" -> "reply"
         instructionId in setOf(AiSeeds.TRANSLATE_ID, AiSeeds.POLISH_ID, AiSeeds.TONE_ID) ||
-            name in setOf("翻译", "润色", "改写语气", "改语气") ||
             systemPromptID in setOf(
                 "00000000-0000-4000-8000-000000000003",
                 "00000000-0000-4000-8000-000000000004",

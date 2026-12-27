@@ -1150,21 +1150,19 @@ class CandidateGridView(
                         if (!longPressMoved && resolvedLongPressIndex >= 0) {
                             val candidate = allCandidates[resolvedLongPressIndex]
                             // 候选菜单（审计 I 项）：菜单恒为空，走旧遗忘确认。
-                            run {
-                                val firstRow = (scrollOffsetY / rowH).toInt().coerceAtLeast(0)
-                                val yOff = -(scrollOffsetY - firstRow * rowH) + stretch
-                                val pos = positions[resolvedLongPressIndex]
-                                val rowY = (pos.row - firstRow) * rowH + yOff
-                                val rightEdge = if (pos.extraWide) width.toFloat() else pos.xStart + pos.width
-                                val d = resources.displayMetrics.density
-                                val wordVisibleRow = pos.row - firstRow
-                                val above = wordVisibleRow >= visibleRows - 2
-                                this@CandidateGridView.onWordForget?.invoke(
-                                    candidate,
-                                    (rightEdge - 40f * d).coerceAtLeast(4f * d),
-                                    if (above) rowY - 96f * d else rowY + rowH + 4f * d
-                                )
-                            }
+                            val firstRow = (scrollOffsetY / rowH).toInt().coerceAtLeast(0)
+                            val yOff = -(scrollOffsetY - firstRow * rowH) + stretch
+                            val pos = positions[resolvedLongPressIndex]
+                            val rowY = (pos.row - firstRow) * rowH + yOff
+                            val rightEdge = if (pos.extraWide) width.toFloat() else pos.xStart + pos.width
+                            val d = resources.displayMetrics.density
+                            val wordVisibleRow = pos.row - firstRow
+                            val above = wordVisibleRow >= visibleRows - 2
+                            this@CandidateGridView.onWordForget?.invoke(
+                                candidate,
+                                (rightEdge - 40f * d).coerceAtLeast(4f * d),
+                                if (above) rowY - 96f * d else rowY + rowH + 4f * d
+                            )
                         }
                         invalidate()
                         parent.requestDisallowInterceptTouchEvent(false)

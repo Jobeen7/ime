@@ -12,7 +12,7 @@ package com.jobeen.ime.skin.perf
  * 重投必须走延时投递：无延时立即重投等于主线程空转死循环
  * （诊断模式开着后台 1 小时 CPU 56 分钟，2026-12-09 真机确认）。
  *
- * post/postDelayed/remove/clock 全部可注入：生产走主 Handler + elapsedRealtime，
+ * post/postDelayed/remove/clock 全部可注入：生产走主 Handler + uptimeMillis（不含深睡），
  * 单测走手动调度。stop 后已投的 runnable 即使被跑到也是 no-op，
  * 且 onLag 里 stop 也不会再重投。
  *
@@ -41,6 +41,9 @@ class MainThreadWatchdog(
 
         /** 后台冻结检查间隔：250ms（阈值的四分之一；诊断开时才有此线程）。 */
         const val CHECK_INTERVAL_MS = 250L
+
+        /** 挂起间隙阈值：lag 超过它不是主线程阻塞，是进程挂起/深睡间隙，不上报。 */
+        const val SUSPEND_GAP_MS = 60_000L
     }
 
     private val tick = Runnable { onTick() }
@@ -102,7 +105,9 @@ class MainThreadWatchdog(
         val posted = postedAtMs
         val lag = clockMs() - posted
         val claim = synchronized(reportLock) {
-            if (lag > thresholdMs && reportedForMs != posted) {
+            if (lag > thresholdMs && lag <= SUSPEND_GAP_MS &&
+                reportedForMs != posted
+            ) {
                 reportedForMs = posted
                 true
             } else {
@@ -117,7 +122,9 @@ class MainThreadWatchdog(
         val now = clockMs()
         val lag = now - postedAtMs
         val claim = synchronized(reportLock) {
-            if (lag > thresholdMs && reportedForMs != postedAtMs) {
+            if (lag > thresholdMs && lag <= SUSPEND_GAP_MS &&
+                reportedForMs != postedAtMs
+            ) {
                 reportedForMs = postedAtMs
                 true
             } else {

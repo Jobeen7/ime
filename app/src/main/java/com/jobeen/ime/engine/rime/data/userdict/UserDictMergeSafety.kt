@@ -12,7 +12,7 @@ import java.util.Locale
 import timber.log.Timber
 
 /**
- * 词库备份/合并安全流程（松烟思路自研重写，不搬松烟代码）。
+ * 词库备份/合并安全流程（上游思路自研重写，不搬上游代码）。
  *
  * 只学“合并前备份、可恢复、整批校验、只增不减”的做法，具体实现按
  * Jime 现有链路与 librime 行为从头写：
@@ -32,7 +32,7 @@ import timber.log.Timber
  *   里报告跳过的行号——与 librime 本身的导入口径一致（vendored
  *   librime `rime/dict/tsv.cc` 的 TsvReader 遇坏行记警告后继续，
  *   不中断整批；其解析器 `rime/dict/table_db.cc` 也没有码长上限）。
- *   松烟的“整批先校验”同样只是快照身份/格式/版本这一批级检查，
+ *   上游的“整批先校验”同样只是快照身份/格式/版本这一批级检查，
  *   空快照直接跳过（`RimeLearningBackup.mergeSnapshotFiles`），
  *   从不对行级问题整批拒绝。② 合并前把当前词库导出成
  *   `before-merge.json` 安全副本；③ 批内同词条去重取最大权重后
@@ -154,8 +154,11 @@ object UserDictMergeSafety {
             /** 损坏的跳过行行号（行内含 U+FFFD 替换字符，全集不截断）：
              *  这类行不是词，丢掉无损失；守卫只拦其余有效词被跳过。 */
             val corruptSkippedLineNumbers: Set<Int> = emptySet(),
-            /** 非损坏跳过行的原文（供上传时原样回写远端，坏行不丢、不中止同步）。 */
-            val preservedSkippedLines: List<String> = emptyList(),
+            /** 非损坏跳过行原文的临时文件（流式落盘，不驻内存；供上传时原样回写远端）。
+             *  调用方用完负责删除；未要求保留时为 null。 */
+            val preservedSkippedFile: File? = null,
+            /** 保留的跳过行数。 */
+            val preservedSkippedCount: Int = 0,
         ) : BatchValidation
 
         /** 校验不通过：批级问题（文件非 UTF-8、词典名非法、列序可疑、
@@ -205,8 +208,11 @@ object UserDictMergeSafety {
         val skippedLineNumbers: Set<Int> = emptySet(),
         /** 损坏的跳过行行号（行内含 U+FFFD，全集不截断）；守卫只拦其余行。 */
         val corruptSkippedLineNumbers: Set<Int> = emptySet(),
-        /** 非损坏跳过行的原文（供上传时原样回写远端，坏行不丢、不中止同步）。 */
-        val preservedSkippedLines: List<String> = emptyList(),
+        /** 非损坏跳过行原文的临时文件（流式落盘，不驻内存；供上传时原样回写远端）。
+         *  调用方用完负责删除；未要求保留时为 null。 */
+        val preservedSkippedFile: File? = null,
+        /** 保留的跳过行数。 */
+        val preservedSkippedCount: Int = 0,
         /** 跳过行的原因（只列前 MAX_ISSUES 条，其余只计总数）。 */
         val skipped: List<Issue> = emptyList(),
         /** 校验／归一／导入三阶段边界的堆采样（见 [sampleHeap]），供测量与诊断用。 */
@@ -403,11 +409,16 @@ object UserDictMergeSafety {
      *   选文件/远端文件时已定归属；行内没有词典列，归属只能查到这一层。
      *
      * 口径与对端一致：librime 的 TsvReader 遇坏行记警告后继续导入
-     * （`rime/dict/tsv.cc`），松烟只做快照批级校验、空快照直接跳过，
+     * （`rime/dict/tsv.cc`），上游只做快照批级校验、空快照直接跳过，
      * Trime 不做行级校验、直接交给 native 导入——三家都不因个别坏行
      * 拒绝整批。
      */
-    fun validateBatch(file: File, batchLabel: String, dictName: String): BatchValidation {
+    fun validateBatch(
+        file: File,
+        batchLabel: String,
+        dictName: String,
+        preservedDir: File? = null,
+    ): BatchValidation {
         if (!WebDavSync.isSafeDictName(dictName)) {
             return BatchValidation.Invalid(
                 batchLabel = batchLabel,
@@ -422,7 +433,11 @@ object UserDictMergeSafety {
         var skippedRows = 0
         val skippedLineNumbers = HashSet<Int>()
         val corruptSkippedLineNumbers = HashSet<Int>()
-        val preservedSkippedLines = ArrayList<String>()
+        // 保留行流式落临时文件，不驻内存（坏行可达数十万行）；
+        // preservedDir 为 null 时只计数、不保留原文。
+        var preservedSkippedFile: File? = null
+        var preservedWriter: java.io.BufferedWriter? = null
+        var preservedSkippedCount = 0
         var checkedRows = 0
         var validRows = 0
         var codeFirstVotes = 0
@@ -491,7 +506,20 @@ object UserDictMergeSafety {
                         if (isCorruptLine(line)) {
                             corruptSkippedLineNumbers += lineNumber
                         } else {
-                            preservedSkippedLines += line
+                            preservedSkippedCount++
+                            if (preservedDir != null) {
+                                if (preservedWriter == null) {
+                                    preservedDir.mkdirs()
+                                    preservedSkippedFile = File(
+                                        preservedDir,
+                                        "preserved-skipped-${System.nanoTime()}.txt",
+                                    )
+                                    preservedWriter =
+                                        preservedSkippedFile!!.bufferedWriter(Charsets.UTF_8)
+                                }
+                                preservedWriter!!.write(line)
+                                preservedWriter!!.newLine()
+                            }
                         }
                         if (skipped.size < MAX_ISSUES) skipped += issue
                         return@forEachBoundedLine true
@@ -511,6 +539,8 @@ object UserDictMergeSafety {
                 }
             }
         } catch (e: java.nio.charset.CharacterCodingException) {
+            runCatching { preservedWriter?.close() }
+            preservedSkippedFile?.delete()
             return BatchValidation.Invalid(
                 batchLabel = batchLabel,
                 issues = listOf(
@@ -519,9 +549,18 @@ object UserDictMergeSafety {
                 badRows = 1,
                 checkedRows = checkedRows,
             )
+        } catch (e: Exception) {
+            runCatching { preservedWriter?.close() }
+            preservedSkippedFile?.delete()
+            throw e
         }
-        limitRejection?.let { return it }
+        runCatching { preservedWriter?.close() }
+        if (limitRejection != null) {
+            preservedSkippedFile?.delete()
+            return limitRejection
+        }
         if (checkedRows == 0) {
+            preservedSkippedFile?.delete()
             return BatchValidation.Invalid(
                 batchLabel = batchLabel,
                 issues = listOf(
@@ -532,6 +571,7 @@ object UserDictMergeSafety {
             )
         }
         if (codeFirstVotes > phraseFirstVotes && codeFirstVotes > 0) {
+            preservedSkippedFile?.delete()
             // 批级问题：多数行码在前，疑似拿原生快照当导入文件，整批拒绝。
             // 行级问题不另列——它们是列序错位的后果，不是独立问题。
             return BatchValidation.Invalid(
@@ -560,7 +600,8 @@ object UserDictMergeSafety {
             skippedRows = skippedRows,
             skippedLineNumbers = skippedLineNumbers,
             corruptSkippedLineNumbers = corruptSkippedLineNumbers,
-            preservedSkippedLines = preservedSkippedLines,
+            preservedSkippedFile = preservedSkippedFile,
+            preservedSkippedCount = preservedSkippedCount,
         )
     }
 
@@ -1190,16 +1231,22 @@ object UserDictMergeSafety {
         exportCurrent: suspend (File) -> Int,
         importFile: suspend (File) -> Int,
         allowEmpty: Boolean = false,
+        preserveSkippedLines: Boolean = false,
     ): MergeResult {
         // 三阶段边界堆采样（内存预算测量点）：校验前→校验后→归一后→导入后。
         val heapSamples = ArrayList<HeapSample>()
         heapSamples += sampleHeap("validate-before")
-        val valid = when (val validation = validateBatch(batchFile, batchLabel, dictName)) {
+        val valid = when (
+            val validation = validateBatch(
+                batchFile, batchLabel, dictName,
+                preservedDir = if (preserveSkippedLines) cacheDir else null,
+            )
+        ) {
             is BatchValidation.Invalid -> {
                 if (allowEmpty && validation.issues.size == 1 &&
                     validation.issues[0].code == IssueCode.EMPTY_BATCH
                 ) {
-                    // 空词典同步：无词可合不是失败（松烟同口径：空快照直接跳过）。
+                    // 空词典同步：无词可合不是失败（上游同口径：空快照直接跳过）。
                     Timber.i("跳过空词典合并：$batchLabel（文件里没有任何词条）")
                     heapSamples += sampleHeap("validate-after")
                     return MergeResult(0, heapSamples = heapSamples)
@@ -1225,6 +1272,7 @@ object UserDictMergeSafety {
             }
         }
         heapSamples += sampleHeap("validate-after")
+        try {
         val exportTmp = File(cacheDir, "before-merge-export-$dictName-${System.nanoTime()}.txt")
         try {
             val exported = exportCurrent(exportTmp)
@@ -1253,11 +1301,17 @@ object UserDictMergeSafety {
                 skippedLineNumbers = valid.skippedLineNumbers,
                 skipped = valid.skipped,
                 corruptSkippedLineNumbers = valid.corruptSkippedLineNumbers,
-                preservedSkippedLines = valid.preservedSkippedLines,
+                preservedSkippedFile = valid.preservedSkippedFile,
+                preservedSkippedCount = valid.preservedSkippedCount,
                 heapSamples = heapSamples,
             )
         } finally {
             if (normalized != batchFile) normalized.delete()
+        }
+        } catch (e: Exception) {
+            // 合并失败：保留行临时文件无人接手，删掉不留残留。
+            valid.preservedSkippedFile?.delete()
+            throw e
         }
     }
 
