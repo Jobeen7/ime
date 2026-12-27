@@ -76,12 +76,13 @@ interface AiChatClient {
 
 /**
  * 单次请求的生成选项（指令层决定，见 AiInstructionRunner）：
- * - [disableThinking]：发 `thinking: {type: "disabled"}` 关思考
- *   （翻译／润色／改语气／回复这类改写活不需要推理，思考只拖首字）；
- *   只对已知支持该字段的服务商／模型发（[supportsThinkingToggle]），
- *   未知网关不发，免得严格校验的网关整请求 400。用户在
- *   已装机行 customParametersJSON 残留 thinking enabled 时强制覆盖，
- *   否则关思考形同虚设（真机实证思考涨到千字）。
+ * - [disableThinking]：所有接入点一律发关思考参数（翻译／润色／
+ *   改语气／回复这类改写活不需要推理，思考只拖首字），不再按
+ *   域名／模型名白名单——白名单外接入点（方舟 ep-… 等）关思考
+ *   不生效、思考涨千字（真机实证）。各协议等价参数同发
+ *   （[ThinkingParamMode]）；严格校验的网关 400／422 时逐级
+ *   降级重试兜底，不报错死。用户在已装机行 customParametersJSON
+ *   残留 thinking enabled 时强制覆盖，否则关思考形同虚设。
  * - [maxOutputTokens]：本次输出封顶（按指令算）；与 provider 的
  *   maxOutputTokens 同时存在时取小者。
  */
@@ -91,32 +92,26 @@ data class AiRequestOptions(
 )
 
 /**
- * 是否已知支持 `thinking: {type: disabled}`（纯函数，可单测）：
- * 已知三家（智谱 open.bigmodel.cn、DeepSeek api.deepseek.com、
- * 火山方舟 ark.*.volces.com，官方文档均载明该字段；方舟接入点
- * 模型名形如 ep-…、不含模型族名，只能按域名认——.60 真机
- * 诊断包实证：方舟接入点未发关思考，思考涨千字后首字超时）
- * 或模型名含 glm-／deepseek／doubao（自建网关转发时同样认）。
- * 其余不发。
+ * 关思考参数发送档位（纯枚举，可单测）：所有接入点一律发，
+ * 不按域名／模型名白名单。各协议等价参数：
+ * - [FULL]：`thinking:{type:disabled}`（智谱／DeepSeek／方舟等）
+ *   ＋`enable_thinking:false`（通义等）＋
+ *   `chat_template_kwargs:{enable_thinking:false}`（自建推理服务）；
+ * - [THINKING_ONLY]：只发 `thinking:{type:disabled}`；
+ * - [NONE]：不发。
+ * 严格校验的网关对未知字段 400／422 时逐级降级重试
+ * （FULL→THINKING_ONLY→NONE），最终档仍失败才报错，
+ * 不因多发等价参数把请求报错死。
  */
-fun supportsThinkingToggle(provider: AIProvider, modelId: String): Boolean {
-    val host = runCatching { java.net.URI(provider.baseURL.trim()).host }
-        .getOrNull()?.lowercase().orEmpty()
-    if (host == "open.bigmodel.cn" || host.endsWith(".bigmodel.cn") ||
-        host == "api.deepseek.com" || host.endsWith(".deepseek.com") ||
-        host == "volces.com" || host.endsWith(".volces.com")
-    ) {
-        return true
+internal enum class ThinkingParamMode {
+    FULL, THINKING_ONLY, NONE;
+
+    /** 降一级；已是 [NONE] 返回 null（无可降）。 */
+    fun downgraded(): ThinkingParamMode? = when (this) {
+        FULL -> THINKING_ONLY
+        THINKING_ONLY -> NONE
+        NONE -> null
     }
-    val model = modelId.trim().lowercase()
-    if (model.contains("glm-") || model.contains("deepseek") ||
-        model.contains("doubao")
-    ) {
-        return true
-    }
-    val name = provider.name.lowercase()
-    return name.contains("glm") || name.contains("deepseek") || name.contains("智谱") ||
-        name.contains("doubao") || name.contains("豆包") || name.contains("火山")
 }
 
 /** [AiChatClient.stream] 的纯请求构造结果（不发请求，可单测）。 */
@@ -242,6 +237,7 @@ internal fun buildChatRequestInternal(
     messages: List<AiChatMessage>,
     options: AiRequestOptions,
     forcedModelId: String?,
+    thinkingParamMode: ThinkingParamMode = ThinkingParamMode.FULL,
 ): BuiltChatRequest {
     // C-L-15：拼 URL 前同样校验（备份还原的老配置也可能带公网 http）。
     require(isAllowedBaseUrl(provider.baseURL)) { "仅支持 https 或局域网 http" }
@@ -277,7 +273,9 @@ internal fun buildChatRequestInternal(
         custom?.forEach { (k, v) ->
             val key = k.lowercase()
             if (options.disableThinking &&
-                (key == "thinking" || key == "enable_thinking" || key.startsWith("reasoning"))
+                (key == "thinking" || key == "enable_thinking" ||
+                    key == "chat_template_kwargs" || key == "thinking_budget" ||
+                    key.startsWith("reasoning"))
             ) {
                 return@forEach
             }
@@ -294,12 +292,22 @@ internal fun buildChatRequestInternal(
             }
         }
         put("stream", true)
-        // 关思考：指令层要求＋已知支持就发；改走无思考模型时不发
-        // （该模型无思考模式、也不认该字段），回退思考型时照发。
-        if (options.disableThinking && !useNoThinkingFreeModel &&
-            supportsThinkingToggle(provider, effectiveModelId)
-        ) {
-            putJsonObject("thinking") { put("type", "disabled") }
+        // 关思考：所有接入点一律发（档位见 ThinkingParamMode）；
+        // 改走无思考模型时不发（该模型无思考模式、也不认该字段），
+        // 回退思考型时照发。网关 400／422 由调用方降级重试。
+        if (options.disableThinking && !useNoThinkingFreeModel) {
+            when (thinkingParamMode) {
+                ThinkingParamMode.FULL -> {
+                    putJsonObject("thinking") { put("type", "disabled") }
+                    put("enable_thinking", false)
+                    putJsonObject("chat_template_kwargs") {
+                        put("enable_thinking", false)
+                    }
+                }
+                ThinkingParamMode.THINKING_ONLY ->
+                    putJsonObject("thinking") { put("type", "disabled") }
+                ThinkingParamMode.NONE -> Unit
+            }
         }
         // 输出封顶：provider 设定与指令封顶取小者；都没设时保留
         // custom 的 max_tokens（非无思考路径已由 custom 合入），
@@ -466,7 +474,7 @@ class OkHttpAiChatClient(
     }
 
     /** 一轮请求（主请求或回退请求）的结局。 */
-    private enum class PhaseOutcome { COMPLETED, FALLBACK, CANCELLED }
+    private enum class PhaseOutcome { COMPLETED, FALLBACK, PARAM_FALLBACK, CANCELLED }
 
     override fun stream(
         provider: AIProvider,
@@ -502,7 +510,6 @@ class OkHttpAiChatClient(
         val currentCall = AtomicReference<okhttp3.Call?>()
         currentCoroutineContext().job.invokeOnCompletion { currentCall.get()?.cancel() }
         val fallback = fallbackModelId(provider, modelId, options)
-        val primary = buildChatRequest(provider, modelId, messages, options)
         // 诊断包证据（脱敏：只域名与模型名）：下次思考异常可直接
         // 核实际配置与切换是否命中，不再靠猜。
         Timber.w(
@@ -511,30 +518,59 @@ class OkHttpAiChatClient(
             modelId, effectivePrimaryModelId(provider, modelId, options),
             options.disableThinking, fallback,
         )
-        val outcome = runPhase(
-            client, primary, currentCall,
-            fallbackAvailable = fallback != null,
-            firstTokenDeadline = options.disableThinking,
-            disableThinking = options.disableThinking,
-            configLabel = "${runCatching { java.net.URI(provider.baseURL.trim()).host }.getOrNull()}/$modelId",
-        )
+        val hostLabel = runCatching { java.net.URI(provider.baseURL.trim()).host }
+            .getOrNull()
+        // 主请求：关思考参数全档位发；网关 400／422（严格校验
+        // 不认等价参数）逐级降级重试，最终档失败才报错/回退模型。
+        var thinkingParamMode = ThinkingParamMode.FULL
+        var outcome: PhaseOutcome
+        while (true) {
+            val primary = buildChatRequestInternal(
+                provider, modelId, messages, options, null, thinkingParamMode,
+            )
+            outcome = runPhase(
+                client, primary, currentCall,
+                fallbackAvailable = fallback != null,
+                paramFallbackAvailable = options.disableThinking &&
+                    !isNoThinkingFreeModel(
+                        normalizedModelId(
+                            effectivePrimaryModelId(provider, modelId, options),
+                        ),
+                    ) && thinkingParamMode.downgraded() != null,
+                firstTokenDeadline = options.disableThinking,
+                disableThinking = options.disableThinking,
+                configLabel = "$hostLabel/$modelId",
+            )
+            if (outcome != PhaseOutcome.PARAM_FALLBACK) break
+            thinkingParamMode = thinkingParamMode.downgraded() ?: break
+            if (!currentCoroutineContext().isActive) break
+        }
         if (outcome == PhaseOutcome.FALLBACK && fallback != null &&
             currentCoroutineContext().isActive
         ) {
             // 首字前失败回退另一免费模型再试一次：参数剥离/封顶/
-            // thinking disabled 按回退模型重新构造（见
-            // buildChatRequestInternal）；回退轮不再回退、同样受
-            // 首字时限，失败即报错，不无限拖。
-            val fallbackBuilt = buildChatRequestInternal(
-                provider, modelId, messages, options, fallback,
-            )
-            runPhase(
-                client, fallbackBuilt, currentCall,
-                fallbackAvailable = false,
-                firstTokenDeadline = true,
-                disableThinking = options.disableThinking,
-                configLabel = "${runCatching { java.net.URI(provider.baseURL.trim()).host }.getOrNull()}/$fallback",
-            )
+            // 关思考参数按回退模型重新构造（全档位，400／422 同样
+            // 逐级降级）；回退轮不再回退模型、同样受首字时限，
+            // 失败即报错，不无限拖。
+            var fallbackMode = ThinkingParamMode.FULL
+            while (true) {
+                val fallbackBuilt = buildChatRequestInternal(
+                    provider, modelId, messages, options, fallback, fallbackMode,
+                )
+                val fallbackOutcome = runPhase(
+                    client, fallbackBuilt, currentCall,
+                    fallbackAvailable = false,
+                    paramFallbackAvailable = options.disableThinking &&
+                        !isNoThinkingFreeModel(normalizedModelId(fallback)) &&
+                        fallbackMode.downgraded() != null,
+                    firstTokenDeadline = true,
+                    disableThinking = options.disableThinking,
+                    configLabel = "$hostLabel/$fallback",
+                )
+                if (fallbackOutcome != PhaseOutcome.PARAM_FALLBACK) break
+                fallbackMode = fallbackMode.downgraded() ?: break
+                if (!currentCoroutineContext().isActive) break
+            }
         }
     }.flowOn(Dispatchers.IO)
 
@@ -553,6 +589,7 @@ class OkHttpAiChatClient(
         built: BuiltChatRequest,
         currentCall: AtomicReference<okhttp3.Call?>,
         fallbackAvailable: Boolean,
+        paramFallbackAvailable: Boolean = false,
         firstTokenDeadline: Boolean,
         disableThinking: Boolean = false,
         configLabel: String = "",
@@ -647,8 +684,15 @@ class OkHttpAiChatClient(
                             delay(delayMs)
                             continue@attemptLoop
                         }
-                        // 首字前 429/5xx 耗尽或 400（参数/模型不兼容，
-                        // 换另一免费模型可能过）且可回退：不报错、换模型。
+                        // 首字前 400／422：多半严格校验不认关思考
+                        // 等价参数，先降级参数档位重试（不报错死）；
+                        // 无可降时 429/5xx 耗尽或 400 且可回退模型
+                        // 则换另一免费模型（参数/模型不兼容可能过）。
+                        if (paramFallbackAvailable && !deltaSeen.get() &&
+                            (resp.code == 400 || resp.code == 422)
+                        ) {
+                            return PhaseOutcome.PARAM_FALLBACK
+                        }
                         if (fallbackAvailable &&
                             (isRetryableHttpCode(resp.code) || resp.code == 400)
                         ) {

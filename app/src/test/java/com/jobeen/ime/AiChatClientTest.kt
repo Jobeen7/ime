@@ -9,7 +9,6 @@ import com.jobeen.ime.data.ai.isRetryableHttpCode
 import com.jobeen.ime.data.ai.preconnectUrl
 import com.jobeen.ime.data.ai.retryDelayMs
 import com.jobeen.ime.data.ai.shouldPreconnect
-import com.jobeen.ime.data.ai.supportsThinkingToggle
 import com.jobeen.ime.data.ai.AiStreamEvent
 import com.jobeen.ime.data.ai.OkHttpAiChatClient
 import com.jobeen.ime.data.ai.SseParser
@@ -298,7 +297,7 @@ class AiChatClientTest {
     }
 
     @Test
-    fun buildRequest_disableThinkingOnlyForKnownProviders() {
+    fun buildRequest_disableThinkingForAllProviders() {
         val options = AiRequestOptions(disableThinking = true, maxOutputTokens = 1024)
         // 已知支持：域名命中或模型名前缀命中才发 thinking disabled。
         val known = buildChatRequest(provider(), "deepseek-v4-flash", emptyList(), options)
@@ -342,23 +341,33 @@ class AiChatClientTest {
             "ep-20261130231620-xg7np",
             arkBody["model"]!!.jsonPrimitive.content,
         )
-        // 未知网关＋未知模型：不发，免严格校验整请求 400。
+        // 未知网关＋未知模型：所有接入点一律发三路等价参数，
+        // 不再按域名／模型名白名单（严格校验 400 由降级重试兜底）。
         val unknown = buildChatRequest(
             provider(baseURL = "https://gateway.example.com").copy(name = "Gateway"),
             "some-model", emptyList(), options,
         )
-        assertFalse(json.parseToJsonElement(unknown.bodyJson).jsonObject.containsKey("thinking"))
-        // 网关转发已知模型：按模型名前缀发。
-        assertTrue(
-            supportsThinkingToggle(
-                provider(baseURL = "https://gateway.example.com"), "glm-4.7-flash",
-            ),
+        val unknownBody = json.parseToJsonElement(unknown.bodyJson).jsonObject
+        assertEquals(
+            "disabled",
+            unknownBody["thinking"]!!.jsonObject["type"]!!.jsonPrimitive.content,
         )
-        assertFalse(
-            supportsThinkingToggle(
-                provider(baseURL = "https://gateway.example.com").copy(name = "Gateway"), "some-model",
-            ),
+        assertEquals(false, unknownBody["enable_thinking"]!!.jsonPrimitive.boolean)
+        assertEquals(
+            false,
+            unknownBody["chat_template_kwargs"]!!.jsonObject["enable_thinking"]!!
+                .jsonPrimitive.boolean,
         )
+        // 场景回复（不关思考）：三路参数一律不发，保留思考。
+        val scenarioBody = json.parseToJsonElement(
+            buildChatRequest(
+                provider(baseURL = "https://gateway.example.com"),
+                "some-model", emptyList(), AiRequestOptions(maxOutputTokens = 8192),
+            ).bodyJson,
+        ).jsonObject
+        for (key in listOf("thinking", "enable_thinking", "chat_template_kwargs")) {
+            assertFalse("场景回复不应发 $key", scenarioBody.containsKey(key))
+        }
         // 已装机行自定义参数残留 thinking enabled：改写类强制覆盖为 disabled。
         val custom = buildChatRequest(
             provider().copy(
@@ -910,6 +919,41 @@ class AiChatClientTest {
         )
         assertFalse(fallbackBody.containsKey("presence_penalty"))
         assertFalse(fallbackBody.containsKey("frequency_penalty"))
+        assertTrue(events.contains(AiStreamEvent.Delta("好")))
+        assertTrue(events.none { it is AiStreamEvent.Error })
+    }
+
+    /** 严格校验网关不认等价参数：400 逐级降级重试，不报错死。 */
+    @Test
+    fun client_paramDowngradeOn400() = runBlocking {
+        val bodies = mutableListOf<String>()
+        val okHttp = OkHttpClient.Builder().addInterceptor(
+            Interceptor { chain ->
+                val (_, body) = requestModelAndBody(chain)
+                bodies.add(body)
+                val parsed = json.parseToJsonElement(body).jsonObject
+                when {
+                    parsed.containsKey("enable_thinking") ->
+                        fakeResponse(chain, 400, "{\"error\":{\"message\":\"unknown field\"}}")
+                    parsed.containsKey("thinking") ->
+                        fakeResponse(chain, 422, "{\"error\":{\"message\":\"unknown field\"}}")
+                    else -> fakeResponse(chain, 200, deltaSse("好"))
+                }
+            },
+        ).build()
+        val events = OkHttpAiChatClient(okHttp).stream(
+            provider(baseURL = "https://gateway.example.com").copy(name = "Gateway"),
+            "some-model",
+            listOf(AiChatMessage("user", "hi")),
+            AiRequestOptions(disableThinking = true, maxOutputTokens = 1024),
+        ).toList()
+        assertEquals(3, bodies.size)
+        val second = json.parseToJsonElement(bodies[1]).jsonObject
+        assertTrue(second.containsKey("thinking"))
+        assertFalse(second.containsKey("enable_thinking"))
+        assertFalse(second.containsKey("chat_template_kwargs"))
+        val third = json.parseToJsonElement(bodies[2]).jsonObject
+        assertFalse(third.containsKey("thinking"))
         assertTrue(events.contains(AiStreamEvent.Delta("好")))
         assertTrue(events.none { it is AiStreamEvent.Error })
     }
