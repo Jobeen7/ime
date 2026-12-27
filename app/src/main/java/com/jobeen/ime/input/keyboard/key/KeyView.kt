@@ -1801,46 +1801,16 @@ class AltTextKeyView(
     }
 
     private fun updateAltTextPosition() {
-        // 先加留白、后对齐：对齐按当前 paddingLeft 算，首帧即居中；
-        // 先对齐后加留白，首帧会把副文字推右一个留白量，直到下次文本更新才纠正。
-        applyAnnotationPadding(altText, isTop = false)
+        // 注解留白层已整删（2026-12-27）：wrap 宽 TextView 事后加
+        // padding 吃掉内容宽，九宫格数字只剩中间竖切面（小点）；
+        // 回退留白引入前的副文字渲染，数字完整显示。
         altText.alignVisibleTextCenterOrReset()
     }
 
     private fun updateTopTextPosition() {
-        applyAnnotationPadding(topText, isTop = true)
         topText.alignVisibleTextCenterOrReset()
     }
 
-    /**
-     * 注解显示范围（G44）：副文字／顶部小字只能在键内缩进后的
-     * 区域内显示。横向留白 = 内边距（缺省 4dp）＋圆角间隙——
-     * 行越贴近键顶／键底，可用宽度越小；超宽由 ellipsize 以
-     * 省略号截断。左右对称留白，不动视图盒与偏置，短文本的
-     * 布局与改前一致。只在留白变化时重设，避免布局循环。
-     */
-    private fun applyAnnotationPadding(view: TextView, isTop: Boolean) {
-        val keyWidth = appearanceView.width
-        val keyHeight = appearanceView.height
-        if (keyWidth <= 0 || keyHeight <= 0 || view.height <= 0) return
-        val density = resources.displayMetrics.density
-        val area = AnnotationDisplayRange.displayRect(
-            keyWidth.toFloat(), keyHeight.toFloat(), isTop,
-            AnnotationDisplayRange.DEFAULT, density,
-        )
-        val available = AnnotationDisplayRange.availableWidth(
-            area, view.top.toFloat(), view.bottom.toFloat(),
-            radius.toFloat(), keyWidth.toFloat(), keyHeight.toFloat(),
-        )
-        // 留白封顶：文字本身宽度必须留足，否则数字被挤没只剩小点。
-        val textWidth = view.paint.measureText(view.text?.toString().orEmpty())
-        val maxPadding = ((keyWidth - textWidth) / 2f).toInt().coerceAtLeast(0)
-        val padding = ((keyWidth - available) / 2f).toInt()
-            .coerceIn(0, maxPadding)
-        if (view.paddingLeft != padding || view.paddingRight != padding) {
-            view.setPadding(padding, view.paddingTop, padding, view.paddingBottom)
-        }
-    }
 }
 
 @SuppressLint("ViewConstructor")
