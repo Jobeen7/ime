@@ -384,38 +384,27 @@ object WebDavSync {
     }
 
     /**
-     * 有跳过行时停 PUT（1.6）：远端文件含无法解析的行时，下载合并已把
-     * 这些行丢了（只导入好行）；此时再把本地导出 PUT 回远端，会把远端
-     * 坏行永久覆盖掉、且下一轮备份也救不回来。初次下载与复读重合并都
-     * 先过本守卫，有跳过行即抛错中止本次上传、远端原样不动；用户修复
-     * 远端文件后下一轮同步再正常上传。纯函数，可单测；抛出的
-     * IllegalStateException 经 RemoteTransferRunner 原样进 FAILED
-     * state 的 error 文本、由调用方展示给用户。
-     *
-     * 只拦被跳过的有效词：跳过行全是损坏行（行内含 U+FFFD，见
-     * [UserDictMergeSafety.MergeResult.corruptSkippedLineNumbers]）时
-     * 直接丢掉、照常上传；只要有一行有效词被跳过仍中止。损坏行不是词，
-     * 丢掉无损失。
+     * 远端坏行不中止同步：下载合并跳过的非损坏行原文追加回上传文件，
+     * PUT 后远端坏行原样保留、好行照常合并上传，用户词不丢。损坏行
+     * （含 U+FFFD）与超长行不是词，直接丢弃。返回回写行数并记日志
+     * （只记行数，不记词条内容）。
      */
-    internal fun checkNoSkippedRowsForUpload(
+    internal fun appendPreservedSkippedLines(
+        uploadFile: File,
         merge: UserDictMergeSafety.MergeResult,
         dictName: String,
-    ) {
-        // 拦的行 = 跳过行 − 损坏行；全是损坏行时放行。skippedLineNumbers 与
-        // corruptSkippedLineNumbers 由 validateBatch 在同一处建成，损坏行是
-        // 跳过行的子集。
-        val blocking = merge.skippedLineNumbers - merge.corruptSkippedLineNumbers
-        if (blocking.isEmpty()) return
-        val lines = blocking.sorted()
-        val shown = lines.take(10).joinToString("、") { "第 $it 行" }
-        val lineText = if (lines.size > 10) "$shown 等共 ${lines.size} 行" else shown
-        val reasons = merge.skipped.filter { it.lineNumber in blocking }.take(3)
-            .joinToString("；") { "第 ${it.lineNumber} 行：${it.detail}" }
-        throw IllegalStateException(
-            "远端词典“$dictName”有 ${blocking.size} 行无法解析（$lineText），" +
-                "本次上传已中止，未覆盖远端；请先修复远端文件再同步" +
-                if (reasons.isNotEmpty()) "（$reasons）" else "",
+    ): Int {
+        val lines = merge.preservedSkippedLines
+        if (lines.isEmpty()) return 0
+        uploadFile.appendText(
+            lines.joinToString(separator = "\n", postfix = "\n"),
+            Charsets.UTF_8,
         )
+        Timber.w(
+            "webdav upload dict=%s preserved skipped rows=%d (bad rows kept verbatim, sync continues)",
+            dictName, lines.size,
+        )
+        return lines.size
     }
 
     /**
@@ -478,10 +467,7 @@ object WebDavSync {
             downloadResult.exceptionOrNull()?.let { e ->
                 if (!(e is WebDavHttpException && e.httpCode == 404)) throw e
             }
-            // 有跳过行时停 PUT（1.6）：初次下载合并已丢了远端坏行，
-            // 此时再 PUT 本地导出会把远端坏行永久覆盖掉——先中止
-            // 本次上传，远端原样不动（404 首次上传无下载结果，不拦）。
-            downloadResult.getOrNull()?.let { checkNoSkippedRowsForUpload(it.merge, dictName) }
+            // 远端坏行不中止同步：跳过行原文在导出后回写上传文件（见下）。
             // 复读比较的基准：初次下载合并进本地的那份远端快照哈希；
             // 404（远端尚无文件）时基准为空，复读仍为空才算未变。
             val initialSnapshotHash: String? = downloadResult.getOrNull()?.snapshotHash
@@ -491,6 +477,9 @@ object WebDavSync {
                     exportUserDictLive(dictName, tempFile.absolutePath)
                 }
                 if (exportedCount < 0) throw IllegalStateException("导出用户词典失败")
+                downloadResult.getOrNull()?.let {
+                    appendPreservedSkippedLines(tempFile, it.merge, dictName)
+                }
                 // PUT 前复读加固（轻量，不用 ETag/If-Match）：下载合并与
                 // PUT 之间远端又被改过时，重合并重导出再试（有限次）；
                 // 复读失败（网络/超限）直接中止本次上传，不在未核实
@@ -506,14 +495,12 @@ object WebDavSync {
                     fetchHash = { fetchRemoteDictHash(fileName) },
                     mergeAndReexport = {
                         val merged = downloadLocked(dictName, session).getOrThrow()
-                        // 复读重合并同样有跳过行时停 PUT（与初次下载同口径）：
-                        // 抛错后 putWithRereadRetry 直接向上传播、中止上传。
-                        checkNoSkippedRowsForUpload(merged.merge, dictName)
                         tempFile.delete()
                         val newCount = session.runOnReady {
                             exportUserDictLive(dictName, tempFile.absolutePath)
                         }
                         if (newCount < 0) throw IllegalStateException("导出用户词典失败")
+                        appendPreservedSkippedLines(tempFile, merged.merge, dictName)
                         exportedCount = newCount
                         merged.snapshotHash
                     },
@@ -932,8 +919,8 @@ object WebDavSync {
      * 下载合并结果：导出的词条数加刚下载的远端裸字节哈希。
      * 哈希用于上传前复读比较（远端变没变），转换（.userdb.txt
      * 转置）不改哈希口径，比较的是远端文件本身。
-     * [merge] 带跳过明细：上传路径有跳过行时必须中止 PUT
-     * （见 [checkNoSkippedRowsForUpload]），不得只取条数丢弃。
+     * [merge] 带跳过明细：上传路径把非损坏跳过行原文回写远端
+     * （见 [appendPreservedSkippedLines]），不得只取条数丢弃。
      */
     private data class DownloadedDict(
         val count: Int,

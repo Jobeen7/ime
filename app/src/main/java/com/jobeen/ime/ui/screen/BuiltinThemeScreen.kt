@@ -372,6 +372,45 @@ fun BuiltinThemeScreen(
                 },
                 modifier = Modifier.weight(1f),
             )
+            // BIN（2026-12-27 Jobeen 令新增）：一套皮肤内含深浅
+            // 两套配色（深棕陶橙/暖纸陶土），一张卡写浅/深双槽、
+            // 颜色模式决定取哪套，走法同默认卡双槽；预览按当前
+            // 模式深浅取对应色板。
+            val binTheme = KeyboardTheme.byId(
+                when (colorMode) {
+                    SkinColorMode.DARK -> KeyboardTheme.BIN_DARK_ID
+                    SkinColorMode.LIGHT -> KeyboardTheme.BIN_LIGHT_ID
+                    SkinColorMode.SYSTEM -> if (systemDark) {
+                        KeyboardTheme.BIN_DARK_ID
+                    } else {
+                        KeyboardTheme.BIN_LIGHT_ID
+                    }
+                },
+            )
+            BuiltinThemeCard(
+                theme = binTheme,
+                isActive = effectiveThemeId in setOf(
+                    KeyboardTheme.BIN_DARK_ID,
+                    KeyboardTheme.BIN_LIGHT_ID,
+                ),
+                enabled = true,
+                onClick = {
+                    KeyboardManager.Keyboard.setThemeId(
+                        context, KeyboardTheme.BIN_DARK_ID,
+                    )
+                    KeyboardManager.Keyboard.setLightThemeId(
+                        context, KeyboardTheme.BIN_LIGHT_ID,
+                    )
+                    KeyboardManager.Keyboard.setDarkThemeId(
+                        context, KeyboardTheme.BIN_DARK_ID,
+                    )
+                    themeId = KeyboardTheme.BIN_DARK_ID
+                    themeLightId = KeyboardTheme.BIN_LIGHT_ID
+                    themeDarkId = KeyboardTheme.BIN_DARK_ID
+                    switchCheck = binTheme.name
+                },
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 

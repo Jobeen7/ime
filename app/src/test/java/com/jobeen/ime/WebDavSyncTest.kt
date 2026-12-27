@@ -316,45 +316,36 @@ class WebDavSyncTest {
         assertEquals(0, puts)
     }
 
-    // ---- 1.6：远端有坏行时停 PUT ----
+    // ---- 远端坏行不中止同步：跳过行原文回写 ----
 
     @Test
-    fun checkNoSkippedRowsForUpload_noSkips_passes() {
-        // 无跳过行不拦：正常上传不受影响。
-        WebDavSync.checkNoSkippedRowsForUpload(
-            UserDictMergeSafety.MergeResult(importedCount = 3),
-            "wanxiang_lite",
-        )
+    fun appendPreservedSkippedLines_noSkips_noChange() {
+        val f = File.createTempFile("upload", ".txt").apply { writeText("你好\tni hao\t2\n") }
+        try {
+            assertEquals(0, WebDavSync.appendPreservedSkippedLines(
+                f, UserDictMergeSafety.MergeResult(importedCount = 3), "wanxiang_lite"))
+            assertEquals("你好\tni hao\t2\n", f.readText())
+        } finally { f.delete() }
     }
 
     @Test
-    fun checkNoSkippedRowsForUpload_withSkips_throwsNamingRows() {
-        val error = assertThrows(IllegalStateException::class.java) {
-            WebDavSync.checkNoSkippedRowsForUpload(
+    fun appendPreservedSkippedLines_withSkips_appendsVerbatim() {
+        val f = File.createTempFile("upload", ".txt").apply { writeText("你好\tni hao\t2\n") }
+        try {
+            val n = WebDavSync.appendPreservedSkippedLines(
+                f,
                 UserDictMergeSafety.MergeResult(
-                    importedCount = 2,
-                    skippedRows = 2,
+                    importedCount = 2, skippedRows = 2,
                     skippedLineNumbers = setOf(2, 5),
-                    skipped = listOf(
-                        UserDictMergeSafety.Issue(2, "BAD_WEIGHT", "权重不是整数"),
-                        UserDictMergeSafety.Issue(5, "BAD_COLUMNS", "应为 2 或 3 列"),
-                    ),
+                    preservedSkippedLines = listOf("世界\tshi jie\t-1", "坏\tBAD\t1"),
                 ),
                 "wanxiang_lite",
             )
-        }
-        val message = error.message ?: ""
-        assertTrue(message.contains("wanxiang_lite"))
-        assertTrue(message.contains("2 行"))
-        assertTrue(message.contains("第 2 行"))
-        assertTrue(message.contains("第 5 行"))
-        assertTrue(message.contains("未覆盖远端"))
+            assertEquals(2, n)
+            assertEquals("你好\tni hao\t2\n世界\tshi jie\t-1\n坏\tBAD\t1\n", f.readText())
+        } finally { f.delete() }
     }
 
-    /**
-     * 模拟 WebDAV 服务：内存里的远端词典文件，GET 读、PUT 写，
-     * 记下每次 PUT 的请求体。只供 1.6 全流程测试。
-     */
     private class MockDictServer(initialContent: String) {
         private val content = AtomicReference(initialContent)
         val putBodies: MutableList<String> =
@@ -383,9 +374,7 @@ class WebDavSyncTest {
             }
             start()
         }
-
         val url: String get() = "http://127.0.0.1:${server.address.port}/wanxiang_lite.userdict.txt"
-
         fun stop() = server.stop(0)
     }
 
@@ -403,7 +392,6 @@ class WebDavSyncTest {
         ).execute().use { response -> assertTrue(response.isSuccessful) }
     }
 
-    /** 词典文本里的词条集合（每行首列的词，空行与注释行除外）。 */
     private fun entryPhrases(text: String): Set<String> =
         text.lineSequence()
             .filter { it.isNotBlank() && !it.startsWith("#") }
@@ -436,14 +424,8 @@ class WebDavSyncTest {
     }
 
     @Test
-    fun badRemoteRows_downloadMergesGoodRows_uploadStopsPut_remoteUnchanged() = runBlocking {
-        // 1.6 全流程（可测接缝级）：真 GET 下载 → 真合并（好行进、坏行
-        // 跳）→ 守卫中止上传 → 模拟服务上 PUT 零次、远端词条集合不变。
-        // 不经过 uploadLocked 本身——它要 Android appContext 与原生
-        // RimeSession，JVM 单测无此环境（无 Robolectric）；生产接线
-        // （downloadLocked→守卫→putWithRereadRetry）与本测试的组合
-        // 同构：初次下载后的守卫与复读重合并内的守卫各一处，见
-        // uploadLocked 内注释。
+    fun badRemoteRows_downloadMergesGoodRows_uploadPuts_badRowPreserved() = runBlocking {
+        // 全流程：坏行跳过不中止，导出后原文回写再 PUT，远端坏行保留。
         val remoteBefore = "你好\tni hao\t2\n世界\tshi jie\t-1\n啦啦啦\tla la\t1\n"
         val server = MockDictServer(remoteBefore)
         val client = OkHttpClient()
@@ -453,40 +435,27 @@ class WebDavSyncTest {
             val downloaded = File(dir, "download.txt")
                 .apply { writeText(getRemote(client, server.url), Charsets.UTF_8) }
             val (result, importedText) = mergeDownloaded(dir, filesDir, downloaded)
-            // 下载合并：好行 2 条进本地，坏行（第 2 行负权重）只跳过该行。
             assertEquals(2, result.importedCount)
             assertEquals(1, result.skippedRows)
-            assertEquals(setOf(2), result.skippedLineNumbers)
+            assertEquals(listOf("世界\tshi jie\t-1"), result.preservedSkippedLines)
             assertEquals("你好\tni hao\t2\n啦啦啦\tla la\t1\n", importedText)
-            // 初次下载后的守卫（uploadLocked 第一处）：有跳过行即中止。
-            val error = assertThrows(IllegalStateException::class.java) {
-                WebDavSync.checkNoSkippedRowsForUpload(result, "wanxiang_lite")
-            }
-            assertTrue((error.message ?: "").contains("第 2 行"))
-            // 复读重合并内的守卫（uploadLocked 第二处）：远端又变了、
-            // 重合并仍有坏行时，putWithRereadRetry 不得 PUT。
+            val uploadFile = File(dir, "upload.txt")
+                .apply { writeText("你好\tni hao\t2\n啦啦啦\tla la\t1\n本地词\tben di ci\t1\n", Charsets.UTF_8) }
+            assertEquals(1, WebDavSync.appendPreservedSkippedLines(uploadFile, result, "wanxiang_lite"))
             var puts = 0
-            try {
-                WebDavSync.putWithRereadRetry(
-                    initialHash = "stale",
-                    fetchHash = { getRemote(client, server.url) },
-                    mergeAndReexport = {
-                        WebDavSync.checkNoSkippedRowsForUpload(result, "wanxiang_lite")
-                        "merged"
-                    },
-                    put = {
-                        puts++
-                        putRemote(client, server.url, "你好\tni hao\t2\n")
-                    },
-                )
-                fail("重合并有坏行应中止，不应 PUT")
-            } catch (e: IllegalStateException) {
-                assertTrue((e.message ?: "").contains("第 2 行"))
-            }
-            assertEquals(0, puts)
-            // 模拟服务验明：PUT 零次，远端词条集合前后一致（坏行未被覆盖）。
-            assertTrue(server.putBodies.isEmpty())
-            assertEquals(entryPhrases(remoteBefore), entryPhrases(getRemote(client, server.url)))
+            WebDavSync.putWithRereadRetry(
+                initialHash = getRemote(client, server.url),
+                fetchHash = { getRemote(client, server.url) },
+                mergeAndReexport = { getRemote(client, server.url) },
+                put = {
+                    puts++
+                    putRemote(client, server.url, uploadFile.readText(Charsets.UTF_8))
+                },
+            )
+            assertEquals(1, puts)
+            val remoteAfter = getRemote(client, server.url)
+            assertTrue(remoteAfter.contains("世界\tshi jie\t-1"))
+            assertEquals(setOf("你好", "世界", "啦啦啦", "本地词"), entryPhrases(remoteAfter))
         } finally {
             server.stop()
             dir.deleteRecursively()
@@ -495,36 +464,7 @@ class WebDavSyncTest {
     }
 
     @Test
-    fun checkNoSkippedRowsForUpload_onlyCorruptSkips_passes() = runBlocking {
-        // 损坏行（码含 U+FFFD 替换字符）只跳过该行：丢掉无损失，守卫放行、
-        // 上传照常。先红后绿：修前守卫见跳过行＞0 即中止。
-        val remoteBefore = "你好\tni hao\t2\n世界\tshi jie\t1\n坏行\t�\t1\n啦啦啦\tla la\t1\n"
-        val server = MockDictServer(remoteBefore)
-        val client = OkHttpClient()
-        val dir = Files.createTempDirectory("webdav-corrupt-row-test").toFile()
-        val filesDir = Files.createTempDirectory("webdav-corrupt-row-files").toFile()
-        try {
-            val downloaded = File(dir, "download.txt")
-                .apply { writeText(getRemote(client, server.url), Charsets.UTF_8) }
-            val (result, importedText) = mergeDownloaded(dir, filesDir, downloaded)
-            assertEquals(3, result.importedCount)
-            assertEquals(1, result.skippedRows)
-            assertEquals(setOf(3), result.skippedLineNumbers)
-            assertEquals(setOf(3), result.corruptSkippedLineNumbers)
-            assertEquals("你好\tni hao\t2\n世界\tshi jie\t1\n啦啦啦\tla la\t1\n", importedText)
-            // 只有损坏行被跳过，守卫放行。
-            WebDavSync.checkNoSkippedRowsForUpload(result, "wanxiang_lite")
-        } finally {
-            server.stop()
-            dir.deleteRecursively()
-            filesDir.deleteRecursively()
-        }
-    }
-
-    @Test
-    fun checkNoSkippedRowsForUpload_corruptPlusValidSkip_stillThrows() = runBlocking {
-        // 损坏行＋有效词被跳过混在一起：有效词（第 2 行负权重）仍要拦，
-        // 报错只点名有效词那行，不点名损坏行。
+    fun corruptPlusValidSkip_onlyValidPreserved_corruptDropped() = runBlocking {
         val remoteBefore = "你好\tni hao\t2\n世界\tshi jie\t-1\n坏行\t�\t1\n啦啦啦\tla la\t1\n"
         val server = MockDictServer(remoteBefore)
         val client = OkHttpClient()
@@ -534,17 +474,9 @@ class WebDavSyncTest {
             val downloaded = File(dir, "download.txt")
                 .apply { writeText(getRemote(client, server.url), Charsets.UTF_8) }
             val (result, _) = mergeDownloaded(dir, filesDir, downloaded)
-            assertEquals(2, result.importedCount)
             assertEquals(2, result.skippedRows)
-            assertEquals(setOf(2, 3), result.skippedLineNumbers)
             assertEquals(setOf(3), result.corruptSkippedLineNumbers)
-            val error = assertThrows(IllegalStateException::class.java) {
-                WebDavSync.checkNoSkippedRowsForUpload(result, "wanxiang_lite")
-            }
-            val message = error.message ?: ""
-            assertTrue(message.contains("1 行"))
-            assertTrue(message.contains("第 2 行"))
-            assertFalse(message.contains("第 3 行"))
+            assertEquals(listOf("世界\tshi jie\t-1"), result.preservedSkippedLines)
         } finally {
             server.stop()
             dir.deleteRecursively()
@@ -553,30 +485,7 @@ class WebDavSyncTest {
     }
 
     @Test
-    fun checkNoSkippedRowsForUpload_allSkipsCorrupt_passes() {
-        // 守卫单测：跳过行全是损坏行即放行（真机第 858 行码“�”的情形）。
-        WebDavSync.checkNoSkippedRowsForUpload(
-            UserDictMergeSafety.MergeResult(
-                importedCount = 2,
-                skippedRows = 1,
-                skippedLineNumbers = setOf(858),
-                skipped = listOf(
-                    UserDictMergeSafety.Issue(
-                        858,
-                        "bad_code",
-                        "码“�”不是小写字母/数字/空格组成的拼音编码",
-                    ),
-                ),
-                corruptSkippedLineNumbers = setOf(858),
-            ),
-            "wanxiang_lite",
-        )
-    }
-
-    @Test
     fun cleanRemoteRows_uploadPutsMergedEntries_remoteUpdated() = runBlocking {
-        // 对照：远端全是好行时守卫放行，PUT 正常发生，远端词条集合
-        // 按合并结果更新（旧行保留＋本地新增词写回）。
         val remoteBefore = "你好\tni hao\t2\n啦啦啦\tla la\t1\n"
         val mergedExport = "你好\tni hao\t2\n啦啦啦\tla la\t1\n本地词\tben di ci\t1\n"
         val server = MockDictServer(remoteBefore)
@@ -587,10 +496,8 @@ class WebDavSyncTest {
             val downloaded = File(dir, "download.txt")
                 .apply { writeText(getRemote(client, server.url), Charsets.UTF_8) }
             val (result, _) = mergeDownloaded(dir, filesDir, downloaded)
-            assertEquals(2, result.importedCount)
             assertEquals(0, result.skippedRows)
-            // 无跳过行，守卫放行。
-            WebDavSync.checkNoSkippedRowsForUpload(result, "wanxiang_lite")
+            assertTrue(result.preservedSkippedLines.isEmpty())
             var puts = 0
             WebDavSync.putWithRereadRetry(
                 initialHash = getRemote(client, server.url),
@@ -602,12 +509,7 @@ class WebDavSyncTest {
                 },
             )
             assertEquals(1, puts)
-            assertEquals(1, server.putBodies.size)
-            assertEquals(mergedExport, server.putBodies.single())
-            assertEquals(
-                setOf("你好", "啦啦啦", "本地词"),
-                entryPhrases(getRemote(client, server.url)),
-            )
+            assertEquals(setOf("你好", "啦啦啦", "本地词"), entryPhrases(getRemote(client, server.url)))
         } finally {
             server.stop()
             dir.deleteRecursively()

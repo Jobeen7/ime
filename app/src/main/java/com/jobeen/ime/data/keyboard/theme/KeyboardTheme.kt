@@ -13,6 +13,8 @@ data class KeyboardTheme(
         const val LIGHT_DEFAULT_ID = "light"
         const val DARK_DEFAULT_ID = "amoled"
         const val SUNSET_ID = "sunset"
+        const val BIN_LIGHT_ID = "bin-light"
+        const val BIN_DARK_ID = "bin-dark"
 
         /** 内置主题：键盘皮肤页的选择列表（自定义主题另在自定义主题组列出）。 */
         val BUILTINS: List<KeyboardTheme>
@@ -20,6 +22,8 @@ data class KeyboardTheme(
                 KeyboardThemePresets.Amoled,
                 KeyboardThemePresets.Light,
                 KeyboardThemePresets.Sunset,
+                KeyboardThemePresets.BinDark,
+                KeyboardThemePresets.BinLight,
                 KeyboardThemePresets.Monet,
             )
 

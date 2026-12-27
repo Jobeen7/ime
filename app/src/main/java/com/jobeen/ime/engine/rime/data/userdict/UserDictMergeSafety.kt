@@ -154,6 +154,8 @@ object UserDictMergeSafety {
             /** 损坏的跳过行行号（行内含 U+FFFD 替换字符，全集不截断）：
              *  这类行不是词，丢掉无损失；守卫只拦其余有效词被跳过。 */
             val corruptSkippedLineNumbers: Set<Int> = emptySet(),
+            /** 非损坏跳过行的原文（供上传时原样回写远端，坏行不丢、不中止同步）。 */
+            val preservedSkippedLines: List<String> = emptyList(),
         ) : BatchValidation
 
         /** 校验不通过：批级问题（文件非 UTF-8、词典名非法、列序可疑、
@@ -203,6 +205,8 @@ object UserDictMergeSafety {
         val skippedLineNumbers: Set<Int> = emptySet(),
         /** 损坏的跳过行行号（行内含 U+FFFD，全集不截断）；守卫只拦其余行。 */
         val corruptSkippedLineNumbers: Set<Int> = emptySet(),
+        /** 非损坏跳过行的原文（供上传时原样回写远端，坏行不丢、不中止同步）。 */
+        val preservedSkippedLines: List<String> = emptyList(),
         /** 跳过行的原因（只列前 MAX_ISSUES 条，其余只计总数）。 */
         val skipped: List<Issue> = emptyList(),
         /** 校验／归一／导入三阶段边界的堆采样（见 [sampleHeap]），供测量与诊断用。 */
@@ -418,6 +422,7 @@ object UserDictMergeSafety {
         var skippedRows = 0
         val skippedLineNumbers = HashSet<Int>()
         val corruptSkippedLineNumbers = HashSet<Int>()
+        val preservedSkippedLines = ArrayList<String>()
         var checkedRows = 0
         var validRows = 0
         var codeFirstVotes = 0
@@ -446,7 +451,8 @@ object UserDictMergeSafety {
                         }
                         skippedRows++
                         skippedLineNumbers += lineNumber
-                        if (isCorruptLine(raw)) corruptSkippedLineNumbers += lineNumber
+                        // 超长行不是词且原文已被有界读截断：按损坏行丢弃，不中止同步。
+                        corruptSkippedLineNumbers += lineNumber
                         if (skipped.size < MAX_ISSUES) {
                             skipped += Issue(
                                 lineNumber,
@@ -482,7 +488,11 @@ object UserDictMergeSafety {
                         // skippedLineNumbers 把这些行排除在导入文件之外。
                         skippedRows++
                         skippedLineNumbers += lineNumber
-                        if (isCorruptLine(line)) corruptSkippedLineNumbers += lineNumber
+                        if (isCorruptLine(line)) {
+                            corruptSkippedLineNumbers += lineNumber
+                        } else {
+                            preservedSkippedLines += line
+                        }
                         if (skipped.size < MAX_ISSUES) skipped += issue
                         return@forEachBoundedLine true
                     }
@@ -550,6 +560,7 @@ object UserDictMergeSafety {
             skippedRows = skippedRows,
             skippedLineNumbers = skippedLineNumbers,
             corruptSkippedLineNumbers = corruptSkippedLineNumbers,
+            preservedSkippedLines = preservedSkippedLines,
         )
     }
 
@@ -1162,8 +1173,8 @@ object UserDictMergeSafety {
      *
      * 返回 [MergeResult]：导入条数＋跳过明细（数量／行号／原因）＋
      * 校验／归一／导入三阶段边界的堆采样（[HeapSample]，供测量与诊断）。
-     * 调用方不得只取条数丢弃跳过明细——同步上传路径有跳过行时必须
-     * 中止 PUT（见 WebDavSync.checkNoSkippedRowsForUpload），手动
+     * 调用方不得只取条数丢弃跳过明细——同步上传路径把非损坏跳过行原文回写远端
+     * （见 WebDavSync.appendPreservedSkippedLines），手动
      * 导入成功后须展示跳过数。
      *
      * [exportCurrent]/[importFile] 收到的是调用方准备好的临时文件路径，
@@ -1242,6 +1253,7 @@ object UserDictMergeSafety {
                 skippedLineNumbers = valid.skippedLineNumbers,
                 skipped = valid.skipped,
                 corruptSkippedLineNumbers = valid.corruptSkippedLineNumbers,
+                preservedSkippedLines = valid.preservedSkippedLines,
                 heapSamples = heapSamples,
             )
         } finally {
