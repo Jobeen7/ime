@@ -23,6 +23,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.MediaType.Companion.toMediaType
+import timber.log.Timber
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -161,8 +162,8 @@ internal fun normalizedModelId(modelId: String): String = modelId.trim().lowerca
 
 /** 免费思考型模型（纯函数）：glm-4.7-flash*／glm-4.5-flash*；付费型（plus/air 等）不降级。 */
 internal fun isThinkingFreeModel(normalizedModelId: String): Boolean =
-    normalizedModelId.startsWith("glm-4.7-flash") ||
-        normalizedModelId.startsWith("glm-4.5-flash")
+    normalizedModelId.contains("glm-4.7-flash") ||
+        normalizedModelId.contains("glm-4.5-flash")
 
 /** 免费无思考模型（纯函数）：glm-4-flash*（不含 glm-4.5-flash，后者是思考型）。 */
 internal fun isNoThinkingFreeModel(normalizedModelId: String): Boolean =
@@ -181,7 +182,7 @@ internal fun effectivePrimaryModelId(
 ): String {
     val host = runCatching { java.net.URI(provider.baseURL.trim()).host }
         .getOrNull()?.lowercase().orEmpty()
-    return if (options.disableThinking && isZhipuHost(host) &&
+    return if (options.disableThinking &&
         isThinkingFreeModel(normalizedModelId(modelId))
     ) {
         NO_THINKING_FREE_MODEL
@@ -203,9 +204,6 @@ internal fun fallbackModelId(
     options: AiRequestOptions,
 ): String? {
     if (!options.disableThinking) return null
-    val host = runCatching { java.net.URI(provider.baseURL.trim()).host }
-        .getOrNull()?.lowercase().orEmpty()
-    if (!isZhipuHost(host)) return null
     val normalized = normalizedModelId(modelId)
     if (!isThinkingFreeModel(normalized) && !isNoThinkingFreeModel(normalized)) return null
     val effective = normalizedModelId(effectivePrimaryModelId(provider, modelId, options))
@@ -253,7 +251,6 @@ internal fun buildChatRequestInternal(
     val custom = provider.customParametersJSON?.takeIf { it.isNotBlank() }?.let { raw ->
         runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull()
     }
-    val zhipu = isZhipuHost(host)
     val effectiveModelId = forcedModelId
         ?: effectivePrimaryModelId(provider, modelId, options)
     // 实际发送无思考模型时剥不兼容参数：思考类字段该模型不认，
@@ -262,9 +259,9 @@ internal fun buildChatRequestInternal(
     // 该模型输出上限内。关思考时 custom 残留的思考类字段一律
     // 剥掉（回退思考型时再由下方 thinking disabled 覆盖口径），
     // 场景回复不关思考、参数原样保留。
-    val useNoThinkingFreeModel = options.disableThinking && zhipu &&
+    val useNoThinkingFreeModel = options.disableThinking &&
         isNoThinkingFreeModel(normalizedModelId(effectiveModelId))
-    val stripPenalty = options.disableThinking && zhipu
+    val stripPenalty = options.disableThinking
     val body = buildJsonObject {
         // customParametersJSON 先合入，再写死 model/messages/stream 等
         // 关键字段——自定义参数改不了这几个（防把 stream 关掉）。
@@ -357,6 +354,9 @@ class SseParser {
 }
 
 /** SSE 单行字节上限：一条 delta 的 JSON 远小于此，超限即停（防无换行长行无界读入）。 */
+/** 关思考时正文前思考字数上限：超过即中止本轮（回退/报错）。 */
+internal const val REASONING_ABORT_CHARS = 200
+
 internal const val MAX_SSE_LINE_BYTES = 1024L * 1024
 
 /** SSE 全流字节上限：正常回复远小于此，超限即停（防慢速无限流耗内存／流量／计费）。 */
@@ -494,10 +494,20 @@ class OkHttpAiChatClient(
         currentCoroutineContext().job.invokeOnCompletion { currentCall.get()?.cancel() }
         val fallback = fallbackModelId(provider, modelId, options)
         val primary = buildChatRequest(provider, modelId, messages, options)
+        // 诊断包证据（脱敏：只域名与模型名）：下次思考异常可直接
+        // 核实际配置与切换是否命中，不再靠猜。
+        Timber.w(
+            "ai request host=%s model=%s effective=%s disableThinking=%s fallback=%s",
+            runCatching { java.net.URI(provider.baseURL.trim()).host }.getOrNull(),
+            modelId, effectivePrimaryModelId(provider, modelId, options),
+            options.disableThinking, fallback,
+        )
         val outcome = runPhase(
             client, primary, currentCall,
             fallbackAvailable = fallback != null,
-            firstTokenDeadline = fallback != null,
+            firstTokenDeadline = options.disableThinking,
+            disableThinking = options.disableThinking,
+            configLabel = "${runCatching { java.net.URI(provider.baseURL.trim()).host }.getOrNull()}/$modelId",
         )
         if (outcome == PhaseOutcome.FALLBACK && fallback != null &&
             currentCoroutineContext().isActive
@@ -513,6 +523,8 @@ class OkHttpAiChatClient(
                 client, fallbackBuilt, currentCall,
                 fallbackAvailable = false,
                 firstTokenDeadline = true,
+                disableThinking = options.disableThinking,
+                configLabel = "${runCatching { java.net.URI(provider.baseURL.trim()).host }.getOrNull()}/$fallback",
             )
         }
     }.flowOn(Dispatchers.IO)
@@ -533,6 +545,8 @@ class OkHttpAiChatClient(
         currentCall: AtomicReference<okhttp3.Call?>,
         fallbackAvailable: Boolean,
         firstTokenDeadline: Boolean,
+        disableThinking: Boolean = false,
+        configLabel: String = "",
     ): PhaseOutcome {
         val request = Request.Builder()
             .url(built.url)
@@ -653,6 +667,7 @@ class OkHttpAiChatClient(
                     }
                     // 行长与全流总量都有上限，超限停流报错，不无界读入。
                     var totalBytes = 0L
+                    var reasoningChars = 0
                     val lineReader = BoundedSseLineReader(source, MAX_SSE_LINE_BYTES)
                     while (currentCoroutineContext().isActive) {
                         val (line, lineBytes) = try {
@@ -685,6 +700,27 @@ class OkHttpAiChatClient(
                             return PhaseOutcome.COMPLETED
                         }
                         for (event in parser.feed(line)) {
+                            // 思考看门狗：关思考却在正文前收到大段思考
+                            // （服务商忽略关思考/配置未命中切换），立即
+                            // 中止本轮回退或明确报错指出配置，不再等
+                            // 思考涨到千字、分钟级无正文。
+                            if (disableThinking && !deltaSeen.get() &&
+                                event is AiStreamEvent.Reasoning
+                            ) {
+                                reasoningChars += event.chars
+                                if (reasoningChars > REASONING_ABORT_CHARS) {
+                                    Timber.w(
+                                        "ai reasoning despite disableThinking config=%s chars=%d",
+                                        configLabel, reasoningChars,
+                                    )
+                                    if (fallbackAvailable) return PhaseOutcome.FALLBACK
+                                    emit(AiStreamEvent.Error(
+                                        "当前模型仍在思考（$configLabel），请在服务商设置里换无思考模型",
+                                        "thinking_not_disabled",
+                                    ))
+                                    return PhaseOutcome.COMPLETED
+                                }
+                            }
                             if (!currentCoroutineContext().isActive) {
                                 return PhaseOutcome.CANCELLED
                             }

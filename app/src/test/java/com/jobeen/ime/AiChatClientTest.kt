@@ -421,14 +421,14 @@ class AiChatClientTest {
         ).jsonObject
         assertEquals("glm-4.7-flash", scenario["model"]!!.jsonPrimitive.content)
         assertTrue(scenario.containsKey("presence_penalty"))
-        // 非智谱域同名模型不切换（网关未必有该免费模型）。
+        // 非智谱域同名模型同样切换（.59 真机未命中，失败有回退兜底）。
         val gateway = json.parseToJsonElement(
             buildChatRequest(
                 zhipu.copy(baseURL = "https://gateway.example.com"),
                 "glm-4.7-flash", emptyList(), options,
             ).bodyJson,
         ).jsonObject
-        assertEquals("glm-4.7-flash", gateway["model"]!!.jsonPrimitive.content)
+        assertEquals("glm-4-flash-250414", gateway["model"]!!.jsonPrimitive.content)
     }
 
     @Test
@@ -811,10 +811,11 @@ class AiChatClientTest {
         // 场景回复、付费型、非智谱域不回退。
         assertEquals(null, fallbackModelId(zhipu, "glm-4.7-flash", AiRequestOptions()))
         assertEquals(null, fallbackModelId(zhipu, "glm-4.7-plus", rewrite))
+        // 非智谱域网关转发同模型同样回退（真机 .59 切换未命中）。
         assertEquals(
-            null,
+            "glm-4.7-flash",
             fallbackModelId(
-                provider(baseURL = "https://gateway.example.com"), "glm-4.7-flash", rewrite,
+                provider(baseURL = "https://gateway.example.com"), "zhipu/glm-4.7-flash", rewrite,
             ),
         )
     }
