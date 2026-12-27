@@ -1635,7 +1635,8 @@ class AltTextKeyView(
         background = null
         includeFontPadding = true
         maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
+        // 副文字不省略号截断：九宫格数字曾被留白挤成小点。
+        ellipsize = null
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, def.skinAltTextSize ?: def.altTextSize)
         setTypeface(GlobalFonts.typefaceFor(context, FontRole.KEY, Typeface.BOLD) ?: typeface, Typeface.BOLD)
         text = def.altText
@@ -1654,7 +1655,8 @@ class AltTextKeyView(
         background = null
         includeFontPadding = true
         maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
+        // 副文字不省略号截断：九宫格数字曾被留白挤成小点。
+        ellipsize = null
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, def.skinAltTextSize ?: def.altTextSize)
         setTypeface(GlobalFonts.typefaceFor(context, FontRole.KEY, Typeface.BOLD) ?: typeface, Typeface.BOLD)
         text = def.skinTopText ?: ""
@@ -1830,7 +1832,11 @@ class AltTextKeyView(
             area, view.top.toFloat(), view.bottom.toFloat(),
             radius.toFloat(), keyWidth.toFloat(), keyHeight.toFloat(),
         )
-        val padding = ((keyWidth - available) / 2f).toInt().coerceAtLeast(0)
+        // 留白封顶：文字本身宽度必须留足，否则数字被挤没只剩小点。
+        val textWidth = view.paint.measureText(view.text?.toString().orEmpty())
+        val maxPadding = ((keyWidth - textWidth) / 2f).toInt().coerceAtLeast(0)
+        val padding = ((keyWidth - available) / 2f).toInt()
+            .coerceIn(0, maxPadding)
         if (view.paddingLeft != padding || view.paddingRight != padding) {
             view.setPadding(padding, view.paddingTop, padding, view.paddingBottom)
         }

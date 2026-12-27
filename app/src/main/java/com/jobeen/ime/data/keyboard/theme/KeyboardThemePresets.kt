@@ -155,7 +155,7 @@ object KeyboardThemePresets {
     )
 
     /**
-     * BIN（作者 BIN，2026-12-27 Jobeen 令）：一套皮肤内含深浅
+     * Claude（作者 BIN，2026-12-27 Jobeen 令）：一套皮肤内含深浅
      * 两套配色（BinDark/BinLight 双槽，颜色模式切换，同默认卡
      * 双槽机制），不是两个皮肤。深色：深棕底＋陶橙强调，
      * 数值逐项取自他给的皮肤包深色版 pinyin_iphone_portrait.yaml
@@ -169,7 +169,7 @@ object KeyboardThemePresets {
      */
     val BinDark = KeyboardTheme(
         id = "bin-dark",
-        name = "BIN",
+        name = "Claude",
         colors = KeyboardColors.ColorScheme(
             // 源包:20-24 keyBackgroundStyle 面/按压/描边。
             keyBackground = Color.rgb(57, 52, 49), // #393431
@@ -236,14 +236,14 @@ object KeyboardThemePresets {
     )
 
     /**
-     * BIN 浅色色板：数值逐项取自皮肤包浅色版
+     * Claude 浅色色板：数值逐项取自皮肤包浅色版
      * light/pinyin_iphone_portrait.yaml（下称源包浅，行号为该
      * 文件行，与深色版同构同行号）。暖纸底＋陶土强调；发送态
      * 实底 #B34C2A（源包浅:50）同样无槽可放，未带入。
      */
     val BinLight = KeyboardTheme(
         id = "bin-light",
-        name = "BIN",
+        name = "Claude",
         colors = KeyboardColors.ColorScheme(
             // 源包浅:20-24 keyBackgroundStyle 面/按压/描边。
             keyBackground = Color.rgb(255, 253, 250), // #FFFDFA

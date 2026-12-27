@@ -372,7 +372,13 @@ fun BuiltinThemeScreen(
                 },
                 modifier = Modifier.weight(1f),
             )
-            // BIN（2026-12-27 Jobeen 令新增）：一套皮肤内含深浅
+        }
+        // 一行两个皮肤（2026-12-27 Jobeen 令）：第二行 Claude＋占位。
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // Claude（2026-12-27 Jobeen 令新增）：一套皮肤内含深浅
             // 两套配色（深棕陶橙/暖纸陶土），一张卡写浅/深双槽、
             // 颜色模式决定取哪套，走法同默认卡双槽；预览按当前
             // 模式深浅取对应色板。
@@ -411,6 +417,7 @@ fun BuiltinThemeScreen(
                 },
                 modifier = Modifier.weight(1f),
             )
+            Box(Modifier.weight(1f))
         }
     }
 
