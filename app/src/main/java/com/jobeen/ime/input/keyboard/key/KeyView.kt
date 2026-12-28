@@ -29,6 +29,7 @@ import com.jobeen.ime.skin.diag.DiagLog
 import com.jobeen.ime.data.PunctuationMode
 import com.jobeen.ime.data.PunctuationMode.CharacterSet
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
+import com.jobeen.ime.data.keyboard.theme.KeyboardTheme
 import com.jobeen.ime.data.keyboard.theme.FontRole
 import com.jobeen.ime.data.keyboard.theme.GlobalFonts
 import com.jobeen.ime.data.manager.KeyboardManager
@@ -1705,7 +1706,11 @@ class AltTextKeyView(
     private fun applyLayout() {
         // 副标在上（26 键/英文）：副标 bias 0.18、主字 0.60；
         // 副标在下（九宫格等）：主字 0.25、副标 0.8（原口径）。
-        val altAbove = (def as? KeyDef.Appearance.AltText)?.altAbove == true
+        // Claude 皮肤例外（2026-12-28 Jobeen 令）：26 键/英文
+        // 数字符号副标在下、字母在上；其余皮肤按原口径在上。
+        val themeId = KeyboardColors.themeFor(context).id
+        val altAbove = (def as? KeyDef.Appearance.AltText)?.altAbove == true &&
+            themeId != KeyboardTheme.BIN_DARK_ID && themeId != KeyboardTheme.BIN_LIGHT_ID
         mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
             startToStart = parentId
             endToEnd = parentId

@@ -387,7 +387,6 @@ fun BuiltinThemeScreen(
                     switchCheck = builtinThemeDefaultText
                 },
                 previewRows = previewRows,
-                author = "BIN",
                 previewRes = R.drawable.skin_preview_default,
                 modifier = Modifier.weight(1f),
             )
@@ -403,7 +402,6 @@ fun BuiltinThemeScreen(
                     switchCheck = monetTheme.name
                 },
                 previewRows = previewRows,
-                author = "BIN",
                 previewRes = R.drawable.skin_preview_monet,
                 modifier = Modifier.weight(1f),
             )
@@ -451,7 +449,6 @@ fun BuiltinThemeScreen(
                     switchCheck = binTheme.name
                 },
                 previewRows = previewRows,
-                author = "Claude Style",
                 previewRes = R.drawable.skin_preview_claude,
                 modifier = Modifier.weight(1f),
             )
@@ -735,7 +732,6 @@ private fun BuiltinThemeCard(
     modifier: Modifier = Modifier,
     label: String? = null,
     previewRows: List<List<MiniPreviewKey>>? = null,
-    author: String = "BIN",
     previewRes: Int? = null,
 ) {
     val borderColor = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
@@ -756,7 +752,7 @@ private fun BuiltinThemeCard(
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .aspectRatio(1.55f)
+                            .aspectRatio(1.29f)
                             .clip(androidx.compose.foundation.shape.RoundedCornerShape(PrismCorner.corner10))
                             .background(androidx.compose.ui.graphics.Color.White)
                             .padding(4.dp),
@@ -803,13 +799,6 @@ private fun BuiltinThemeCard(
                         fontWeight = FontWeight.Bold,
                         fontSize = prismType.bodySmall.fontSize,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        author,
-                        fontSize = prismType.footnote.fontSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
