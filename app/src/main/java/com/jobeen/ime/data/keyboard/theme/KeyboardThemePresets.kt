@@ -164,8 +164,14 @@ object KeyboardThemePresets {
      * 内置结构只有一个 accent 槽、回车无发送态分面：accent 取
      * 源包日常回车软底（换行/确定，视频态），源包发送态杏色
      * 实底 #F39B6D（源包:50）无槽可放，未带入。
-     * 描边色按源包带入（宽走内置默认 1dp，源包 0.5 不带），
-     * 与其余内置预设描边清零口径不同——源包键面靠描边分层。
+     * 描边色按源包带入，与其余内置预设描边清零口径不同——
+     * 源包键面靠描边分层。尺寸按源包带入（2026-12-28
+     * Jobeen 令改源包尺寸，取代只换色）：圆角 9.5（源包:22）、
+     * 描边宽 0.5（源包:23）、键内缩左右 3/上下 4（源包:15-19，
+     * 功能键 :30-34、回车 :1727-1731 同值）；resolve 对
+     * Claude 不再用用户圆角/间隙设置覆盖（见 KeyboardColors）。
+     * 源包 keyboardHeight 216（:1）/底行宽度占比（回车
+     * 20/100 :298 等）无预设字段，未带入。
      */
     val BinDark = KeyboardTheme(
         id = "bin-dark",
@@ -192,9 +198,11 @@ object KeyboardThemePresets {
             altText = Color.rgb(229, 171, 133), // #E5AB85
             // 源包:12 keyboardBackgroundStyle 键盘底。
             background = Color.rgb(30, 27, 25), // #1E1B19
-            // 尺寸不带入（2026-12-27 Jobeen 定：只换色）：源包
-            // cornerRadius 9.5（:22）/borderSize 0.5（:23）不写，
-            // 圆角/描边宽走 Jime 内置默认与用户设置。
+            // 源包尺寸（出处见类注释）：圆角/描边宽/键内缩。
+            cornerRadius = 9.5f,
+            keyBorderWidthDp = 0.5f,
+            keyHMargin = 3f,
+            keyVMargin = 4f,
             panel = KeyboardColors.ColorScheme.PanelColors(
                 // 源包:73 toolbarStyle 底＝键盘底；:190 候选条底同。
                 background = Color.rgb(30, 27, 25), // #1E1B19
@@ -267,8 +275,13 @@ object KeyboardThemePresets {
             // 源包浅:12 keyboardBackgroundStyle 键盘底。
             background = Color.rgb(241, 234, 225), // #F1EAE1
             surfaceStyle = KeyboardColors.SurfaceStyle.Raised,
-            // 尺寸不带入（只换色）：源包浅 cornerRadius 9.5
-            // （:22）/borderSize 0.5（:23）不写，走内置默认。
+            // 源包浅尺寸同深色（同构同行号）：圆角 9.5
+            // （源包浅:22）、描边宽 0.5（:23）、键内缩左右 3/
+            // 上下 4（:15-19）。
+            cornerRadius = 9.5f,
+            keyBorderWidthDp = 0.5f,
+            keyHMargin = 3f,
+            keyVMargin = 4f,
             panel = KeyboardColors.ColorScheme.PanelColors(
                 // 源包浅:73 toolbarStyle 底＝键盘底；候选条底同。
                 background = Color.rgb(241, 234, 225), // #F1EAE1

@@ -109,12 +109,33 @@ object KeyboardColors {
         val userRadius = KeyboardManager.Keyboard.KeyRadius.getDp(context).toFloat()
         val userHMargin = KeyboardManager.Keyboard.Gap.getHorizontalDp(context).toFloat()
         val userVMargin = KeyboardManager.Keyboard.Gap.getVerticalDp(context).toFloat()
-        return c.copy(
-            cornerRadius = userRadius,
-            keyHMargin = userHMargin,
-            keyVMargin = userVMargin,
-        )
+        return applyUserGeometry(c, theme.id, userRadius, userHMargin, userVMargin)
     }
+
+    /**
+     * 用户圆角/间隙设置覆盖（纯函数，可 JVM 单测）：一般主题
+     * 用用户设置；Claude（bin-light/bin-dark）尺寸按源包
+     * （2026-12-28 Jobeen 令），预设值原样保留、不被覆盖，
+     * 否则写进预设的源包尺寸永远不生效。
+     */
+    fun applyUserGeometry(
+        c: ColorScheme,
+        themeId: String,
+        userRadius: Float,
+        userHMargin: Float,
+        userVMargin: Float,
+    ): ColorScheme =
+        if (themeId == KeyboardTheme.BIN_LIGHT_ID ||
+            themeId == KeyboardTheme.BIN_DARK_ID
+        ) {
+            c
+        } else {
+            c.copy(
+                cornerRadius = userRadius,
+                keyHMargin = userHMargin,
+                keyVMargin = userVMargin,
+            )
+        }
 
     /**
      * 内置主题深浅的唯一决定因素（2026-11-03：只留颜色模式三项）。
