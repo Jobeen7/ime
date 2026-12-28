@@ -52,11 +52,15 @@ object SpeechIpc {
      */
     const val KEY_GEN = "gen"
 
+    /** 本地引擎 id（[LocalEngine.id]）：随 MSG_LOAD/MSG_START 带给服务端，服务端不读偏好 */
+    const val KEY_ENGINE = "engine"
+
     fun message(
         what: Int,
         text: String? = null,
         gen: Int = 0,
         audio: ByteArray? = null,
+        engine: String? = null,
     ): Message {
         val msg = Message.obtain(null, what)
         val bundle = Bundle()
@@ -71,6 +75,10 @@ object SpeechIpc {
         }
         if (audio != null) {
             bundle.putByteArray(KEY_AUDIO, audio)
+            hasData = true
+        }
+        if (engine != null) {
+            bundle.putString(KEY_ENGINE, engine)
             hasData = true
         }
         if (hasData) msg.data = bundle

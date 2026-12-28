@@ -105,6 +105,14 @@ object ModelDownloader {
             .getString(KEY_MANIFEST_ID, null)
     }
 
+    /** 已装模型版本标识：identity 里资产名的日期（yyyy-MM-dd）；无记录为空串。 */
+    fun installedVersionLabel(context: Context): String {
+        val id = getStoredManifestId(context) ?: return ""
+        val name = id.split(":").getOrNull(1) ?: return ""
+        val match = Regex("""(\d{4}-\d{2}-\d{2})""").find(name) ?: return ""
+        return match.groupValues[1]
+    }
+
     private fun storeManifestId(context: Context, id: String) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
             putString(KEY_MANIFEST_ID, id)

@@ -74,6 +74,9 @@ object UserFiles {
     /** 本地语音模型子目录（App.speechModelDir；model/speech/）。 */
     const val SPEECH_MODEL_DIR_NAME = "speech"
 
+    /** tinyasr 模型子目录（App.tinyAsrModelDir；model/speech-tinyasr/，与 X-ASR 分开）。 */
+    const val TINYASR_MODEL_DIR_NAME = "speech-tinyasr"
+
     /** 皮肤库子目录（SkinLibraryLayout；根为 [SKIN_LIBRARY_DIR_NAME]）。 */
     val SKIN_LIBRARY_CHILD_DIRS: Set<String> =
         setOf("skins", "layouts", "assets", "staging", "drafts")
@@ -145,6 +148,7 @@ object UserFiles {
     fun downloadDir(extRoot: File): File = File(extRoot, DOWNLOAD_DIR_NAME)
     fun modelDir(extRoot: File): File = File(extRoot, MODEL_DIR_NAME)
     fun speechModelDir(extRoot: File): File = File(modelDir(extRoot), SPEECH_MODEL_DIR_NAME)
+    fun tinyAsrModelDir(extRoot: File): File = File(modelDir(extRoot), TINYASR_MODEL_DIR_NAME)
     fun prebuiltDataDir(extRoot: File): File = File(sharedDir(extRoot), BUILD_DIR_NAME)
 
     /** 引擎 user 目录 = 方案根 / 当前目录名（缺省初始目录；与 DataManager.userDataDir 同口径）。 */

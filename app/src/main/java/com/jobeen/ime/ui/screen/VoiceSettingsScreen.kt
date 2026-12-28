@@ -35,6 +35,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.jobeen.ime.R
+import com.jobeen.ime.base.speech.LocalEngine
+import com.jobeen.ime.base.speech.LocalEngineStore
 import com.jobeen.ime.base.speech.ModelDownloader
 import com.jobeen.ime.base.speech.SherpaSpeechClient
 import com.jobeen.ime.base.speech.VoiceInputSwitchStore
@@ -84,7 +86,18 @@ fun VoiceSettingsScreen(
     onOpenCloudVoicePlugins: (String?) -> Unit = {},
 ) {
     val context = LocalContext.current
-    var modelReady by remember { mutableStateOf(SherpaSpeechClient.isModelReady(context)) }
+    var localEngine by remember { mutableStateOf(LocalEngineStore.selected(context)) }
+    var engineDialog by remember { mutableStateOf(false) }
+    // 模型行状态按所选引擎判（选 tinyasr 未下载时行上就是未下载，
+    // 可点按下载；回落 X-ASR 只影响实际识别，不掩盖所选引擎状态）
+    var modelReady by remember {
+        mutableStateOf(SherpaSpeechClient.isModelReadyFor(localEngine))
+    }
+    var modelVersionLabel by remember {
+        mutableStateOf(SherpaSpeechClient.currentModelVersionLabel(context, localEngine))
+    }
+    // 任一本地引擎可用（回落口径）：服务商提示与对话框状态按此判
+    var anyModelReady by remember { mutableStateOf(SherpaSpeechClient.isModelReady(context)) }
     var downloadState by remember { mutableStateOf<DownloadUiState>(DownloadUiState.Idle) }
     var updateCheckState by remember { mutableStateOf<UpdateCheckState>(UpdateCheckState.Idle) }
     var progressFraction by remember { mutableStateOf(0f) }
@@ -127,6 +140,11 @@ fun VoiceSettingsScreen(
         secretsMissingIds = pluginSecretsMissingIds(plugins) { id, field -> secretStore.has(id, field) }
         micGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
+        localEngine = LocalEngineStore.selected(context)
+        modelReady = SherpaSpeechClient.isModelReadyFor(localEngine)
+        modelVersionLabel =
+            SherpaSpeechClient.currentModelVersionLabel(context, localEngine)
+        anyModelReady = SherpaSpeechClient.isModelReady(context)
     }
 
     val scope = rememberCoroutineScope()
@@ -135,7 +153,7 @@ fun VoiceSettingsScreen(
         if (updateCheckState is UpdateCheckState.Checking) return@check
         updateCheckState = UpdateCheckState.Checking
         scope.launch {
-            updateCheckState = when (SherpaSpeechClient.checkModelUpdate(context)) {
+            updateCheckState = when (SherpaSpeechClient.checkModelUpdate(context, localEngine)) {
                 ModelDownloader.UpdateCheckResult.HasUpdate -> UpdateCheckState.HasUpdate
                 ModelDownloader.UpdateCheckResult.UpToDate -> UpdateCheckState.UpToDate
                 ModelDownloader.UpdateCheckResult.Failed -> UpdateCheckState.CheckFailed
@@ -154,6 +172,7 @@ fun VoiceSettingsScreen(
             val ok = runCatching {
                 SherpaSpeechClient.downloadModel(
                     context = context,
+                    engine = localEngine,
                     onProgress = { p ->
                         scope.launch(Dispatchers.Main.immediate) {
                             val fileFraction = if (p.total > 0) {
@@ -180,7 +199,10 @@ fun VoiceSettingsScreen(
             progressFraction = 0f
             isExtracting = false
             if (ok) {
-                modelReady = SherpaSpeechClient.isModelReady(context)
+                modelReady = SherpaSpeechClient.isModelReadyFor(localEngine)
+                modelVersionLabel =
+                    SherpaSpeechClient.currentModelVersionLabel(context, localEngine)
+                anyModelReady = SherpaSpeechClient.isModelReady(context)
                 // 刚从服务端下载的一定是最新版
                 updateCheckState = UpdateCheckState.UpToDate
                 SherpaSpeechClient.initialize(context)
@@ -290,7 +312,7 @@ fun VoiceSettingsScreen(
             )
         val providerHint = voiceProviderHint(
             preferredId = preferredId,
-            modelReady = modelReady,
+            modelReady = anyModelReady,
             optIn = optIn,
             secretsMissingIds = secretsMissingIds,
             preferredInstalled = preferredId == null || preferredMeta != null,
@@ -326,30 +348,53 @@ fun VoiceSettingsScreen(
         )
         }
         ScreenComponent.SettingsGroup(title = stringResource(R.string.voice_local_model)) {
-        // 本地语音模型行：点按即原模型卡动作（未下载／有新版→下载，
-        // 未设值／检查失败／未验证→检查更新，下载中／检查中／已是最新
-        // →无动作）；状态放副标题。
+        // 本地引擎行：单选对话框切 X-ASR（默认）/tinyasr；切换即
+        // 杀 :speech 进程重建（SherpaSpeechClient.setLocalEngine）。
+        NavRow(
+            title = stringResource(R.string.voice_local_engine),
+            subtitle = stringResource(
+                when (localEngine) {
+                    LocalEngine.X_ASR -> R.string.voice_engine_x_asr
+                    LocalEngine.TINYASR -> R.string.voice_engine_tinyasr
+                },
+            ),
+            onClick = { engineDialog = true },
+        )
+        // 本地语音模型行（所选引擎）：未下载/有新版→点按下载，
+        // 已就绪→点按检查更新，检查中/下载中无动作，已是最新仍
+        // 可点按复查；副标题明示状态、当前版本与点按动作。
         val modelDownloading = downloadState is DownloadUiState.Downloading
         val modelSubtitle = when {
             modelDownloading -> stringResource(R.string.downloading) +
                 " ${(progressFraction * 100).toInt()}%"
+            updateCheckState is UpdateCheckState.Checking ->
+                stringResource(R.string.voice_model_checking_update)
             updateCheckState is UpdateCheckState.HasUpdate ->
-                stringResource(R.string.update_available)
+                stringResource(R.string.voice_model_update_available_tap)
             updateCheckState is UpdateCheckState.UpToDate ->
-                stringResource(R.string.update_latest)
-            modelReady -> stringResource(R.string.voice_model_ready)
-            else -> stringResource(R.string.voice_model_not_ready)
+                if (modelVersionLabel.isNotEmpty()) {
+                    stringResource(
+                        R.string.voice_model_up_to_date_recheck, modelVersionLabel,
+                    )
+                } else {
+                    stringResource(R.string.voice_model_up_to_date_recheck_no_version)
+                }
+            modelReady ->
+                if (modelVersionLabel.isNotEmpty()) {
+                    stringResource(
+                        R.string.voice_model_ready_check_update, modelVersionLabel,
+                    )
+                } else {
+                    stringResource(R.string.voice_model_ready_check_update_no_version)
+                }
+            else -> stringResource(R.string.voice_model_not_downloaded_tap)
         }
-        // when 分支体的大括号是语句块而非 lambda，故直接取函数值；
-        // startDownload／checkUpdate 本身就是 () -> Unit 的 val。
         val onModelCardClick: (() -> Unit)? = when {
             modelDownloading -> null
+            updateCheckState is UpdateCheckState.Checking -> null
             !modelReady -> startDownload
             updateCheckState is UpdateCheckState.HasUpdate -> startDownload
-            updateCheckState is UpdateCheckState.Idle ||
-                updateCheckState is UpdateCheckState.CheckFailed ||
-                updateCheckState is UpdateCheckState.Unverified -> checkUpdate
-            else -> null
+            else -> checkUpdate
         }
         val modelClick = onModelCardClick
         if (modelClick == null) {
@@ -392,6 +437,69 @@ fun VoiceSettingsScreen(
             )
         }
         }
+            if (engineDialog) {
+                SettingsDialog(
+                    onDismissRequest = { engineDialog = false },
+                    title = stringResource(R.string.voice_local_engine),
+                    body = {
+                        Column {
+                            LocalEngine.entries.forEach { engine ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            engineDialog = false
+                                            if (engine != localEngine &&
+                                                downloadState !is DownloadUiState.Downloading
+                                            ) {
+                                                SherpaSpeechClient.setLocalEngine(
+                                                    context, engine,
+                                                )
+                                                localEngine = engine
+                                                modelReady =
+                                                    SherpaSpeechClient.isModelReadyFor(engine)
+                                                modelVersionLabel = SherpaSpeechClient
+                                                    .currentModelVersionLabel(context, engine)
+                                                anyModelReady =
+                                                    SherpaSpeechClient.isModelReady(context)
+                                                updateCheckState = UpdateCheckState.Idle
+                                                downloadState = DownloadUiState.Idle
+                                            }
+                                        }
+                                        .padding(vertical = 12.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            when (engine) {
+                                                LocalEngine.X_ASR ->
+                                                    R.string.voice_engine_x_asr
+                                                LocalEngine.TINYASR ->
+                                                    R.string.voice_engine_tinyasr
+                                            },
+                                        ),
+                                        style = prismType.callout,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (engine == localEngine) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    actions = listOf(
+                        SettingsDialogAction(
+                            text = stringResource(R.string.cancel),
+                            onClick = { engineDialog = false },
+                        ),
+                    ),
+                )
+            }
             if (providerDialog) {
                 // 服务商选择对话框：Jime 通用对话框样式（深色跟随 Jime 深色主题），
                 // 在线／本地离线两组（本地只放自带模型＋远程三家）；行副标题＝状态＋真实能力标签（不搬对方标签集）。
@@ -414,7 +522,7 @@ fun VoiceSettingsScreen(
                                 stringResource(R.string.voice_tag_custom),
                         )
                         val allProviderRows = voiceProviderRows(
-                            modelReady = modelReady,
+                            modelReady = anyModelReady,
                             plugins = plugins,
                             preferredId = preferred,
                             secretsMissingIds = secretsMissingIds,

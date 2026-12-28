@@ -232,7 +232,8 @@ object SherpaSpeechClient {
         ),
     )
     private val connectLock = Any()
-    private val pending = mutableListOf<Pair<Int, Int>>()
+    // 待发消息：(what, 代次, 引擎 id)——LOAD/START 须带引擎，服务端不读偏好
+    private val pending = mutableListOf<Triple<Int, Int, String?>>()
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -263,12 +264,13 @@ object SherpaSpeechClient {
                         deathRecipient = recipient
                     }
                 }
-                val actions: List<Pair<Int, Int>> = pending.toList()
+                val actions: List<Triple<Int, Int, String?>> = pending.toList()
                 pending.clear()
                 var failedAt = -1
                 for (index in actions.indices) {
                     val what: Int = actions[index].first
                     val gen: Int = actions[index].second
+                    val engine: String? = actions[index].third
                     // 待绑定的 START 若在绑定完成前已被丢弃，绝不能重放：
                     // 否则客户端以为没在录，服务端却开始一段停不下来的幽灵录音。
                     // 代次也必须仍是当前会话：旧会话的 START 更不能重放。
@@ -284,7 +286,7 @@ object SherpaSpeechClient {
                     if (what == SpeechIpc.MSG_PING && gen != activeGen) {
                         continue
                     }
-                    val msg = SpeechIpc.message(what, gen = gen)
+                    val msg = SpeechIpc.message(what, gen = gen, engine = engine)
                     if (what == SpeechIpc.MSG_START || what == SpeechIpc.MSG_PING) {
                         msg.replyTo = clientMessenger
                     }
@@ -298,7 +300,7 @@ object SherpaSpeechClient {
                     // 消息全部退回队列（下次重放时 START 的代次校验会再过滤
                     // 一遍，退回无害），连接整体作废重绑，不能假装发过。
                     for (i in failedAt until actions.size) {
-                        val item: Pair<Int, Int> = actions[i]
+                        val item: Triple<Int, Int, String?> = actions[i]
                         pending.add(item)
                     }
                     speechMessenger = null
@@ -429,20 +431,20 @@ object SherpaSpeechClient {
     }
 
     /** 无可用连接时：消息入待发队列并异步发起绑定，连上后由 onServiceConnected 重放。 */
-    private fun enqueueAndBind(what: Int, gen: Int) {
-        synchronized(connectLock) { pending.add(what to gen) }
+    private fun enqueueAndBind(what: Int, gen: Int, engine: String? = null) {
+        synchronized(connectLock) { pending.add(Triple(what, gen, engine)) }
         Timber.d("SpeechCli %s", "bind requested what=$what")
         postBind()
     }
 
-    private fun send(what: Int, gen: Int = 0) {
+    private fun send(what: Int, gen: Int = 0, engine: String? = null) {
         // PING 只是存活探针，不是会话活动：不取消空闲卸载计时。
         // 旧实现任何 send 都取消计时，PING 发出后 PONG 又不重挂，
         // 用过一次语音后模型实际永不卸载、:speech 进程常驻数百 MB。
         if (what != SpeechIpc.MSG_PING) cancelIdleUnbind()
         val messenger = synchronized(connectLock) { speechMessenger }
         if (messenger != null) {
-            val msg = SpeechIpc.message(what, gen = gen)
+            val msg = SpeechIpc.message(what, gen = gen, engine = engine)
             if (what == SpeechIpc.MSG_START || what == SpeechIpc.MSG_PING) {
                 msg.replyTo = clientMessenger
             }
@@ -459,7 +461,7 @@ object SherpaSpeechClient {
             // 把旧 STOP 排进新连接反而可能误停刚开始的新会话
             if (what == SpeechIpc.MSG_STOP) return
         }
-        enqueueAndBind(what, gen)
+        enqueueAndBind(what, gen, engine)
     }
 
     // 启动截止（整段替代旧会话内探针拆连接）：旧实现 START 后
@@ -1072,7 +1074,7 @@ object SherpaSpeechClient {
         val now = SystemClock.uptimeMillis()
         if (now - lastWarmupAttemptMs < WARMUP_RETRY_INTERVAL_MS) return
         lastWarmupAttemptMs = now
-        send(SpeechIpc.MSG_LOAD)
+        send(SpeechIpc.MSG_LOAD, engine = effectiveEngine(appContext)?.id ?: LocalEngineStore.selected(appContext).id)
     }
 
     private const val PREFS_NAME = "speech_client"
@@ -1090,32 +1092,67 @@ object SherpaSpeechClient {
     }
 
     fun initialize(context: Context) {
-        send(SpeechIpc.MSG_LOAD)
+        send(SpeechIpc.MSG_LOAD, engine = effectiveEngine(appContext)?.id ?: LocalEngineStore.selected(appContext).id)
     }
 
-    fun isModelReady(context: Context): Boolean {
-        // 与服务端构建识别器共用同一份文件定位规则（findSpeechModelFiles）
-        return findSpeechModelFiles(App.speechModelDir) != null
+    /** 指定引擎的模型是否已就绪（与服务端构建共用定位规则）。 */
+    fun isModelReadyFor(engine: LocalEngine): Boolean = when (engine) {
+        LocalEngine.X_ASR -> findSpeechModelFiles(App.speechModelDir) != null
+        LocalEngine.TINYASR -> TinyAsrModelDownloader.isInstalled()
     }
+
+    /** 实际生效引擎：选 tinyasr 未就绪时回落 X-ASR（若就绪），都未就绪为 null。 */
+    fun effectiveEngine(context: Context): LocalEngine? =
+        LocalEngineStore.resolveEffective(
+            LocalEngineStore.selected(context),
+            xAsrReady = isModelReadyFor(LocalEngine.X_ASR),
+            tinyAsrReady = isModelReadyFor(LocalEngine.TINYASR),
+        )
+
+    fun isModelReady(context: Context): Boolean = effectiveEngine(context) != null
+
+    /** 切换本地引擎：落偏好并杀 :speech 进程重建，下次绑定按新引擎加载。 */
+    fun setLocalEngine(context: Context, engine: LocalEngine) {
+        if (LocalEngineStore.selected(context) == engine) return
+        LocalEngineStore.setSelected(context, engine)
+        forceDisconnect()
+    }
+
+    /** 已装模型版本标识：X-ASR 为资产日期，tinyasr 为 commit 短号；无记录为空串。 */
+    fun currentModelVersionLabel(context: Context, engine: LocalEngine): String =
+        when (engine) {
+            LocalEngine.X_ASR -> ModelDownloader.installedVersionLabel(context)
+            LocalEngine.TINYASR -> TinyAsrModelDownloader.installedVersionLabel(context)
+        }
 
     suspend fun downloadModel(
         context: Context,
+        engine: LocalEngine = LocalEngineStore.selected(context),
         onProgress: (ModelDownloader.Progress) -> Unit = {},
         onExtract: (current: Long, total: Long) -> Unit = { _, _ -> },
     ): Boolean {
-        val ok = ModelDownloader.download(context, onProgress, onExtract)
+        val ok = when (engine) {
+            LocalEngine.X_ASR -> ModelDownloader.download(context, onProgress, onExtract)
+            LocalEngine.TINYASR ->
+                TinyAsrModelDownloader.download(context, onProgress, onExtract)
+        }
         if (ok) {
-            // 新模型已装：服务端识别器在本进程内只建一次、不做热
+            // 新模型已装：服务端引擎在本进程内只建一份、不做热
             // 重载，解绑让 :speech 进程随之回收，下次绑定时以新
-            // 文件新建识别器，新模型就此生效
+            // 文件新建引擎，新模型就此生效
             forceDisconnect()
         }
         return ok
     }
 
-    /** 检查服务端是否有新版语音模型 */
-    suspend fun checkModelUpdate(context: Context): ModelDownloader.UpdateCheckResult =
-        ModelDownloader.checkForUpdate(context)
+    /** 检查指定引擎的模型是否有新版 */
+    suspend fun checkModelUpdate(
+        context: Context,
+        engine: LocalEngine = LocalEngineStore.selected(context),
+    ): ModelDownloader.UpdateCheckResult = when (engine) {
+        LocalEngine.X_ASR -> ModelDownloader.checkForUpdate(context)
+        LocalEngine.TINYASR -> TinyAsrModelDownloader.checkForUpdate(context)
+    }
 
     fun startHoldSession(service: ImeInputMethodService) {
         // 密码框禁用语音（入口层已拦，这里再兜一层，任何调用方都绕不过）
@@ -1229,7 +1266,7 @@ object SherpaSpeechClient {
         rec.start()
         val boundAtStart = synchronized(connectLock) { speechMessenger } != null
         Timber.i("voice-start begin gen=%d bound=%s", gen, boundAtStart)
-        send(SpeechIpc.MSG_LOAD)
+        send(SpeechIpc.MSG_LOAD, engine = effectiveEngine(appContext)?.id ?: LocalEngineStore.selected(appContext).id)
         // START 改经音频发送执行器发出，与 STOP 同一条串行通道：
         // 连按时上一代的 STOP 还在通道里（排空尾段后补发，或已登
         // 记待发），主线程直发 START 会越过它先到服务端——服务端
@@ -1246,7 +1283,7 @@ object SherpaSpeechClient {
         // 挡下、不会在收尾后又冒出一段服务端会话
         audioFlushExecutor.execute {
             if (gen == activeGen && (holding.get() || pendingFinish)) {
-                send(SpeechIpc.MSG_START, gen)
+                send(SpeechIpc.MSG_START, gen, engine = effectiveEngine(appContext)?.id ?: LocalEngineStore.selected(appContext).id)
             }
         }
         // 同发存活探针：回音只作存活证据（启动截止据此分流），不再驱动拆连接

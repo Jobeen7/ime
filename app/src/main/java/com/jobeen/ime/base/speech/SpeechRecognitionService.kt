@@ -44,8 +44,8 @@ import java.util.concurrent.atomic.AtomicReference
 class SpeechRecognitionService : Service() {
     private val scope = CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
 
-    private val recognizerRef = AtomicReference<OnlineRecognizer?>(null)
-    private val streamRef = AtomicReference<OnlineStream?>(null)
+    private val engineRef = AtomicReference<LoadedEngine?>(null)
+    private val streamRef = AtomicReference<EngineSession?>(null)
 
     /**
      * 销毁短路标志：onDestroy 在主线程置位并封消息入口后，在飞的消息
@@ -132,7 +132,7 @@ class SpeechRecognitionService : Service() {
      * 进程结束）。全部读写都在 audioLock 内（换流、身份复检、
      * finally 补放、onDestroy 兜底），无需额外同步。
      */
-    private val deferredReleaseStreams = mutableSetOf<OnlineStream>()
+    private val deferredReleaseStreams = mutableSetOf<EngineSession>()
 
     /**
      * STOP 先于会话建立（引擎初始化中）到达的标记：初始化完成后据此给
@@ -157,8 +157,13 @@ class SpeechRecognitionService : Service() {
         Looper.getMainLooper(),
         Handler.Callback { msg ->
             when (msg.what) {
-                SpeechIpc.MSG_LOAD -> scope.launch(Dispatchers.IO) {
-                    initEngine(silent = true)
+                SpeechIpc.MSG_LOAD -> {
+                    val engine = LocalEngine.fromId(
+                        runCatching { msg.data?.getString(SpeechIpc.KEY_ENGINE) }.getOrNull(),
+                    )
+                    scope.launch(Dispatchers.IO) {
+                        initEngine(engine, honorSwitch = false)
+                    }
                 }
 
                 SpeechIpc.MSG_PING -> {
@@ -206,20 +211,25 @@ class SpeechRecognitionService : Service() {
                             // 已在各自处理里按代次过滤，不会走到这里给新会话置位
                             stopRequested = false
                             cancelRequestedGen = 0
-                            g to cg
+                            val engine = LocalEngine.fromId(
+                                runCatching {
+                                    msg.data?.getString(SpeechIpc.KEY_ENGINE)
+                                }.getOrNull(),
+                            )
+                            Triple(g, cg, engine)
                         }
                     }
-                    val (gen, clientGen) = startGate ?: return@Callback true
+                    val (gen, clientGen, requestedEngine) = startGate ?: return@Callback true
                     // 引擎初始化（可能数百 ms）移到 IO 线程，不要阻塞服务主线程
                     scope.launch {
                       try {
-                        val ready = initEngine(silent = true)
+                        val ready = initEngine(requestedEngine, honorSwitch = true)
                         if (cancelRequestedGen == gen) {
                             // 初始化期间 CANCEL 已到达：处理方已复位会话并发
                             // DONE，这里静默退出，不建会话、不再回信
                             return@launch
                         }
-                        val engine = if (ready) recognizerRef.get() else null
+                        val engine = if (ready) engineRef.get() else null
                         if (engine == null) {
                             // 只收尾自己这一代：STOP 已先行到达则回 DONE（客户
                             // 端在等会话终结而非失败口径）；若已有新一代会话
@@ -246,9 +256,9 @@ class SpeechRecognitionService : Service() {
                             return@launch
                         }
                         val session = PushSession()
-                        var newStream: OnlineStream? = null
+                        var newStream: EngineSession? = null
                         synchronized(audioLock) {
-                            newStream = engine.createStream()
+                            newStream = engine.createSession()
                             if (gen != sessionGen) {
                                 // 锁内代次复检：等锁期间（旧会话收尾解码
                                 // 占用）已被新一代顶替——刚建的流就地
@@ -464,7 +474,7 @@ class SpeechRecognitionService : Service() {
                 // 等），在此全量兜底释放
                 deferredReleaseStreams.toList().forEach { it.runCatching { release() } }
                 deferredReleaseStreams.clear()
-                recognizerRef.getAndSet(null)?.runCatching { release() }
+                engineRef.getAndSet(null)?.runCatching { release() }
             }
         }, "speech-destroy-cleanup").apply { isDaemon = true }.start()
     }
@@ -475,7 +485,7 @@ class SpeechRecognitionService : Service() {
      * 是，说明流已被释放，绝不能再碰 native 对象。调用方均在
      * audioLock 内（喂块与收尾解码），与集合的写入同锁串行。
      */
-    private fun isStreamUsable(myStream: OnlineStream): Boolean =
+    private fun isStreamUsable(myStream: EngineSession): Boolean =
         streamRef.get() === myStream || myStream in deferredReleaseStreams
 
     private fun sendClient(
@@ -490,58 +500,123 @@ class SpeechRecognitionService : Service() {
     }
 
     /**
-     * 识别器在本进程内只建一次：在线更新替换了模型文件后，靠客户
-     * 端下载成功后的解绑重连（:speech 进程随之重建）让新模型生效，
-     * 本服务不再做指纹比对与热重载。
+     * 引擎在本进程内只建一份：在线更新替换模型文件或切换引擎后，
+     * 靠客户端解绑重连（:speech 进程随之重建）让新模型/新引擎
+     * 生效，本服务不做指纹比对与热重载。例外是竞态下请求引擎与
+     * 已加载不一致且无会话在排空时，就地换建（旧引擎在新引擎
+     * 建成后才释放，建失败保留旧引擎）。选 tinyasr 但模型未
+     * 就绪/加载失败时回落 X-ASR（若就绪）。
+     * [honorSwitch] 为 false（MSG_LOAD 预热）且会话进行中时不换
+     * 引擎，避免打扰在飞会话；MSG_START 传 true。
      */
-    private fun initEngine(silent: Boolean = false): Boolean {
-        if (recognizerRef.get() != null) return true
+    private fun initEngine(requested: LocalEngine, honorSwitch: Boolean): Boolean {
         synchronized(audioLock) {
-            val dir = App.speechModelDir
-            if (recognizerRef.get() != null) return true
-            val files = findSpeechModelFiles(dir)
-            if (files == null) {
-                Log.w("SpeechSvc", "No available speech model in $dir")
-                return false
+            val loaded = engineRef.get()
+            if (loaded != null && loaded.engine == requested) return true
+            if (loaded != null && (!honorSwitch && sessionActive.get())) return true
+            if (loaded != null && deferredReleaseStreams.isNotEmpty()) {
+                // 旧会话还在排空收尾、其会话对象挂在旧引擎上：
+                // 此时释放旧引擎会让收尾踩已释放对象，本会话先
+                // 沿用旧引擎（切换的正规路径是客户端杀进程重建）
+                Log.w("SpeechSvc", "Engine switch deferred: old session draining")
+                return true
             }
-
-            return try {
-                val transducer = OnlineTransducerModelConfig(
-                    encoder = files.encoder.absolutePath,
-                    decoder = files.decoder.absolutePath,
-                    joiner = files.joiner.absolutePath,
-                )
-
-                val modelConfig = OnlineModelConfig(
-                    transducer = transducer,
-                    tokens = files.tokens.absolutePath,
-                    numThreads = Runtime.getRuntime().availableProcessors()
-                        .coerceIn(1, 4),
-                    debug = false,
-                    provider = "cpu",
-                    modelType = "",
-                )
-                val config = OnlineRecognizerConfig(
-                    featConfig = FeatureConfig(sampleRate = SpeechIpc.SAMPLE_RATE, featureDim = 80),
-                    modelConfig = modelConfig,
-                    decodingMethod = "greedy_search",
-                    enableEndpoint = false,
-                )
-                recognizerRef.set(OnlineRecognizer(null, config))
-                val encoderPath = files.encoder.absolutePath
-                val engineVariant =
-                    if (files.encoder.nameWithoutExtension.contains("int8", ignoreCase = true)) {
-                        "int8"
-                    } else {
-                        "standard"
-                    }
-                Log.i("SpeechSvc", "Creating OnlineRecognizer: encoder=$encoderPath, variant=$engineVariant")
-                true
-            } catch (t: Throwable) {
-                Log.e("SpeechSvc", "Sherpa recognizer initialization failed", t)
-                Log.e("SpeechSvc", "initEngine failed", t)
-                false
+            val candidates = if (requested == LocalEngine.TINYASR) {
+                listOf(LocalEngine.TINYASR, LocalEngine.X_ASR)
+            } else {
+                listOf(LocalEngine.X_ASR)
             }
+            for (candidate in candidates) {
+                if (loaded != null && loaded.engine == candidate) return true
+                val built = buildEngine(candidate) ?: continue
+                engineRef.set(built)
+                loaded?.runCatching { release() }
+                Log.i("SpeechSvc", "Engine ready: ${candidate.id}")
+                return true
+            }
+            // 全部建失败：有旧引擎就继续用旧的，没有才报未就绪
+            return loaded != null
+        }
+    }
+
+    /** 构建指定引擎（调用方持 audioLock）；失败返回 null。 */
+    private fun buildEngine(engine: LocalEngine): LoadedEngine? = when (engine) {
+        LocalEngine.X_ASR -> buildXAsrEngine()
+        LocalEngine.TINYASR -> buildTinyAsrEngine()
+    }
+
+    private fun buildXAsrEngine(): LoadedEngine? {
+        val dir = App.speechModelDir
+        val files = findSpeechModelFiles(dir)
+        if (files == null) {
+            Log.w("SpeechSvc", "No available speech model in $dir")
+            return null
+        }
+        return try {
+            val transducer = OnlineTransducerModelConfig(
+                encoder = files.encoder.absolutePath,
+                decoder = files.decoder.absolutePath,
+                joiner = files.joiner.absolutePath,
+            )
+            val modelConfig = OnlineModelConfig(
+                transducer = transducer,
+                tokens = files.tokens.absolutePath,
+                numThreads = Runtime.getRuntime().availableProcessors()
+                    .coerceIn(1, 4),
+                debug = false,
+                provider = "cpu",
+                modelType = "",
+            )
+            val config = OnlineRecognizerConfig(
+                featConfig = FeatureConfig(sampleRate = SpeechIpc.SAMPLE_RATE, featureDim = 80),
+                modelConfig = modelConfig,
+                decodingMethod = "greedy_search",
+                enableEndpoint = false,
+            )
+            val recognizer = OnlineRecognizer(null, config)
+            val engineVariant =
+                if (files.encoder.nameWithoutExtension.contains("int8", ignoreCase = true)) {
+                    "int8"
+                } else {
+                    "standard"
+                }
+            Log.i(
+                "SpeechSvc",
+                "Creating OnlineRecognizer: encoder=${files.encoder.absolutePath}, " +
+                    "variant=$engineVariant",
+            )
+            SherpaLoadedEngine(recognizer)
+        } catch (t: Throwable) {
+            Log.e("SpeechSvc", "Sherpa recognizer initialization failed", t)
+            null
+        }
+    }
+
+    private fun buildTinyAsrEngine(): LoadedEngine? {
+        val dir = App.tinyAsrModelDir
+        if (!TinyAsrModelDownloader.isInstalled(dir)) {
+            Log.w("SpeechSvc", "No tinyasr model in $dir")
+            return null
+        }
+        return try {
+            val model = TinyAsrJNI.loadModel(
+                java.io.File(dir, TinyAsrModelDownloader.ASR_FILE).absolutePath,
+                java.io.File(dir, TinyAsrModelDownloader.VAD_FILE).absolutePath,
+            )
+            if (model == 0L) {
+                Log.e("SpeechSvc", "tinyasr model load failed")
+                null
+            } else {
+                // 并行线程数取大核量级封顶 4（与 X-ASR 线程口径一致）
+                TinyAsrJNI.setThreads(
+                    model,
+                    Runtime.getRuntime().availableProcessors().coerceIn(1, 4),
+                )
+                TinyLoadedEngine(model)
+            }
+        } catch (t: Throwable) {
+            Log.e("SpeechSvc", "tinyasr initialization failed", t)
+            null
         }
     }
 
@@ -556,7 +631,7 @@ class SpeechRecognitionService : Service() {
      */
     private fun startDecodeSession(
         session: PushSession,
-        myStream: OnlineStream,
+        myStream: EngineSession,
         myClientGen: Int,
         mySessionGen: Int,
     ) {
@@ -596,21 +671,10 @@ class SpeechRecognitionService : Service() {
                     // acceptWaveform/decode 会踩已释放内存（SIGSEGV）。
                     // 已被换走就放弃收尾解码：旧会话结果丢弃是正确语义
                     synchronized(audioLock) {
-                        val engine = recognizerRef.get()
-                        if (engine != null && isStreamUsable(myStream)) {
+                        if (isStreamUsable(myStream)) {
                             try {
-                                val tail = FloatArray(
-                                    SpeechIpc.SAMPLE_RATE * FINAL_TAIL_PADDING_MS / 1000
-                                )
-                                myStream.acceptWaveform(tail, SpeechIpc.SAMPLE_RATE)
-                                myStream.inputFinished()
-
-                                var loops = 0
-                                while (engine.isReady(myStream) && loops++ < 512) {
-                                    engine.decode(myStream)
-                                }
                                 val finalText = FinalTextNormalizer.normalizeFinal(
-                                    engine.getResult(myStream).text
+                                    myStream.finish()
                                 )
                                 finalText.takeIf { it.isNotEmpty() }?.let {
                                     sendClient(SpeechIpc.MSG_FINAL, it, gen = myClientGen)
@@ -677,7 +741,7 @@ class SpeechRecognitionService : Service() {
     private fun feedAudioBlock(
         session: PushSession,
         block: ByteArray,
-        myStream: OnlineStream,
+        myStream: EngineSession,
         myClientGen: Int,
         floatChunk: FloatArray,
     ) {
@@ -692,23 +756,15 @@ class SpeechRecognitionService : Service() {
                 floatChunk[i] = shorts.get(offset + i) / 32768f
             }
             synchronized(audioLock) {
-                val engine = recognizerRef.get()
                 // 与收尾段同款身份复检：stream 已被新会话换走并释放时
                 // 本片直接丢弃，不碰已释放的 native 对象；被换下但
                 // 延迟释放给本协程排空的流仍可喂（余量要解码完才
                 // 能出完整的 FINAL）
-                if (engine != null && isStreamUsable(myStream)) {
-                    myStream.acceptWaveform(
+                if (isStreamUsable(myStream)) {
+                    val rawText = myStream.feed(
                         if (n == floatChunk.size) floatChunk
                         else floatChunk.copyOf(n),
-                        SpeechIpc.SAMPLE_RATE,
-                    )
-                    var loops = 0
-                    while (engine.isReady(myStream) && loops++ < 64) {
-                        engine.decode(myStream)
-                    }
-
-                    val rawText = engine.getResult(myStream).text.trim()
+                    ).trim()
                     if (rawText.isNotEmpty() && rawText != session.lastRawText) {
                         session.lastRawText = rawText
                     }
@@ -737,6 +793,92 @@ class SpeechRecognitionService : Service() {
 
     private fun toast(text: String) {
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+    }
+
+
+    /** 已加载的本地引擎（一份模型）：建会话、释放。全部调用在 audioLock 内。 */
+    private interface LoadedEngine {
+        val engine: LocalEngine
+        fun createSession(): EngineSession
+        fun release()
+    }
+
+    /** 一次识别会话：喂块出整句累计文本，收尾出定稿文本。 */
+    private interface EngineSession {
+        fun feed(pcm: FloatArray): String
+        fun finish(): String
+        fun release()
+    }
+
+    private class SherpaLoadedEngine(
+        private val recognizer: OnlineRecognizer,
+    ) : LoadedEngine {
+        override val engine = LocalEngine.X_ASR
+        override fun createSession(): EngineSession =
+            SherpaSession(recognizer, recognizer.createStream())
+        override fun release() = recognizer.release()
+    }
+
+    private class SherpaSession(
+        private val recognizer: OnlineRecognizer,
+        private val stream: OnlineStream,
+    ) : EngineSession {
+        override fun feed(pcm: FloatArray): String {
+            stream.acceptWaveform(pcm, SpeechIpc.SAMPLE_RATE)
+            var loops = 0
+            while (recognizer.isReady(stream) && loops++ < 64) {
+                recognizer.decode(stream)
+            }
+            return recognizer.getResult(stream).text
+        }
+
+        override fun finish(): String {
+            val tail = FloatArray(
+                SpeechIpc.SAMPLE_RATE * FINAL_TAIL_PADDING_MS / 1000,
+            )
+            stream.acceptWaveform(tail, SpeechIpc.SAMPLE_RATE)
+            stream.inputFinished()
+            var loops = 0
+            while (recognizer.isReady(stream) && loops++ < 512) {
+                recognizer.decode(stream)
+            }
+            return recognizer.getResult(stream).text
+        }
+
+        override fun release() = stream.release()
+    }
+
+    private class TinyLoadedEngine(
+        private val model: Long,
+    ) : LoadedEngine {
+        override val engine = LocalEngine.TINYASR
+        override fun createSession(): EngineSession {
+            val session = TinyAsrJNI.newSession(model)
+            check(session != 0L) { "tinyasr session create failed" }
+            return TinySession(session)
+        }
+        override fun release() = TinyAsrJNI.freeModel(model)
+    }
+
+    private class TinySession(
+        private val session: Long,
+    ) : EngineSession {
+        private val transcript = TinyAsrTranscript()
+
+        override fun feed(pcm: FloatArray): String =
+            transcript.apply(TinyAsrJNI.pushAudio(session, pcm))
+
+        override fun finish(): String {
+            // 与 X-ASR 同口径先喂静音尾，再取 finish 最后事件
+            val tail = FloatArray(
+                SpeechIpc.SAMPLE_RATE * FINAL_TAIL_PADDING_MS / 1000,
+            )
+            transcript.apply(TinyAsrJNI.pushAudio(session, tail))
+            transcript.apply(TinyAsrJNI.finishSession(session))
+            return transcript.finalText()
+        }
+
+        override fun release() = TinyAsrJNI.freeSession(session)
     }
 
     companion object {

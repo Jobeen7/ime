@@ -225,3 +225,6 @@ add_subdirectory(librime-t9)
 add_subdirectory(librime_jni)
 
 add_subdirectory(libmarisa_jni)
+
+# tinyasr 本地语音引擎桥（预编译静态库，arm64）
+add_subdirectory(tinyasr_jni)

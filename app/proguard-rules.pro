@@ -109,3 +109,6 @@
 -keep class com.jobeen.ime.base.CrashTrap { *; }
 # 云端语音脚本引擎（纯 Java 实现，解释执行，不生成类；正式包防 R8 误删其反射入口）
 -keep class org.mozilla.javascript.** { *; }
+
+# tinyasr JNI 桥整类保留（Kotlin external fun ↔ native Java_… 符号）
+-keep class com.jobeen.ime.base.speech.TinyAsrJNI { *; }

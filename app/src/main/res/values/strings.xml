@@ -517,6 +517,16 @@
     <string name="voice_local_model">本地语音模型</string>
     <string name="voice_dialog_group_local">本地离线</string>
     <string name="voice_model_ready">已就绪</string>
+    <string name="voice_local_engine">本地引擎</string>
+    <string name="voice_engine_x_asr">X-ASR</string>
+    <string name="voice_engine_tinyasr">tinyasr</string>
+    <string name="voice_model_ready_check_update">已就绪 · %1$s · 点按检查更新</string>
+    <string name="voice_model_ready_check_update_no_version">已就绪 · 点按检查更新</string>
+    <string name="voice_model_checking_update">正在检查更新…</string>
+    <string name="voice_model_up_to_date_recheck">已是最新 · %1$s · 点按复查</string>
+    <string name="voice_model_up_to_date_recheck_no_version">已是最新 · 点按复查</string>
+    <string name="voice_model_update_available_tap">发现新版本 · 点按更新</string>
+    <string name="voice_model_not_downloaded_tap">未下载 · 点按下载</string>
     <string name="voice_model_not_ready">未下载，请先下载模型</string>
     <string name="voice_model_download_failed">下载失败，请重试</string>
     <string name="voice_mic_grant">授予麦克风权限</string>
