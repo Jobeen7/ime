@@ -102,6 +102,10 @@ fun VoiceSettingsScreen(
     var updateCheckState by remember { mutableStateOf<UpdateCheckState>(UpdateCheckState.Idle) }
     var progressFraction by remember { mutableStateOf(0f) }
     var isExtracting by remember { mutableStateOf(false) }
+    // 检查更新/下载的代次：切引擎时递增，在飞的旧引擎结果回来
+    // 后按代次丢弃，不把旧引擎的「有更新/已最新/下载完成」状态
+    // 套到新引擎头上（竞态：检查中切引擎、旧结果后到覆盖）
+    var modelOpGen by remember { mutableStateOf(0) }
 
     // 语音输入总开关：默认开；关闭后两个语音启动入口均不启动
     // （空格长按、工具栏语音键、自定义语音按钮同经该口）。
@@ -152,8 +156,14 @@ fun VoiceSettingsScreen(
     val checkUpdate: () -> Unit = check@{
         if (updateCheckState is UpdateCheckState.Checking) return@check
         updateCheckState = UpdateCheckState.Checking
+        val engine = localEngine
+        val gen = ++modelOpGen
         scope.launch {
-            updateCheckState = when (SherpaSpeechClient.checkModelUpdate(context, localEngine)) {
+            val result = SherpaSpeechClient.checkModelUpdate(context, engine)
+            // 期间切了引擎（代次已变）：旧结果丢弃，状态已由
+            // 切引擎处复位，不覆盖新引擎
+            if (gen != modelOpGen || engine != localEngine) return@launch
+            updateCheckState = when (result) {
                 ModelDownloader.UpdateCheckResult.HasUpdate -> UpdateCheckState.HasUpdate
                 ModelDownloader.UpdateCheckResult.UpToDate -> UpdateCheckState.UpToDate
                 ModelDownloader.UpdateCheckResult.Failed -> UpdateCheckState.CheckFailed
@@ -168,11 +178,13 @@ fun VoiceSettingsScreen(
         downloadState = DownloadUiState.Downloading()
         progressFraction = 0f
         isExtracting = false
+        val engine = localEngine
+        val gen = ++modelOpGen
         scope.launch {
             val ok = runCatching {
                 SherpaSpeechClient.downloadModel(
                     context = context,
-                    engine = localEngine,
+                    engine = engine,
                     onProgress = { p ->
                         scope.launch(Dispatchers.Main.immediate) {
                             val fileFraction = if (p.total > 0) {
@@ -196,12 +208,15 @@ fun VoiceSettingsScreen(
                 Timber.e(e, "Speech model download failed")
                 false
             }
+            // 期间切了引擎：完成状态不套到新引擎（模型本身已
+            // 落盘，切回时 refreshProviderState 会重读真值）
+            if (gen != modelOpGen || engine != localEngine) return@launch
             progressFraction = 0f
             isExtracting = false
             if (ok) {
-                modelReady = SherpaSpeechClient.isModelReadyFor(localEngine)
+                modelReady = SherpaSpeechClient.isModelReadyFor(engine)
                 modelVersionLabel =
-                    SherpaSpeechClient.currentModelVersionLabel(context, localEngine)
+                    SherpaSpeechClient.currentModelVersionLabel(context, engine)
                 anyModelReady = SherpaSpeechClient.isModelReady(context)
                 // 刚从服务端下载的一定是最新版
                 updateCheckState = UpdateCheckState.UpToDate
@@ -436,6 +451,17 @@ fun VoiceSettingsScreen(
                 modifier = Modifier,
             )
         }
+        // 降级明示：选了 tinyasr 但模型未就绪、实际回落 X-ASR
+        // 时说清，不让用户以为在用所选引擎
+        if (localEngine == LocalEngine.TINYASR && !modelReady && anyModelReady) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.voice_engine_fallback_x_asr),
+                fontSize = rowSubFontSize,
+                color = prismColors.secondaryLabel,
+                modifier = Modifier,
+            )
+        }
         }
             if (engineDialog) {
                 SettingsDialog(
@@ -456,6 +482,9 @@ fun VoiceSettingsScreen(
                                                 SherpaSpeechClient.setLocalEngine(
                                                     context, engine,
                                                 )
+                                                // 代次递增：在飞的旧引擎
+                                                // 检查/下载结果作废
+                                                modelOpGen++
                                                 localEngine = engine
                                                 modelReady =
                                                     SherpaSpeechClient.isModelReadyFor(engine)

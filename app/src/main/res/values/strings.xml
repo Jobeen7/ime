@@ -440,6 +440,7 @@
     <string name="ai_run_confirm_clipboard_note">另含剪贴板内容（%1$d 字），将一并发送：\n%2$s</string>
     <string name="ai_run_confirm_selected_note">另含选中文字（%1$d 字），将一并发送：\n%2$s</string>
     <string name="ai_no_input">没有可发送的文字</string>
+    <string name="ai_password_field_blocked">密码框内禁用命令面板</string>
     <string name="ai_no_instructions">暂无指令</string>
     <string name="ai_empty_result">没有生成结果</string>
     <string name="ai_input_truncated">输入过长，已截断 %1$d 字后发送</string>
@@ -520,6 +521,7 @@
     <string name="voice_local_engine">本地引擎</string>
     <string name="voice_engine_x_asr">X-ASR</string>
     <string name="voice_engine_tinyasr">tinyasr</string>
+    <string name="voice_engine_fallback_x_asr">所选引擎模型未就绪，当前实际使用 X-ASR</string>
     <string name="voice_model_ready_check_update">已就绪 · %1$s · 点按检查更新</string>
     <string name="voice_model_ready_check_update_no_version">已就绪 · 点按检查更新</string>
     <string name="voice_model_checking_update">正在检查更新…</string>
@@ -741,6 +743,8 @@
     <string name="keyboard_theme_copied">主题码已复制</string>
     <string name="builtin_theme_default">默认</string>
     <string name="skin_lib_active">生效中</string>
+    <string name="skin_lib_in_use">使用中</string>
+    <string name="skin_lib_enable">启用</string>
     <string name="skin_lib_scan_prompt">扫描皮肤二维码</string>
     <string name="skin_lib_legacy_qr_invalid_title">旧主题二维码无效</string>
     <string name="skin_lib_legacy_qr_invalid_body">该二维码不是有效的旧主题配色码。</string>

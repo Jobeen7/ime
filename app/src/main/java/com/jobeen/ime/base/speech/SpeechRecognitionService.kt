@@ -166,6 +166,34 @@ class SpeechRecognitionService : Service() {
                     }
                 }
 
+                SpeechIpc.MSG_PROBE_TINYASR -> {
+                    // 模型兼容探针：在本隔离进程实加载 staging 模型
+                    // （loadModel＋newSession＋释放），主进程不加载
+                    // 未锚定内容；探针崩溃只伤本进程，客户端按断连
+                    // 判失败保留旧模型。路径须在模型目录内，防任意
+                    // 路径加载。探针不碰引擎/会话状态，与在飞会话
+                    // 并行（原生对象各自独立）
+                    val replyTo = msg.replyTo
+                    val asrPath = runCatching {
+                        msg.data?.getString(SpeechIpc.KEY_ASR_PATH)
+                    }.getOrNull()
+                    val vadPath = runCatching {
+                        msg.data?.getString(SpeechIpc.KEY_VAD_PATH)
+                    }.getOrNull()
+                    scope.launch(Dispatchers.IO) {
+                        val ok = !destroying && probeTinyAsrModel(asrPath, vadPath)
+                        if (replyTo != null) {
+                            runCatching {
+                                replyTo.send(
+                                    SpeechIpc.message(
+                                        SpeechIpc.MSG_PROBE_RESULT, probeOk = ok,
+                                    ),
+                                )
+                            }.onFailure { Log.e("SpeechSvc", "send PROBE_RESULT failed", it) }
+                        }
+                    }
+                }
+
                 SpeechIpc.MSG_PING -> {
                     // 存活探针：立即回 PONG 并原样带回探针代次，不碰引擎
                     // 与会话状态。优先回给探针自带的 replyTo（预热预检时
@@ -514,11 +542,18 @@ class SpeechRecognitionService : Service() {
             val loaded = engineRef.get()
             if (loaded != null && loaded.engine == requested) return true
             if (loaded != null && (!honorSwitch && sessionActive.get())) return true
-            if (loaded != null && deferredReleaseStreams.isNotEmpty()) {
-                // 旧会话还在排空收尾、其会话对象挂在旧引擎上：
-                // 此时释放旧引擎会让收尾踩已释放对象，本会话先
-                // 沿用旧引擎（切换的正规路径是客户端杀进程重建）
-                Log.w("SpeechSvc", "Engine switch deferred: old session draining")
+            if (loaded != null &&
+                (deferredReleaseStreams.isNotEmpty() || streamRef.get() != null)
+            ) {
+                // 还有未释放的会话流挂在旧引擎上（排空收尾中的
+                // streamRef 当前流、被换下的延迟释放流、或已取消
+                // 但解码协程还没走完 finally 的流）：此时释放旧
+                // 引擎，旧协程下一片 feed/finish 的身份复检仍会
+                // 通过（流还是当前流）并踩已释放的原生对象
+                // （UAF）。本会话先沿用旧引擎推迟切换（切换的
+                // 正规路径是客户端杀进程重建）；流全部释放后
+                // 下一次 START 自然换成新引擎
+                Log.w("SpeechSvc", "Engine switch deferred: session stream draining")
                 return true
             }
             val candidates = if (requested == LocalEngine.TINYASR) {
@@ -529,6 +564,18 @@ class SpeechRecognitionService : Service() {
             for (candidate in candidates) {
                 if (loaded != null && loaded.engine == candidate) return true
                 val built = buildEngine(candidate) ?: continue
+                // 建引擎后立即试建一次会话：模型能 load 但建会话
+                // 失败（格式半兼容等）时在此判该候选不可用、释放
+                // 后回落下一候选（如 tinyasr→X-ASR），而不是等
+                // START 时 createSession 抛错整场报错、无回落
+                val sessionOk = runCatching {
+                    built.createSession().release()
+                }.isSuccess
+                if (!sessionOk) {
+                    Log.e("SpeechSvc", "Engine session probe failed: ${candidate.id}")
+                    built.runCatching { release() }
+                    continue
+                }
                 engineRef.set(built)
                 loaded?.runCatching { release() }
                 Log.i("SpeechSvc", "Engine ready: ${candidate.id}")
@@ -536,6 +583,41 @@ class SpeechRecognitionService : Service() {
             }
             // 全部建失败：有旧引擎就继续用旧的，没有才报未就绪
             return loaded != null
+        }
+    }
+
+    /**
+     * tinyasr staging 模型探针（IO 线程，不持 audioLock）：路径
+     * 必须落在模型目录内；loadModel 成功后还要 newSession 成功
+     * 才算兼容（只 load 不建会话会漏掉会话期才暴露的格式问题），
+     * 随后按序释放。任何失败/抛错返回 false。
+     */
+    private fun probeTinyAsrModel(asrPath: String?, vadPath: String?): Boolean {
+        if (asrPath.isNullOrEmpty() || vadPath.isNullOrEmpty()) return false
+        val modelRoot = runCatching { App.modelDir.canonicalPath }.getOrNull()
+            ?: return false
+        fun insideModelDir(path: String): Boolean {
+            val canonical = runCatching { java.io.File(path).canonicalPath }
+                .getOrNull() ?: return false
+            return canonical.startsWith(modelRoot + java.io.File.separator)
+        }
+        if (!insideModelDir(asrPath) || !insideModelDir(vadPath)) {
+            Log.w("SpeechSvc", "Probe path outside model dir, refused")
+            return false
+        }
+        var model = 0L
+        var session = 0L
+        return try {
+            model = TinyAsrJNI.loadModel(asrPath, vadPath)
+            if (model == 0L) return false
+            session = TinyAsrJNI.newSession(model)
+            session != 0L
+        } catch (t: Throwable) {
+            Log.e("SpeechSvc", "tinyasr probe failed", t)
+            false
+        } finally {
+            if (session != 0L) runCatching { TinyAsrJNI.freeSession(session) }
+            if (model != 0L) runCatching { TinyAsrJNI.freeModel(model) }
         }
     }
 

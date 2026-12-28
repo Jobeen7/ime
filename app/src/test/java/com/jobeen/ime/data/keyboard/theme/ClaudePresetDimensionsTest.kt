@@ -4,6 +4,8 @@ package com.jobeen.ime.data.keyboard.theme
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
@@ -78,5 +80,27 @@ class ClaudePresetDimensionsTest {
         assertEquals(9f, other.cornerRadius, 0f)
         assertEquals(4f, other.keyHMargin, 0f)
         assertEquals(3f, other.keyVMargin, 0f)
+    }
+
+    @Test
+    fun altLabelPositionJudgesActualSchemeNotPreference() {
+        // Claude 副标在下只对实际生效皮肤：KeyView 判定须看传入
+        // 的 colors（isClaudeScheme），不看偏好主题 id（themeFor）
+        // ——缓存未刷新/预览别家色板时两者不一致。预设初始化调
+        // android.graphics.Color，主机单测读源码钉死（同上做法）。
+        var dir: File? = File(System.getProperty("user.dir") ?: ".")
+        var file: File? = null
+        repeat(6) {
+            val current = dir ?: return@repeat
+            val candidate = File(
+                current,
+                "app/src/main/java/com/jobeen/ime/input/keyboard/key/KeyView.kt",
+            )
+            if (candidate.isFile) file = candidate
+            dir = current.parentFile
+        }
+        val source = (file ?: fail("找不到 KeyView.kt")).let { (it as File).readText() }
+        assertTrue(source.contains("KeyboardColors.isClaudeScheme(colors)"))
+        assertFalse(source.contains("themeFor(context).id"))
     }
 }

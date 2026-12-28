@@ -29,7 +29,6 @@ import com.jobeen.ime.skin.diag.DiagLog
 import com.jobeen.ime.data.PunctuationMode
 import com.jobeen.ime.data.PunctuationMode.CharacterSet
 import com.jobeen.ime.data.keyboard.theme.KeyboardColors
-import com.jobeen.ime.data.keyboard.theme.KeyboardTheme
 import com.jobeen.ime.data.keyboard.theme.FontRole
 import com.jobeen.ime.data.keyboard.theme.GlobalFonts
 import com.jobeen.ime.data.manager.KeyboardManager
@@ -1708,9 +1707,10 @@ class AltTextKeyView(
         // 副标在下（九宫格等）：主字 0.25、副标 0.8（原口径）。
         // Claude 皮肤例外（2026-12-28 Jobeen 令）：26 键/英文
         // 数字符号副标在下、字母在上；其余皮肤按原口径在上。
-        val themeId = KeyboardColors.themeFor(context).id
+        // 判定看实际生效皮肤（传入本键盘的 colors），不看偏好
+        // 主题 id：缓存未刷新/预览别家色板时两者不一致
         val altAbove = (def as? KeyDef.Appearance.AltText)?.altAbove == true &&
-            themeId != KeyboardTheme.BIN_DARK_ID && themeId != KeyboardTheme.BIN_LIGHT_ID
+            !KeyboardColors.isClaudeScheme(colors)
         mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
             startToStart = parentId
             endToEnd = parentId

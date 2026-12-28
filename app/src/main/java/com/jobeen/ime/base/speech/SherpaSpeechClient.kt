@@ -402,7 +402,13 @@ object SherpaSpeechClient {
 
     /** 作废当前连接：清掉本地 messenger 并向框架解绑，下一次 send 必然走全新绑定。 */
     private fun forceDisconnect() {
-        synchronized(connectLock) { speechMessenger = null }
+        synchronized(connectLock) {
+            speechMessenger = null
+            // 待发队列一并清掉：旧连接的 START/STOP 等消息若留到
+            // 新连接重放，会误停/误启新会话（send 失败路径随后
+            // 会把当前消息重新入队，不受影响）
+            pending.clear()
+        }
         // 死亡监听一并摘除并清引用（与 onSpeechBinderDied、
         // onServiceDisconnected 的清理同口径）：只清 messenger
         // 时旧 binder 的监听仍挂着，旧进程迟到的死亡通知虽有

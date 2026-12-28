@@ -21,6 +21,13 @@ object SpeechIpc {
     /** 丢弃会话（客户端→服务端）：服务端丢弃排队音频、不出 FINAL，只回 MSG_DONE */
     const val MSG_CANCEL = 6
 
+    /**
+     * tinyasr 模型探针（客户端→服务端）：在 :speech 隔离进程实加载
+     * staging 模型（loadModel＋newSession＋释放）验兼容，主进程不
+     * 加载未锚定的模型内容；回信 MSG_PROBE_RESULT 带 KEY_PROBE_OK。
+     */
+    const val MSG_PROBE_TINYASR = 7
+
     /** 推流会话已就绪（服务端→客户端）：队列与解码已就位，可以开始推音频（音频先行后不再等服务端开录） */
     const val MSG_RECORDING_STARTED = 10
     const val MSG_PARTIAL = 11
@@ -30,6 +37,9 @@ object SpeechIpc {
 
     /** 存活探针回信（服务端→客户端）：原样带回 MSG_PING 的代次 */
     const val MSG_PONG = 16
+
+    /** tinyasr 模型探针回信（服务端→客户端）：KEY_PROBE_OK 为是否兼容 */
+    const val MSG_PROBE_RESULT = 17
 
     const val KEY_TEXT = "text"
 
@@ -55,12 +65,22 @@ object SpeechIpc {
     /** 本地引擎 id（[LocalEngine.id]）：随 MSG_LOAD/MSG_START 带给服务端，服务端不读偏好 */
     const val KEY_ENGINE = "engine"
 
+    /** MSG_PROBE_TINYASR 载荷：staging 模型两文件路径（须在模型目录内） */
+    const val KEY_ASR_PATH = "asr_path"
+    const val KEY_VAD_PATH = "vad_path"
+
+    /** MSG_PROBE_RESULT 载荷：探针是否通过 */
+    const val KEY_PROBE_OK = "probe_ok"
+
     fun message(
         what: Int,
         text: String? = null,
         gen: Int = 0,
         audio: ByteArray? = null,
         engine: String? = null,
+        asrPath: String? = null,
+        vadPath: String? = null,
+        probeOk: Boolean? = null,
     ): Message {
         val msg = Message.obtain(null, what)
         val bundle = Bundle()
@@ -79,6 +99,18 @@ object SpeechIpc {
         }
         if (engine != null) {
             bundle.putString(KEY_ENGINE, engine)
+            hasData = true
+        }
+        if (asrPath != null) {
+            bundle.putString(KEY_ASR_PATH, asrPath)
+            hasData = true
+        }
+        if (vadPath != null) {
+            bundle.putString(KEY_VAD_PATH, vadPath)
+            hasData = true
+        }
+        if (probeOk != null) {
+            bundle.putBoolean(KEY_PROBE_OK, probeOk)
             hasData = true
         }
         if (hasData) msg.data = bundle

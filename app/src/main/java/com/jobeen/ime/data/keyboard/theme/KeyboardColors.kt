@@ -183,6 +183,18 @@ object KeyboardColors {
         }
     }
 
+    /**
+     * 这份配色是否就是 Claude 皮肤实际生效的色板（纯函数）：
+     * Claude 不被用户圆角/间隙覆盖（见 applyUserGeometry），
+     * 生效时 resolve 原样返回预设色板，故可按值比对。副标位置
+     * 等「只对 Claude」的排版判定看实际传入键盘的 colors，
+     * 不看偏好里的主题 id——缓存配色未刷新/预览用别家色板时，
+     * 偏好 id 与实际渲染的皮肤并不一致。
+     */
+    fun isClaudeScheme(colors: ColorScheme): Boolean =
+        colors == KeyboardThemePresets.BinLight.colors ||
+            colors == KeyboardThemePresets.BinDark.colors
+
     fun themeFor(context: Context): KeyboardTheme {
         // 颜色模式唯一决定逻辑（见 effectiveBuiltinThemeId）。
         // 深浅判定传 SkinColorMode.isDark（UiModeManager 显式值

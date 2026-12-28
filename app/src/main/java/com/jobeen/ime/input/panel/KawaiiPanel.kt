@@ -6,6 +6,7 @@ import android.content.ClipboardManager as SystemClipboardManager
 import android.content.Context
 import com.jobeen.ime.R
 import com.jobeen.ime.base.feedback.InputFeedbacks
+import com.jobeen.ime.base.util.InputFieldPolicy
 import com.jobeen.ime.data.ai.AiInstructionContext
 import com.jobeen.ime.data.ai.AiInstructionRunner
 import com.jobeen.ime.data.ai.AiPreconnect
@@ -1490,7 +1491,24 @@ class KawaiiPanel(
      * 进态后异步拉 AiRepository 的全部指令填表——设置页新加的
      * 自定义指令下次打开自动出现，不写死四条。
      */
+    /**
+     * 密码框硬拦（与语音同口径 InputFieldPolicy.isPasswordField）：
+     * 命令面板会读选中文字/剪贴板并外发模型、结果回填输入框，
+     * 密码框内一律禁用——开面板、点指令、回填三处都拦，面板
+     * 开着时切到密码框也绕不过。
+     */
+    private fun blockedByPasswordField(): Boolean {
+        val blocked = InputFieldPolicy.isPasswordField(
+            (context as? ImeInputMethodService)?.currentInputEditorInfo,
+        )
+        if (blocked) {
+            showGroupToast(context.getString(R.string.ai_password_field_blocked))
+        }
+        return blocked
+    }
+
     fun showCommandPanel() {
+        if (blockedByPasswordField()) return
         state = State.CommandPanel
         appScope.launch {
             val instructions = withContext(Dispatchers.IO) {
@@ -1546,6 +1564,7 @@ class KawaiiPanel(
      * 文字另行列出），确认才跑。
      */
     private fun onCommandInstructionClick(instruction: AIInstruction) {
+        if (blockedByPasswordField()) return
         // 场景回复走单独分支：输入只取剪贴板（对方的消息），不用选文字。
         if (instruction.id == AiSeeds.SCENARIO_REPLY_ID) {
             onScenarioReplyClick(instruction)
@@ -1620,6 +1639,7 @@ class KawaiiPanel(
      * 不读无障碍树、不读应用内数据，上下文只来自剪贴板与本机记忆。
      */
     private fun onScenarioReplyClick(instruction: AIInstruction) {
+        if (blockedByPasswordField()) return
         if (commandRunJob?.isActive == true) return
         val clipboard = clipboardTextSnapshot()
         if (clipboard.isBlank()) {
@@ -1761,6 +1781,7 @@ class KawaiiPanel(
                 return@launch
             }
             commandPanelView.showScenarioResult(parsed) { candidate ->
+                if (blockedByPasswordField()) return@showScenarioResult
                 listener?.onCommandResultCommit(candidate)
                 returnToKeyboard()
             }
@@ -1873,6 +1894,8 @@ class KawaiiPanel(
      * 不丢结果、不崩。选中时提交本身替换选区，不删。
      */
     private fun commitCommandResult(result: String, source: String) {
+        // 运行期间切到密码框：结果不回填（硬拦最后一道）
+        if (blockedByPasswordField()) return
         val ic = runCatching {
             (context as? ImeInputMethodService)?.activeInputConnection()
         }.getOrNull()

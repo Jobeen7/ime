@@ -27,6 +27,8 @@ Jime 基于开源组件构建。本文件是随应用分发的第三方组件索
 |---|---|---|---|
 | sherpa-onnx（k2-fsa） | 离线语音识别运行时与模型 | k2-fsa / sherpa-onnx 作者 | Apache-2.0 |
 | ONNX Runtime（Microsoft，随 sherpa-onnx AAR 分发） | 推理运行时 | Copyright (c) Microsoft Corporation | MIT |
+| tinyasr（dkaraush） | 可选本地语音引擎：原生库以预编译静态库形式链入 `libtinyasr_jni.so`（`app/src/main/cpp/tinyasr_jni/prebuilt/`），中文模型文件（`zh.tzf.gz`）按需从上游仓库下载、不随 APK 分发 | dkaraush / tinyasr 作者 | GPL-3.0-or-later（库与模型文件均在内，见上游 LICENSE；全文见 `licenses/GPL-3.0.txt`） |
+| Silero VAD（Silero Team，snakers4/silero-vad） | tinyasr 的语音活动检测模型 `silero_vad.onnx.gz`，随 tinyasr 模型一并按需下载、不随 APK 分发 | Copyright (c) 2020-present Silero Team | MIT |
 
 注：仓库内的 sherpa-onnx AAR 还包含 Qualcomm QNN 运行时库，APK 打包时已全部剔除，不随应用分发。
 

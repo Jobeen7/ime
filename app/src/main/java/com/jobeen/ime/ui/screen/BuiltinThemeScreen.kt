@@ -803,15 +803,20 @@ private fun BuiltinThemeCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                // 启用徽标只作状态展示、不单独 clickable：整卡已
+                // clickable，双 clickable 会让无障碍出现两个同义
+                // 可点节点、点按涟漪也叠两层
                 Box(
                     Modifier
                         .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
                         .background(MaterialTheme.colorScheme.primaryContainer)
-                        .clickable(enabled = enabled, onClick = onClick)
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 ) {
                     Text(
-                        if (isActive) "使用中" else "启用",
+                        stringResource(
+                            if (isActive) R.string.skin_lib_in_use
+                            else R.string.skin_lib_enable,
+                        ),
                         fontSize = prismType.footnote.fontSize,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
