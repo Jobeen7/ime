@@ -15,6 +15,7 @@ import com.jobeen.ime.engine.event.KeyModifiers
 import com.jobeen.ime.input.keyboard.key.KeyboardAction
 import com.jobeen.ime.input.keyboard.key.KeyActionListener
 import com.jobeen.ime.input.keyboard.window.KeyboardStateManager
+import com.jobeen.ime.input.keyboard.window.inlineAutofillHidesOnAction
 import com.jobeen.ime.input.ImeInputMethodService
 import com.jobeen.ime.R
 import com.jobeen.ime.base.speech.SherpaSpeechClient
@@ -44,6 +45,14 @@ class KeyActionListener(
         // 末尾 noteStage 即 no-op。早返回路径（MultiReturnAction 取不到
         // 输入连接）不产生样本——该路径本就不走到引擎分发。
         val dispatchStart = com.jobeen.ime.skin.perf.PerfMonitor.stageStart()
+        // 用户开始打字即隐藏内联自动填充覆盖层、恢复工具栏：密码框
+        // 直输不产生组字，开始组字的隐藏触发永不来（分类口径见
+        // inlineAutofillHidesOnAction）；已隐藏时 hideInlineAutofill
+        // 无操作。分发前先藏，工具栏当帧恢复。
+        if (inlineAutofillHidesOnAction(action)) {
+            (service as? ImeInputMethodService)?.keyboardWindow?.view
+                ?.hideInlineAutofill()
+        }
         when (action) {
             is KeyboardAction.KeySequenceAction -> {
                 engine?.processKey(service, action.asKeyEvent())

@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import com.jobeen.ime.input.keyboard.key.KeyboardAction
 
 /**
  * 内联自动填充条区是否显示（纯函数，供 JVM 测试）：
@@ -55,6 +56,86 @@ internal fun inlineAutofillShouldReplay(
     hasPending: Boolean,
     fieldActive: Boolean,
 ): Boolean = hasPending && fieldActive
+
+/**
+ * 用户实际打字是否隐藏内联自动填充覆盖层（纯函数，供 JVM 测试）：
+ * 密码框强制英文直输不产生组字，开始组字的隐藏触发永不来，覆盖层
+ * 会整会话盖住工具栏；故提交／删除类动作（字母数字符号直输、退格、
+ * 空格、回车、粘贴剪切、撤销重做等）一律隐藏，与开始组字同口径。
+ * 切布局／上档／移光标等非打字动作不隐藏，用户仍可点胶囊；
+ * combine 本身不判，子动作逐个分发时各自判定。穷举密封类：
+ * 新增动作漏判直接编译不过，不靠记得补。
+ */
+internal fun inlineAutofillHidesOnAction(action: KeyboardAction): Boolean = when (action) {
+    is KeyboardAction.KeyCodeAction,
+    is KeyboardAction.KeySequenceAction,
+    is KeyboardAction.ClearAction,
+    is KeyboardAction.CommitAction,
+    is KeyboardAction.BackspaceAction,
+    is KeyboardAction.ReturnAction,
+    is KeyboardAction.SpaceAction,
+    is KeyboardAction.MultiReturnAction,
+    is KeyboardAction.UndoAction,
+    is KeyboardAction.RedoAction,
+    is KeyboardAction.HostUndoAction,
+    is KeyboardAction.HostRedoAction,
+    is KeyboardAction.LiteralCommitAction,
+    is KeyboardAction.DeleteForwardAction,
+    is KeyboardAction.DeleteTextAction,
+    is KeyboardAction.SendKeysAction,
+    is KeyboardAction.AppKeyEventAction,
+    is KeyboardAction.SnippetAction -> true
+    is KeyboardAction.ClipboardAction ->
+        action.kind == KeyboardAction.ClipboardAction.Kind.PASTE ||
+            action.kind == KeyboardAction.ClipboardAction.Kind.CUT
+    is KeyboardAction.SelectCandidatePinYin,
+    is KeyboardAction.PageCandidatesAction,
+    is KeyboardAction.CapsAction,
+    is KeyboardAction.LayoutSwitchAction,
+    is KeyboardAction.SwitchKeyboardTypeAction,
+    is KeyboardAction.ResumeAction,
+    is KeyboardAction.CursorMoveAction,
+    is KeyboardAction.LangSwitchAction,
+    is KeyboardAction.ToggleAsciiModeAction,
+    is KeyboardAction.BoardCommitReturnAction,
+    is KeyboardAction.RotateSchema,
+    is KeyboardAction.SwitchSchemaByValue,
+    is KeyboardAction.SelectSchema,
+    is KeyboardAction.ShowInputMethodPickerAction,
+    is KeyboardAction.VoiceInputAction,
+    is KeyboardAction.StopVoiceInputAction,
+    is KeyboardAction.VoiceDragPosition,
+    is KeyboardAction.VoiceDragUp,
+    is KeyboardAction.OpenSystemImePickerAction,
+    is KeyboardAction.HideKeyboardAction,
+    is KeyboardAction.CombineAction,
+    is KeyboardAction.OpenUrlAction,
+    is KeyboardAction.NoOpAction,
+    is KeyboardAction.SettingsAction,
+    is KeyboardAction.OpenSymbolBarSettingsAction,
+    is KeyboardAction.SystemSettingsAction,
+    is KeyboardAction.ReturnPrimaryAction,
+    is KeyboardAction.ReturnLastAction,
+    is KeyboardAction.SelectAllAction,
+    is KeyboardAction.ShowPasteboardAction,
+    is KeyboardAction.ShowPerformanceAction,
+    is KeyboardAction.SubCollectionPageUpAction,
+    is KeyboardAction.SubCollectionPageDownAction,
+    is KeyboardAction.ToggleTraditionalAction,
+    is KeyboardAction.ToggleEmbeddedInputAction,
+    is KeyboardAction.RimeDeployAction,
+    is KeyboardAction.RimeSyncAction,
+    is KeyboardAction.SelectCandidateIndexAction,
+    is KeyboardAction.ShowPhraseViewAction,
+    is KeyboardAction.CandidatesBarToggleAction,
+    is KeyboardAction.KeyboardMenuAction,
+    is KeyboardAction.ToggleSymbolBarAction,
+    is KeyboardAction.ToggleCommandViewAction,
+    is KeyboardAction.ToggleRimeOptionAction,
+    is KeyboardAction.DelayAction,
+    is KeyboardAction.MomentaryShiftAction,
+    is KeyboardAction.PanelShortcutAction -> false
+}
 
 /**
  * 内联自动填充（Android 11+ IME Inline Autofill）条区覆盖层。

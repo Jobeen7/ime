@@ -1,5 +1,6 @@
 package com.jobeen.ime.input.keyboard.window
 
+import com.jobeen.ime.input.keyboard.key.KeyboardAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -67,5 +68,56 @@ class InlineAutofillBarTest {
         assertFalse(inlineAutofillShouldReplay(false, false))
     }
 
+    // 直输隐藏：密码框强制英文直输不产生组字，开始组字的隐藏触发
+    // 永不来；用户实际打字（提交／删除类动作）即隐藏覆盖层恢复
+    // 工具栏，与开始组字隐藏同口径。逐项钉全部直输路径。
+    @Test
+    fun hidesOnAction_directInputActions_hide() {
+        val direct = listOf(
+            KeyboardAction.KeyCodeAction(29),
+            KeyboardAction.KeySequenceAction("a"),
+            KeyboardAction.CommitAction("a"),
+            KeyboardAction.LiteralCommitAction("1"),
+            KeyboardAction.SnippetAction("2026"),
+            KeyboardAction.BackspaceAction,
+            KeyboardAction.DeleteForwardAction,
+            KeyboardAction.DeleteTextAction,
+            KeyboardAction.ClearAction,
+            KeyboardAction.SpaceAction,
+            KeyboardAction.ReturnAction(),
+            KeyboardAction.MultiReturnAction("GO"),
+            KeyboardAction.SendKeysAction(listOf(KeyboardAction.SendKeyCombo(29))),
+            KeyboardAction.AppKeyEventAction(61),
+            KeyboardAction.UndoAction,
+            KeyboardAction.RedoAction,
+            KeyboardAction.HostUndoAction,
+            KeyboardAction.HostRedoAction,
+            KeyboardAction.ClipboardAction(KeyboardAction.ClipboardAction.Kind.PASTE),
+            KeyboardAction.ClipboardAction(KeyboardAction.ClipboardAction.Kind.CUT),
+        )
+        direct.forEach { assertTrue("$it", inlineAutofillHidesOnAction(it)) }
+    }
 
+    // 非打字动作不隐藏：切布局／上档／移光标等之后用户仍可点胶囊；
+    // combine 本身不判，子动作逐个分发时各自判定。
+    @Test
+    fun hidesOnAction_nonInputActions_keep() {
+        val keep = listOf(
+            KeyboardAction.CapsAction,
+            KeyboardAction.LayoutSwitchAction("symbols"),
+            KeyboardAction.SwitchKeyboardTypeAction("symbols"),
+            KeyboardAction.ResumeAction,
+            KeyboardAction.CursorMoveAction(-1),
+            KeyboardAction.LangSwitchAction,
+            KeyboardAction.ToggleAsciiModeAction,
+            KeyboardAction.SelectAllAction,
+            KeyboardAction.ClipboardAction(KeyboardAction.ClipboardAction.Kind.COPY),
+            KeyboardAction.ClipboardAction(KeyboardAction.ClipboardAction.Kind.CLEAR),
+            KeyboardAction.CombineAction(listOf(KeyboardAction.CommitAction("a"))),
+            KeyboardAction.NoOpAction,
+            KeyboardAction.MomentaryShiftAction,
+            KeyboardAction.DelayAction(10),
+        )
+        keep.forEach { assertFalse("$it", inlineAutofillHidesOnAction(it)) }
+    }
 }
