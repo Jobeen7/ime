@@ -1071,7 +1071,7 @@ class KeyboardWindowView(
 
         addView(panel.view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
-        // 内联自动填充覆盖层：后加＝画在条区视图之上，矩形与条区相同。
+        // 内联自动填充行：独占工具栏上方一行，不与工具栏同矩形。
         addView(inlineAutofillBar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
         // 退格左拖覆盖层：同条区矩形，画在自动填充层之上。
@@ -1241,8 +1241,8 @@ class KeyboardWindowView(
      * 不让旧胶囊继续显示过期内容；门控通过时显示并清缓存（新一轮取代
      * 旧缓存）；门控拦掉时只缓存组字中的（组字中且会话有效），会话无效
      * 拦掉的直接丢弃；缓存的建议在组字结束时由 updateDynamicPreedit
-     * 重放一次。显示时本层以窗口底色盖住条区，条区视图本身不动，
-     * 隐藏即恢复正常条区。点击由系统直接填入，不走 commitText。
+     * 重放一次。显示时独占工具栏上方一行、窗口拉高，工具栏整条
+     * 下移可见；隐藏即收起该行。点击由系统直接填入，不走 commitText。
      */
     fun showInlineAutofill(pinned: List<View>, scrollable: List<View>) {
         when (inlineAutofillArrival(
@@ -1256,7 +1256,6 @@ class KeyboardWindowView(
             }
             InlineAutofillArrival.SHOW -> {
                 pendingInlineAutofill = null
-                inlineAutofillBar.setBackgroundColor(cachedColors.background)
                 inlineAutofillBar.setSuggestions(pinned, scrollable)
                 inlineAutofillBar.visibility = View.VISIBLE
                 requestLayout()
@@ -1270,7 +1269,7 @@ class KeyboardWindowView(
         }
     }
 
-    /** 内联自动填充隐藏：清空胶囊、恢复正常条区；已隐藏时无操作。 */
+    /** 内联自动填充隐藏：清空胶囊、收起自动填充行；已隐藏时无操作。 */
     fun hideInlineAutofill() {
         if (inlineAutofillBar.visibility == View.GONE) return
         inlineAutofillBar.clear()
@@ -1281,8 +1280,8 @@ class KeyboardWindowView(
     /** 内容总高（面板顶边以下）：onMeasure 与 onLayout 共用一式，防两处漂移。 */
     private fun contentHeightTotal(
         tPad: Int, stripH: Int, barH: Int, clipStripH: Int,
-        cHeight: Int, bPad: Int, bottomInset: Int,
-    ): Int = tPad + stripH + barH + clipStripH + cHeight + bPad + bottomInset + symbolBarHeightPx
+        cHeight: Int, bPad: Int, bottomInset: Int, autofillH: Int,
+    ): Int = tPad + stripH + autofillH + barH + clipStripH + cHeight + bPad + bottomInset + symbolBarHeightPx
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val density = resources.displayMetrics.density
@@ -1324,7 +1323,7 @@ class KeyboardWindowView(
             MeasureSpec.makeMeasureSpec(symbolBarHeightPx, MeasureSpec.EXACTLY),
         )
 
-        // 内联自动填充覆盖层：与条区同尺寸（全宽×条高），GONE 时不度量。
+        // 内联自动填充行：全宽×条高，GONE 时不度量、行高为零。
         if (!inlineAutofillBar.isGone) {
             inlineAutofillBar.measure(
                 MeasureSpec.makeMeasureSpec(totalWidth, MeasureSpec.EXACTLY),
@@ -1400,7 +1399,8 @@ class KeyboardWindowView(
         }
 
         // S5：顶部内边距计入内容总高（整块键盘下移，见 onLayout 的 y0）。
-        val totalHeight = contentHeightTotal(tPad, stripH, barH, clipStripH, cHeight, bPad, bottomInset)
+        val autofillH = if (inlineAutofillBar.isGone) 0 else barH
+        val totalHeight = contentHeightTotal(tPad, stripH, barH, clipStripH, cHeight, bPad, bottomInset, autofillH)
         // 全屏透明窗：父级给满高（EXACTLY）时测量高取满高、内容贴底，
         // 面板顶边即两者之差；非满高规格（旧容器）保持内容高、顶边为 0。
         val specHeight = MeasureSpec.getSize(heightMeasureSpec)
@@ -1431,9 +1431,10 @@ class KeyboardWindowView(
         )
         // 全屏透明窗：内容贴底，全部子视图 y 坐标加面板顶边偏移；
         // 内容总高与 onMeasure 同式，偏移不改变任何内部几何。
+        val autofillH = if (inlineAutofillBar.isGone) 0 else barH
         val totalHeight = contentHeightTotal(
             tPad, stripH, barH, clipStripH, cHeight,
-            dpToPx(effectiveBottomInsetDp()), resolveBottomInset(),
+            dpToPx(effectiveBottomInsetDp()), resolveBottomInset(), autofillH,
         )
         val newPanelTopPx = panelTopOffset(bottom - top, totalHeight)
         panelTopPx = newPanelTopPx
@@ -1446,23 +1447,24 @@ class KeyboardWindowView(
             // 组字药丸锚点随顶边移动，布局后重定位跟随。
             schedulePinnerRelocate()
         }
-        val y0 = panelTopPx + tPad + stripH + barH
+        val rows = stripRowTops(panelTopPx + tPad + stripH, barH, !inlineAutofillBar.isGone)
+        val y0 = rows.keyboardTop
 
         panel.view.layout(
-            baseLeft, panelTopPx + tPad + stripH,
-            baseLeft + contentW, panelTopPx + tPad + stripH + barH,
+            baseLeft, rows.toolbarTop,
+            baseLeft + contentW, rows.toolbarTop + barH,
         )
 
-        // 内联自动填充覆盖层：与条区同矩形，画在条区视图之上。
+        // 内联自动填充行：工具栏上方独占一行，不盖工具栏。
         inlineAutofillBar.layout(
-            baseLeft, panelTopPx + tPad + stripH,
-            baseLeft + contentW, panelTopPx + tPad + stripH + barH,
+            baseLeft, rows.autofillTop,
+            baseLeft + contentW, rows.autofillTop + rows.autofillHeight,
         )
 
-        // 退格左拖覆盖层：与条区同矩形。
+        // 退格左拖覆盖层：与工具栏条区同矩形。
         swipeDeleteBar.layout(
-            baseLeft, panelTopPx + tPad + stripH,
-            baseLeft + contentW, panelTopPx + tPad + stripH + barH,
+            baseLeft, rows.toolbarTop,
+            baseLeft + contentW, rows.toolbarTop + barH,
         )
         for (i in 0 until childCount) {
             val child = getChildAt(i)

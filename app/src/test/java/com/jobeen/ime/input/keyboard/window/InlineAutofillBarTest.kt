@@ -120,4 +120,23 @@ class InlineAutofillBarTest {
         )
         keep.forEach { assertFalse("$it", inlineAutofillHidesOnAction(it)) }
     }
+
+    // 点开密码框：自动填充独占工具栏上方一行，工具栏整条下移可见，
+    // 不再与工具栏同矩形整条覆盖；隐藏时几何与无自动填充时一致。
+    @Test
+    fun stripRows_autofillVisible_toolbarBelowAutofillRow() {
+        val rows = stripRowTops(baseTop = 100, barH = 48, autofillVisible = true)
+        assertEquals(100, rows.autofillTop)
+        assertEquals(48, rows.autofillHeight)
+        assertEquals(148, rows.toolbarTop)
+        assertEquals(196, rows.keyboardTop)
+    }
+
+    @Test
+    fun stripRows_autofillHidden_toolbarAtBase() {
+        val rows = stripRowTops(baseTop = 100, barH = 48, autofillVisible = false)
+        assertEquals(0, rows.autofillHeight)
+        assertEquals(100, rows.toolbarTop)
+        assertEquals(148, rows.keyboardTop)
+    }
 }

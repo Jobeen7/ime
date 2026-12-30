@@ -12,7 +12,7 @@ import com.jobeen.ime.input.keyboard.key.KeyboardAction
 /**
  * 内联自动填充条区是否显示（纯函数，供 JVM 测试）：
  * 收到非空建议、用户未组字、输入会话有效时才显示；任一条件不满足即隐藏，
- * 隐藏后恢复其下的正常条区（工具栏／候选），条区视图本身从不 GONE。
+ * 隐藏后自动填充行收起，工具栏回到原位，条区视图本身从不 GONE。
  */
 internal fun inlineAutofillShouldShow(
     hasSuggestions: Boolean,
@@ -138,6 +138,26 @@ internal fun inlineAutofillHidesOnAction(action: KeyboardAction): Boolean = when
     is KeyboardAction.PanelShortcutAction -> false
 }
 
+/** 条区各行顶边（纯函数，供 JVM 测试）。 */
+internal data class StripRowTops(
+    val autofillTop: Int,
+    val autofillHeight: Int,
+    val toolbarTop: Int,
+    val keyboardTop: Int,
+)
+
+/**
+ * 自动填充行与工具栏行几何：自动填充显示时独占工具栏上方一行
+ * （高同条高），工具栏整条下移、键盘再下移，窗口总高相应拉高；
+ * 点开密码框工具栏整条可见可点，不再被胶囊整条盖住。隐藏时
+ * 自动填充行高为零，几何与无自动填充时一致。
+ */
+internal fun stripRowTops(baseTop: Int, barH: Int, autofillVisible: Boolean): StripRowTops {
+    val autofillHeight = if (autofillVisible) barH else 0
+    val toolbarTop = baseTop + autofillHeight
+    return StripRowTops(baseTop, autofillHeight, toolbarTop, toolbarTop + barH)
+}
+
 /**
  * 内联自动填充（Android 11+ IME Inline Autofill）条区覆盖层。
  *
@@ -145,8 +165,8 @@ internal fun inlineAutofillHidesOnAction(action: KeyboardAction): Boolean = when
  * 密码管理器给出的 InlineContentView 胶囊，点击由系统直接填入，绝不走
  * commitText、绝不进用户词库；胶囊由密码管理器进程渲染，输入法只拿到视图句柄。
  *
- * 布局：覆盖在条区矩形（与 panel.view 同 rect）上，父层按条区尺寸精确度量；
- * 本层默认 GONE，显示时才参与度量／布局。内容分两区：横向滚动的胶囊行、
+ * 布局：独占工具栏上方一行（见 stripRowTops），父层按条高精确度量；
+ * 本层默认 GONE，显示时才参与度量／布局，工具栏整条下移不被盖。内容分两区：横向滚动的胶囊行、
  * 右固定槽（pinned 建议，如密码管理器归属 chip）；固定槽有内容时给滚动区
  * 留出等宽右 padding，避免胶囊滑到固定槽下面。
  */
