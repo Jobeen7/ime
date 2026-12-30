@@ -143,6 +143,9 @@ fun backspaceKey(
             upAction = KeyboardAction.ClearAction,
             downAction = KeyboardAction.UndoAction,
         ),
+        // 左拖按字删除：与点按／连删／上滑清空／下滑撤销共存，
+        // 纵向占优时不进入（让上／下滑）。
+        KeyDef.Behavior.SwipeDeleteChars,
     ),
 )
 

@@ -702,7 +702,10 @@ object InputStats {
     fun noteKeyPress(action: KeyboardAction, layout: String? = null) {
         if (!statsEnabled || passwordFieldActive) return
         if (action is KeyboardAction.VoiceDragPosition ||
-            action is KeyboardAction.VoiceDragUp
+            action is KeyboardAction.VoiceDragUp ||
+            // 退格左拖分相动作不记按键统计（一段拖删只是一次删除，
+            // 逐档 UPDATE 记账会把删除次数与热力刷爆）。
+            action is KeyboardAction.SwipeDeleteCharsAction
         ) {
             return
         }

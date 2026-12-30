@@ -29,6 +29,10 @@ import com.jobeen.ime.input.keyboard.window.KeyboardStateManager
 import com.jobeen.ime.input.keyboard.key.SPACE_CURSOR_STEP_DP
 import com.jobeen.ime.input.keyboard.key.SPACE_CURSOR_TOLERANCE_DP
 import com.jobeen.ime.input.keyboard.key.SidePanelKeyView
+import com.jobeen.ime.input.keyboard.key.SWIPE_DELETE_STEP_DP
+import com.jobeen.ime.input.keyboard.key.SWIPE_DELETE_TOLERANCE_DP
+import com.jobeen.ime.input.keyboard.key.SwipeDeleteMachine
+import com.jobeen.ime.input.keyboard.key.SwipeDeleteSliderView
 import com.jobeen.ime.input.keyboard.key.SwipeThresholds
 import com.jobeen.ime.input.keyboard.key.TextKeyView
 import com.jobeen.ime.skin.model.StyleStatePriority
@@ -70,6 +74,15 @@ abstract class BaseKeyboard(
     val rippleView: KeyboardRippleView
 
     private var spanPanelViews: List<KeyView> = emptyList()
+
+    /** 退格左拖整行滑杆覆盖层（init 末尾挂到最上层，默认隐藏）。 */
+    private val swipeDeleteSlider = SwipeDeleteSliderView(context)
+
+    /**
+     * 正在请求进入／进行中的退格左拖状态机：窗口层门控回拒时
+     * 经 [rejectSwipeDeleteChars] 同步回告；同一时刻至多一段。
+     */
+    private var swipeDeleteMachine: SwipeDeleteMachine? = null
     private var spaceKeyView: TextKeyView? = null
     /** 空格键的皮肤文案（建键时记下的布局 label；空串 = 皮肤未定义）。 */
     private var spaceKeySkinText: String? = null
@@ -384,6 +397,15 @@ abstract class BaseKeyboard(
             isFocusable = false
         }
         add(rippleView, lParams {
+            topOfParent()
+            bottomOfParent()
+            leftOfParent()
+            rightOfParent()
+        })
+
+        // 退格左拖滑杆：铺满键盘、只画退格行带（与 ripple 同层
+        // 几何）；默认 GONE，显示不触发行链重排。
+        add(swipeDeleteSlider, lParams {
             topOfParent()
             bottomOfParent()
             leftOfParent()
@@ -727,6 +749,23 @@ abstract class BaseKeyboard(
                             }
                         }
                     }
+
+                    is KeyDef.Behavior.SwipeDeleteChars -> {
+                        swipeEnabled = true
+                        // 退格左拖按字删除：容差 16dp、步进 18dp/字
+                        // （与空格移光标同口径），不走通用滑动阈值；
+                        // 纵向占优时状态机锁死，上／下滑照常。
+                        val machine = SwipeDeleteMachine(
+                            tolerancePx = dp(SWIPE_DELETE_TOLERANCE_DP),
+                            stepPx = dp(SWIPE_DELETE_STEP_DP),
+                            cancelSlopPx = android.view.ViewConfiguration
+                                .get(context).scaledTouchSlop.toFloat(),
+                        )
+                        val keyView = this
+                        gestureHandlers += { event ->
+                            handleSwipeDeleteGesture(event, machine, keyView)
+                        }
+                    }
                 }
             }
             // 长按面板挂载：仅无工厂长按的键才挂接——有 Preview/
@@ -966,10 +1005,163 @@ abstract class BaseKeyboard(
         }
     }
 
+    /**
+     * 窗口层门控回拒退格左拖进入（组字／密码框／选区／光标前
+     * 无字）：同步回告状态机，本手势不进拖删、不消费，
+     * 点按／连删／上滑清空／下滑撤销原样保留。
+     */
+    fun rejectSwipeDeleteChars() {
+        swipeDeleteMachine?.onBeginRejected()
+        swipeDeleteSlider.hide()
+    }
+
+    /**
+     * 退格左拖手势接线：状态机效果逐项落到连发摘除、动作下发
+     * 与整行滑杆。BEGIN 同步下发，窗口层回拒时状态机已转
+     * REJECTED，滑杆不显示、手势不消费。
+     */
+    private fun handleSwipeDeleteGesture(
+        event: CustomGestureView.Event,
+        machine: SwipeDeleteMachine,
+        keyView: KeyView,
+    ): Boolean {
+        when (event.type) {
+            CustomGestureView.GestureType.Down -> {
+                machine.onDown(event.x, event.y)
+                // 已有另一退格在拖删：多指不并发两段。
+                val active = swipeDeleteMachine
+                if (active != null && active !== machine && active.isActive) {
+                    machine.lockOut()
+                }
+                return false
+            }
+            CustomGestureView.GestureType.Move -> {
+                val effect = machine.onMove(event.x, event.y)
+                return applySwipeDeleteEffect(effect, machine, keyView, event.x)
+            }
+            CustomGestureView.GestureType.Up -> {
+                val effect = machine.onUp(event.x, event.y)
+                return applySwipeDeleteEffect(effect, machine, keyView, event.x)
+            }
+            CustomGestureView.GestureType.Cancel -> {
+                val effect = machine.onCancel()
+                return applySwipeDeleteEffect(effect, machine, keyView, event.x)
+            }
+        }
+    }
+
+    /** 返回本事件是否消费手势：进入被回拒时不消费，其余行为照旧。 */
+    private fun applySwipeDeleteEffect(
+        effect: SwipeDeleteMachine.Effect,
+        machine: SwipeDeleteMachine,
+        keyView: KeyView,
+        fingerX: Float,
+    ): Boolean {
+        var consumed = effect.consumed
+        if (effect.cancelRepeat) keyView.cancelPendingRepeat()
+        effect.begin?.let { count ->
+            val active = swipeDeleteMachine
+            if (active != null && active !== machine && active.isActive) {
+                machine.onBeginRejected()
+                consumed = false
+            } else {
+                swipeDeleteMachine = machine
+                onAction(
+                    KeyboardAction.SwipeDeleteCharsAction(
+                        KeyboardAction.SwipeDeleteCharsAction.Phase.BEGIN, count,
+                    )
+                )
+                if (machine.isActive) {
+                    showSwipeDeleteSlider(keyView, fingerX)
+                } else {
+                    // 窗口层回拒：不消费手势，退格原行为照旧。
+                    consumed = false
+                    if (swipeDeleteMachine === machine) swipeDeleteMachine = null
+                }
+            }
+        }
+        if (machine.isActive) {
+            effect.update?.let { count ->
+                onAction(
+                    KeyboardAction.SwipeDeleteCharsAction(
+                        KeyboardAction.SwipeDeleteCharsAction.Phase.UPDATE, count,
+                    )
+                )
+            }
+            if (effect.update != null || effect.begin != null) {
+                moveSwipeDeleteThumb(keyView, fingerX)
+            }
+        }
+        effect.commit?.let { count ->
+            if (machine.isActive) {
+                onAction(
+                    KeyboardAction.SwipeDeleteCharsAction(
+                        KeyboardAction.SwipeDeleteCharsAction.Phase.COMMIT, count,
+                    )
+                )
+            }
+            swipeDeleteSlider.hide()
+            if (swipeDeleteMachine === machine) swipeDeleteMachine = null
+            machine.finish()
+        }
+        if (effect.cancelled) {
+            onAction(
+                KeyboardAction.SwipeDeleteCharsAction(
+                    KeyboardAction.SwipeDeleteCharsAction.Phase.CANCEL,
+                )
+            )
+            swipeDeleteSlider.hide()
+            if (swipeDeleteMachine === machine) swipeDeleteMachine = null
+            machine.finish()
+        }
+        return consumed
+    }
+
+    /** 滑杆覆盖退格所在整行：行带取键的父行（跨行键取自身行高）。 */
+    private fun showSwipeDeleteSlider(keyView: KeyView, fingerX: Float) {
+        val row = keyView.parent as? View
+        val (rowTop, rowBottom) = if (row != null && row !== this) {
+            row.top to row.bottom
+        } else {
+            keyView.top to keyView.bottom
+        }
+        swipeDeleteSlider.bringToFront()
+        swipeDeleteSlider.show(
+            colors.background, rowTop, rowBottom, thumbLocalX(keyView, fingerX),
+        )
+    }
+
+    private fun moveSwipeDeleteThumb(keyView: KeyView, fingerX: Float) {
+        if (swipeDeleteSlider.visibility == VISIBLE) {
+            swipeDeleteSlider.moveThumb(thumbLocalX(keyView, fingerX))
+        }
+    }
+
+    /** 手指横坐标换算到键盘内（滑杆铺满键盘，两者同坐标系）。 */
+    private fun thumbLocalX(keyView: KeyView, fingerX: Float): Float {
+        keyView.getLocationOnScreen(keyLoc)
+        getLocationOnScreen(boardLoc)
+        return keyLoc[0] - boardLoc[0] + fingerX
+    }
+
     override fun onAttach() = Timber.d("Keyboard onAttach")
 
     override fun onDetach() {
         Timber.d("Keyboard onDetach")
+        // 拖删中键盘被摘除（切键盘／收起）：按取消全恢复，
+        // 不让宿主停在半删状态、滑杆不残留。
+        swipeDeleteMachine?.let { machine ->
+            if (machine.isActive) {
+                onAction(
+                    KeyboardAction.SwipeDeleteCharsAction(
+                        KeyboardAction.SwipeDeleteCharsAction.Phase.CANCEL,
+                    )
+                )
+            }
+            machine.finish()
+            swipeDeleteMachine = null
+        }
+        swipeDeleteSlider.hide()
         rippleView.cancelRipple()
         resetSidePanelPosition()
         previewPopup.dismiss()

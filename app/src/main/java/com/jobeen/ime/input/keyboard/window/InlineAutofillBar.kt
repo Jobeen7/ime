@@ -72,6 +72,7 @@ internal fun inlineAutofillHidesOnAction(action: KeyboardAction): Boolean = when
     is KeyboardAction.ClearAction,
     is KeyboardAction.CommitAction,
     is KeyboardAction.BackspaceAction,
+    is KeyboardAction.SwipeDeleteCharsAction,
     is KeyboardAction.ReturnAction,
     is KeyboardAction.SpaceAction,
     is KeyboardAction.MultiReturnAction,

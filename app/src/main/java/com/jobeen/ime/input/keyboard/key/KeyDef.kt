@@ -359,6 +359,13 @@ open class KeyDef(
 
         /** 空格键左右滑动移动光标（连续触发，每跨过一个阈值移动一格） */
         data object SwipeMoveCursor : Behavior()
+
+        /**
+         * 退格左拖按字删除（连续手势）：横向占优左拖过容差进入，
+         * 一档一字、拖回逐档恢复、松手确认、取消全恢复；
+         * 整套判据见 SwipeDeleteChars.kt。
+         */
+        data object SwipeDeleteChars : Behavior()
         class DoubleTap(val action: KeyboardAction) : Behavior()
     }
 

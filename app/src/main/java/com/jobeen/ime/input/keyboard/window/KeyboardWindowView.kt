@@ -195,6 +195,12 @@ class KeyboardWindowView(
 
         const val PANEL_HEIGHT_DP = 48
 
+        /**
+         * 退格左拖快照上限（UTF-16 码元）：一屏横拖至多约二十档，
+         * 1024 足够覆盖待删段＋剩余预览＋撤销锚点，不整段拉全文。
+         */
+        private const val SWIPE_DELETE_SNAPSHOT_CHARS = 1024
+
         /** 配色刷新防抖窗口：窗口内的多次设置变更合并为一次全量刷新 */
         const val REFRESH_COLORS_DEBOUNCE_MS = 200L
     }
@@ -223,6 +229,15 @@ class KeyboardWindowView(
      * 条区矩形上；默认 GONE。条区视图本身从不 GONE，隐藏本层即恢复正常条区。
      */
     private val inlineAutofillBar = InlineAutofillBar(context)
+
+    /**
+     * 退格左拖候选栏覆盖层：与条区同矩形，拖删期间盖住候选／
+     * 工具栏显示待删段＋剩余预览；默认 GONE，松手／取消即隐藏。
+     */
+    private val swipeDeleteBar = SwipeDeleteBar(context)
+
+    /** 进行中的退格左拖会话（快照字素簇＋已删字数）；null＝未在拖删。 */
+    private var swipeDeleteSession: SwipeDeleteSession? = null
 
     /** 内联自动填充会话有效标志：onStartInput 置真，onFinishInputView 置假。 */
     private var inlineFieldActive: Boolean = false
@@ -511,6 +526,13 @@ class KeyboardWindowView(
         }
 
     fun transformed(action: KeyboardAction): KeyboardAction? {
+        // 退格左拖进行中：其余动作一律吞掉（另一指点键会改动
+        // 宿主文字、毒化拖删快照）；拖删自身分相动作照常处理。
+        if (swipeDeleteSession != null &&
+            action !is KeyboardAction.SwipeDeleteCharsAction
+        ) {
+            return null
+        }
         val transformed: KeyboardAction? = when (action) {
             is KeyboardAction.RotateSchema -> {
                 val schemeId = keyboardStateManager.rotateSchema()
@@ -657,6 +679,13 @@ class KeyboardWindowView(
                 null
             }
 
+            // 退格左拖按字删除：窗口层就地执行（门控／快照／差量
+            // 删恢复／松手登记撤销账本），不下发引擎。
+            is KeyboardAction.SwipeDeleteCharsAction -> {
+                handleSwipeDeleteChars(action)
+                null
+            }
+
             is KeyboardAction.VoiceDragPosition -> {
                 if (isVoiceRecording) {
                     // 启动指针已在长按触发时经 VoiceInputAction 认领；这里仅
@@ -699,6 +728,129 @@ class KeyboardWindowView(
             else -> action
         }
         return transformed
+    }
+
+    /** 退格左拖会话：进入时光标前快照（字素簇）＋已从宿主删掉的字数。 */
+    private class SwipeDeleteSession(val clusters: List<String>) {
+        var applied: Int = 0
+        var everDeleted: Boolean = false
+        var hint: String? = "向左滑动删除文字"
+    }
+
+    /**
+     * 退格左拖分相处理：BEGIN 门控＋快照（组字中、密码框、有选区、
+     * 光标前无字一律回拒，退格原行为照旧）；UPDATE 差量调整宿主
+     * 文字（加深删、拖回写回）；COMMIT 确认当前待删段并登记清字
+     * 账本供下滑撤销；CANCEL 全恢复不删。
+     */
+    private fun handleSwipeDeleteChars(action: KeyboardAction.SwipeDeleteCharsAction) {
+        when (action.phase) {
+            KeyboardAction.SwipeDeleteCharsAction.Phase.BEGIN -> {
+                if (swipeDeleteSession != null || passwordField ||
+                    lastComposing != null || KeyboardStateManager.isComposingNow
+                ) {
+                    rejectSwipeDeleteBegin()
+                    return
+                }
+                val ic = (context as? ImeInputMethodService)?.currentInputConnection
+                val selected = ic?.let {
+                    runCatching { it.getSelectedText(0) }.getOrNull()
+                }
+                val before = ic?.let {
+                    runCatching {
+                        it.getTextBeforeCursor(SWIPE_DELETE_SNAPSHOT_CHARS, 0)?.toString()
+                    }.getOrNull()
+                }
+                if (ic == null || !selected.isNullOrEmpty() || before.isNullOrEmpty()) {
+                    rejectSwipeDeleteBegin()
+                    return
+                }
+                var clusters = com.jobeen.ime.input.keyboard.key.graphemeClusters(before)
+                if (before.length >= SWIPE_DELETE_SNAPSHOT_CHARS && clusters.size > 1) {
+                    // 快照被截断时首簇可能是半个字素，丢弃防写回坏字；
+                    // 剩余预览与锚点只用其后完整部分。
+                    clusters = clusters.drop(1)
+                }
+                if (clusters.isEmpty()) {
+                    rejectSwipeDeleteBegin()
+                    return
+                }
+                hideInlineAutofill()
+                swipeDeleteSession = SwipeDeleteSession(clusters)
+                applySwipeDeleteCount(action.count)
+            }
+            KeyboardAction.SwipeDeleteCharsAction.Phase.UPDATE ->
+                applySwipeDeleteCount(action.count)
+            KeyboardAction.SwipeDeleteCharsAction.Phase.COMMIT -> {
+                val session = swipeDeleteSession ?: return
+                applySwipeDeleteCount(action.count)
+                if (session.applied > 0) {
+                    val (remaining, pending) =
+                        com.jobeen.ime.input.keyboard.key.splitPendingDelete(
+                            session.clusters, session.applied,
+                        )
+                    val ic = (context as? ImeInputMethodService)?.currentInputConnection
+                    // 登记清字账本：下滑撤销原样送回（锚点为删除点前文）。
+                    com.jobeen.ime.input.ClearedTextLedger.record(pending, remaining, ic)
+                }
+                swipeDeleteSession = null
+                swipeDeleteBar.hide()
+            }
+            KeyboardAction.SwipeDeleteCharsAction.Phase.CANCEL ->
+                cancelSwipeDeleteSession(restore = true)
+        }
+    }
+
+    private fun rejectSwipeDeleteBegin() {
+        (currentKeyboard as? com.jobeen.ime.input.keyboard.impl.BaseKeyboard)
+            ?.rejectSwipeDeleteChars()
+    }
+
+    /**
+     * 把宿主文字调整到待删 [target] 字：差量删／写回，成功才记
+     * 已删字数；覆盖层随之刷新待删段、剩余预览与提示。
+     */
+    private fun applySwipeDeleteCount(target: Int) {
+        val session = swipeDeleteSession ?: return
+        val clamped = target.coerceIn(0, session.clusters.size)
+        val ic = (context as? ImeInputMethodService)?.currentInputConnection
+        if (ic != null && clamped != session.applied) {
+            val ok = runCatching {
+                when (val delta = com.jobeen.ime.input.keyboard.key.swipeDeleteDelta(
+                    session.clusters, session.applied, clamped,
+                )) {
+                    is com.jobeen.ime.input.keyboard.key.SwipeDeleteDelta.Delete ->
+                        ic.deleteSurroundingText(delta.charLength, 0)
+                    is com.jobeen.ime.input.keyboard.key.SwipeDeleteDelta.Restore ->
+                        ic.commitText(delta.text, 1)
+                    com.jobeen.ime.input.keyboard.key.SwipeDeleteDelta.None -> true
+                }
+            }.getOrDefault(false)
+            if (ok) session.applied = clamped
+        }
+        if (session.applied > 0) {
+            session.everDeleted = true
+            session.hint = null
+        } else if (session.everDeleted) {
+            session.hint = "已恢复，松手保留"
+        }
+        val (remaining, pending) =
+            com.jobeen.ime.input.keyboard.key.splitPendingDelete(
+                session.clusters, session.applied,
+            )
+        val wasGone = swipeDeleteBar.isGone
+        swipeDeleteBar.show(
+            cachedColors, remaining, pending, session.applied, session.hint,
+        )
+        if (wasGone) requestLayout()
+    }
+
+    /** 取消拖删：[restore] 时把已删段全写回；隐藏覆盖层、清会话。 */
+    private fun cancelSwipeDeleteSession(restore: Boolean) {
+        if (swipeDeleteSession == null) return
+        if (restore) applySwipeDeleteCount(0)
+        swipeDeleteSession = null
+        swipeDeleteBar.hide()
     }
 
     // 新设置键规矩：进配色解析的走 else 普通路自动生效；只改
@@ -922,6 +1074,9 @@ class KeyboardWindowView(
         // 内联自动填充覆盖层：后加＝画在条区视图之上，矩形与条区相同。
         addView(inlineAutofillBar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
+        // 退格左拖覆盖层：同条区矩形，画在自动填充层之上。
+        addView(swipeDeleteBar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+
         addView(
             panel.candidateGrid, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
         )
@@ -1028,6 +1183,8 @@ class KeyboardWindowView(
     }
 
     override fun onDetachedFromWindow() {
+        // 拖删中窗口分离：尽力把已删段写回，覆盖层随会话清掉。
+        cancelSwipeDeleteSession(restore = true)
         Choreographer.getInstance().removeFrameCallback(frameCallback)
         // 输入统计（2026-10-29 item-1 C）：窗口 detach 时落盘一次
         // （平时 5s 防抖写，detach 是兜底 flush）。
@@ -1153,7 +1310,7 @@ class KeyboardWindowView(
         val clipStripH = clipSearchStripHeight(cHeight, barH, bPad, bottomInset)
         for (i in 0 until childCount) {
             val child = getChildAt(i)
-            if (child === panel.view || child === inlineAutofillBar || child === panel.textEditingView || child === panel.clipboardView || child === panel.performanceView || child === panel.commandPanelView || child === panel.menuGridView || child === panel.confirmOverlay || child === addPhraseLayer || child === imeToastView || child === symbolBarView || child.isGone) continue
+            if (child === panel.view || child === inlineAutofillBar || child === swipeDeleteBar || child === panel.textEditingView || child === panel.clipboardView || child === panel.performanceView || child === panel.commandPanelView || child === panel.menuGridView || child === panel.confirmOverlay || child === addPhraseLayer || child === imeToastView || child === symbolBarView || child.isGone) continue
             child.measure(
                 MeasureSpec.makeMeasureSpec(contentW, MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(cHeight, MeasureSpec.EXACTLY),
@@ -1170,6 +1327,14 @@ class KeyboardWindowView(
         // 内联自动填充覆盖层：与条区同尺寸（全宽×条高），GONE 时不度量。
         if (!inlineAutofillBar.isGone) {
             inlineAutofillBar.measure(
+                MeasureSpec.makeMeasureSpec(totalWidth, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(barH, MeasureSpec.EXACTLY),
+            )
+        }
+
+        // 退格左拖覆盖层：与条区同尺寸，GONE 时不度量。
+        if (!swipeDeleteBar.isGone) {
+            swipeDeleteBar.measure(
                 MeasureSpec.makeMeasureSpec(totalWidth, MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(barH, MeasureSpec.EXACTLY),
             )
@@ -1293,9 +1458,15 @@ class KeyboardWindowView(
             baseLeft, panelTopPx + tPad + stripH,
             baseLeft + contentW, panelTopPx + tPad + stripH + barH,
         )
+
+        // 退格左拖覆盖层：与条区同矩形。
+        swipeDeleteBar.layout(
+            baseLeft, panelTopPx + tPad + stripH,
+            baseLeft + contentW, panelTopPx + tPad + stripH + barH,
+        )
         for (i in 0 until childCount) {
             val child = getChildAt(i)
-            if (child === panel.view || child === inlineAutofillBar || child === panel.candidateGrid || child === panel.textEditingView || child === panel.clipboardView || child === panel.performanceView || child === panel.commandPanelView || child === panel.menuGridView || child === panel.confirmOverlay || child === addPhraseLayer || child === imeToastView || child === symbolBarView || child.isGone) continue
+            if (child === panel.view || child === inlineAutofillBar || child === swipeDeleteBar || child === panel.candidateGrid || child === panel.textEditingView || child === panel.clipboardView || child === panel.performanceView || child === panel.commandPanelView || child === panel.menuGridView || child === panel.confirmOverlay || child === addPhraseLayer || child === imeToastView || child === symbolBarView || child.isGone) continue
             if (clipStripH > 0 && child !== panel.candidateGrid) {
                 child.layout(baseLeft, y0 + clipStripH + symbolBarHeightPx, baseLeft + contentW, y0 + clipStripH + symbolBarHeightPx + cHeight)
             } else {
@@ -1395,6 +1566,9 @@ class KeyboardWindowView(
         hideInlineAutofill()
         pendingInlineAutofill = null
         inlineFieldActive = true
+        // 旧框拖删会话若漏清（finish 未到），此处只清不写回：
+        // 写回会落进新框。正常路径已在 onFinishInputView 恢复。
+        cancelSwipeDeleteSession(restore = false)
         passwordField = com.jobeen.ime.base.util.InputFieldPolicy.isPasswordField(info)
         panel.suppressCopyBanner = passwordField
         panel.view.setExpanded(false)
@@ -1408,6 +1582,9 @@ class KeyboardWindowView(
 
     /** 输入结束（服务 finishInputView 转发）。 */
     fun onFinishInputView() {
+        // 拖删中离开输入框：先把已删段写回本框，再清会话，
+        // 不把半删状态带进下一框。
+        cancelSwipeDeleteSession(restore = true)
         // 离开输入框：内联胶囊失效，会话标志置假，迟到的建议回调不再显示；
         // 待重放缓存同属本会话，一并清。
         inlineFieldActive = false

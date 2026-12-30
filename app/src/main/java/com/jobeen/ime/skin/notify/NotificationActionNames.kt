@@ -24,6 +24,7 @@ object NotificationActionNames {
         is KeyboardAction.LayoutSwitchAction -> "LayoutSwitchAction"
         is KeyboardAction.ResumeAction -> "ResumeAction"
         is KeyboardAction.BackspaceAction -> "BackspaceAction"
+        is KeyboardAction.SwipeDeleteCharsAction -> "SwipeDeleteCharsAction"
         is KeyboardAction.ReturnAction -> "ReturnAction"
         is KeyboardAction.SpaceAction -> "SpaceAction"
         is KeyboardAction.CursorMoveAction -> "CursorMoveAction"

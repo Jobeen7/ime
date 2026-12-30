@@ -52,6 +52,20 @@ sealed class KeyboardAction {
     data object BackspaceAction : KeyboardAction()
 
     /**
+     * 退格左拖按字删除（连续手势分相下发，窗口层拦截执行，
+     * 不下发引擎）：BEGIN 请求进入（组字／密码框／选区／光标前
+     * 无字时窗口层回拒），UPDATE 待删字数变化，COMMIT 松手确认
+     * 当前待删段删除，CANCEL 全恢复不删。count 为待删字数
+     * （字素簇，一档一字）。
+     */
+    data class SwipeDeleteCharsAction(
+        val phase: Phase,
+        val count: Int = 0,
+    ) : KeyboardAction() {
+        enum class Phase { BEGIN, UPDATE, COMMIT, CANCEL }
+    }
+
+    /**
      * 回车键动作。force 只是“是否长按”这一决策输入（精简决策后
      * 不再跳过变换）；hasDedicatedNewlineKey 由按键所在键盘在
      * 分发时填入（九宫格 true，其他键盘 false），不以键宽或图标判定。

@@ -160,6 +160,15 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     private var downX = 0f
     private var downY = 0f
 
+    /**
+     * 摘除连发（退格左拖专用）：横向小移时调用，待发连发不再起跑、
+     * 已起跑的连发不再续排；repeatStarted 标志保留，抬手 click
+     * 抑制口径不变。手势收尾的 resetState 仍无条件摘回调。
+     */
+    fun cancelPendingRepeat() {
+        repeatHandler.removeCallbacks(repeatRunnable)
+    }
+
     var onTouchMoveListener: ((pointerId: Int, rawX: Float, rawY: Float) -> Unit)? = null
     var onTouchDownListener: ((View) -> Unit)? = null
     var onTouchUpListener: ((View) -> Unit)? = null
