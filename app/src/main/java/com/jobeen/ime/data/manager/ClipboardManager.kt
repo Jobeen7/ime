@@ -132,12 +132,6 @@ object ClipboardManager {
         }
     }
 
-    /** 粘贴后返回键盘（默认关）：开 = 点历史条目上屏后收起剪贴板面板回键盘 */
-    fun isReturnAfterPasteEnabled(context: Context): Boolean {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean("clipboard.return_after_paste", false)
-    }
-
     /** 剪贴板提示条开关（WO52 5.2，默认开）：关 = 不显示复制提示条（含验证码提示）。 */
     fun isPromptEnabled(context: Context): Boolean {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -186,12 +180,6 @@ object ClipboardManager {
      * 不吞提示。由 KawaiiPanelView 的 toolbarHidden 同步写入。 */
     @Volatile
     var toolbarVisible: Boolean = true
-
-    fun setReturnAfterPasteEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
-            putBoolean("clipboard.return_after_paste", enabled)
-        }
-    }
 
     // ── 历史记录 ──
 

@@ -139,14 +139,14 @@ class PanelActionListener(
 
     override fun onClipboardItemClick(entry: ClipboardManager.Entry) {
         service.keyActionListener?.onKeyAction(KeyboardAction.CommitAction(entry.text))
-        // 粘贴后返回：收起剪贴板面板回键盘（默认关，不动旧行为）
-        if (ClipboardManager.isReturnAfterPasteEnabled(service)) {
-            service.keyboardWindow?.panel?.returnToKeyboard()
-        }
+        // 选取上屏后收起面板回键盘
+        service.keyboardWindow?.panel?.returnToKeyboard()
     }
 
     override fun onPhraseClick(phrase: PhraseManager.Phrase) {
         service.keyActionListener?.onKeyAction(KeyboardAction.CommitAction(phrase.text))
+        // 选取上屏后收起面板回键盘（与剪贴板同口径）
+        service.keyboardWindow?.panel?.returnToKeyboard()
     }
 
     override fun onClipboardClear() {

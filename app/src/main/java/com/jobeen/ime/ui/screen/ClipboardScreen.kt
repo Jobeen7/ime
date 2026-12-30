@@ -66,9 +66,6 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
     var dedupEnabled by remember {
         mutableStateOf(ClipboardManager.isDedupEnabled(context))
     }
-    var returnAfterPaste by remember {
-        mutableStateOf(ClipboardManager.isReturnAfterPasteEnabled(context))
-    }
 
     // 自动提取验证码（短信路真自动提取，上游 1.16.8 权限联动口径）：
     // 开关与 RECEIVE_SMS 授权状态双向同步；拒绝后给出去系统设置手动开的指引；
@@ -142,7 +139,6 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                 }
             }
 
-
             SettingsGroup(title = stringResource(R.string.clipboard_history)) {
                 Spacer(Modifier.height(4.dp))
                 SliderRow(
@@ -171,7 +167,6 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                 )
             }
 
-
             SettingsGroup(title = stringResource(R.string.clipboard_rules)) {
                 Spacer(Modifier.height(4.dp))
                 SwitchRow(
@@ -180,14 +175,6 @@ fun ClipboardScreen(onBack: () -> Unit, initialClipboardId: Long = -1L) {
                     onCheckedChange = {
                         dedupEnabled = it
                         ClipboardManager.setDedupEnabled(context, it)
-                    },
-                )
-                SwitchRow(
-                    title = stringResource(R.string.clipboard_return_after_paste),
-                    checked = returnAfterPaste,
-                    onCheckedChange = {
-                        returnAfterPaste = it
-                        ClipboardManager.setReturnAfterPasteEnabled(context, it)
                     },
                 )
                 // 自动提取验证码（短信路真自动提取）：新短信到达时接收器

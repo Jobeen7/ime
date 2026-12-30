@@ -58,7 +58,6 @@
     <string name="clipboard_listening">剪贴板监听</string>
     <string name="clipboard_rules">规则</string>
     <string name="clipboard_dedup">去重</string>
-    <string name="clipboard_return_after_paste">粘贴后返回</string>
     <!-- 批量第 4 项：键盘显示补齐 -->
     <string name="display_hide_symbol">隐藏按键符号</string>
     <string name="display_hide_symbol_note">图标键隐藏后键面空白，仍可点按；文字键恢复出厂文字</string>
