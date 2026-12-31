@@ -7,6 +7,7 @@ import com.jobeen.ime.data.manager.EngineDeployState
 import com.jobeen.ime.engine.rime.data.CrossProcessUserDataLock
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.delay
 
 /**
  * 部署／同步执行结果三态（B-X-2）：忙与失败必须分开——并发进入
@@ -50,6 +51,11 @@ class RimeMaintenanceExecutor(
     private val deployTimeoutMs: Long,
     /** 跨进程文件锁目录（userDataDir）：null 时不取文件锁（旧行为，供单测）。 */
     private val lockDir: File? = null,
+    /** 本进程引擎部署位（初始化 join 与部署作业共用）。 */
+    private val engineDeployRunning: () -> Boolean = { EngineDeployState.isRunning() },
+    /** 等引擎初始化收尾的上限：与部署超时同口径。 */
+    private val engineReadyWaitMs: Long = deployTimeoutMs,
+    private val engineReadyPollMs: Long = 100L,
 ) {
     private val claim = AtomicBoolean(false)
 
@@ -67,8 +73,31 @@ class RimeMaintenanceExecutor(
         }
     }
 
-    /** 是否有部署/同步正在进行（入口守门或引擎部署标志任一置位）。 */
-    fun isBusy(): Boolean = claim.get() || EngineDeployState.isRunning()
+    /**
+     * 是否有维护操作正在进行（只看入口守门）。
+     *
+     * 引擎部署位不算忙：首次绑定拉起 :ime 进程时，服务 onCreate
+     * 建引擎、初始化 join 占部署位，此时并无维护操作在跑；把它算
+     * 忙，客户端预检直接报 Busy，首点部署根本没发出去，要再点一
+     * 次才正常（2026-12-31 诊断包实证：首点 178ms 报 Busy、次点
+     * 成功）。初始化未收尾由 [awaitEngineReady] 在执行前等。
+     */
+    fun isBusy(): Boolean = claim.get()
+
+    /**
+     * 等引擎部署位释放（初始化 join 收尾）再执行：部署位占着时
+     * deployAndAwait 入口守门会直接 FAILED。超时仍占位报 false，
+     * 调用方按 Busy 返回、不进执行体。
+     */
+    private suspend fun awaitEngineReady(): Boolean {
+        var waitedMs = 0L
+        while (engineDeployRunning()) {
+            if (waitedMs >= engineReadyWaitMs) return false
+            delay(engineReadyPollMs)
+            waitedMs += engineReadyPollMs
+        }
+        return true
+    }
 
     /**
      * 全量部署并等完成。已有操作在进行时立即返回 [MaintenanceResult.Busy]；
@@ -78,6 +107,7 @@ class RimeMaintenanceExecutor(
     suspend fun deploy(): MaintenanceResult {
         if (!claim.compareAndSet(false, true)) return MaintenanceResult.Busy
         try {
+            if (!awaitEngineReady()) return MaintenanceResult.Busy
             return withUserDataLock {
                 if (ops.deploy(deployTimeoutMs) == DeployAwaitResult.COMPLETED) {
                     MaintenanceResult.Success
@@ -94,6 +124,7 @@ class RimeMaintenanceExecutor(
     suspend fun syncUserData(): MaintenanceResult {
         if (!claim.compareAndSet(false, true)) return MaintenanceResult.Busy
         try {
+            if (!awaitEngineReady()) return MaintenanceResult.Busy
             return withUserDataLock {
                 if (ops.syncUserData()) MaintenanceResult.Success else MaintenanceResult.Failed
             }

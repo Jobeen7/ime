@@ -200,6 +200,44 @@ class RimeMaintenanceTest {
     }
 
     @Test
+    fun executor_deployWhileEngineInitializing_waitsThenDeploys() = runBlocking {
+        // 首点部署拉起 :ime 进程：引擎初始化 join 占部署位，但没有
+        // 维护操作在跑。isBusy 不得误报忙（客户端据此直接报 Busy、
+        // 部署根本没发），deploy 应等初始化收尾后照常部署。
+        val ops = FakeOps()
+        val engineRunning = java.util.concurrent.atomic.AtomicBoolean(true)
+        val executor = RimeMaintenanceExecutor(
+            ops,
+            1_000L,
+            engineDeployRunning = { engineRunning.get() },
+            engineReadyWaitMs = 2_000L,
+            engineReadyPollMs = 10L,
+        )
+        assertFalse(executor.isBusy())
+        val pending = async(Dispatchers.Default) { executor.deploy() }
+        Thread.sleep(100)
+        assertEquals(0, ops.deployCalls)
+        engineRunning.set(false)
+        assertEquals(MaintenanceResult.Success, pending.await())
+        assertEquals(1, ops.deployCalls)
+    }
+
+    @Test
+    fun executor_deployEngineNeverReady_busyWithoutDeploying() = runBlocking {
+        val ops = FakeOps()
+        val executor = RimeMaintenanceExecutor(
+            ops,
+            1_000L,
+            engineDeployRunning = { true },
+            engineReadyWaitMs = 50L,
+            engineReadyPollMs = 10L,
+        )
+        assertEquals(MaintenanceResult.Busy, executor.deploy())
+        assertEquals(0, ops.deployCalls)
+        assertFalse(executor.isBusy())
+    }
+
+    @Test
     fun maintenanceResult_hasExactlyThreeStates() {
         // 三态形状契约（B-X-2）：忙／失败／成功，缺一不可、不许多余态。
         // 用 Java 反射读嵌套类：kotlin-reflect 不在测试 classpath，
