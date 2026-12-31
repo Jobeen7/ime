@@ -26,6 +26,8 @@ var stopSent = false;
 var pending = [];
 var lastPartial = '';
 var lastFinal = '';
+var sentenceId = 0;
+var lastPartialSentenceId = 0;
 
 function randHex(n) {
   var out = '';
@@ -211,19 +213,21 @@ function onMessage(ctx) {
   } else if (name === 'TranscriptionResultChanged') {
     if (payload.result) {
       lastPartial = payload.result;
-      cb.partial(payload.result);
+      lastPartialSentenceId = sentenceId;
+      cb.partial(payload.result, sentenceId);
     }
   } else if (name === 'SentenceEnd') {
     if (payload.result) {
       lastFinal = payload.result;
       // 该句已提交，其中间结果随即作废，不可在完成时再提交一次。
       lastPartial = '';
-      cb.final(payload.result);
+      cb.final(payload.result, sentenceId);
+      sentenceId++;
     }
   } else if (name === 'TranscriptionCompleted') {
     finished = true;
     if (lastPartial && lastPartial !== lastFinal) {
-      cb.final(lastPartial);
+      cb.final(lastPartial, lastPartialSentenceId);
     }
     cb.ended();
   }

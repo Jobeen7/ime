@@ -141,7 +141,7 @@ class WebDavSyncStagingTest {
     // ---- 换位 ----
 
     @Test
-    fun commit_downloadedPinsRemoteMtimeAndBaseKeepsMtime() {
+    fun commit_onlyDownloadedMovesAndBaseUntouched() {
         val root = createTempDir()
         touch(root, "d1/new.yaml", "old-content", 1000L)
         touch(root, "d1/base.yaml", "base-content", 3000L)
@@ -155,13 +155,14 @@ class WebDavSyncStagingTest {
             setOf("d1/new.yaml"),
             mapOf("d1/new.yaml" to 5000L),
         )
-        assertEquals(setOf("d1/base.yaml", "d1/new.yaml"), committed.toSet())
+        assertEquals(setOf("d1/new.yaml"), committed.toSet())
         assertEquals("new-content", File(root, "d1/new.yaml").readText())
         assertEquals(5000L, File(root, "d1/new.yaml").lastModified())
         assertEquals("base-content", File(root, "d1/base.yaml").readText())
         assertEquals(3000L, File(root, "d1/base.yaml").lastModified())
         assertFalse(File(staging, "d1/new.yaml").exists())
-        assertFalse(File(staging, "d1/base.yaml").exists())
+        // 未下载底本不换位，暂存副本留待清理，活文件不被覆盖。
+        assertTrue(File(staging, "d1/base.yaml").exists())
     }
 
     @Test

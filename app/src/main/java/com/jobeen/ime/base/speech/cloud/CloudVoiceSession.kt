@@ -48,6 +48,7 @@ class VoiceRecorderAdapter(
 class ServiceTextSink(
     private val service: ImeInputMethodService,
     private val captured: InputConnection?,
+    private val onCommitted: () -> Unit = {},
 ) : CloudTextSink {
     private fun live(): InputConnection? {
         val current = service.activeInputConnection()
@@ -63,7 +64,14 @@ class ServiceTextSink(
     }
 
     override fun commit(text: String) {
-        live()?.commitText(text, 1)
+        val committed = live()?.let {
+            runCatching { it.commitText(text, 1) }.getOrDefault(false)
+        } ?: false
+        if (committed && text.isNotEmpty()) {
+            com.jobeen.ime.base.speech.VoiceUndoLedger
+                .recordCommittedSegment(text)
+            onCommitted()
+        }
     }
 
     override fun clearPreview() {
@@ -187,7 +195,7 @@ class CloudVoiceSession(
                     postMain { listener.onStarted() }
                 }
 
-                override fun onPartial(text: String) {
+                override fun onPartial(text: String, sentenceId: Long?) {
                     if (stopped) return
                     postMain {
                         if (!isCurrentGeneration()) return@postMain
@@ -195,11 +203,11 @@ class CloudVoiceSession(
                             "cloudVoice partial plugin=%s len=%d",
                             plugin.meta.id, text.length,
                         )
-                        settle.onPartial(text)
+                        settle.onPartial(text, sentenceId)
                     }
                 }
 
-                override fun onFinal(text: String) {
+                override fun onFinal(text: String, sentenceId: Long?) {
                     if (stopped) return
                     postMain {
                         if (!isCurrentGeneration()) return@postMain
@@ -207,7 +215,7 @@ class CloudVoiceSession(
                             "cloudVoice final plugin=%s len=%d",
                             plugin.meta.id, text.length,
                         )
-                        settle.onFinal(text)
+                        settle.onFinal(text, sentenceId)
                     }
                 }
 
@@ -276,7 +284,11 @@ class CloudVoiceSession(
         // 首块音频到达时 host 已赋值、不会丢。
         recorder = recorderFactory(
             { chunk -> onRecorderChunk(chunk) },
-            { amp -> postMain { if (isCurrentGeneration()) listener.onAmplitude(amp) } },
+            { amp ->
+                if (!stopping) {
+                    postMain { if (isCurrentGeneration()) listener.onAmplitude(amp) }
+                }
+            },
             { onRecorderInitFailed() },
             { onRecorderCaptureFailed() },
             { onRecorderFocusLost() },
@@ -368,13 +380,14 @@ class CloudVoiceSession(
     }
 
     private fun onRecorderChunk(chunk: ByteArray) {
-        if (stopped) return
+        if (stopped || stopping) return
         val encoded = runCatching { codec.encodeToString(chunk) }.getOrNull() ?: return
         host?.audio(encoded)
     }
 
     private fun onRecorderInitFailed() {
-        if (stopped) return
+        // 宽限中录音器迟到失败不提前结算，只等服务端终结／宽限超时。
+        if (stopped || stopping) return
         stopped = true
         stopRecorder()
         postMain {
@@ -387,7 +400,7 @@ class CloudVoiceSession(
 
     /** 采集中途失败：已录部分按正常松手结算（与离线口径一致）。 */
     private fun onRecorderCaptureFailed() {
-        if (stopped) return
+        if (stopped || stopping) return
         stopped = true
         stopRecorder()
         postMain {
@@ -400,7 +413,7 @@ class CloudVoiceSession(
 
     /** 焦点被抢：停采集、按正常松手结算。 */
     private fun onRecorderFocusLost() {
-        if (stopped) return
+        if (stopped || stopping) return
         stopped = true
         stopRecorder()
         postMain {

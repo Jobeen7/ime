@@ -13,7 +13,6 @@ import java.io.File
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
-import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadFactory
 import java.util.concurrent.ThreadPoolExecutor
@@ -66,8 +65,11 @@ class PluginHost(
 ) {
     interface Listener {
         fun onReady()
-        fun onPartial(text: String)
-        fun onFinal(text: String)
+        /** 带句 id 的 partial／final（脚本 cb 第二参）；实现其一即可。 */
+        fun onPartial(text: String): Unit = onPartial(text, null)
+        fun onFinal(text: String): Unit = onFinal(text, null)
+        fun onPartial(text: String, sentenceId: Long?): Unit = onPartial(text)
+        fun onFinal(text: String, sentenceId: Long?): Unit = onFinal(text)
         fun onError()
         fun onEnded()
         fun onBudgetDisabled()
@@ -82,9 +84,17 @@ class PluginHost(
         settings.filterKeys { it !in secretKeys }
     }
 
-    private val worker = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "cloud-voice-worker")
-    }
+    /** 工作队列有界：WS 入站／音频再快也只排 256 个任务。 */
+    private val worker = ThreadPoolExecutor(
+        1, 1, 0L, TimeUnit.MILLISECONDS,
+        ArrayBlockingQueue<Runnable>(WORKER_QUEUE_CAPACITY),
+        ThreadFactory { runnable -> Thread(runnable, "cloud-voice-worker") },
+        ThreadPoolExecutor.AbortPolicy(),
+    )
+
+    /** WS 入站待处理计数／字节：超限 fail session，不无限堆积。 */
+    private val wsPendingCount = AtomicInteger(0)
+    private val wsPendingBytes = AtomicLong(0)
 
     /**
      * 独立网络执行器：HTTP 调用跑在此线程，不占音频工作线程做 socket I/O。
@@ -152,13 +162,13 @@ class PluginHost(
 
     /** 启动：工作线程上建会话、加载脚本、调 start；成功回 [Listener.onReady]。 */
     fun start() {
-        post {
-            if (closed) return@post
+        postCritical {
+            if (closed) return@postCritical
             try {
                 val source = plugin.scriptFile.readText(Charsets.UTF_8)
                 if (source.toByteArray(Charsets.UTF_8).size > PluginContract.MAX_SCRIPT_BYTES) {
                     failSession("script_too_large")
-                    return@post
+                    return@postCritical
                 }
                 val created = RhinoSession.create()
                 session = created
@@ -171,7 +181,7 @@ class PluginHost(
                 }
                 if (audioFn == null) {
                     failSession("audio_missing")
-                    return@post
+                    return@postCritical
                 }
                 currentOp = "start"
                 created.callFunction("start", arrayOf(buildStartCtx()), BACKGROUND_BUDGET_MS)
@@ -229,7 +239,7 @@ class PluginHost(
             }
         }
         if (audioBacklog.addAndGet(chunkMs) > MAX_AUDIO_BACKLOG_MS) {
-            audioBacklog.addAndGet(-chunkMs)
+            audioBacklog.updateAndGet { maxOf(0, it - chunkMs) }
             logCongestion(audioDropped.incrementAndGet())
             return
         }
@@ -239,13 +249,13 @@ class PluginHost(
                 if (closed) return@post
                 deliverAudio(current, pcmBase64)
             } finally {
-                audioBacklog.addAndGet(-chunkMs)
+                audioBacklog.updateAndGet { maxOf(0, it - chunkMs) }
             }
         }
         if (!posted) {
             // 投递失败（已关闭或线程池已停）：任务不会跑，计数须还回去；
             // killInternal 另会把计数清零（会话已死，计数不再被读）。
-            audioBacklog.addAndGet(-chunkMs)
+            audioBacklog.updateAndGet { maxOf(0, it - chunkMs) }
         }
     }
 
@@ -299,8 +309,8 @@ class PluginHost(
      */
     fun stop() {
         cancelInflightNetwork()
-        post {
-            if (closed) return@post
+        postCritical {
+            if (closed) return@postCritical
             try {
                 currentOp = "stop"
                 session?.callFunction("stop", arrayOf(buildSimpleCtx()), BACKGROUND_BUDGET_MS)
@@ -324,8 +334,8 @@ class PluginHost(
      * 不在此处 kill（避免服务端尾巴还在途时 socket 被关）。
      */
     fun requestStop() {
-        post {
-            if (closed) return@post
+        postCritical {
+            if (closed) return@postCritical
             try {
                 currentOp = "stop"
                 session?.callFunction("stop", arrayOf(buildSimpleCtx()), BACKGROUND_BUDGET_MS)
@@ -354,7 +364,7 @@ class PluginHost(
      */
     fun kill() {
         cancelInflightNetwork()
-        post { killInternal() }
+        postCritical { killInternal() }
     }
 
     /** 从调用线程取消在途 HTTP（Call.cancel 线程安全；假传输无此能力时空操作）。 */
@@ -370,6 +380,21 @@ class PluginHost(
      */
     private fun post(task: () -> Unit): Boolean {
         if (closed) return false
+        return runCatching { worker.execute(task) }.isSuccess
+    }
+
+    /**
+     * 关键任务投递（start／stop／kill／socket 关闭／cb 终结）：
+     * 队列满时清掉排队任务后重试，关键收尾不被入站洪水挤掉。
+     * 被清的音频／WS 任务计数一并归零，防负数。
+     */
+    private fun postCritical(task: () -> Unit): Boolean {
+        if (post(task)) return true
+        if (closed) return false
+        worker.queue.clear()
+        audioBacklog.set(0)
+        wsPendingCount.set(0)
+        wsPendingBytes.set(0)
         return runCatching { worker.execute(task) }.isSuccess
     }
 
@@ -535,15 +560,38 @@ class PluginHost(
         val handle = try {
             shim.websocket(url, headers, object : NetworkTransport.WsListener {
                 override fun onMessage(text: String?, bytes: okio.ByteString?) {
-                    post { dispatchWsMessage(text, bytes) }
+                    val size = bytes?.size?.toLong()
+                        ?: (text?.length?.toLong()?.times(2) ?: 0L)
+                    val count = wsPendingCount.incrementAndGet()
+                    val totalBytes = wsPendingBytes.addAndGet(size)
+                    if (count > MAX_WS_PENDING_MESSAGES ||
+                        totalBytes > MAX_WS_PENDING_BYTES
+                    ) {
+                        wsPendingCount.updateAndGet { maxOf(0, it - 1) }
+                        wsPendingBytes.updateAndGet { maxOf(0L, it - size) }
+                        postCritical { failSession("ws_inbound_overflow") }
+                        return
+                    }
+                    val posted = post {
+                        try {
+                            dispatchWsMessage(text, bytes)
+                        } finally {
+                            wsPendingCount.updateAndGet { maxOf(0, it - 1) }
+                            wsPendingBytes.updateAndGet { maxOf(0L, it - size) }
+                        }
+                    }
+                    if (!posted) {
+                        wsPendingCount.updateAndGet { maxOf(0, it - 1) }
+                        wsPendingBytes.updateAndGet { maxOf(0L, it - size) }
+                    }
                 }
 
                 override fun onClosed() {
-                    post { dispatchSocketClosed() }
+                    postCritical { dispatchSocketClosed() }
                 }
 
                 override fun onFailure() {
-                    post { dispatchSocketClosed() }
+                    postCritical { dispatchSocketClosed() }
                 }
             })
         } catch (e: NetworkException) {
@@ -646,6 +694,13 @@ class PluginHost(
         }
     }
 
+    /** cb 第二参句 id：数字或数字字符串；无／非法为 null（维持前缀口径）。 */
+    private fun asSentenceId(value: Any?): Long? = when (value) {
+        is Number -> value.toLong()
+        is CharSequence -> value.toString().toLongOrNull()
+        else -> null
+    }
+
     private fun buildCbBridge(): NativeObject {
         val cb = NativeObject()
         cb.put("partial", cb, BridgeFunction { args ->
@@ -654,7 +709,7 @@ class PluginHost(
                 Timber.w("cloudVoice partial dropped plugin=%s len=%d", plugin.meta.id, text.length)
                 return@BridgeFunction null
             }
-            listener.onPartial(text)
+            listener.onPartial(text, asSentenceId(args.getOrNull(1)))
             null
         })
         cb.put("final", cb, BridgeFunction { args ->
@@ -663,7 +718,7 @@ class PluginHost(
                 Timber.w("cloudVoice final dropped plugin=%s len=%d", plugin.meta.id, text.length)
                 return@BridgeFunction null
             }
-            listener.onFinal(text)
+            listener.onFinal(text, asSentenceId(args.getOrNull(1)))
             null
         })
         cb.put("error", cb, BridgeFunction {
@@ -673,12 +728,12 @@ class PluginHost(
             // 杀实例必须递延到当前脚本调用结束之后（工作线程任务队列），
             // 绝不能在桥接调用中途 exit 引擎 Context。
             listener.onError()
-            post { killInternal() }
+            postCritical { killInternal() }
             null
         })
         cb.put("ended", cb, BridgeFunction {
             listener.onEnded()
-            post { killInternal() }
+            postCritical { killInternal() }
             null
         })
         return cb
@@ -1025,6 +1080,13 @@ class PluginHost(
 
         /** 网络执行器队列容量（任务数）：满了直接拒，桥接返 network_busy。 */
         const val NETWORK_QUEUE_CAPACITY = 4
+
+        /** 工作队列容量（任务数）。 */
+        const val WORKER_QUEUE_CAPACITY = 256
+
+        /** WS 入站待处理上限：条数与字节，任一超限 fail session。 */
+        const val MAX_WS_PENDING_MESSAGES = 128
+        const val MAX_WS_PENDING_BYTES = 4L * 1024 * 1024
 
         const val MAX_CRYPTO_MESSAGE_CHARS = 4096
 

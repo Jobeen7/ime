@@ -4,6 +4,8 @@ package com.jobeen.ime.data.ai
 
 import com.jobeen.ime.data.database.AIProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
@@ -523,7 +525,12 @@ class OkHttpAiChatClient(
         // 取消时关掉当前这次尝试的 call（重试/回退会换 call，故用
         // AtomicReference 始终指向最新一次；取消只关当前这次）。
         val currentCall = AtomicReference<okhttp3.Call?>()
-        currentCoroutineContext().job.invokeOnCompletion { currentCall.get()?.cancel() }
+        // onCancelling：阻塞在 execute/readLine 时协程取消不会先
+        // 完成，须在取消开始时就关 Call 打断阻塞读。
+        @OptIn(ExperimentalCoroutinesApi::class, InternalCoroutinesApi::class)
+        currentCoroutineContext().job.invokeOnCompletion(
+            onCancelling = true,
+        ) { currentCall.get()?.cancel() }
         val fallback = fallbackModelId(provider, modelId, options)
         // 诊断包证据（脱敏：只域名与模型名）：下次思考异常可直接
         // 核实际配置与切换是否命中，不再靠猜。

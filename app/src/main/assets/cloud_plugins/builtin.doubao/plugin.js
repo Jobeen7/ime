@@ -28,6 +28,7 @@ var ws = null;
 var finished = false;
 var connectId = '';
 var sessionUid = '';
+var sentenceId = 0;
 
 var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
@@ -140,10 +141,10 @@ function onMessage(ctx) {
   }
   if (r.final) {
     finished = true;
-    if (r.text) cb.final(r.text);
+    if (r.text) cb.final(r.text, sentenceId);
     cb.ended();
   } else if (r.text) {
-    cb.partial(r.text);
+    cb.partial(r.text, sentenceId);
   }
 }
 

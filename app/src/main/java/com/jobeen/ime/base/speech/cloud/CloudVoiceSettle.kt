@@ -41,26 +41,44 @@ class CloudVoiceSettle(
     /** 会话已正常结束（onEnded／stop 之后一切结果丢弃）。 */
     private var ended = false
     private var failed = false
+    /** 已落屏句 id 与当前句 id（脚本提供时）；无 id 时维持前缀口径。 */
+    private var settledSentenceId: Long? = null
+    private var currentSentenceId: Long? = null
 
-    fun onPartial(text: String) {
+    fun onPartial(text: String, sentenceId: Long? = null) {
         if (failed || ended) return
         if (settled) {
-            // final 之后的新句开头（与已提交句不互为前缀）才开新句；
-            // 同一句迟到尾巴仍丢弃（B-S1）。
-            val last = settledText
-            if (last == null || text.startsWith(last) || last.startsWith(text)) return
+            if (sentenceId != null && settledSentenceId != null) {
+                // 有句 id：同 id 是迟到尾巴丢弃，不同 id 即新句
+                // （即使与上一句互为前缀也不误丢）。
+                if (sentenceId == settledSentenceId) return
+            } else {
+                val last = settledText
+                if (last == null || text.startsWith(last) ||
+                    last.startsWith(text)
+                ) {
+                    return
+                }
+            }
             settled = false
             settledText = null
+            settledSentenceId = null
         }
+        currentSentenceId = sentenceId ?: currentSentenceId
         latestPartial = text
         hasPartial = true
         sink.setPreview(display(text))
     }
 
-    fun onFinal(text: String) {
+    fun onFinal(text: String, sentenceId: Long? = null) {
         if (failed || ended) return
         if (text.isEmpty()) return
-        if (settled) {
+        if (settled && sentenceId != null && settledSentenceId != null) {
+            if (sentenceId == settledSentenceId) return
+            settled = false
+            settledText = null
+            settledSentenceId = null
+        } else if (settled) {
             // 与 onPartial 同口径的新句检测（1.10）：final 之后直接到达
             // 的 final，若与已提交句互为前缀即同一句的迟到重发（丢弃）；
             // 否则是新句的 final（NLS 每句 SentenceEnd、腾讯每片发一次），
@@ -69,12 +87,14 @@ class CloudVoiceSettle(
             if (last == null || text.startsWith(last) || last.startsWith(text)) return
             settled = false
             settledText = null
+            settledSentenceId = null
         }
         // final 即收尾当前句：此后迟到的 partial 一律丢弃，不再覆写
         // 已提交文本，onEnded 也不再把陈旧 partial 二次提交（B-S1）；
         // 但 settled 只管当前句，下一句的 final 仍可落屏。
         settled = true
         settledText = text
+        settledSentenceId = sentenceId ?: currentSentenceId
         latestPartial = null
         hasPartial = false
         sink.commit(display(text))

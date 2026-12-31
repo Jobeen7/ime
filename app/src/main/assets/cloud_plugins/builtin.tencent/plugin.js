@@ -86,6 +86,7 @@ var ws = null;
 var acked = false;
 var finished = false;
 var pending = [];
+var sentenceId = 0;
 
 function randInt(max) {
   return Math.floor(Math.random() * max) + 1;
@@ -170,9 +171,10 @@ function onMessage(ctx) {
   var result = msg.result;
   if (!result || !result.voice_text_str) return;
   if (result.slice_type === 2) {
-    cb.final(result.voice_text_str);
+    cb.final(result.voice_text_str, sentenceId);
+    sentenceId++;
   } else if (result.slice_type === 1) {
-    cb.partial(result.voice_text_str);
+    cb.partial(result.voice_text_str, sentenceId);
   }
 }
 
