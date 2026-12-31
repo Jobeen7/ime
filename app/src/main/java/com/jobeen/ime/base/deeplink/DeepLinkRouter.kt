@@ -86,9 +86,16 @@ object DeepLinkRouter {
     /** 目录页键直配（S1 单源化）：由设置目录派生，不另手写键表；幽灵键随之消失。 */
     private val catalogPageKeys: Set<String> = directoryPageKeys()
 
-    /** 深链禁达的敏感页键（别名、目录直配、特例三路统一在此拦）。 */
+    /**
+     * 深链禁达的敏感页键（别名、目录直配、特例三路统一在此拦）：
+     * 剪贴板／常用语／备份／文件／用户词库／命令面板含用户数据或
+     * 服务商密钥；语音页含云语音服务商与插件密钥配置，造词页可
+     * 直接写入用户词库，输入统计是个人使用数据——同按敏感口径
+     * 禁达，浏览器深链一律落主页。
+     */
     private val sensitivePageKeys: Set<String> = setOf(
         "clipboard", "phrase", "backup", "files", "userdict", "ai",
+        "voice", "word_creation", "stats",
     )
 
     fun resolve(action: String?, dataString: String?): Target? {

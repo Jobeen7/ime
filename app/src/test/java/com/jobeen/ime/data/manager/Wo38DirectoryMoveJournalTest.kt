@@ -234,47 +234,6 @@ class Wo38DirectoryMoveJournalTest {
         assertTrue(bad.isFile)
     }
 
-    // ---- 改名执行器端到端 ----
-
-    @Test
-    fun renameDirectory_success_endToEnd() {
-        val root = tempRoot()
-        val dirA = mkdir(root, "alpha")
-        writeFile(dirA, "a.schema.yaml", "a")
-        val result = SchemeDirs.renameDirectory(root, "alpha", "beta")
-        assertEquals(SchemeDirs.RenameDirectoryResult.Success, result)
-        assertTrue(File(root, "beta/a.schema.yaml").isFile)
-        assertFalse(File(root, "alpha").exists())
-        assertTrue(journalFiles(root).isEmpty())
-        assertTrue(DirectoryMoveJournal.pending(root).isEmpty())
-    }
-
-    @Test
-    fun renameDirectory_refusals_leaveNoJournal() {
-        val root = tempRoot()
-        mkdir(root, "alpha")
-        mkdir(root, "beta")
-        assertEquals(
-            SchemeDirs.RenameDirectoryResult.AlreadyExists,
-            SchemeDirs.renameDirectory(root, "alpha", "beta"),
-        )
-        assertEquals(
-            SchemeDirs.RenameDirectoryResult.NotFound,
-            SchemeDirs.renameDirectory(root, "missing", "gamma"),
-        )
-        assertEquals(
-            SchemeDirs.RenameDirectoryResult.InvalidName,
-            SchemeDirs.renameDirectory(root, "alpha", "bad/name"),
-        )
-        assertEquals(
-            SchemeDirs.RenameDirectoryResult.InvalidName,
-            SchemeDirs.renameDirectory(root, "alpha", "alpha"),
-        )
-        assertTrue(journalFiles(root).isEmpty())
-        assertTrue(File(root, "alpha").isDirectory)
-        assertTrue(File(root, "beta").isDirectory)
-    }
-
     @Test
     fun begin_invalidName_throws() {
         val root = tempRoot()

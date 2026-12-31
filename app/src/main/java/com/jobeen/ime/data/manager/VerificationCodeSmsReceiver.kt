@@ -26,8 +26,10 @@ import androidx.core.content.ContextCompat
  * 正文不存、不记日志、不外发、不进剪贴板历史；写进剪贴板的只有码本身。
  * 只处理新到短信，不读历史短信。
  *
- * 前置门（缺一不可）：剪贴板设置里「自动提取验证码」开关开，
- * 且系统已授 RECEIVE_SMS 运行时权限。
+ * 前置门（缺一不可）：依赖链监听 → 提示条 → 「自动提取验证码」
+ * 三级全开（[ClipboardManager.isSmsCodeGateOpen]，与设置页开关
+ * enabled 同链；只看验证码开关时，关监听后仍会写码且到期清除
+ * 无人调度），且系统已授 RECEIVE_SMS 运行时权限。
  *
  * 发件人无法认证（F-5ed0e146c3）：短信协议与系统广播都不提供
  * 发件人真实性证明（号码可伪造、签名无校验），本接收器能做的
@@ -48,7 +50,7 @@ import androidx.core.content.ContextCompat
 class VerificationCodeSmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION ||
-            !ClipboardManager.isSmsCodeEnabled(context) ||
+            !ClipboardManager.isSmsCodeGateOpen(context) ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) !=
                 PackageManager.PERMISSION_GRANTED
         ) return

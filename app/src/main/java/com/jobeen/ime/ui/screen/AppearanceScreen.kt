@@ -59,7 +59,10 @@ import com.jobeen.ime.ui.theme.AppAppearanceMode
 import com.jobeen.ime.ui.theme.prism.prismType
 import com.jobeen.ime.ui.theme.prism.prismColors
 import java.io.ByteArrayOutputStream
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 外观页：单分组页（2026-12-08 起不再是分类列表页）。
@@ -101,6 +104,7 @@ fun AppearanceScreen(
     androidx.compose.runtime.LaunchedEffect(Unit) {
         managedFonts = GlobalFonts.listImported(context)
     }
+    val fontImportScope = rememberCoroutineScope()
     val fontPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
@@ -108,7 +112,11 @@ fun AppearanceScreen(
         pendingFontRole = null
         if (uri == null) return@rememberLauncherForActivityResult
         fontImportError = false
-        val imported = runCatching {
+        // 读流＋入库走 IO 协程（照云语音插件导入形态）：字体上限
+        // 32MB，主线程同步读会冻住界面；结果回主线程更新状态。
+        fontImportScope.launch {
+        val imported = withContext(Dispatchers.IO) {
+        runCatching {
             val input = context.contentResolver.openInputStream(uri) ?: return@runCatching null
             input.use { stream ->
                 val out = ByteArrayOutputStream()
@@ -139,6 +147,7 @@ fun AppearanceScreen(
                 GlobalFonts.importFont(context, bytes, ext)
             }
         }.getOrNull()
+        }
         when (imported) {
             is GlobalFonts.ImportResult.Ok -> {
                 // 角色页导入＝导入并立即指派；字体文件页导入＝只入库。
@@ -149,6 +158,7 @@ fun AppearanceScreen(
                 fontChoices = FontRole.entries.associateWith { GlobalFonts.getChoice(context, it) }
             }
             else -> fontImportError = true
+        }
         }
     }
 

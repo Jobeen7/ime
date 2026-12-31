@@ -138,6 +138,28 @@ object UserDictPrefs {
     /** 同步子路径，形如 rime_sync，首尾统一不带斜杠；为空表示服务器根目录 */
     fun normalizedSyncPath(): String = syncPath.trim().trim('/')
 
+    /**
+     * 地址是否带 userinfo（https://user:pass@host/…，纯判定可单测）：
+     * 账号密码有独立字段，地址里再带一份只会进日志与错误信息，
+     * 一律拒绝。解析失败按带处理（宁可拒，不放行不明形态）。
+     */
+    internal fun hasUserInfo(url: String): Boolean {
+        val uri = runCatching { java.net.URI(url.trim()) }.getOrNull() ?: return true
+        return uri.userInfo != null
+    }
+
+    /**
+     * 日志／错误信息里可写的地址形态（纯函数可单测）：只留 scheme
+     * 与 host（带非默认端口时含端口），路径、查询与 userinfo
+     * 一律不写——同步路径与文件夹名同样是用户数据。
+     */
+    internal fun redactedHost(url: String): String {
+        val uri = runCatching { java.net.URI(url.trim()) }.getOrNull() ?: return "(invalid url)"
+        val host = uri.host ?: return "(invalid url)"
+        val port = if (uri.port >= 0) ":${uri.port}" else ""
+        return "${uri.scheme ?: "https"}://$host$port"
+    }
+
     /** WebDAV 同步目录的完整 URL，上传/下载/列表都在该目录下进行 */
     fun syncDirUrl(): String {
         val base = normalizedServer()

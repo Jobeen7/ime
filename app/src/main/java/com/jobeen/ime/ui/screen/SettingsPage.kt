@@ -128,9 +128,53 @@ object PendingFocus {
     /** 目标行所在分段标题：目标行不显示时退而定位到分段；与 title 一起消费。 */
     var sectionTitle: String? = null
 
-    /** 一次取走标题与分段（两者一起清掉，不残留）。 */
-    fun consume(): Pair<String?, String?> =
-        (title to sectionTitle).also { title = null; sectionTitle = null }
+    /** 目标页键：定位请求只属于这一页，导航到别的页即作废。 */
+    var targetKey: String? = null
+
+    private var requestedAtMs: Long = 0L
+
+    /** 发起定位请求（搜索点结果时调用，带目标页键）。 */
+    fun request(
+        title: String,
+        sectionTitle: String?,
+        targetKey: String,
+        nowMs: Long = System.currentTimeMillis(),
+    ) {
+        this.title = title
+        this.sectionTitle = sectionTitle
+        this.targetKey = targetKey
+        requestedAtMs = nowMs
+    }
+
+    /**
+     * 导航到 [pageKey] 前调用：目标不是这一页的残留请求直接清掉。
+     * 目标页不用脚手架（懒列页／外部文件浏览）或复用已组合实例时
+     * 请求无人消费，不清就会被下一页脚手架误消费、滚错位置。
+     */
+    fun clearIfNotTarget(pageKey: String) {
+        if (targetKey != null && targetKey != pageKey) clear()
+    }
+
+    fun clear() {
+        title = null
+        sectionTitle = null
+        targetKey = null
+        requestedAtMs = 0L
+    }
+
+    /**
+     * 一次取走标题与分段（两者一起清掉，不残留）。超过
+     * [MAX_AGE_MS] 的请求视为残留、直接丢弃（目标页迟迟没组合
+     * 脚手架时，不许在很久以后某页突然滚动）。
+     */
+    fun consume(nowMs: Long = System.currentTimeMillis()): Pair<String?, String?> {
+        val fresh = title != null && nowMs - requestedAtMs in 0..MAX_AGE_MS
+        val result = if (fresh) title to sectionTitle else null to null
+        clear()
+        return result
+    }
+
+    private const val MAX_AGE_MS = 10_000L
 }
 
 /**

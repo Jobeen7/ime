@@ -131,6 +131,9 @@ object WebDavSync {
             "服务器使用明文 HTTP，账号密码与词典内容会被明文传输。" +
                 "请改用 HTTPS，或在用户词典页的「高级」中开启「允许明文 HTTP」并确认风险后再同步"
         }
+        require(!UserDictPrefs.hasUserInfo(server)) {
+            "服务器地址不要带账号密码（https://账号:密码@…），账号密码请填在下方字段"
+        }
         require(UserDictPrefs.username.isNotBlank()) { "请填写用户名" }
         require(UserDictPrefs.password.isNotEmpty()) { "请填写密码" }
     }
@@ -161,7 +164,8 @@ object WebDavSync {
 
     private fun httpError(action: String, code: Int, detail: String, url: String = ""): WebDavHttpException {
         val base = if (detail.isEmpty()) "${action}失败：HTTP $code" else "${action}失败：HTTP $code（$detail）"
-        val msg = if (url.isEmpty()) base else "$base：$url"
+        // 错误信息会进日志与提示：地址只写 host，不写完整 URL。
+        val msg = if (url.isEmpty()) base else "$base：${UserDictPrefs.redactedHost(url)}"
         return WebDavHttpException(code, msg)
     }
 
@@ -179,7 +183,7 @@ object WebDavSync {
         runCatchingCancellable {
             executeUse(request) { response ->
                 if (!response.isSuccessful && response.code != 405) {
-                    Timber.w("MKCOL ${UserDictPrefs.syncDirUrl()} -> HTTP ${response.code}")
+                    Timber.w("MKCOL ${UserDictPrefs.redactedHost(UserDictPrefs.syncDirUrl())} -> HTTP ${response.code}")
                 }
             }
         }.onFailure { Timber.w(it, "MKCOL sync dir failed") }
@@ -1459,10 +1463,10 @@ object WebDavSync {
                 .build()
             executeUse(request) { response ->
                 if (!response.isSuccessful && response.code != 405) {
-                    Timber.w("MKCOL $url -> HTTP ${response.code}")
+                    Timber.w("MKCOL ${UserDictPrefs.redactedHost(url)} -> HTTP ${response.code}")
                 }
             }
-        }.onFailure { Timber.w(it, "MKCOL failed: $url") }
+        }.onFailure { Timber.w(it, "MKCOL failed: ${UserDictPrefs.redactedHost(url)}") }
     }
 
     /** 下载结果三态：OK 成功落盘；NOT_FOUND 远端无此文件；FAILED 真失败。 */
@@ -1618,7 +1622,7 @@ object WebDavSync {
                     }
                 }
             }
-        }.onFailure { Timber.w(it, "Dir sync download failed: $url") }
+        }.onFailure { Timber.w(it, "Dir sync download failed: ${UserDictPrefs.redactedHost(url)}") }
             .getOrElse { HttpGetResult.FAILED }
     }
 

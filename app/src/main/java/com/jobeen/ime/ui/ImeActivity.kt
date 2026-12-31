@@ -98,7 +98,7 @@ abstract class ImeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 窗口转场一次设死（照参照 v0.0.1.34）：API 34+ 的
-        // overridePendingTransition 压不住窗口转场，五页签独立
+        // overridePendingTransition 压不住窗口转场，四页签独立
         // Activity 切页叠一层系统转场与内容 300ms 滑动打架重影；
         // OPEN/CLOSE 双路置零覆盖底栏/直达/返回，<34 走各处
         // overridePendingTransition(0, 0) 兜底。

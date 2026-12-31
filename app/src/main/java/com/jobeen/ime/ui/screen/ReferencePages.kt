@@ -72,7 +72,7 @@ private val hubRowsByKey: Map<String, HubRow> = listOf(
     HubRow("phrase", "常用语", "常用语及变量、标签、分类管理", Icons.Outlined.TextFields),
     HubRow("clipboard", "剪贴板", "剪贴板监听、历史与规则", Icons.Outlined.ContentPaste),
     HubRow("backup", "备份与恢复", "应用的备份与恢复", Icons.Outlined.CloudUpload),
-    HubRow("files", "文件管理", "对文件进行浏览、编辑、删除等操作", Icons.Outlined.Folder),
+    HubRow("files", "文件管理", "对文件进行浏览、打开、删除等操作", Icons.Outlined.Folder),
     HubRow("about", "关于", "版本、外观、日志与许可", Icons.Outlined.Info),
     HubRow("keyboard_sound", "按键音与震动", "按键音效与触感反馈", Icons.Outlined.VolumeUp),
     HubRow("stats", "输入统计", "查看输入字数、速度与准确率", Icons.Outlined.BarChart),

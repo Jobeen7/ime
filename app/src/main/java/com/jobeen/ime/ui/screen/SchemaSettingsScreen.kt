@@ -388,6 +388,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
         appScope.launch {
             var succeeded = false
             var deployTimedOut = false
+            var switchOpId: String? = null
             try {
                 val targetDirFile = File(DataManager.schemeDirsRoot, targetDir)
                 val targetDisk = discoverSchemes(targetDirFile, DataManager.sharedDataDir)
@@ -402,8 +403,24 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     dirSwitching = false
                     return@launch
                 }
+                // 切换凭证三钩：指针翻转前写 INTENT、翻转后推进
+                // MOVED、部署成功（或失败回滚完成）后清凭证；崩溃
+                // 后下次启动按凭证两向恢复。凭证写失败不挡切换
+                // （退回原有失败回滚口径），同目录重载不写凭证。
+                switchOpId = if (prevDir == targetDir) {
+                    null
+                } else {
+                    runCatching {
+                        SchemeDirs.beginDirSwitch(
+                            DataManager.schemeDirsRoot, prevDir, targetDir,
+                        )
+                    }.getOrNull()
+                }
                 SchemeDirs.setCurrentDirName(context, targetDir)
                 currentDir = targetDir
+                switchOpId?.let {
+                    SchemeDirs.markDirSwitchMoved(DataManager.schemeDirsRoot, it)
+                }
                 if (targetEnabled.isNotEmpty()) {
                     SchemeEnabled.writeEnabledCustomFile(
                         File(targetDirFile, "default.custom.yaml"), targetEnabled
@@ -434,6 +451,9 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     EngineFactory.current()?.selectSchema(targetEnabled[0])
                 }
                 succeeded = true
+                switchOpId?.let {
+                    SchemeDirs.finishDirSwitch(DataManager.schemeDirsRoot, it)
+                }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) {
                     // U-M5：取消不是失败——不回滚、不 Toast、不 loadSchemas，
@@ -450,6 +470,11 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     SchemeDirs.setCurrentDirName(context, prevDir)
                     currentDir = prevDir
                     SchemeEnabled.writeEnabledMirror(prefs, prevOrder)
+                }
+                // 回滚完成即清凭证；取消路径不清（指针在目标目录、
+                // 部署未知，留凭证给下次启动两向恢复）。
+                switchOpId?.let {
+                    SchemeDirs.finishDirSwitch(DataManager.schemeDirsRoot, it)
                 }
                 ToastUtil.showToast(
                     context.getString(

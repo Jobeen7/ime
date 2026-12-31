@@ -190,12 +190,12 @@ fun readBundledWanxiangVersionForStamp(): String {
         }
     }
 
-    // Lint 基线（WO47）：198 条存量冻结（2026-12-16 核查 C5 对齐实数；
-    // 模板色 7 条 UnusedResources 已随 colors.xml 删除出基线）——
+    // Lint 基线（WO47）：195 条存量冻结（实数以 lint-baseline.xml
+    // 的 issue 条目为准，改基线时同步本注释）——
     // UseKtx 68、LocalContextGetResourceValueCall 47（回调 lambda 里
     // 调不了 stringResource()，换语言不刷新对本应用零影响）、
-    // LogNotTimber 20、AutoboxingStateCreation 20，其余 43 条散在
-    // 14 类。新增的同类错误仍会拦 CI；存量只减不增，修掉一条
+    // LogNotTimber 20、AutoboxingStateCreation 20，其余 40 条散在
+    // 13 类。新增的同类错误仍会拦 CI；存量只减不增，修掉一条
     // 就从基线删一条，注释计数随之更新。
     lint {
         baseline = file("lint-baseline.xml")
@@ -295,6 +295,7 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
 

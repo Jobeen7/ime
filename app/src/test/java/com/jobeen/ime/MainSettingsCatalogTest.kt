@@ -83,10 +83,10 @@ class MainSettingsCatalogTest {
     @Test
     fun deepLinkRoutes_everyCatalogKeyToItself_noGhostRoutes() {
         // 深链直配与键集一致：非敏感键各路由到自身；敏感页
-        // （剪贴板／常用语／备份／文件／用户词库／AI）深链禁达
+        // （剪贴板／常用语／备份／文件／用户词库／AI／语音／统计）深链禁达
         // （安全审计 F-41a9932cc1）；幽灵键 scripts／skin_editor
         // 不导航。
-        val sensitive = setOf("clipboard", "phrase", "backup", "files", "userdict", "ai")
+        val sensitive = setOf("clipboard", "phrase", "backup", "files", "userdict", "ai", "voice", "stats")
         for (key in catalogPageKeys()) {
             val target = DeepLinkRouter.resolve(
                 DeepLinkRouter.ACTION_VIEW,

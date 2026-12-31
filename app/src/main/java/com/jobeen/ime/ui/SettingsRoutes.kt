@@ -5,6 +5,7 @@ package com.jobeen.ime.ui
 import android.content.Context
 import android.content.Intent
 import android.provider.DocumentsContract
+import com.jobeen.ime.ui.screen.PendingFocus
 import com.jobeen.ime.ui.screen.SymbolBarKind
 
 /**
@@ -32,6 +33,8 @@ object SettingsRoutes {
         pageKey: String,
         params: Map<String, String> = emptyMap(),
     ) {
+        // 搜索定位请求只属于目标页：去别的页先清残留，防下一页误滚。
+        PendingFocus.clearIfNotTarget(pageKey)
         openPage(context, pageKey, params)
         // 系统默认转场会把新旧窗口一起平移，两页同屏重影
         // （2026-12-16 真机视频）；与页签转场同口径置零。

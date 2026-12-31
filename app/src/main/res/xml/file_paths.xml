@@ -3,4 +3,7 @@
     <cache-path name="shared" path="shared/" />
     <!-- App 自更新下载的 APK（cacheDir/update/），供 FileProvider 授权给系统安装器 -->
     <cache-path name="update" path="update/" />
+    <!-- 应用文件兜底页打开文件（外部／内部数据目录，只读授权给目标应用） -->
+    <external-files-path name="app_files" path="." />
+    <files-path name="internal_files" path="." />
 </paths>

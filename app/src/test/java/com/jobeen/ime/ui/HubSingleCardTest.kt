@@ -80,7 +80,7 @@ class HubSingleCardTest {
         assertEquals("方案更新", byKey["scheme_update"]?.title)
         assertEquals("检查并同步方案更新", byKey["scheme_update"]?.subtitle)
         assertEquals("文件管理", byKey["files"]?.title)
-        assertEquals("对文件进行浏览、编辑、删除等操作", byKey["files"]?.subtitle)
+        assertEquals("对文件进行浏览、打开、删除等操作", byKey["files"]?.subtitle)
         assertEquals("备份与恢复", byKey["backup"]?.title)
         assertEquals("应用的备份与恢复", byKey["backup"]?.subtitle)
         assertEquals("用户词库", byKey["userdict"]?.title)

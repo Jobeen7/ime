@@ -89,6 +89,15 @@ class SecurityLowGroupBTest {
         assertFalse(ClipboardManager.shouldPromptSmsCode(true, true, ts, afterWindow))
     }
 
+    @Test
+    fun smsGate_requiresListeningPromptAndSms() {
+        assertTrue(ClipboardManager.smsCodeGateOpen(true, true, true))
+        // 关监听／关提示条后验证码偏好仍开，接收器也不得提取写回。
+        assertFalse(ClipboardManager.smsCodeGateOpen(false, true, true))
+        assertFalse(ClipboardManager.smsCodeGateOpen(true, false, true))
+        assertFalse(ClipboardManager.smsCodeGateOpen(true, true, false))
+    }
+
     // ── F-5ed0e146c3：不覆盖用户近期非空剪贴板 ──
 
     @Test

@@ -80,11 +80,24 @@ jobs:
           keytool -genkeypair -keystore ci-debug.keystore -storepass ci-debug -keypass ci-debug -alias ci-debug -keyalg RSA -keysize 2048 -validity 1 -dname "CN=CI" -noprompt
           ./gradlew clean assembleRelease -PJIME_STORE_FILE=$PWD/ci-debug.keystore -PJIME_STORE_PASSWORD=ci-debug -PJIME_KEY_ALIAS=ci-debug -PJIME_KEY_PASSWORD=ci-debug
 
-      - name: Verify Rime.handleMessage survived R8 (dex grep)
+      - name: Verify JNI reflection names survived R8 (dex grep)
         run: |
           APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
-          for DEX in $(unzip -l "$APK" | awk '/classes[0-9]*\.dex/ {print $4}'); do
-            unzip -p "$APK" "$DEX" | strings | grep -q handleMessage && exit 0
+          STRINGS=$(for DEX in $(unzip -l "$APK" | awk '/classes[0-9]*\.dex/ {print $4}'); do
+            unzip -p "$APK" "$DEX" | strings
+          done)
+          fail=0
+          for NAME in handleNativeNotification \
+              Lcom/jobeen/ime/engine/rime/core/CandidateProto\; \
+              Lcom/jobeen/ime/engine/rime/core/CommitProto\; \
+              Lcom/jobeen/ime/engine/rime/core/ContextProto\; \
+              Lcom/jobeen/ime/engine/rime/core/SyllableProto\; \
+              Lcom/jobeen/ime/engine/rime/core/CompositionProto\; \
+              Lcom/jobeen/ime/engine/rime/core/MenuProto\; \
+              Lcom/jobeen/ime/engine/rime/core/StatusProto\;; do
+            if ! printf '%s\n' "$STRINGS" | grep -qF "$NAME"; then
+              echo "JNI reflection name not found in dex: $NAME" >&2
+              fail=1
+            fi
           done
-          echo "handleMessage not found in dex" >&2
-          exit 1
+          exit $fail

@@ -181,8 +181,12 @@ class DeepLinkRouterTest {
         // 已删的 scripts／skin_editor 两键不再路由（见下）。
         val keys = catalogPageKeys()
         assertEquals(22, keys.size)
-        // 目录直配同样过敏感页门：六个敏感键不路由，其余直达自身。
-        val sensitive = setOf("clipboard", "phrase", "backup", "files", "userdict", "ai")
+        // 目录直配同样过敏感页门：敏感键不路由，其余直达自身。
+        // voice（服务商密钥配置）与 stats（个人使用数据）同按敏感口径。
+        val sensitive = setOf(
+            "clipboard", "phrase", "backup", "files", "userdict", "ai",
+            "voice", "stats",
+        )
         for (key in keys) {
             if (key in sensitive) {
                 assertNull(key, pageOf("jime://com.jobeen.ime/$key"))
@@ -214,13 +218,15 @@ class DeepLinkRouterTest {
 
     @Test
     fun `dock and utility keys resolve to their pages`() {
-        // m1：about／home／settings／word_creation 在页内路由存在、
-        // 深链却返回 null；修后各路由到自身页键。about 还是键盘面板
-        // “关于”入口发的深链（PanelAction.About），B2 的 MainActivity
-        // 消费者接线后才真正打开关于页。
+        // m1：about／home／settings 在页内路由存在、深链却返回
+        // null；修后各路由到自身页键。about 还是键盘面板“关于”
+        // 入口发的深链（PanelAction.About）。word_creation 可直接
+        // 写用户词库，按敏感口径深链禁达（页内入口不受影响）。
         assertEquals("about", pageOf("jime://com.jobeen.ime/about"))
         assertEquals("home", pageOf("jime://com.jobeen.ime/home"))
         assertEquals("settings", pageOf("jime://com.jobeen.ime/settings"))
-        assertEquals("word_creation", pageOf("jime://com.jobeen.ime/word_creation"))
+        assertNull(pageOf("jime://com.jobeen.ime/word_creation"))
+        assertNull(pageOf("jime://com.jobeen.ime/voice"))
+        assertNull(pageOf("jime://com.jobeen.ime/stats"))
     }
 }

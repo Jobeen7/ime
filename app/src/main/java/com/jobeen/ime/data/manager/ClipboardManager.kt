@@ -114,7 +114,15 @@ object ClipboardManager {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
             putBoolean("clipboard.listening", enabled)
         }
-        if (enabled) startMonitoring(context) else stopMonitoring(context)
+        if (enabled) {
+            startMonitoring(context)
+        } else {
+            stopMonitoring(context)
+            // 依赖链上游关掉：短信码一并清（登记／提示／系统剪贴板
+            // 里自家那条码），否则监听已停、到期定时器不再有人调度，
+            // 码会无限期留在系统剪贴板里。
+            clearSmsCode(context)
+        }
     }
 
     /**
@@ -142,6 +150,8 @@ object ClipboardManager {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
             putBoolean("clipboard.prompt_enabled", enabled)
         }
+        // 同依赖链：提示条关掉即清已提取的码（接收器此后也不再写回）。
+        if (!enabled) clearSmsCode(context)
     }
 
     // ── 短信验证码自动提取（上游 1.16.8 口径）──
@@ -173,6 +183,52 @@ object ClipboardManager {
     fun setSmsCodeEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
             putBoolean("clipboard.sms_code_enabled", enabled)
+        }
+        if (!enabled) clearSmsCode(context)
+    }
+
+    /**
+     * 短信验证码提取总门（纯判定，可单测）：依赖链监听 → 提示条 →
+     * 短信验证码三级全开才提取。设置页开关的 enabled 只是界面门，
+     * 接收器与清码必须按同一链在数据层再判一次——用户先开验证码、
+     * 再关监听时，界面上验证码开关虽变灰，偏好仍是开，接收器若只
+     * 看验证码开关就会继续把码写进系统剪贴板，且监听已停、到期
+     * 清除无人调度，码永不过期。
+     */
+    internal fun smsCodeGateOpen(
+        listeningEnabled: Boolean,
+        promptEnabled: Boolean,
+        smsEnabled: Boolean,
+    ): Boolean = listeningEnabled && promptEnabled && smsEnabled
+
+    /** 三级门对当前偏好的判定（接收器入口用）。 */
+    fun isSmsCodeGateOpen(context: Context): Boolean = smsCodeGateOpen(
+        isListeningEnabled(context),
+        isPromptEnabled(context),
+        isSmsCodeEnabled(context),
+    )
+
+    /**
+     * 清掉已提取的短信码：登记、提示态，以及系统剪贴板里自家标签
+     * 的那条码（标签核对后才清，不动用户后复制的内容；clearPrimaryClip
+     * 须 API 28+，低版本只清登记与提示）。依赖链任一级关掉时调用。
+     */
+    fun clearSmsCode(context: Context) {
+        pendingSmsCode = null
+        lastSmsClipTimestamp = -1L
+        if (promptState.smsCode != null) {
+            promptState.clearSmsCode()
+            onContentChanged?.invoke()
+        }
+        if (Build.VERSION.SDK_INT < 28) return
+        runCatching {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                as android.content.ClipboardManager
+            if (cm.primaryClipDescription?.label?.toString() ==
+                VerificationCodeSmsReceiver.CLIP_LABEL
+            ) {
+                cm.clearPrimaryClip()
+            }
         }
     }
 

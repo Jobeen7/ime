@@ -1,23 +1,27 @@
-# 仪器测试：仅手动触发（workflow_dispatch），不在每次推送时跑。
+# 仪器测试：推送 main／PR／手动触发都在模拟器上跑。
 # 用途：DatabaseMigrationTest（数据库迁移，测试内以测试专用库名建库，
-# 不触碰生产数据）与 RimeJniSmokeTest（原生库加载冒烟）需要真机或
+# 不触碰生产数据）、RimeJniSmokeTest（原生库加载冒烟）与
+# MainNavigationUiTest／SkinSwitchUiTest（四签导航／设置搜索／
+# 皮肤切换 Compose UI 测试）需要真机或
 # 模拟器，且 RimeJniSmokeTest 需要原生 deps 先行就位
 # （install-deps.sh），connectedDebugAndroidTest 只能在带模拟器的
-# job 里执行，故与 ci.yml 的单测/lint 分开、按需手动跑。
+# job 里执行，故与 ci.yml 的单测/lint 分开成独立 workflow。
 # 模拟器镜像的选择：App 的 abiFilters 只打 arm64-v8a。曾经改用
 # arm64-v8a API 34 镜像，但 x86_64 宿主的模拟器对 API 28+ 的 arm64
 # 镜像是直接拒绝启动（APANIC)，根本跑不起来，并非只是慢。现改用
 # google_apis / x86_64 / API 31 镜像：该镜像带 ndk-translation，
 # 可转译运行 arm64 的 APK（issuetracker 210099270)。KVM 步骤对
 # x86_64 客户机有实际加速作用。
-# 注意：本 workflow 至今尚未实际运行过（0 次），镜像组合未经实跑
-# 验证；首次手动触发时留意原生 deps 构建 + 模拟器启动 +
-# connectedDebugAndroidTest 是否能在 60 分钟超时内完成，跑通后
-# 再更新本注释与 DatabaseMigrationTest 的说明。debug 构建带
+# 注意：镜像组合的首次实跑在推送后由本 workflow 完成；本地只
+# 验证到 assembleDebugAndroidTest 编译通过（本机无模拟器）。
+# 若首次实跑失败，看上传的 androidTest 报告工件定位。debug 构建带
 # .debug 包名后缀，装到日常机上也与正式版互不覆盖。
 name: AndroidTest
 
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -40,6 +44,11 @@ jobs:
       - name: Set up Gradle (with cache)
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
 
+      # resource.zip 是 gitignored 生成物，干净检出没有；不重建
+      # debug 包就没有内置方案，主页／皮肤页行为与正式包不一致。
+      - name: Rebuild resource.zip
+        run: bash tools/wanxiang-builtin/build-resource.sh
+
       - name: Install native deps
         run: bash install-deps.sh
 
@@ -55,3 +64,13 @@ jobs:
           target: google_apis
           arch: x86_64
           script: ./gradlew connectedDebugAndroidTest
+
+      - name: Upload instrumented test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-reports
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+          if-no-files-found: ignore

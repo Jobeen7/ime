@@ -167,8 +167,9 @@ internal fun SettingsSearchOverlay(
                             onClick = {
                                 // 搜索定位：先写 PendingFocus，目标页脚手架
                                 // 首次组合消费并滚动到该行/分段。
-                                PendingFocus.title = entry.title
-                                PendingFocus.sectionTitle = entry.section
+                                PendingFocus.request(
+                                    entry.title, entry.section, entry.key,
+                                )
                                 onClose()
                                 onOpen(entry.key)
                             },
@@ -192,13 +193,30 @@ internal fun SettingsSearchOverlay(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {}) {
-    // rememberSaveable：旋转/进程重建不丢试打内容与所选类型。
-    var text by rememberSaveable { mutableStateOf("") }
+    // 三签内容独立：文本／数字 rememberSaveable（旋转不丢），
+    // 密码只 remember、绝不进 savedInstanceState，切走或关闭即清，
+    // 不让密码明文随状态保存落盘、也不在切到文本签时明文露出。
+    var textValue by rememberSaveable { mutableStateOf("") }
+    var numberValue by rememberSaveable { mutableStateOf("") }
+    var passwordValue by remember { mutableStateOf("") }
     var typeIndex by rememberSaveable { mutableStateOf(0) }
+    val text = when (typeIndex) {
+        1 -> numberValue
+        2 -> passwordValue
+        else -> textValue
+    }
+    fun setText(value: String) {
+        when (typeIndex) {
+            1 -> numberValue = value
+            2 -> passwordValue = value
+            else -> textValue = value
+        }
+    }
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     fun dismiss(after: () -> Unit = {}) {
+        passwordValue = ""
         keyboardController?.hide()
         onClose()
         after()
@@ -276,7 +294,10 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
-                            ) { typeIndex = index }
+                            ) {
+                                if (typeIndex == 2 && index != 2) passwordValue = ""
+                                typeIndex = index
+                            }
                             .heightIn(min = 48.dp)
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
@@ -296,7 +317,7 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(
                 value = text,
-                onValueChange = { text = it },
+                onValueChange = { setText(it) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
@@ -318,7 +339,7 @@ internal fun TestInputOverlay(onClose: () -> Unit, onOpenSetup: () -> Unit = {})
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
-                                ) { text = "" },
+                                ) { setText("") },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
