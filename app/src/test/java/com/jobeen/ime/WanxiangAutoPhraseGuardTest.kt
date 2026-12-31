@@ -6,8 +6,8 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 /**
- * 万象内置包 lite / english 方案的 auto_phrase 摘除守卫（第十六
- * 批，换包回归防线）：官方 18.1.7 起 lite 与 english 注册了
+ * 万象内置包 wanxiang / english 方案的 auto_phrase 摘除守卫（第十六
+ * 批，换包回归防线）：官方 wanxiang 与 english 注册了
  * `lua_filter@*wanxiang.auto_phrase`（无感造词）。该过滤器挂提
  *交通知后经 lua Memory 直写用户词典，不经过 Jime 禁学习门控
  * 唯一管辖的 Memory::OnCommit，密码/无痕框内会绕过门控造词落
@@ -43,8 +43,8 @@ class WanxiangAutoPhraseGuardTest {
     }
 
     @Test
-    fun liteSchemaHasNoActiveAutoPhrase() {
-        assertNoActiveAutoPhrase("wanxiang_lite.schema.yaml")
+    fun baseSchemaHasNoActiveAutoPhrase() {
+        assertNoActiveAutoPhrase("wanxiang.schema.yaml")
     }
 
     @Test

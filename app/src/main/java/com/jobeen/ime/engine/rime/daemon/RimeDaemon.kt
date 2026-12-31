@@ -38,6 +38,13 @@ object RimeDaemon {
                 return realRime.syncUserData()
             }
 
+            override suspend fun exportUserDictSnapshotLive(
+                dictName: String,
+                textFile: String,
+            ): Boolean {
+                return realRime.exportUserDictSnapshotLive(dictName, textFile)
+            }
+
             override suspend fun t9PinyinList(): String {
                 return realRime.t9PinyinList()
             }

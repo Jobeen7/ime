@@ -250,6 +250,9 @@ class Rime : RimeApi, RimeLifecycleOwner {
     override suspend fun exportUserDictLive(dictName: String, textFile: String): Int =
         withRimeContext { UserDictManager.exportUserDictLive(dictName, textFile) }
 
+    override suspend fun exportUserDictSnapshotLive(dictName: String, textFile: String): Boolean =
+        withRimeContext { UserDictManager.exportUserDictSnapshotLive(dictName, textFile) }
+
     override suspend fun processKey(value: Int, modifiers: UInt, isVirtual: Boolean): Boolean =
         withRimeContext { processKeyInner(value, modifiers.toInt(), isVirtual) }
 

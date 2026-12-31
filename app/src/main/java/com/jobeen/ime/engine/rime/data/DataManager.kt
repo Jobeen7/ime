@@ -21,7 +21,7 @@ object DataManager {
      * 标志位检查；迁移未成功（未置位）时下次调用重试，不把失败永久缓存。
      * 注意守卫范围只含迁移初始化：当前目录名每调用仍现读偏好（目录
      * 切换改偏好后必须立即生效，缓存解析结果会冻住切换），目标目录
-     * 的 mkdirs 每调用仍跑（目录被删时重建空目录、引擎回落内置 Lite）。
+     * 的 mkdirs 每调用仍跑（目录被删时重建空目录、引擎回落内置 Base）。
      */
     @Volatile
     private var userDataDirMigrated = false
