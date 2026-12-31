@@ -510,6 +510,38 @@ object WebDavSync {
     }
 
     /**
+     * PUT 后 HEAD 复核是否需要回读内容核对（纯函数）：HEAD 声明
+     * 长度与本地一致才直接算过；缺失、为 0 或不一致都不能据此
+     * 判失败——有服务器对 HEAD 恒回 Content-Length 0，PUT 实际
+     * 已落盘（真机 2026-12-31：本地 497049、远端报 0，远端
+     * 文件随后下载已是新内容）。这类情况回读远端内容哈希核对。
+     */
+    internal fun uploadHeadNeedsContentVerify(declared: Long?, localLength: Long): Boolean =
+        declared != localLength
+
+    /** PUT 后回读内容核对结论：一致／不一致（含远端缺失）／回读失败未知。 */
+    internal enum class UploadContentVerdict { MATCH, MISMATCH, UNKNOWN }
+
+    /**
+     * 回读远端哈希与本地哈希比对（纯决策，网络由调用方注入）：
+     * 哈希一致才算写成功；远端缺失（fetch 返回 null）或哈希不同
+     * 算未写成功；回读本身失败算未知，调用方不推翻 PUT 2xx
+     * （与 HEAD 失败不推翻的既有口径一致）。
+     */
+    internal suspend fun uploadContentVerdict(
+        localHash: String,
+        fetchHash: suspend () -> String?,
+    ): UploadContentVerdict = try {
+        if (fetchHash() == localHash) UploadContentVerdict.MATCH
+        else UploadContentVerdict.MISMATCH
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Timber.w(e, "Upload recheck content fetch failed")
+        UploadContentVerdict.UNKNOWN
+    }
+
+    /**
      * 上传当前词典到 WebDAV 服务器，返回导出的词条数。
      * 必须在后台线程调用。
      */
@@ -602,10 +634,15 @@ object WebDavSync {
                         }
                     },
                 )
-                // PUT 2xx 后的轻复核（14）：只认“写到了该地址且长度一致”。
+                // PUT 2xx 后的轻复核（14）：只认“写到了该地址且内容一致”。
                 // HEAD 失败/非 2xx 时不推翻 PUT 2xx（只记警告，部分服务
-                // 器禁 HEAD）；长度明确不一致时视为未写成功，不记上传
-                // 时间、不报成功，调用方按失败处理。
+                // 器禁 HEAD）；HEAD 长度缺失/为 0/不一致时不直接判失败，
+                // 回读远端内容哈希核对（有服务器对 HEAD 恒回长度 0，
+                // PUT 实际已落盘，只看 HEAD 会误报失败）。内容确实不
+                // 一致才视为未写成功，不记上传时间、不报成功；回读失
+                // 败未知时不推翻 PUT 2xx。
+                var headOk = false
+                var headDeclared: Long? = null
                 try {
                     val head = Request.Builder()
                         .url(remoteUrl(fileName))
@@ -614,22 +651,34 @@ object WebDavSync {
                         .build()
                     executeUse(head) { response ->
                         if (response.isSuccessful) {
-                            val declared = response.header("Content-Length")?.toLongOrNull()
-                            if (declared != null && declared != tempFile.length()) {
-                                throw IllegalStateException(
-                                    "上传后复核长度不符（本地 ${tempFile.length()}，远端 $declared）"
-                                )
-                            }
+                            headOk = true
+                            headDeclared =
+                                response.header("Content-Length")?.toLongOrNull()
                         } else {
                             Timber.w("Upload recheck HEAD non-2xx: ${response.code}")
                         }
                     }
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: IllegalStateException) {
-                    throw e
                 } catch (e: Exception) {
                     Timber.w(e, "Upload recheck HEAD failed, PUT 2xx stands")
+                }
+                if (headOk && uploadHeadNeedsContentVerify(headDeclared, tempFile.length())) {
+                    val localHash = tempFile.inputStream().use {
+                        sha256Stream(it, UserDictManager.MAX_DICT_FILE_BYTES)
+                    }
+                    when (uploadContentVerdict(localHash) { fetchRemoteDictHash(fileName) }) {
+                        UploadContentVerdict.MATCH -> Timber.w(
+                            "Upload recheck HEAD length %s unreliable, content hash matches",
+                            headDeclared,
+                        )
+                        UploadContentVerdict.MISMATCH -> throw IllegalStateException(
+                            "上传后复核长度不符（本地 ${tempFile.length()}，远端 ${headDeclared ?: "未知"}）"
+                        )
+                        UploadContentVerdict.UNKNOWN -> Timber.w(
+                            "Upload recheck content verify unknown, PUT 2xx stands"
+                        )
+                    }
                 }
                 UserDictPrefs.setLastUploadTime(fileName, System.currentTimeMillis())
                 Timber.i("User dict '$dictName' uploaded: $exportedCount entries")

@@ -316,6 +316,50 @@ class WebDavSyncTest {
         assertEquals(0, puts)
     }
 
+    // ---- PUT 后复核：HEAD 长度不可信时回读内容哈希 ----
+    // 真机症状：PUT 已落盘，HEAD 却回 Content-Length 0，
+    // 只看 HEAD 长度会把成功上传误报失败。
+
+    @Test
+    fun uploadHeadRecheck_equalLength_noContentVerify() {
+        assertFalse(WebDavSync.uploadHeadNeedsContentVerify(497049L, 497049L))
+    }
+
+    @Test
+    fun uploadHeadRecheck_zeroOrMissingOrMismatch_needsContentVerify() {
+        assertTrue(WebDavSync.uploadHeadNeedsContentVerify(0L, 497049L))
+        assertTrue(WebDavSync.uploadHeadNeedsContentVerify(null, 497049L))
+        assertTrue(WebDavSync.uploadHeadNeedsContentVerify(123L, 497049L))
+    }
+
+    @Test
+    fun uploadContentVerdict_sameHash_match() = runBlocking {
+        assertEquals(
+            WebDavSync.UploadContentVerdict.MATCH,
+            WebDavSync.uploadContentVerdict("abc") { "abc" },
+        )
+    }
+
+    @Test
+    fun uploadContentVerdict_differentOrMissing_mismatch() = runBlocking {
+        assertEquals(
+            WebDavSync.UploadContentVerdict.MISMATCH,
+            WebDavSync.uploadContentVerdict("abc") { "def" },
+        )
+        assertEquals(
+            WebDavSync.UploadContentVerdict.MISMATCH,
+            WebDavSync.uploadContentVerdict("abc") { null },
+        )
+    }
+
+    @Test
+    fun uploadContentVerdict_fetchFails_unknown() = runBlocking {
+        assertEquals(
+            WebDavSync.UploadContentVerdict.UNKNOWN,
+            WebDavSync.uploadContentVerdict("abc") { throw IllegalStateException("回读失败") },
+        )
+    }
+
     // ---- 远端坏行不中止同步：跳过行原文回写 ----
 
     @Test
