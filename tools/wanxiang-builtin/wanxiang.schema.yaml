@@ -2,8 +2,8 @@
 # encoding: utf-8
 # 方案说明
 schema:
-  schema_id: wanxiang_lite
-  name: 万象拼音Lite
+  schema_id: wanxiang
+  name: 万象拼音
   version: "LTS"
   layout: "Qwerty"
   punctuation: "FullWidth"
@@ -20,6 +20,7 @@ schema:
     - wanxiang_english  #英文
     - wanxiang_abbrev  #公共简码库
     - wanxiang_phrase  #用户词库
+
 options:
   - name: traditional_chinese_enabled
     key: s2t
@@ -52,16 +53,22 @@ switches:
     states: [表情关, 表情开]
   - name: english_chinese
     states: [翻译关, 英译中]
-  - options: [raw_input, full_pinyin]
-    states: [原编码, 全拼]
-    #    reset: 2     #对于开关组从0开始数，第几个就reset几可设为默认
+  - options: [user_predict_off, user_predict_reorder, user_predict_post]
+    states: [关闭预测, 上下文调频, 弹出预测]
+  - options: [raw_input, tone_display, full_pinyin]
+    states: [原编码, 有声调, 无声调]
+    #reset: 2     #对于开关组从0开始数，第几个就reset几可设为默认
   - options: [s2s, s2t, s2hk, s2tw]
     states: [简体, 通繁, 港繁, 臺繁]
   - name: abbrev
     states: [简码关, 简码开]
     reset: 1
-  - name: toneless_hint
-    states: [注释关, 注释开]
+  - options: [comment_off, tone_hint, toneless_hint]
+    states: [注释关, 有声调, 无声调]
+  - name: super_tips
+    states: [提示关, 提示开]
+  - name: charset_filter
+    states: [大字集, 小字集]
   - name: char_priority
     states: [词组先, 单字先]
   - name: english
@@ -73,7 +80,11 @@ engine:
   processors:
     - lua_processor@*wanxiang.super_processor  #KP小键盘、字母选词、符号快打、超强分词、重复限制、退格限制、声调回退、以词定字
     - lua_processor@*wanxiang.unicode_conversion*P  # 通过ctrl+u快捷键捕获当前高亮候选转换查询unicode，重复按下可还原
+    - lua_processor@*wanxiang.user_predict*P  # 上下文学习与预测开关
     - lua_processor@*wanxiang.super_english*P  #英文只能加空格捕获按键操作
+    - lua_processor@*wanxiang.partial_commit  #通过ctrl+1~0局部提交10个字以内的句子的前几个字（一般为正确的前几个）使用时要遵循合理的分词结构能促进后续编码打出正确的词汇
+    - lua_processor@*wanxiang.super_sequence*P  #手动排序，高亮候选 ctrl+j左移动 ctrl+k 右移动 ctrl+l 移除位移  ctrl+p 置顶
+    - lua_processor@*wanxiang.super_tips  #超级提示模块：表情、简码、翻译、化学式、等等靠你想象
     - ascii_composer  #处理英文模式及中英文切换
     - recognizer  #与 matcher 搭配，处理符合特定规则的输入码，如网址、反查等 tags
     - key_binder  #在特定条件下将按键绑定到其他按键，如重定义逗号、句号为候选翻页、开关快捷键等
@@ -91,6 +102,7 @@ engine:
     - punct_segmentor  #标识符号段落〔键入标点符号用〕加上 punct 这个 tag
     - fallback_segmentor  #标识其他未标识段落，必须放在最后帮助tag模式切换后回退重新处理
   translators:
+    - lua_translator@*wanxiang.user_predict*T  # 上屏后的联想候选
     - punct_translator  #配合 punct_segmentor 转换标点符号
     - script_translator  #脚本翻译器，用于拼音、粤拼等基于音节表的输入方案
     - lua_translator@*wanxiang.version_display  #输入'/wx'，显示万象项目网址和当前版本号
@@ -101,12 +113,15 @@ engine:
     - lua_translator@*wanxiang.super_calculator  #超级计算器，Lua内查看高级用法
     - lua_translator@*wanxiang.random_tools  #  UUID/UUID7/ULID/随机密码
     - lua_translator@*wanxiang.input_statistics  #一个输入统计的脚本，以日、周、月、年等维度的统计
+    - lua_translator@*wanxiang.super_symbols  #超级符号库：/sym.arrow.r.double→⇒  /sym?arrow 或 /sym/arrow 模糊搜索  /emoji.xxx 同理
     - lua_translator@*wanxiang.super_english*T  #英文词汇表导入，限流，格式化
     - table_translator@wanxiang_mixedcode  #混合编码词汇表导入
     - reverse_lookup_translator@wanxiang_reverse  #挂接部件组字和笔画反查
   filters:
+    - lua_filter@*wanxiang.charset_filter  #放replacer前面,全方位自定义的字符集过滤器，支持繁体字符集开放
     - lua_filter@*wanxiang.super_lookup  #字词输入中反查辅助筛选
     - lua_filter@*wanxiang.custom_phrase  #用户自定义置顶词与简码前置
+    - lua_filter@*wanxiang.user_predict*F  #用于输入编码后的上下文调频
     - lua_filter@*wanxiang.super_comment_preedit  #放其他需要注释处理器后面,会有清空注释的操作,超级注释模块，支持错词提示、辅助码显示，部件组字读音注释，支持个性化配置和关闭相应的功能，详情搜索super_comment进行详细配置
     - simplifier@s2t  #简转繁
     - simplifier@s2hk  #简转港
@@ -115,6 +130,7 @@ engine:
     - lua_filter@*wanxiang.super_replacer  #自由自定义，支持简繁转换、简码模式、候选替换、注释替换、候选派生、句子派生 等等
     - lua_filter@*wanxiang.super_english*F  #负责英文方案及中英混输中英文单词格式化，语句流，自动加空格等策略
     - lua_filter@*wanxiang.super_filter  #先进行字符过滤后简繁转换，这样能繁体继承简体权重。本质功能相关功能见Lua文件
+    - lua_filter@*wanxiang.super_sequence*F  #放去重前,接管排序索引固定,手动排序，对高亮候选 ctrl+j左移动 ctrl+k 右移动 ctrl+0 移除位移
     - uniquifier  #去重,必须在最后
 
 grammar:
@@ -128,15 +144,16 @@ grammar:
 
 # 主翻译器，拼音
 translator:
-  dictionary: wanxiang_lite  # 挂载主词库
-  #  packs: user                  #导入根目录下名称为user.dict.yaml的自定义固定词典
-  prism: wanxiang_lite             # 多方案共用一个词库时，为避免冲突，需要用 prism 指定一个名字。
+  dictionary: wanxiang  # 挂载主词库
+  #  packs: user  #导入根目录下名称为user.dict.yaml的自定义固定词典
+  prism: wanxiang  # 多方案共用一个词库时，为避免冲突，需要用 prism 指定一个名字。
   enable_completion: true  # 启用候选词补全
-  user_dict: wanxiang_lite       # 用户词典的文件名称
+  user_dict: wanxiang  # 用户词典的文件名称
   #  db_class: tabledb           #开启后就不会产生wanxiang.userdb这样的文件夹，会直接输出文本wanxiang.txt同时无法使用同步能力，可设 tabledb〔文本〕或 userdb〔二进制〕
   enable_user_dict: true  # 是否开启自动调频，即开启用户词典
-  #  enable_correction: false     #是否开启自动纠错
-  #  encode_commit_history: true  # 预留历史上屏自动编码成词
+  # enable_sentence: false  #是否开启自动造句
+  # enable_correction: false  #是否开启自动纠错
+  # encode_commit_history: true  # 预留历史上屏自动编码成词
   core_word_length: 4  # >0 启用，按段学词 + 相邻段拼接
   max_word_length: 7  # >0 启用，过长短语不记整词，只加元素权重
   contextual_suggestions: false  #开启基于模型预设数据的上下文调频
@@ -147,6 +164,7 @@ translator:
   comment_format:  #将注释以词典字符串形式完全暴露，通过super_preedit.lua完全接管，灵活配置。
   #disable_user_dict_for_patterns:  #如果你开启调频，需要一并考虑这个配置是否需要，基本的6码3字不调频，你可以自定义，目前的逻辑是依然记录用户词但满足规则的不输出不被使用
   #  - "^[a-z]{1,6}"
+
 
 # 自定义短语，用来置顶
 custom_phrase:
@@ -212,6 +230,7 @@ wanxiang_lookup:  #设置归属于super_lookup.lua
   enable_tone: true  #启用声调反查
   enable_direct: false  #启用无引导的直接辅助查询，能够充分理解其类似手心的直接辅助功能，仅针对两个字的词组，支持两个字任意单、双辅助，双辅助也支持两个字的首辅助组合
 
+
 emoji:
   option_name: emoji
   opencc_config: wanxiang_emoji.json
@@ -249,7 +268,7 @@ speller:
   delimiter: " '"  # 系统配置，第一位<空格>是拼音之间的分隔符；第二位<'>表示可以手动输入单引号来分割拼音。
   algebra:
     __patch:
-      - wanxiang_algebra:/lite/全拼
+      - wanxiang_algebra:/base/全拼
 
 # 处理符合特定规则的输入码，如网址、反查
 recognizer:
@@ -257,6 +276,10 @@ recognizer:
   patterns:  # 再增加方案专有的：
     # 排除 /sym /emoji 开头（含单独 /sym /emoji），交给 super_sym / super_emoji tag 处理
     punct: "^/(?!/)(?:[A-Za-z]+|[!-/:-@\\[-`{-~][!-/:-~]?[A-Za-z]?|[A-Za-z][!-\\+/:-<>-@\\\\\\^-`{-~][A-Za-z]?|[ADEIKLOTUadeilotu]-[A-Za-z]?|[CEHLNPRTWYc-ehpry]=[A-Za-z]?|[AC-EG-IKLNOR-Ua-eg-iklnor-u],[A-Za-z]?|[B-GIMPS-UZb-gimpstz]\\.[A-Za-z]?|\\([)A-Za-z]\\)|--[-.]|\\\\o/|[0-9]|0[3*~]|1(?:[0-9^]|10)|2[35^]|3[458^]|45|5[68]|78|88|\\*0|<3|\\^[0-9]|_[0-9]|~0|\\((?:[0-9]|[1-4][0-9]|50)\\)?)$"
+    super_sym: "^/sym[.?/][A-Za-z.]+$"  # /sym.arrow.r.double 精确  /sym?keyword 或 /sym/keyword 模糊
+    super_emoji: "^/emoji[.?/][A-Za-z.]+$"  # /emoji.apple.red  /emoji?keyword  /emoji/keyword
+    super_sym_pre: "^/sym[.?/]?$"  # 仅 /sym /sym. /sym? /sym/ 模式提示
+    super_emoji_pre: "^/emoji[.?/]?$"  # 仅 /emoji /emoji. /emoji? /emoji/ 模式提示
     wanxiang_reverse: "^`[A-Za-z7890;]*$"  # 响应部件拆字与笔画的反查，与 wanxiang_reverse/prefix 匹配
     unicode: "^U([0-9A-Fa-f]*|[xXhH][0-9A-Fa-f]*|[dD][0-9]*|[bB][01]*|[oO][0-7]*|0[xX][0-9A-Fa-f]*|0[dD][0-9]*|0[bB][01]*|0[oO][0-7]*|\\+[0-9A-Fa-f]*|c.*)$"  # U 作为触发前缀，响应 lua_translator@unicode_conversion，输出 Unicode 字符
     number: "^R(-|-?[0-9]+[.:]?[0-9]*)$"  # R 作为触发前缀, 响应 lua_translator@number_conversion，数字金额大写
@@ -271,7 +294,6 @@ recognizer:
     nyr2: "^N20?[0-9]?[0-9]?[0-1]?[0-9]?[0-9]?[0-9]?"
     nyr_diff: "^N(19|20)[0-9]{6}-[0-9]{0,8}$"
     calculator: "^V.*$"  # V 作为触发前缀，计算器功能引导
-    #add_user_dict: "^``[A-Za-z/`']*$"      #自造词引导方式
     email: "^[A-Za-z][-_.0-9A-Za-z]*@.*$"  # email @ 之后不上屏
     url: "^(www[.]|https?:|ftp[.:]|mailto:|file:).*$"  # URL
     htj: "^/htj.*$"
@@ -285,7 +307,7 @@ recognizer:
 #              '`'（反引号）没有改成 '·'（间隔号）。
 #   symbols    Rime 的预设配置是以 '/' 前缀开头输出一系列字符，自定义的修改 symbols.yaml
 punctuator:
-  digit_separators: ""  #数字分隔符，系统逻辑是在中文状态下输入数字后继续输入句号按下两次即输入半角状态
+  digit_separators: ",.:"  #数字分隔符，系统逻辑是在中文状态下输入数字后继续输入句号按下两次即输入半角状态
   __include: wanxiang_symbols:/symbol_table  # 从 wanxiang_symbols.yaml 导入所有符号配置
   __patch: wanxiang_symbols:/symbols
 
@@ -322,6 +344,11 @@ key_binder:
     - {when: has_menu, accept: "Control+a", toggle: tone_hint}
     #通过快捷键Control+s使得输入码显示音调
     - {when: has_menu, accept: "Control+s", toggle: tone_display}
+    #通过快捷键Control+t开启超级tips
+    - {when: has_menu, accept: "Control+t", toggle: super_tips}
+    #通过快捷键Control+g开启字符集过滤
+    - {when: has_menu, accept: "Control+g", toggle: charset_filter}
+    - {when: composing, accept: "Control+g", toggle: charset_filter}
     #通过快捷键Shift+space开启输入模式切换
     #- { when: always, accept: Shift+space, select: wanxiang }  #直接跳转指定方案
     #- { when: always, accept: Shift+space, select: wanxiang_pro }  #直接跳转指定方案
@@ -331,13 +358,10 @@ key_binder:
     - {when: composing, accept: "Tab", send: "Control+Right"}
     #当tab第一个字补码正确后，可以使用Ctrl+tab进行上屏并依次补码
     - {when: composing, accept: "Control+Tab", send_sequence: '{Home}{Shift+Right}{1}{Shift+Right}'}
-    #当输入编码后发现没有词，则通过双击``进入造词模式而且不需要删除编码，这个功能与``直接引导相呼应相配合
-    #- { match: "^.*`$", accept: "`", send_sequence: '{BackSpace}{Home}{`}{`}{End}' }基础版暂时取消这个功能，
     #斜杠被占用引导符号，因此输入本身设置为双击
     - {match: "^/$", accept: "/", send_sequence: '{space}'}
     #按下快捷键将开关切换到对应状态再发送快捷键，最终执行快捷键所对应的操作
     - {accept: Shift+Return, send_sequence: '{option:tone_display=true}{Shift+Return}{option:tone_display=false}'}
-
 
 editor:
   bindings:
@@ -381,20 +405,57 @@ super_comment:
     abbrev: ""  # 简码标记
     fallback: "~"  # 回退标记
 
+# 按需提交
+partial_commit:
+  control_digits: true  # Ctrl+数字上屏前N字
+  first_key: "["         # 以词定字：首字
+  last_key: "]"          # 以词定字：末字
+
 super_processor:
   enable_backspace_limit: true  # 开启/关闭退格限制
   enable_seg_loop: true  # 开启/关闭分词符（'）循环
   enable_tone_fallback: true  # 启用声调回退
-  enable_predict_space: false  # 启用联想空格打断，直接上屏空格并清空联想，对齐大厂，如果用原生librime-predict这个还有用留着
+  enable_predict_space: true  # 手机联想栏按空格输入空格，设为 false 可选词；桌面空格始终选词
   kp_number_mode: auto  # 小键盘模式 (auto / compose / select)
   limit_repeated: "8,40"  #格式："最大重复声母数,最大候选字数"
-  select_character: "[,]"  # 开启以词定字，自动拆解第一位上屏首字，第二位上屏尾字
-  # 下面这些写法都支持：
-  # select_character: "[,]"                      # [ 上屏首字，] 上屏尾字（推荐）
-  # select_character: "bracketleft, bracketright"  # [ 上屏首字，] 上屏尾字（英文全拼）
 
 unicode:
   key: Control+u
+
+user_predict:
+  db_name: predict  # 自动学习与手工联想共用的用户库
+  max_candidates: 5  # 弹出预测每轮最多显示几项
+  max_predictions: 3  # 最多连续预测几轮
+  enable_fallback_reorder: false
+  context_timeout: 5000
+  max_context_length: 8  # 自动学习的上文最多几个汉字
+  custom_classifiers:
+    - 个只名位口人头匹条群批伙多
+    - 张把件台部块根颗粒滴片朵面扇顶栋座所辆艘架盏支枝杆
+    - 双对副套打串束排阵堆叠摞扎
+    - 杯瓶盒包份碗锅盆桶袋罐盘
+    - 次场局回趟顿番遍声项宗桩款步招
+    - 年月天周岁秒分刻代期届任夜季
+    - 本册篇首句段卷幅节堂门帖字行
+    - 米寸尺里斤两吨克升元角毛笔百千万亿
+
+super_tips:
+  tips_key: "comma"  # key英文单词不清楚去default找
+  files:  # 自定义数据文件列表（可选，不配置则使用默认文件）
+    - lua/data/tips_show.txt  # 仍可保留默认文件
+    #- lua/data/my_tips.txt     # 用户自定义文件
+  disabled_types:
+    - "禁用类型A"
+    - "禁用类型B"
+    # 禁用的 tips 类型，初始化 tips 数据库的时候会直接忽略相关规则，修改部署后生效
+    # 可选项为：偏旁，符号，化学式，时间，符号，组字，翻译，表情，货币，车牌, 单位
+
+super_sequence:  # Lua 配置：手动排序的快捷键 super_sequence.lua，不要用方向键，各种冲突，一定要避免冲突
+  db_name: "sequence"
+  up: "Control+j"  # 上移
+  down: "Control+k"  # 下移
+  reset: "Control+l"  # 重置
+  pin: "Control+p"  # 置顶
 
 random_tools:
   uuid: "/uuid"
@@ -403,13 +464,19 @@ random_tools:
   password: "/mima"
   password_special: "/mimas"
   password_lengths: "6,8,10,16"
-  pin_lengths: "4,6,8,10"
   chars:
     upper: "ABCDEFGHJKLMNPQRSTUVWXYZ"
     lower: "abcdefghijkmnopqrstuvwxyz"
     digit: "23456789"
     special: "!@#$%^&*_-+"
-    pin: "0123456789"
+
+
+super_symbols:
+  prefix_sym: "/sym"      # sym精确前缀，配合 . 触发，如 /sym.arrow.r.double
+  prefix_emoji: "/emoji"    # emoji 精确前缀
+  max_candidates: 30         # 最大候选数
+  data_sym: "lua/data/codex_sym.txt"
+  data_emoji: "lua/data/codex_emoji.txt"
 
 # super_replacer处理插件 - 配置说明书
 
@@ -447,7 +514,7 @@ super_replacer:
   chain: true  #true表示流水线作业，上一个option产出交给下一个处理，典型的s2t>t2hk=s2hk，false就是并行，直接用text转换
   rules:
     - option: english_chinese
-      mode: append
+      mode: append  # <--- 添加注释模式
       comment_mode: none
       tags: [abc]
       prefix: "_en_"
@@ -474,6 +541,42 @@ super_replacer:
       abbrev_rule: "1,3"
       files:
         - lua/data/en_abbrev.txt
+
+# 字符集过滤lua
+# a,通用规范汉字表
+# b,GB2312,
+# g,GBK,
+# T,Big5,(台港澳常用)
+# j,简体,OpenCC (t2s)
+# f,通用繁体,OpenCC (s2t)
+# h,香港繁体, OpenCC (s2hk)
+# t,台湾繁体, OpenCC (s2tw)
+# u,基本区,U+4E00 - U+9FFF
+# A-I,扩展 A-I 区,U+3400 及各扩展区 (支持到 Ext-I)
+# c,兼容区汉字
+# 你可以通过黑白名单微调你自己每个开关下面的字符集过滤清单，主数据库位于lua/charset.reverse.bin不可编辑
+# 你可以按上面提到的规则代号在base处填写上基础集，还可以在每一个开关的开白名单设置微调数据，就像默认添加的字符集过滤在8105基础上新增了一些
+# 你可以定义多个开关，多个开启状态的开关求并集，比如charset_filter开着，s2hk也开着，那么就会显示这两个集合的所有汉字
+# 优雅的地方在于s2hk开着，charset_filter关着 我们照样能使用 港繁能用到的所有字，是真正的本体，无关字会被过滤，而当都开着则是享受简体转换成繁体的后的结果
+# 这个设计真正的兼容了简繁转换与字符集过滤的矛盾，还能满足用户多种自定义需求，你可以在开关增加类别，并在charset下面新增option类去选择按照字区去过滤，等多种组合方式
+charset_filter:
+  - option: charset_filter
+    base: a
+    addlist:
+      - "诶濛硷氽尛躝〇冇吔磺咗囧屌鲶芶咲畑垅𰻝𰻞龍朙頔雲"
+    blacklist: []
+  - option: s2t
+    base: fa
+    addlist: []
+    blacklist: []
+  - option: s2hk
+    base: ha
+    addlist: []
+    blacklist: []
+  - option: s2tw
+    base: ta
+    addlist: []
+    blacklist: []
 
 #shijian:仅支持修改前缀，为了固定习惯，后两码写死，如有需求lua中修改
 #时间：osj 或者 /sj

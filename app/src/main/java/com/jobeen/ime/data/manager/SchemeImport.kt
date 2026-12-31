@@ -196,6 +196,13 @@ private val T9_FIELD_INJECTIONS: Map<String, Map<String, String>> = mapOf(
         "kind" to "PinYin",
         "candidateKind" to "T9PinYin",
     ),
+    "wanxiang" to mapOf(
+        "layout" to "Qwerty",
+        "punctuation" to "FullWidth",
+        "kind" to "PinYin",
+        "candidateKind" to "PinYin",
+    ),
+    // wanxiang_lite 保留：用户自导入的 Lite 方案集仍按原口径注入
     "wanxiang_lite" to mapOf(
         "layout" to "Qwerty",
         "punctuation" to "FullWidth",
@@ -302,6 +309,11 @@ private data class OptionItem(
  */
 private val OPTIONS_INJECTIONS: Map<String, List<OptionItem>> = mapOf(
     "wanxiang_t9" to listOf(
+        OptionItem("traditional_chinese_enabled", "s2t", "[s2s, s2t, s2hk, s2tw]", false, false),
+        OptionItem("emoji_enabled", "emoji", "[emoji]", false, false),
+        OptionItem("ascii_mode_enabled", "ascii_mode", "[ascii_mode]", true, false),
+    ),
+    "wanxiang" to listOf(
         OptionItem("traditional_chinese_enabled", "s2t", "[s2s, s2t, s2hk, s2tw]", false, false),
         OptionItem("emoji_enabled", "emoji", "[emoji]", false, false),
         OptionItem("ascii_mode_enabled", "ascii_mode", "[ascii_mode]", true, false),

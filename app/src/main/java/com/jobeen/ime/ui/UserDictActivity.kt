@@ -523,8 +523,7 @@ class UserDictActivity : ImeActivity() {
             ToastUtil.showToast(getString(R.string.user_dict_not_configured))
             return
         }
-        // 先列出服务器上的备份文件：电脑端（万象 base，wanxiang）与手机端
-        // （lite/T9，wanxiang_lite）词库名不同，需让用户选择下载哪一个
+        // 先列出服务器上的备份文件让用户选择下载哪一个
         setBusy(getString(R.string.user_dict_fetching_files))
         lifecycleScope.launch {
             val listResult = WebDavSync.listRemoteFiles()

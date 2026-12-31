@@ -3,6 +3,7 @@ package com.jobeen.ime.engine.rime.data.userdict
 import com.jobeen.ime.base.util.appContext
 import com.jobeen.ime.base.util.availableBytes
 import com.jobeen.ime.base.util.hasEnoughSpace
+import com.jobeen.ime.data.manager.BaseMigration
 import com.jobeen.ime.data.manager.RimeSyncPrefs
 import com.jobeen.ime.engine.rime.daemon.RimeSession
 import com.jobeen.ime.engine.rime.data.DataManager
@@ -43,9 +44,10 @@ import com.jobeen.ime.skin.diag.DiagLog
  * 用户词典 WebDAV 同步：把词典导出为文本文件后 PUT 上传，或 GET 下载后合并导入。
  *
  * - 同步目录：服务器地址 + 同步路径（如 https://dav.jianguoyun.com/dav/rime_sync）
- * - 上传：本地导出 -> PUT 到同步目录（同名覆盖）
+ * - 上传：本地导出 -> PUT 到同步目录（同名覆盖），并上传原生快照
+ *   <本机标识>/<词典>.userdb.txt 供电脑端原生同步合并
  * - 下载：先 PROPFIND 列出同步目录文件让用户选择 -> GET 到本地 -> 合并导入本地词典
- *   （不删除本地已有词；可跨词典名，如电脑端 wanxiang -> 手机端 wanxiang_lite）
+ *   （不删除本地已有词；四端词典名已统一 wanxiang，仍可跨词典名导入）
  * - 导入/导出使用热路径（importUserDictLive/exportUserDictLive），直接对运行中
  *   引擎已打开的词库句柄操作，无需停止 Rime；且一律经 [RimeSession] 的 RimeApi
  *   在引擎线程串行执行，不与引擎查词/学词并发访问同一个 LevelDB
@@ -108,6 +110,15 @@ object WebDavSync {
 
     /** 服务器上的文件名：每本词典一个文件，多设备共用 */
     fun remoteFileName(dictName: String): String = "$dictName.userdict.txt"
+
+    /**
+     * Rime 原生同步快照文件名：同步根/<设备标识>/<词典>.userdb.txt，
+     * 与其他设备原生同步同一布局（设备标识即 installation_id
+     * 角色，本机用同步文件夹 UUID）。电脑端把 sync_dir 指向同一
+     * 同步根后，原生同步自动合并本机快照；本机同步时合并其他
+     * 设备子目录的快照。
+     */
+    fun snapshotRemoteFileName(dictName: String): String = "$dictName.userdb.txt"
 
     private fun remoteUrl(fileName: String): String {
         // 文件名按 path segment 做百分号编码（空格编为 %20 而非 +）
@@ -562,6 +573,8 @@ object WebDavSync {
             // 场——S4）。远端文件不存在（GET 404）即首次上传、跳
             // 过合并直接新建；其余下载失败（网络/认证等）中止本
             // 次上传——没合并成就不许覆盖远端。
+            runCatchingCancellable { ensureBaseMerge(session) }
+                .onFailure { Timber.w(it, "base merge failed, retry next sync") }
             val downloadResult = downloadLocked(dictName, session, preserveSkippedLines = true)
             downloadResult.exceptionOrNull()?.let { e ->
                 if (!(e is WebDavHttpException && e.httpCode == 404)) throw e
@@ -570,6 +583,11 @@ object WebDavSync {
             // 复读比较的基准：初次下载合并进本地的那份远端快照哈希；
             // 404（远端尚无文件）时基准为空，复读仍为空才算未变。
             val initialSnapshotHash: String? = downloadResult.getOrNull()?.snapshotHash
+            // 合并其他设备子目录的原生快照（其他设备写的
+            // <设备>/<词典>.userdb.txt）：合并失败不中止本次上传
+            // （本机词照常上传，下轮再合并），只记日志。
+            runCatchingCancellable { mergeOtherDeviceSnapshots(session, dictName) }
+                .onFailure { Timber.w(it, "merge other device snapshots failed: $dictName") }
             val tempFile = File(appContext.cacheDir, "webdav-upload-${dictName}-${System.nanoTime()}.txt")
             try {
                 var exportedCount = session.runOnReady {
@@ -680,6 +698,10 @@ object WebDavSync {
                         )
                     }
                 }
+                // 原生快照上传：同步根/<本机标识>/<词典>.userdb.txt，
+                // 电脑端原生同步据此自动合并。失败即本次上传失败
+                // （文本已传、快照未传，下轮同步补齐），不静默报成功。
+                uploadNativeSnapshot(session, dictName)
                 UserDictPrefs.setLastUploadTime(fileName, System.currentTimeMillis())
                 Timber.i("User dict '$dictName' uploaded: $exportedCount entries")
                 exportedCount
@@ -727,9 +749,8 @@ object WebDavSync {
     /**
      * 列出同步目录下的备份文件（排除目录自身和子目录）。
      *
-     * 用于跨词典名下载：如电脑端万象 base 的词典名为 wanxiang，
-     * 手机端 lite/T9 的词典名为 wanxiang_lite，文件名各不相同，
-     * 下载时需先列出服务器文件让用户选择。
+     * 用于手动选择下载文件：四端词典名已统一 wanxiang，同步根下
+     * 可能有多本词典的文本与快照，下载时先列出让用户选择。
      * 必须在后台线程调用。
      */
     suspend fun listRemoteFiles(): Result<List<String>> = withContext(Dispatchers.IO) {
@@ -1032,7 +1053,7 @@ object WebDavSync {
      *   （如电脑端 wanxiang.userdict.txt）时可指定别的文件名
      * 必须在后台线程调用（内部会短暂重启 Rime）。
      *
-     * 同时支持 Rime 原生同步快照 `<词典>.userdb.txt`（小狼毫同步目录
+     * 同时支持 Rime 原生同步快照 `<词典>.userdb.txt`（电脑端同步目录
      * `<同步路径>/<电脑名>/` 下的文件，列序为「码⇥词⇥权重」）：
      * 下载后先转置为「词⇥码⇥权重」再合并导入，可跨词典名导入。
      */
@@ -1550,6 +1571,16 @@ object WebDavSync {
      * 词典列表里，但导出恒返回 -1。本机统计数据不跨设备同步，跳过不计失败。
      */
     internal fun isSyncSkippedDict(dict: String): Boolean = dict == "stats"
+
+    /**
+     * 上下文版跳过判定：stats 恒跳过；wanxiang_lite 在 wanxiang
+     * 同时存在时跳过——它是 Lite→Base 迁移保留的回滚原库，词已
+     * 复制/合并进 wanxiang，再同步会把旧词以 Lite 名义写回远端。
+     * 只有 Lite 一本时（自带 Lite 方案集）照常同步。
+     */
+    internal fun isSyncSkippedDict(dict: String, allDicts: List<String>): Boolean =
+        dict == "stats" ||
+            (dict == BaseMigration.LITE_DICT && BaseMigration.BASE_DICT in allDicts)
 
     /**
      * rename 参数仅供单测注入失败；生产路径用 File.renameTo。
@@ -2110,6 +2141,11 @@ object WebDavSync {
                     val snapshotHash = tmpIn.inputStream().use {
                         sha256Stream(it, MAX_SYNC_FILE_BYTES)
                     }
+                    // 原生快照（码在前）先转置为词在前再走合并校验，
+                    // 与 downloadLocked 同口径。
+                    if (isSnapshotContentFile(tmpIn)) {
+                        convertUserDbSnapshotInPlace(tmpIn)
+                    }
                     // 目录同步的下载合并同样走安全流程：批级问题整批拒绝→
                     // 合并前备份 before-merge.json→行级问题跳过该行、其余
                     // 照常导入→批内取较大权重去重后导入；空文件直接跳过
@@ -2162,12 +2198,19 @@ object WebDavSync {
                 // “单本失败不中止循环”的口径一致）。
                 val quota = SyncQuota(SYNC_RUN_MAX_BYTES)
                 val dicts = session.runOnReady { getUserDictList() }
+                runCatchingCancellable { ensureBaseMerge(session) }
+                    .onFailure { Timber.w(it, "base merge failed, retry next sync") }
                 for (dict in dicts) {
-                    if (isSyncSkippedDict(dict)) {
+                    if (isSyncSkippedDict(dict, dicts)) {
                         Timber.d("Dir sync dict skipped: $dict")
                         continue
                     }
                     runCatchingCancellable {
+                        runCatchingCancellable {
+                            mergeOtherDeviceSnapshots(session, dict)
+                        }.onFailure {
+                            Timber.w(it, "merge other device snapshots failed: $dict")
+                        }
                         val remoteDictUrl = dirUrl(base, remoteFileName(dict))
                         // 下载合并进本地（基准哈希 = 刚下载的远端裸字节）
                         val snapshotHash =
@@ -2212,6 +2255,7 @@ object WebDavSync {
                                     httpPutFile(remoteDictUrl, tmpOut)
                                 },
                             )
+                            uploadNativeSnapshot(session, dict)
                         } finally {
                             tmpOut.delete()
                         }
@@ -2223,6 +2267,136 @@ object WebDavSync {
                 failed
             }
         }
+    }
+
+
+    /**
+     * 上传本机原生快照到同步根/<本机标识>/<词典>.userdb.txt。
+     * 快照由 native UniformBackup 生成（c/d/t、墓碑、#@/ 元数据
+     * 齐全），其他设备原生同步可直接合并。
+     */
+    private suspend fun uploadNativeSnapshot(session: RimeSession, dictName: String) {
+        val uuid = RimeSyncPrefs.syncFolderUuid(appContext)
+        ensureSyncDir()
+        mkcolQuiet("${UserDictPrefs.syncDirUrl()}/$uuid")
+        val tmp = File(
+            appContext.cacheDir,
+            "webdav-snapshot-$dictName-${System.nanoTime()}.txt",
+        )
+        try {
+            val ok = session.runOnReady {
+                exportUserDictSnapshotLive(dictName, tmp.absolutePath)
+            }
+            if (!ok || !tmp.isFile) {
+                throw IllegalStateException("导出原生快照失败：$dictName")
+            }
+            httpPutFile(
+                dirUrl(
+                    "${UserDictPrefs.syncDirUrl()}/$uuid",
+                    snapshotRemoteFileName(dictName),
+                ),
+                tmp,
+            )
+            Timber.i("native snapshot uploaded: %s (%d bytes)", dictName, tmp.length())
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    /**
+     * 合并其他设备子目录的原生快照进本地词典：PROPFIND 同步根，
+     * 对每个非本机、非 schemes 的子目录尝试 GET
+     * <子目录>/<词典>.userdb.txt，存在即转置合并（只增不减、
+     * 权重取大，见 downloadAndImportDict 的安全合并）。子目录
+     * 无此文件（404）跳过；单个设备合并失败记日志继续下一个，
+     * 不拖垮整轮同步。
+     */
+    private suspend fun mergeOtherDeviceSnapshots(session: RimeSession, dictName: String) {
+        val uuid = RimeSyncPrefs.syncFolderUuid(appContext)
+        val entries = parseRemoteEntries(propfindDirXml())
+        val deviceDirs = entries
+            .filter { it.isDirectory && it.name != uuid && it.name != "schemes" }
+            .map { it.name }
+            .distinct()
+        for (deviceDir in deviceDirs) {
+            val url = dirUrl(
+                "${UserDictPrefs.syncDirUrl()}/$deviceDir",
+                snapshotRemoteFileName(dictName),
+            )
+            runCatchingCancellable {
+                downloadAndImportDict(session, dictName, url)
+            }.onFailure {
+                Timber.w(it, "merge snapshot from %s failed: %s", deviceDir, dictName)
+            }
+        }
+    }
+
+    /**
+     * Lite→Base 双库合并（迁移时两本都有词才有待合并标记）：
+     * 导出 Lite 全量词条合并进 Base，合并后逐条核对——Lite 每条
+     * （词、码）都在 Base 中且权重不小于 Lite 原权重——核对通过
+     * 才清标记；Lite 原库保留不删（回滚备份）。无标记时直接返回。
+     * 失败抛错由调用方记日志，下轮同步重试，标记不清。
+     */
+    internal suspend fun ensureBaseMerge(session: RimeSession) {
+        val dir = DataManager.userDataDir
+        if (!BaseMigration.hasPendingMerge(dir)) return
+        val liteFile = File(appContext.cacheDir, "base-merge-lite-${System.nanoTime()}.txt")
+        val baseFile = File(appContext.cacheDir, "base-merge-base-${System.nanoTime()}.txt")
+        try {
+            val liteCount = session.runOnReady {
+                exportUserDictLive(BaseMigration.LITE_DICT, liteFile.absolutePath)
+            }
+            if (liteCount < 0) throw IllegalStateException("导出 Lite 用户词失败")
+            val liteEntries = parseExportEntries(liteFile)
+            val imported = session.runOnReady {
+                UserDictManager.importUserDictInChunks(liteFile) { chunk ->
+                    importUserDictLive(BaseMigration.BASE_DICT, chunk.absolutePath)
+                }
+            }
+            if (imported < 0) throw IllegalStateException("Lite 用户词合并进 Base 失败")
+            val baseCount = session.runOnReady {
+                exportUserDictLive(BaseMigration.BASE_DICT, baseFile.absolutePath)
+            }
+            if (baseCount < 0) throw IllegalStateException("导出 Base 用户词失败")
+            val baseEntries = parseExportEntries(baseFile)
+            val missing = liteEntries.filter { (key, weight) ->
+                (baseEntries[key] ?: -1) < weight
+            }
+            if (missing.isNotEmpty()) {
+                throw IllegalStateException(
+                    "Lite→Base 合并核对失败：${missing.size}/${liteEntries.size} 条未完整并入",
+                )
+            }
+            BaseMigration.clearPendingMerge(dir)
+            Timber.i(
+                "base merge verified: lite=%d base=%d entries, all lite weights preserved",
+                liteEntries.size, baseEntries.size,
+            )
+        } finally {
+            liteFile.delete()
+            baseFile.delete()
+        }
+    }
+
+    /** 导出文本解析：词⇥码⇥权重 → (词,码)→最大权重。注释/空行跳过。 */
+    internal fun parseExportEntries(file: File): Map<Pair<String, String>, Int> {
+        val out = mutableMapOf<Pair<String, String>, Int>()
+        file.bufferedReader(Charsets.UTF_8).useLines { lines ->
+            for (line in lines) {
+                if (line.isEmpty() || line.startsWith("#")) continue
+                val cols = line.split('\t')
+                if (cols.size < 2) continue
+                val phrase = cols[0].trim()
+                val code = cols[1].trim()
+                if (phrase.isEmpty() || code.isEmpty()) continue
+                val weight = cols.getOrNull(2)?.trim()?.toIntOrNull() ?: 0
+                val key = phrase to code
+                val old = out[key]
+                if (old == null || weight > old) out[key] = weight
+            }
+        }
+        return out
     }
 
     /**

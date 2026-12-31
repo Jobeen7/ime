@@ -16,7 +16,7 @@ import timber.log.Timber
  *
  * - 当前目录名存偏好（scheme_dirs/current_dir），缺失或非法时回落 [INITIAL_DIR]；
  * - 每个目录自带 default.custom.yaml，其 schema_list = 该目录的方案集
- *   （引擎部署只认这个表；空目录无此文件时引擎回落 shared 层内置 Lite）；
+ *   （引擎部署只认这个表；空目录无此文件时引擎回落 shared 层内置 Base）；
  * - 旧单目录用户：首次读取时把 user/ 下的平铺内容（build/ 除外，部署可再生）
  *   移进 [INITIAL_DIR]，已启用顺序同步迁到该目录的分目录键；迁移只做
  *   renameTo（同父目录原子移动），失败不置位、下次重试；

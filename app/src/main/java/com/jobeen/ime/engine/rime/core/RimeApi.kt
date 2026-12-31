@@ -43,6 +43,9 @@ interface RimeApi {
     /** 热导出：从运行中引擎已打开的用户词典导出文本，返回条数，失败为 -1。 */
     suspend fun exportUserDictLive(dictName: String, textFile: String): Int
 
+    /** 原生快照热导出（.userdb.txt 格式，含 c/d/t 与墓碑），成功返回 true。 */
+    suspend fun exportUserDictSnapshotLive(dictName: String, textFile: String): Boolean
+
     suspend fun processKey(
         value: Int,
         modifiers: UInt = 0u,

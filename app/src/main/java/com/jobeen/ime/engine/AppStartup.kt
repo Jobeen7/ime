@@ -10,6 +10,7 @@ import com.jobeen.ime.base.util.extractWithManifest
 import com.jobeen.ime.base.update.WanxiangUpdateManager
 import com.jobeen.ime.data.ThemeStore
 import com.jobeen.ime.data.backup.BackupManager
+import com.jobeen.ime.data.manager.BaseMigration
 import com.jobeen.ime.data.manager.SchemeDirs
 import com.jobeen.ime.data.manager.SchemePackageImport
 import com.jobeen.ime.engine.rime.data.DataManager
@@ -75,6 +76,11 @@ object AppStartup {
             // 不自动回滚；对账自身不抛错。
             runStep("recoverInterruptedRestore") {
                 BackupManager.reconcileInterruptedRestore()
+            }
+            // 内置 Lite → Base 用户词迁移：必须在引擎打开 LevelDB
+            // 之前跑（复制才是一致快照）；原 Lite 词库保留作回滚。
+            runStep("baseMigration") {
+                BaseMigration.run(DataManager.schemeDirsRoot, context)
             }
             if (resourcesReady) {
                 val engineReady = runStep("setupEngine") { setupEngine(context) }

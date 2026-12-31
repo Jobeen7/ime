@@ -41,7 +41,7 @@ import kotlin.concurrent.withLock
  *   （全变体共用，仍落共享目录；非万象目录不显示模型行）。
  *
  * 更新目标（[UpdateTarget]）：当前目录自带 dicts/ 时更新该目录，
- * 否则更新共享目录（内置 Lite 的词库就在共享层）；非万象目录无官方
+ * 否则更新共享目录（内置 Base 的词库就在共享层）；非万象目录无官方
  * 更新源，不自动检查，只展示本地版本与词库指纹。
  *
  * 安全策略（修改时必须遵守）：
@@ -80,7 +80,7 @@ object WanxiangUpdateManager {
     private const val SCHEMA_BASE_ZIP_NAME = "rime-wanxiang-base.zip"
     private const val SCHEMA_PURE_ZIP_NAME = "rime-wanxiang-pure.zip"
 
-    /** 更新目标：内置 Lite 走共享目录；导入目录走该目录本身。 */
+    /** 更新目标：内置 Base 走共享目录；导入目录走该目录本身。 */
     sealed interface UpdateTarget {
         data object Shared : UpdateTarget
         data class Dir(val dirName: String) : UpdateTarget
@@ -95,7 +95,7 @@ object WanxiangUpdateManager {
 
     /**
      * 当前更新目标：当前目录自带 dicts/ 即该目录，否则共享目录
-     * （内置 Lite 的词库在共享层；空目录引擎回落共享 Lite，同口径）。
+     * （内置 Base 的词库在共享层；空目录引擎回落共享 Base，同口径）。
      */
     fun resolveUpdateTarget(
         context: android.content.Context = com.jobeen.ime.base.util.appContext,
@@ -110,7 +110,7 @@ object WanxiangUpdateManager {
     }
 
     /**
-     * 当前更新源：共享目标即内置 Lite；目录目标只按目录内容判变体
+     * 当前更新源：共享目标即内置 Base；目录目标只按目录内容判变体
      * （[resolveDirUpdateSource]）。变体不明（多变体并存的合并
      * 目录、无变体标记的目录）时一律 [UpdateSource.NoSource]，
      * 绝不回退按当前方案 id 派生：Base 与 Lite 共用 wanxiang_t9 /
@@ -128,7 +128,7 @@ object WanxiangUpdateManager {
         currentSchemaName: String?,
     ): UpdateSource {
         if (target is UpdateTarget.Shared) {
-            return UpdateSource.Wanxiang("Lite", SCHEMA_ZIP_NAME)
+            return UpdateSource.Wanxiang("Base", SCHEMA_BASE_ZIP_NAME)
         }
         if (target !is UpdateTarget.Dir) return UpdateSource.NoSource
         return resolveDirUpdateSource(File(DataManager.schemeDirsRoot, target.dirName))
@@ -177,7 +177,7 @@ object WanxiangUpdateManager {
 
     const val PREFS_NAME = "wanxiang_update"
     internal const val KEY_SCHEMA_VERSION = "schema_version"
-    // 内置随 App 打包的万象 Lite 数据版本（仅作落盘 version.txt 读不到时的
+    // 内置随 App 打包的万象 Base 数据版本（仅作落盘 version.txt 读不到时的
     // 兜底；展示优先读 shared/version.txt，见 readBundledSchemaVersion）。
     // 构建期盖戳（D-L3，WO36）：值由 Gradle 从 resource.zip 内
     // shared/version.txt 取值生成 BuildConfig 字段，不再手写常量；

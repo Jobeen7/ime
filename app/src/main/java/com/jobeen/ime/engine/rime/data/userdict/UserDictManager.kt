@@ -168,4 +168,13 @@ object UserDictManager {
 
     @JvmStatic
     external fun exportUserDictLive(dictName: String, textFile: String): Int
+
+    /**
+     * 原生快照热导出：以 Rime 原生同步格式（`<词典>.userdb.txt`，
+     * 码在前、权重 c/d/t、含删除墓碑与 #@/ 元数据）导出运行中引擎
+     * 已打开的用户词典，供 WebDAV 原生快照同步上传，其他设备
+     * 原生同步可直接合并。成功返回 true。线程约束同热导入/导出。
+     */
+    @JvmStatic
+    external fun exportUserDictSnapshotLive(dictName: String, textFile: String): Boolean
 }

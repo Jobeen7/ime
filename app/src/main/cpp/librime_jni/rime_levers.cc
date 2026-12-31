@@ -167,6 +167,19 @@ jint HotImportUserDict(const char *dict_name, const char *text_file) {
     return api->import_user_dict(dict_name, text_file);
 }
 
+// Native snapshot export (Rime sync format .userdb.txt): UniformBackup
+// writes code-first rows with full c/d/t values, deletion tombstones and
+// #@/ metadata, exactly what desktop Rime sync merges. The table export
+// above drops dee/tick/tombstones, so it cannot serve as a sync snapshot.
+bool HotExportUserDictSnapshot(const char *dict_name, const char *text_file) {
+    rime::an<rime::Db> db = GetOpenUserDb(dict_name);
+    if (!db)
+        return false;
+    if (!rime::UserDbHelper(db).IsUserDb())
+        return false;
+    return rime::UserDbHelper(db).UniformBackup(rime::path(text_file));
+}
+
 jint HotExportUserDict(const char *dict_name, const char *text_file) {
     if (rime::an<rime::Db> db = GetOpenUserDb(dict_name)) {
         if (!rime::UserDbHelper(db).IsUserDb())
@@ -261,6 +274,14 @@ Java_com_jobeen_ime_engine_rime_data_userdict_UserDictManager_exportUserDictLive
     jni::StringChars name(env, dict_name);
     jni::StringChars file(env, text_file);
     return HotExportUserDict(name.get(), file.get());
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_jobeen_ime_engine_rime_data_userdict_UserDictManager_exportUserDictSnapshotLive(
+        JNIEnv *env, jclass, jstring dict_name, jstring text_file) {
+    jni::StringChars name(env, dict_name);
+    jni::StringChars file(env, text_file);
+    return HotExportUserDictSnapshot(name.get(), file.get()) ? JNI_TRUE : JNI_FALSE;
 }
 
 }  // extern "C"

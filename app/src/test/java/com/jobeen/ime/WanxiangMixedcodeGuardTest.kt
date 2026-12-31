@@ -10,7 +10,7 @@ import org.junit.Test
 
 /**
  * 中英混输 mixedcode 方案守卫（施工单 10 H1-1）：
- * 上游 lite 包自带 wanxiang_mixedcode.schema.yaml，但 Jime 的
+ * 上游 base 包自带 wanxiang_mixedcode.schema.yaml，但 Jime 的
  * schema_list 没启用它，且它自身的词典（dicts/mixed，1817 条）没有
  * 一条纯英文词条——只加 schema_list 会交出一个打不出 hello 的“混输”
  * 方案。本测试守三点：清单含 mixedcode、适配源带 Jime 字段与英文翻译
@@ -39,7 +39,7 @@ class WanxiangMixedcodeGuardTest {
     @Test
     fun defaultSchemaListEnablesMixedcodeInOrder() {
         assertEquals(
-            listOf("wanxiang_t9", "wanxiang_lite", "wanxiang_english", "wanxiang_mixedcode"),
+            listOf("wanxiang_t9", "wanxiang", "wanxiang_english", "wanxiang_mixedcode"),
             defaultSchemaList(),
         )
     }
@@ -83,15 +83,15 @@ class WanxiangMixedcodeGuardTest {
     }
 
     @Test
-    fun builtinLiteIdsMatchDefaultSchemaList() {
+    fun builtinBaseIdsMatchDefaultSchemaList() {
         val source = repoFile(
             "app/src/main/java/com/jobeen/ime/data/manager/AppReset.kt",
         ).readText()
-        val marker = "BUILTIN_LITE_IDS = listOf("
+        val marker = "BUILTIN_BASE_IDS = listOf("
         val start = source.indexOf(marker)
-        assertTrue("AppReset.kt 须有 BUILTIN_LITE_IDS", start >= 0)
+        assertTrue("AppReset.kt 须有 BUILTIN_BASE_IDS", start >= 0)
         val end = source.indexOf(")", start + marker.length)
-        assertTrue("BUILTIN_LITE_IDS 须闭合", end > start)
+        assertTrue("BUILTIN_BASE_IDS 须闭合", end > start)
         val ids = Regex("\"([^\"]+)\"")
             .findAll(source.substring(start, end))
             .map { it.groupValues[1] }

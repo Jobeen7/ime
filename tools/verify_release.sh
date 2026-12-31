@@ -24,7 +24,7 @@ APK="${1:?usage: verify_release.sh <apk> <versionName> <versionCode>}"
 EXPECTED_VERSION_NAME="${2:?usage: verify_release.sh <apk> <versionName> <versionCode>}"
 EXPECTED_VERSION_CODE="${3:?usage: verify_release.sh <apk> <versionName> <versionCode>}"
 EXPECTED_SIGNER_SHA256="511831cbb45c4248d15508c0ca1fe563799b31be2b45ac07b40ded6bf9a44744"
-EXPECTED_RESOURCE_SHA256="a276aba9e91d749d5fb8583f6f01f1a458750161d96c14545bfff3e8c56fab02"
+EXPECTED_RESOURCE_SHA256="0ad0e71b3f4f6e2d1328010d831cb79e1c1d8fb91015463317b9de3ceaaea92f"
 # 登记一致性（.52 审查）：常量须与 tools/wanxiang-builtin/README.md
 # 登记的 sha256 一致，不一致即失败（防手工同步漂移）。
 REGISTRY_SHA256="$(sed -n 's/.*sha256：`\([0-9a-f]\{64\}\)`.*/\1/p' "$(dirname "$0")/wanxiang-builtin/README.md" | head -1)"

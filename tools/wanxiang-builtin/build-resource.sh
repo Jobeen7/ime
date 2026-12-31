@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # 可复现打包 app/src/main/assets/resource.zip（内置万象方案）。
 #
-# 流程：下载官方 lite zip → 校验大小与 sha256 → 解压（官方包为根目录
+# 流程：下载官方 base zip → 校验大小与 sha256 → 解压（官方包为根目录
 # 平铺）→ 整体放入 shared/ → 用本目录五个适配文件覆盖 shared/ 同名
 # 文件 → 加入 model/predict.marisa（本目录受控文件 predict.marisa，
-# 官方 lite 包不含此文件，取后按 MARISA_SHA256 校验，不符即停）→ 以
+# 官方 base 包不含此文件，取后按 MARISA_SHA256 校验，不符即停）→ 以
 # 固定排序、固定时间戳打包 → 输出成品路径与 sha256。
 #
 # 依赖：bash、curl、python3（大小与 sha256 均走 python3，不依赖 GNU
@@ -17,10 +17,10 @@
 set -euo pipefail
 
 VERSION="v18.4.3"
-ASSET="rime-wanxiang-lite.zip"
+ASSET="rime-wanxiang-base.zip"
 URL="https://github.com/amzxyz/rime-wanxiang/releases/download/${VERSION}/${ASSET}"
-EXPECTED_SIZE=24262143
-EXPECTED_SHA256="b4312108977121a785bac9f8407450ccc54b2cdaf61df210dcdddd53a318dff2"
+EXPECTED_SIZE=26349839
+EXPECTED_SHA256="c9c599ea24ae3e1711784d0e11ea77f1d8d541bde147e868e29909a635135439"
 # model/predict.marisa 的登记 sha256（与 README.md「model/ 的来源」一致）
 MARISA_SHA256="bcd55c3e7b149a5611cde4d027781710f50533c90e67ab9fc7824e96ff62701d"
 
@@ -62,11 +62,11 @@ with zipfile.ZipFile(src) as z:
 PY
 
 # 适配的载体：本目录五文件覆盖 shared/ 同名文件
-for f in default.yaml wanxiang_t9.schema.yaml wanxiang_lite.schema.yaml wanxiang_english.schema.yaml wanxiang_mixedcode.schema.yaml; do
+for f in default.yaml wanxiang_t9.schema.yaml wanxiang.schema.yaml wanxiang_english.schema.yaml wanxiang_mixedcode.schema.yaml; do
     cp "${SCRIPT_DIR}/${f}" "${WORK}/tree/shared/${f}"
 done
 
-# model/predict.marisa 取自本目录受控文件（官方 lite 包没有 model/）；
+# model/predict.marisa 取自本目录受控文件（官方 base 包没有 model/）；
 # 文件缺失时直接失败，不静默产出残包
 mkdir -p "${WORK}/tree/model"
 if [ ! -f "${SCRIPT_DIR}/predict.marisa" ]; then

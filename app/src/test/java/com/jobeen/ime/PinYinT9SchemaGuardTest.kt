@@ -6,7 +6,7 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 /**
- * 万象内置包 T9 方案的 Jime 适配守卫（换包回归防线）：官方 lite
+ * 万象内置包 T9 方案的 Jime 适配守卫（换包回归防线）：官方 base
  * 包把 speller/algebra 的单字母缩写拼写注释掉了，Jime 适配要求
  * 小写 abbrev 行启用、且位于 derive 全量大写行之后（后置才不会
  * 对纯数字串派生数字缩写、且点选回写所需的小写单字母拼写仍在），

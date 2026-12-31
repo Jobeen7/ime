@@ -121,10 +121,9 @@ class PeriodicSyncJobService : JobService() {
             }
 
         /**
-         * 待同步词典表：与 syncAllDicts 同口径，滤掉 stats（输入统计数据库，
-         * 导出恒 -1，非用户词库）。纯函数，供单测。
+         * 待同步词典表：与 syncAllDicts 同口径，滤掉 stats 与迁移回滚的 wanxiang_lite（wanxiang 同时存在时）。纯函数，供单测。
          */
         internal fun dictsToSync(dicts: List<String>): List<String> =
-            dicts.filterNot { WebDavSync.isSyncSkippedDict(it) }
+            dicts.filterNot { WebDavSync.isSyncSkippedDict(it, dicts) }
     }
 }

@@ -19,11 +19,11 @@ import kotlinx.coroutines.withContext
  * 重置应用设置：回到默认安装状态（初始状态）。
  *
  * 锁死范围（Lee 2026-10-24 定，多目录模型下重定 2026-10-25）：
- * - 只有内置 Lite（tools/wanxiang-builtin/default.yaml schema_list 顺序）
+ * - 只有内置 Base（tools/wanxiang-builtin/default.yaml schema_list 顺序）
  * - 所有设置回默认（白名单内 SharedPreferences 清空后重写启用表）
  * - 全部方案目录清掉（方案目录根的全部孩子：自装方案文件、登记、
  *   各目录学习词 LevelDB 全部随目录删除；当前目录指针随偏好清空
- *   回落初始目录，初始目录本身不预建——引擎在空目录上启动即回 Lite）
+ *   回落初始目录，初始目录本身不预建——引擎在空目录上启动即回 Base）
  * - WebDAV 绑定清掉（属偏好，随白名单清空而清；同步 UUID 随之作废，
  *   旧远端文件夹不自动删除，下次同步生成新 UUID）
  * - 学习词清零（各目录用户词库 LevelDB 随目录删除而清）
@@ -32,15 +32,15 @@ import kotlinx.coroutines.withContext
  *   历史）整表清空并 VACUUM 物理擦除；输入统计（含终身字数）
  *   一并清。默认种子（常用语/AI 服务商）随 seeded 标记清除在
  *   下次访问时按默认安装状态重新播种。
- * 刻意不动：shared/（内置 Lite 数据住在这里，删了就没兜底）、
+ * 刻意不动：shared/（内置 Base 数据住在这里，删了就没兜底）、
  * 语音模型文件（下载的大文件，不是设置与个人数据）、
  * cacheDir（临时文件）。顺序：先删方案目录根的孩子（失败即中止，
  * 不动偏好），再清数据库与统计，再清偏好、写回启用表，最后重启引擎（新引擎在空初始目录上启动，shared 层
- * Lite 即为全部可用方案）。
+ * Base 即为全部可用方案）。
  */
 object AppReset {
-    /** 内置 Lite 方案集，顺序与默认 default.yaml 的 schema_list 一致。 */
-    val BUILTIN_LITE_IDS = listOf("wanxiang_t9", "wanxiang_lite", "wanxiang_english", "wanxiang_mixedcode")
+    /** 内置 Base 方案集，顺序与默认 default.yaml 的 schema_list 一致。 */
+    val BUILTIN_BASE_IDS = listOf("wanxiang_t9", "wanxiang", "wanxiang_english", "wanxiang_mixedcode")
 
     /**
      * 重置时清空的偏好文件名白名单（只列全树实际存在的，不凭空编造；
@@ -134,7 +134,7 @@ object AppReset {
                     SchemaManager.PREFS_NAME,
                     Context.MODE_PRIVATE,
                 )
-                SchemaManager.saveEnabledIds(schemaPrefs, SchemeDirs.INITIAL_DIR, BUILTIN_LITE_IDS)
+                SchemaManager.saveEnabledIds(schemaPrefs, SchemeDirs.INITIAL_DIR, BUILTIN_BASE_IDS)
                 RimeDaemon.restartRime()
             }
         }
