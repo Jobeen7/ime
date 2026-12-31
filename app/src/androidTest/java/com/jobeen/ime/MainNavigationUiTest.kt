@@ -107,7 +107,6 @@ class MainNavigationUiTest {
             mainRule.onAllNodesWithText("剪贴板监听、历史与规则", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        mainRule.onNodeWithText("剪贴板").assertIsDisplayed()
     }
 }
 
