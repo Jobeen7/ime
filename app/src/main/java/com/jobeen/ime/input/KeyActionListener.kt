@@ -41,6 +41,14 @@ class KeyActionListener(
     private val inputKeyGate = InputKeyGate()
 
     override fun onKeyAction(action: KeyboardAction) {
+        // 左拖门控下沉：面板／符号栏直达本入口的动作同样吞掉，
+        // 只放行左拖自身分相。
+        if (action !is KeyboardAction.SwipeDeleteCharsAction &&
+            (service as? ImeInputMethodService)?.keyboardWindow
+                ?.isSwipeDeleteActive == true
+        ) {
+            return
+        }
         // P4 分段探针（分发段）：起点标记；门控关时 stageStart 返回 -1，
         // 末尾 noteStage 即 no-op。早返回路径（MultiReturnAction 取不到
         // 输入连接）不产生样本——该路径本就不走到引擎分发。

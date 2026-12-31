@@ -33,6 +33,7 @@ import com.jobeen.ime.engine.data.CandidatePinYin
 import com.jobeen.ime.engine.data.EngineMessage
 import com.jobeen.ime.engine.data.EngineMessage.Candidate
 import com.jobeen.ime.input.ImeInputMethodService
+import com.jobeen.ime.input.InputFieldKey
 import com.jobeen.ime.input.panel.component.CandidateGridView
 import com.jobeen.ime.input.panel.component.ClipboardView
 import com.jobeen.ime.input.panel.component.ClipboardTab
@@ -1507,6 +1508,21 @@ class KawaiiPanel(
         return blocked
     }
 
+    private fun currentFieldKey(): InputFieldKey? = InputFieldKey.of(
+        (context as? ImeInputMethodService)?.currentInputEditorInfo,
+    )
+
+    /** 命令／场景在确认、运行、回填各时点的字段绑定复检。 */
+    private fun commandFieldStillValid(captured: InputFieldKey?): Boolean =
+        commandRunAllowed(
+            captured = captured,
+            current = currentFieldKey(),
+            passwordField = InputFieldPolicy.isPasswordField(
+                (context as? ImeInputMethodService)?.currentInputEditorInfo,
+            ),
+            inCommandPanel = state == State.CommandPanel,
+        )
+
     fun showCommandPanel() {
         if (blockedByPasswordField()) return
         state = State.CommandPanel
@@ -1571,6 +1587,7 @@ class KawaiiPanel(
             return
         }
         if (commandRunJob?.isActive == true) return
+        val capturedField = currentFieldKey()
         val selected = selectedTextSnapshot()
         val clipboard = clipboardTextSnapshot()
         val input = CommandPanelView.resolveInput(selected, clipboard)
@@ -1589,8 +1606,7 @@ class KawaiiPanel(
                     ?.let { aiRepository.getUserPromptById(it) }
                 provider?.name.orEmpty() to (userPrompt?.templateBody ?: "{{input}}")
             }
-            // 查服务商期间用户已离开面板：确认框不再弹出。
-            if (state != State.CommandPanel) return@launch
+            if (!commandFieldStillValid(capturedField)) return@launch
             // 输入之外模板还会带上的剪贴板／选中文字，确认框里
             // 另行列出（字数＋前 200 字），不悄悄一并发送。
             val extra = extraPayloadForConfirmation(template, input, clipboard, selected)
@@ -1623,7 +1639,11 @@ class KawaiiPanel(
                     instruction.name,
                     input.take(200),
                 ) + extraNote,
-                onConfirm = { runCommandInstruction(instruction, input, selected, clipboard) },
+                onConfirm = {
+                    runCommandInstruction(
+                        instruction, input, selected, clipboard, capturedField,
+                    )
+                },
             )
         }
     }
@@ -1641,6 +1661,7 @@ class KawaiiPanel(
     private fun onScenarioReplyClick(instruction: AIInstruction) {
         if (blockedByPasswordField()) return
         if (commandRunJob?.isActive == true) return
+        val capturedField = currentFieldKey()
         val clipboard = clipboardTextSnapshot()
         if (clipboard.isBlank()) {
             showGroupToast(context.getString(R.string.ai_scenario_no_input))
@@ -1656,8 +1677,7 @@ class KawaiiPanel(
             }
             // 记忆匹配在确认前算好：确认框里的背景条数与实际发送的一致。
             val match = withContext(Dispatchers.IO) { jevMemory.matchMemory(clipboard) }
-            // 查服务商／记忆期间用户已离开面板：确认框不再弹出。
-            if (state != State.CommandPanel) return@launch
+            if (!commandFieldStillValid(capturedField)) return@launch
             val memoryCount = match.notes.size + match.contacts.size + match.history.size
             // 确认框列出将发送的记忆命中项预览（.52 审查），
             // 不再只报条数；预览与实际拼入的背景同源同批。
@@ -1675,7 +1695,7 @@ class KawaiiPanel(
                     clipboard.take(200),
                     memoryNote,
                 ),
-                onConfirm = { runScenarioReply(instruction, clipboard, match) },
+                onConfirm = { runScenarioReply(instruction, clipboard, match, capturedField) },
                 maxLines = 16,
             )
         }
@@ -1693,7 +1713,9 @@ class KawaiiPanel(
         instruction: AIInstruction,
         clipboardText: String,
         match: MemoryMatch,
+        capturedField: InputFieldKey?,
     ) {
+        if (!commandFieldStillValid(capturedField)) return
         if (commandRunJob?.isActive == true) return
         commandPanelView.setRunning(true, instruction.name)
         commandRunJob = appScope.launch {
@@ -1781,7 +1803,9 @@ class KawaiiPanel(
                 return@launch
             }
             commandPanelView.showScenarioResult(parsed) { candidate ->
-                if (blockedByPasswordField()) return@showScenarioResult
+                if (!commandFieldStillValid(capturedField)) {
+                    return@showScenarioResult
+                }
                 listener?.onCommandResultCommit(candidate)
                 returnToKeyboard()
             }
@@ -1803,7 +1827,9 @@ class KawaiiPanel(
         input: String,
         selectedText: String,
         clipboardText: String,
+        capturedField: InputFieldKey?,
     ) {
+        if (!commandFieldStillValid(capturedField)) return
         if (commandRunJob?.isActive == true) return
         commandPanelView.setRunning(true, instruction.name)
         commandRunJob = appScope.launch {
@@ -1881,7 +1907,7 @@ class KawaiiPanel(
                 showGroupToast(context.getString(R.string.ai_empty_result))
                 return@launch
             }
-            commitCommandResult(result, input)
+            commitCommandResult(result, input, capturedField)
             returnToKeyboard()
         }
     }
@@ -1893,9 +1919,13 @@ class KawaiiPanel(
      * 光标前文字（某些应用不给）或对不上时保持原样直接插入，
      * 不丢结果、不崩。选中时提交本身替换选区，不删。
      */
-    private fun commitCommandResult(result: String, source: String) {
-        // 运行期间切到密码框：结果不回填（硬拦最后一道）
-        if (blockedByPasswordField()) return
+    private fun commitCommandResult(
+        result: String,
+        source: String,
+        capturedField: InputFieldKey?,
+    ) {
+        // 运行期间切字段／切到密码框／离开面板：结果不回填。
+        if (!commandFieldStillValid(capturedField)) return
         val ic = runCatching {
             (context as? ImeInputMethodService)?.activeInputConnection()
         }.getOrNull()
@@ -1930,7 +1960,11 @@ class KawaiiPanel(
         addPhraseActive = false
     }
 
+    private var pendingClipboardCheck: Runnable? = null
+
     override fun onFinishInputView(finishingInput: Boolean) {
+        pendingClipboardCheck?.let { view.removeCallbacks(it) }
+        pendingClipboardCheck = null
         confirmOverlay.dismiss()
         // 取消工具栏未触发的延迟点击（Palette/CloseKeyboard），避免输入结束后迟到执行
         view.cancelDelayedTaps()
@@ -1957,12 +1991,15 @@ class KawaiiPanel(
             ClipboardManager.checkCurrentClipboard(context)
             checkPendingCopy()
         }
-        view.postDelayed({
+        pendingClipboardCheck?.let { view.removeCallbacks(it) }
+        val check = Runnable {
             appScope.launch {
                 ClipboardManager.checkCurrentClipboard(context)
                 checkPendingCopy()
             }
-        }, 500L)
+        }
+        pendingClipboardCheck = check
+        view.postDelayed(check, 500L)
     }
 
     private fun checkPendingCopy() {
@@ -2204,3 +2241,12 @@ class KawaiiPanel(
  */
 internal fun shouldApplyDeferredCandidates(capturedGeneration: Int, currentGeneration: Int): Boolean =
     capturedGeneration == currentGeneration
+
+
+/** 命令／场景字段绑定判定（纯函数）：仍在命令面板、非密码框、字段未变。 */
+internal fun commandRunAllowed(
+    captured: InputFieldKey?,
+    current: InputFieldKey?,
+    passwordField: Boolean,
+    inCommandPanel: Boolean,
+): Boolean = inCommandPanel && !passwordField && captured == current

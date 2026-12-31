@@ -366,6 +366,7 @@
     <string name="clipboard_tab">剪切板</string>
     <string name="phrase_tab">常用语</string>
     <string name="phrase_empty">暂无常用语</string>
+    <string name="phrase_load_failed">常用语读取失败，请重试</string>
     <string name="phrase_add">新建常用语</string>
     <string name="phrase_add_title">常用语</string>
     <string name="phrase_add_success">常用语添加成功</string>

@@ -46,6 +46,7 @@ import timber.log.Timber
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
@@ -77,6 +78,8 @@ class ImeInputMethodService : InputMethodService() {
         @Volatile
         var isKeyboardVisible: Boolean = false
             private set
+
+        private const val INLINE_AUTOFILL_INFLATE_TIMEOUT_MS = 3000L
     }
 
     internal val engine: IEngine? get() = EngineFactory.current()
@@ -789,24 +792,27 @@ class ImeInputMethodService : InputMethodService() {
         // 绑定请求字段身份：膨胀完成时字段已换（代次未被推进的
         // 边角）也丢弃，凭据胶囊不许落到别的字段。
         val requestedField = InputFieldKey.of(currentInputEditorInfo)
-        val pinnedViews =
-            java.util.Collections.synchronizedList(mutableListOf<android.view.View>())
-        val scrollViews =
-            java.util.Collections.synchronizedList(mutableListOf<android.view.View>())
+        // 按原序槽位收集，膨胀完成顺序不影响显示顺序。
+        val slots = arrayOfNulls<android.view.View>(suggestions.size)
+        val pinnedFlags = BooleanArray(suggestions.size) {
+            suggestions[it].info?.isPinned == true
+        }
         val remaining = java.util.concurrent.atomic.AtomicInteger(suggestions.size)
-        // 膨胀尺寸定高 40dp（与 spec 一致）：WRAP_CONTENT 高会让
-        // 提供方按内容压扁胶囊背景（真机「错位」截图）。
         val size = android.util.Size(
             android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
             (com.jobeen.ime.input.keyboard.window.InlineAutofillBar.CHIP_HEIGHT_DP *
                 resources.displayMetrics.density).roundToInt(),
         )
-        for (suggestion in suggestions) {
-            val pinned = suggestion.info?.isPinned == true
+        // 膨胀超时：剩余永不归零时推进代次并清行，迟到结果凭代次丢弃。
+        mainHandler.postDelayed({
+            if (remaining.get() > 0 && generation == inlineAutofillGeneration) {
+                inlineAutofillGeneration++
+                view.showInlineAutofill(emptyList(), emptyList())
+            }
+        }, INLINE_AUTOFILL_INFLATE_TIMEOUT_MS)
+        suggestions.forEachIndexed { index, suggestion ->
             suggestion.inflate(this, size, inlineAutofillExecutor) { contentView ->
-                if (contentView != null) {
-                    (if (pinned) pinnedViews else scrollViews).add(contentView)
-                }
+                if (contentView != null) slots[index] = contentView
                 if (remaining.decrementAndGet() == 0) {
                     mainHandler.post {
                         if (inlineAutofillCompletionValid(
@@ -816,7 +822,10 @@ class ImeInputMethodService : InputMethodService() {
                                 InputFieldKey.of(currentInputEditorInfo),
                             )
                         ) {
-                            view.showInlineAutofill(pinnedViews.toList(), scrollViews.toList())
+                            val ordered = orderInlineAutofillSlots(
+                                slots.toList(), pinnedFlags.toList(),
+                            )
+                            view.showInlineAutofill(ordered.first, ordered.second)
                         }
                     }
                 }
@@ -880,7 +889,7 @@ class ImeInputMethodService : InputMethodService() {
                 }
             }
         }
-        if (messageObserveJob == null) {
+        if (messageObserveJob?.isActive != true) {
             messageObserveJob = scope?.let { scope ->
                 engine?.observeMessages(scope) {
                     keyboardWindow?.handleEngineMessage(it)
@@ -983,6 +992,7 @@ class ImeInputMethodService : InputMethodService() {
     }
 
     internal fun handleTextEditingAction(action: TextEditView.Action) {
+        if (keyboardWindow?.isSwipeDeleteActive == true) return
         val ic = activeInputConnection()
         when (action) {
             is TextEditView.Action.MoveLeft -> sendCombinationKeyEvent(
@@ -1060,7 +1070,9 @@ class ImeInputMethodService : InputMethodService() {
         )
         lastSelectionStart = newSelStart
         lastSelectionEnd = newSelEnd
-        keyboardWindow?.onSelectionUpdate(newSelStart, newSelEnd)
+        keyboardWindow?.onSelectionUpdate(
+            newSelStart, newSelEnd, candidatesStart, candidatesEnd,
+        )
         // 光标/选区变化：已登记位置的清字账本条目，位置不一致即作废
         ClearedTextLedger.onSelectionChanged(newSelStart, newSelEnd)
         // 光标/选区变化：engine 侧光标前文本缓存失效
@@ -1192,4 +1204,21 @@ internal fun stretchToMatchParent(view: View) {
     params.width = ViewGroup.LayoutParams.MATCH_PARENT
     params.height = ViewGroup.LayoutParams.MATCH_PARENT
     view.layoutParams = params
+}
+
+
+/** 内联自动填充槽位按原序拆 pinned／scrollable（纯函数）。 */
+internal fun <T> orderInlineAutofillSlots(
+    slots: List<T?>,
+    pinnedFlags: List<Boolean>,
+): Pair<List<T>, List<T>> {
+    val pinned = mutableListOf<T>()
+    val scrollable = mutableListOf<T>()
+    slots.forEachIndexed { index, view ->
+        if (view != null) {
+            if (pinnedFlags.getOrElse(index) { false }) pinned += view
+            else scrollable += view
+        }
+    }
+    return pinned to scrollable
 }

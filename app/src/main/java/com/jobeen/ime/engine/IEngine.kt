@@ -99,4 +99,7 @@ interface IEngine {
     /** 光标/选区变化：与光标位置相关的缓存（如光标前文本）应失效 */
     fun onSelectionChanged()
     fun observeMessages(scope: CoroutineScope, onMessage: suspend (EngineMessage) -> Unit): Job
+
+    /** 当前输入框代次（换框推进）；落屏前复检迟到提交。缺省 -1 表示未绑定。 */
+    fun currentFieldGen(): Long = -1L
 }

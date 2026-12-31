@@ -18,10 +18,13 @@ internal const val SWIPE_DELETE_STEP_DP = 18f
  * 一字，其后每多拖一步进多一字。拖回容差内回到 0（全恢复）。
  * [dxPx] 为相对按下点的横向位移，左为负。
  */
+internal const val SWIPE_DELETE_MAX_COUNT = 256
+
 internal fun swipeDeleteCount(dxPx: Float, tolerancePx: Float, stepPx: Float): Int {
     val left = -dxPx
     if (left <= tolerancePx) return 0
-    return 1 + ((left - tolerancePx) / stepPx).toInt()
+    return (1 + ((left - tolerancePx) / stepPx).toInt())
+        .coerceAtMost(SWIPE_DELETE_MAX_COUNT)
 }
 
 /** 文本按字素簇切分（emoji／组合字不拆，与退格删字同口径）。 */
@@ -131,11 +134,27 @@ internal class SwipeDeleteMachine(
 
     val isActive: Boolean get() = state == State.ACTIVE
 
+    /**
+     * 窗口层快照字数上限：count 不超过它，拖过头再拖回立即恢复，
+     * 不留死区。BEGIN 后由窗口层回告。
+     */
+    var maxCount: Int = SWIPE_DELETE_MAX_COUNT
+        private set
+
+    fun limitCount(max: Int) {
+        maxCount = max.coerceIn(0, SWIPE_DELETE_MAX_COUNT)
+        if (count > maxCount) count = maxCount
+    }
+
+    private fun cappedCount(dx: Float): Int =
+        swipeDeleteCount(dx, tolerancePx, stepPx).coerceAtMost(maxCount)
+
     fun onDown(x: Float, y: Float) {
         state = State.TRACKING
         downX = x
         downY = y
         count = 0
+        maxCount = SWIPE_DELETE_MAX_COUNT
         repeatCancelSent = false
     }
 
@@ -158,14 +177,14 @@ internal class SwipeDeleteMachine(
                 if (cancelRepeat) repeatCancelSent = true
                 if (dx < -tolerancePx && abs(dx) > abs(dy)) {
                     state = State.ACTIVE
-                    count = swipeDeleteCount(dx, tolerancePx, stepPx)
+                    count = cappedCount(dx)
                     Effect(consumed = true, cancelRepeat = cancelRepeat, begin = count)
                 } else {
                     Effect(cancelRepeat = cancelRepeat)
                 }
             }
             State.ACTIVE -> {
-                val newCount = swipeDeleteCount(dx, tolerancePx, stepPx)
+                val newCount = cappedCount(dx)
                 val update = if (newCount != count) newCount else null
                 count = newCount
                 Effect(consumed = true, update = update)
@@ -180,14 +199,14 @@ internal class SwipeDeleteMachine(
         return when (state) {
             State.ACTIVE -> {
                 // 抬手最终位置参与判定：MOVE 被合并时位移只在这里。
-                count = swipeDeleteCount(dx, tolerancePx, stepPx)
+                count = cappedCount(dx)
                 Effect(consumed = true, commit = count)
             }
             State.TRACKING -> {
                 // 快速一拖：位移只体现在抬手坐标时照常进入并确认。
                 if (dx < -tolerancePx && abs(dx) > abs(dy)) {
                     state = State.ACTIVE
-                    count = swipeDeleteCount(dx, tolerancePx, stepPx)
+                    count = cappedCount(dx)
                     Effect(consumed = true, begin = count, commit = count)
                 } else {
                     state = State.IDLE

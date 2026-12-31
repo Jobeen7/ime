@@ -750,7 +750,9 @@ abstract class BaseKeyboard(
                                 .get(context).scaledTouchSlop.toFloat(),
                         )
                         val keyView = this
-                        gestureHandlers += { event ->
+                        // 左拖优先于上／下滑：斜拖时先由左拖判定占优
+                        // 方向，纵向占优时它不消费，上／下滑照常。
+                        gestureHandlers.add(0) { event ->
                             handleSwipeDeleteGesture(event, machine, keyView)
                         }
                     }
@@ -1002,6 +1004,11 @@ abstract class BaseKeyboard(
         swipeDeleteMachine?.onBeginRejected()
     }
 
+    /** 窗口层回告快照字数上限，拖过头再拖回不留死区。 */
+    fun limitSwipeDeleteChars(maxCount: Int) {
+        swipeDeleteMachine?.limitCount(maxCount)
+    }
+
     /**
      * 退格左拖手势接线：状态机效果逐项落到连发摘除与动作下发。
      * BEGIN 同步下发，窗口层回拒时状态机已转 REJECTED、手势不消费。
@@ -1014,6 +1021,17 @@ abstract class BaseKeyboard(
     ): Boolean {
         when (event.type) {
             CustomGestureView.GestureType.Down -> {
+                if (machine.isActive) {
+                    // 上一手势 UP/CANCEL 丢失：先取消旧会话全恢复，
+                    // 不让残留会话吞掉后续全部动作。
+                    onAction(
+                        KeyboardAction.SwipeDeleteCharsAction(
+                            KeyboardAction.SwipeDeleteCharsAction.Phase.CANCEL,
+                        )
+                    )
+                    machine.finish()
+                    if (swipeDeleteMachine === machine) swipeDeleteMachine = null
+                }
                 machine.onDown(event.x, event.y)
                 // 已有另一退格在拖删：多指不并发两段。
                 val active = swipeDeleteMachine
@@ -1279,6 +1297,9 @@ internal fun composeGestureHandlers(
     var consumed = false
     for (handler in handlers) {
         if (handler(event)) consumed = true
+        // Up 已被消费（如左拖确认）时不再跑后续 handler，防斜拖
+        // 双动作；Cancel 不短路，瞬时状态清理人人有份。
+        if (consumed && event.type == CustomGestureView.GestureType.Up) break
     }
     consumed
 }

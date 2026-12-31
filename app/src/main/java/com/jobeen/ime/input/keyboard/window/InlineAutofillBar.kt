@@ -85,7 +85,8 @@ internal fun inlineAutofillHidesOnAction(action: KeyboardAction): Boolean = when
     is KeyboardAction.DeleteTextAction,
     is KeyboardAction.SendKeysAction,
     is KeyboardAction.AppKeyEventAction,
-    is KeyboardAction.SnippetAction -> true
+    is KeyboardAction.SnippetAction,
+    is KeyboardAction.SelectCandidateIndexAction -> true
     is KeyboardAction.ClipboardAction ->
         action.kind == KeyboardAction.ClipboardAction.Kind.PASTE ||
             action.kind == KeyboardAction.ClipboardAction.Kind.CUT
@@ -126,7 +127,6 @@ internal fun inlineAutofillHidesOnAction(action: KeyboardAction): Boolean = when
     is KeyboardAction.ToggleEmbeddedInputAction,
     is KeyboardAction.RimeDeployAction,
     is KeyboardAction.RimeSyncAction,
-    is KeyboardAction.SelectCandidateIndexAction,
     is KeyboardAction.ShowPhraseViewAction,
     is KeyboardAction.CandidatesBarToggleAction,
     is KeyboardAction.KeyboardMenuAction,

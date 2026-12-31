@@ -6,7 +6,13 @@ import com.jobeen.ime.base.util.hasEnoughSpace
 import com.jobeen.ime.data.manager.RimeSyncPrefs
 import com.jobeen.ime.engine.rime.daemon.RimeSession
 import com.jobeen.ime.engine.rime.data.DataManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -22,6 +28,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.InterruptedIOException
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.net.URI
@@ -64,6 +71,40 @@ object WebDavSync {
      * 走 downloadLocked（已持锁变体），避免 Mutex 不可重入自死锁。
      */
     private val syncMutex = Mutex()
+
+    /** runCatching 不吞取消：CancellationException 原样重抛。 */
+    private suspend inline fun <T> runCatchingCancellable(
+        block: suspend () -> T,
+    ): Result<T> = try {
+        Result.success(block())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        Result.failure(e)
+    }
+
+    /**
+     * 执行请求并在取消时取消 OkHttp Call：阻塞 execute／读 body
+     * 期间协程取消不会先完成，须 onCancelling 时关 Call 打断。
+     * Call 被取消抛 IOException，协程已取消时转 CancellationException。
+     */
+    private suspend inline fun <T> executeUse(
+        request: Request,
+        block: (Response) -> T,
+    ): T {
+        val call = client.newCall(request)
+        val job = currentCoroutineContext().job
+        @OptIn(ExperimentalCoroutinesApi::class, InternalCoroutinesApi::class)
+        val handle = job.invokeOnCompletion(onCancelling = true) { call.cancel() }
+        try {
+            return call.execute().use(block)
+        } catch (e: IOException) {
+            if (!job.isActive) throw CancellationException("webdav call cancelled")
+            throw e
+        } finally {
+            handle.dispose()
+        }
+    }
 
     /** 服务器上的文件名：每本词典一个文件，多设备共用 */
     fun remoteFileName(dictName: String): String = "$dictName.userdict.txt"
@@ -128,15 +169,15 @@ object WebDavSync {
      * 确保同步目录存在（MKCOL）。同步路径为空（根目录）时跳过。
      * 目录已存在时返回 405 属正常；其他失败不抛错，后续 PUT 会报出真实原因。
      */
-    private fun ensureSyncDir() {
+    private suspend fun ensureSyncDir() {
         if (UserDictPrefs.normalizedSyncPath().isEmpty()) return
         val request = Request.Builder()
             .url(UserDictPrefs.syncDirUrl())
             .header("Authorization", authHeader())
             .method("MKCOL", "".toRequestBody(null))
             .build()
-        runCatching {
-            client.newCall(request).execute().use { response ->
+        runCatchingCancellable {
+            executeUse(request) { response ->
                 if (!response.isSuccessful && response.code != 405) {
                     Timber.w("MKCOL ${UserDictPrefs.syncDirUrl()} -> HTTP ${response.code}")
                 }
@@ -182,7 +223,7 @@ object WebDavSync {
         if (dictName == "." || dictName == "..") return false
         if (dictName.contains("..")) return false
         if ('/' in dictName || '\\' in dictName) return false
-        if (dictName.any { it.code < 0x20 }) return false
+        if (dictName.any { it.code < 0x20 || it.code == 0x7f }) return false
         return true
     }
 
@@ -196,7 +237,7 @@ object WebDavSync {
         for (segment in remoteFile.split("/")) {
             if (segment.isEmpty() || segment == "." || segment == "..") return false
             if ('\\' in segment) return false
-            if (segment.any { it.code < 0x20 }) return false
+            if (segment.any { it.code < 0x20 || it.code == 0x7f }) return false
         }
         return true
     }
@@ -212,13 +253,19 @@ object WebDavSync {
         if (name.isBlank()) return false
         for (segment in name.split("/")) {
             if (segment.isEmpty() || segment == "." || segment == "..") return false
-            if (segment.any { it.code < 0x20 }) return false
+            if (segment.any { it.code < 0x20 || it.code == 0x7f }) return false
         }
         return true
     }
 
     /** PROPFIND 响应体上限：Depth 1 列表正常远小于此，超限即拒读（防整包入内存）。 */
     internal const val MAX_PROPFIND_BYTES = 16L * 1024 * 1024
+
+    /** PROPFIND 条目数上限（与方案文件 1000 上限同档）。 */
+    internal const val MAX_PROPFIND_ENTRIES = 1000
+
+    /** 目录遍历访问上限（上传收集／方案下载递归共用）。 */
+    internal const val MAX_VISITED_DIRS = 1000
 
     /** 带上限读 PROPFIND 正文：超 [maxBytes] 抛错，调用方按失败处理、不解析半截列表。 */
     internal fun readPropfindBody(
@@ -306,6 +353,7 @@ object WebDavSync {
                     Thread.sleep(wait.coerceAtMost(1000L))
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt()
+                    throw InterruptedIOException("throttled read interrupted")
                 }
             }
         }
@@ -357,7 +405,7 @@ object WebDavSync {
      * 本次上传，不在未核实的情况下覆盖远端）。只做比较用，不
      * 做写入，不带任何前置条件。必须在后台线程调用。
      */
-    private fun fetchRemoteDictHash(fileName: String): String? =
+    private suspend fun fetchRemoteDictHash(fileName: String): String? =
         fetchRemoteUrlHash(remoteUrl(fileName), UserDictManager.MAX_DICT_FILE_BYTES)
 
     /**
@@ -365,14 +413,14 @@ object WebDavSync {
      * 通用版，供目录同步（dirUrl）复用上传侧的复读口径（E-M3）。
      * 404 返回 null；其余失败抛错；超限拒绝哈希。
      */
-    private fun fetchRemoteUrlHash(url: String, maxBytes: Long): String? {
+    private suspend fun fetchRemoteUrlHash(url: String, maxBytes: Long): String? {
         val request = Request.Builder()
             .url(url)
             .header("Authorization", authHeader())
             .header("Accept-Encoding", "identity")
             .get()
             .build()
-        client.newCall(request).execute().use { response ->
+        executeUse(request) { response ->
             if (response.code == 404) return null
             if (!response.isSuccessful) throw httpError("复读远端", response.code, errorDetail(response))
             val body = response.body ?: throw IllegalStateException("复读远端内容为空")
@@ -465,7 +513,7 @@ object WebDavSync {
         syncMutex.withLock { uploadLocked(dictName, session) }
 
     private suspend fun uploadLocked(dictName: String, session: RimeSession): Result<Int> = withContext(Dispatchers.IO) {
-        runCatching {
+        runCatchingCancellable {
             checkConfigured()
             // 上传侧黑名单：非法词典名直接拒绝（不拼远端路径、不建临时文件）。
             require(isSafeDictName(dictName)) { "词典名非法，拒绝上传" }
@@ -541,7 +589,7 @@ object WebDavSync {
                         // 新的词已先并进本地、随这份合并结果一起写回，不
                         // 靠前置条件。412 若仍出现（服务器自身原因）走下
                         // 方通用失败口径，不再有专属话术。
-                        client.newCall(builder.build()).execute().use { response ->
+                        executeUse(builder.build()) { response ->
                             if (!response.isSuccessful) {
                                 throw httpError("上传", response.code, errorDetail(response))
                             }
@@ -560,7 +608,7 @@ object WebDavSync {
                         .header("Authorization", authHeader())
                         .head()
                         .build()
-                    client.newCall(head).execute().use { response ->
+                    executeUse(head) { response ->
                         if (response.isSuccessful) {
                             val declared = response.header("Content-Length")?.toLongOrNull()
                             if (declared != null && declared != tempFile.length()) {
@@ -572,6 +620,8 @@ object WebDavSync {
                             Timber.w("Upload recheck HEAD non-2xx: ${response.code}")
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: IllegalStateException) {
                     throw e
                 } catch (e: Exception) {
@@ -605,7 +655,7 @@ object WebDavSync {
             .header("Depth", "1")
             .method("PROPFIND", body)
             .build()
-        client.newCall(request).execute().use { response ->
+        executeUse(request) { response ->
             when {
                 response.isSuccessful -> readPropfindBody(response)
                 response.code == 404 ->
@@ -630,7 +680,7 @@ object WebDavSync {
      * 必须在后台线程调用。
      */
     suspend fun listRemoteFiles(): Result<List<String>> = withContext(Dispatchers.IO) {
-        runCatching {
+        runCatchingCancellable {
             parseRemoteEntries(propfindDirXml())
                 .filter { !it.isDirectory }
                 .map { it.name }
@@ -676,15 +726,20 @@ object WebDavSync {
                 val content = match.groupValues[1]
                 val href = hrefRegex.find(content)?.groupValues?.get(1)?.trim()
                     ?: return@mapNotNull null
-                val path = hrefPath(decodeHref(unescapeXmlEntities(href))).trimEnd('/')
+                val decoded = decodeHrefStrict(unescapeXmlEntities(href))
+                    ?: return@mapNotNull null
+                val path = hrefPath(decoded).trimEnd('/')
                 if (path.isEmpty()) return@mapNotNull null
                 val isSelf = path == dirPath
                 val isCollection = isSelf || collectionRegex.containsMatchIn(content)
                 val name = path.substringAfterLast("/")
-                if (name.isEmpty()) return@mapNotNull null
+                if (name.isEmpty() || !isSafeEntryName(name)) {
+                    return@mapNotNull null
+                }
                 RemoteEntry(name, isCollection)
             }
             .distinct()
+            .take(MAX_PROPFIND_ENTRIES)
             .toList()
     }
 
@@ -700,6 +755,10 @@ object WebDavSync {
 
     /** 百分号解码（按 UTF-8 字节还原，空格保持为 %20 解码，不把 + 当空格） */
     private fun decodeHref(href: String): String = decodeHrefImpl(href)
+
+    /** 严格解码：非法百分号序列／非法 UTF-8 返回 null，条目丢弃不改名。 */
+    private fun decodeHrefStrict(href: String): String? =
+        decodeHrefStrictImpl(href)
 
     /**
      * 把 Rime 原生同步快照（`<词典>.userdb.txt`）转置为导入接口要的列序。
@@ -951,7 +1010,7 @@ object WebDavSync {
         remoteFile: String = remoteFileName(dictName),
         preserveSkippedLines: Boolean = false,
     ): Result<DownloadedDict> = withContext(Dispatchers.IO) {
-        runCatching {
+        runCatchingCancellable {
             checkConfigured()
             // 下载侧黑名单：非法词典名/远端文件名直接拒绝（不拼远端路径）。
             require(isSafeDictName(dictName)) { "词典名非法，拒绝下载" }
@@ -972,7 +1031,7 @@ object WebDavSync {
                     .header("Accept-Encoding", "identity")
                     .get()
                     .build()
-                client.newCall(request).execute().use { response ->
+                executeUse(request) { response ->
                     if (response.code == 404) {
                         throw WebDavHttpException(404, "同步目录下没有该备份文件")
                     }
@@ -1049,7 +1108,7 @@ object WebDavSync {
                 // 删除词表随词典同步一起走（并集合并，失败不影响词
                 // 典下载结果）：它有自己的一套 GET→合并→PUT，保证
                 // 远端删除事件每轮下载都被同步到
-                runCatching { syncDeletedWords() }
+                runCatchingCancellable { syncDeletedWords() }
                     .onFailure { Timber.w(it, "Deleted words sync failed") }
                 // 同名下载记一笔该文件的下载时刻（仅显示用）
                 if (sameName) {
@@ -1084,7 +1143,7 @@ object WebDavSync {
      * 成败。
      * 必须在后台线程调用；失败抛异常由调用方决定是否忽略。
      */
-    private fun syncDeletedWords(retried: Boolean = false) {
+    private suspend fun syncDeletedWords(retried: Boolean = false) {
         val store = com.jobeen.ime.data.manager.DeletedWordsStore
         var remoteExists = false
         val remote = mutableMapOf<String, com.jobeen.ime.data.manager.DeletedWordEntry>()
@@ -1095,7 +1154,7 @@ object WebDavSync {
             .header("Accept-Encoding", "identity")
             .get()
             .build()
-        client.newCall(getRequest).execute().use { response ->
+        executeUse(getRequest) { response ->
             when {
                 response.code == 404 -> Unit // 远端还没有这份文件，按空集处理
                 !response.isSuccessful ->
@@ -1146,7 +1205,7 @@ object WebDavSync {
                 // 设备同时首同步时后写者无条件覆盖先写者的结果
                 putBuilder.header("If-None-Match", "*")
             }
-            client.newCall(putBuilder.build()).execute().use { response ->
+            executeUse(putBuilder.build()) { response ->
                 if (response.code == 412 && !retried) {
                     // 远端刚被其他设备改动（或抢先创建）：重走一次合并即收敛
                     syncDeletedWords(retried = true)
@@ -1194,7 +1253,9 @@ object WebDavSync {
                 .head()
                 .build()
             try {
-                client.newCall(headRequest).execute().use { /* 响应本身即证明 */ }
+                executeUse(headRequest) { /* 响应本身即证明 */ }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: SSLException) {
                 return@withContext ConnectionTestResult(
                     reachable = true, tlsOk = false, authOk = false, rootOk = false,
@@ -1211,6 +1272,8 @@ object WebDavSync {
             // 步骤 2：带凭证 PROPFIND——401 归凭证步，其余失败归远端根步。
             val entries = try {
                 parseRemoteEntries(propfindDirXml())
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: WebDavHttpException) {
                 val step = if (e.httpCode == 401) {
                     ConnectionStep.AUTH
@@ -1356,7 +1419,7 @@ object WebDavSync {
                 .header("Depth", "1")
                 .method("PROPFIND", body)
                 .build()
-            val xml = client.newCall(request).execute().use { response ->
+            val xml = executeUse(request) { response ->
                 when {
                     response.isSuccessful -> readPropfindBody(response)
                     // UUID 文件夹尚不存在 = 首次同步，视为空远端（后续 MKCOL/PUT 会建）
@@ -1370,7 +1433,9 @@ object WebDavSync {
                 val content = match.groupValues[1]
                 val href = hrefRegex.find(content)?.groupValues?.get(1)?.trim()
                     ?: return@mapNotNull null
-                val path = hrefPath(decodeHref(unescapeXmlEntities(href))).trimEnd('/')
+                val decoded = decodeHrefStrict(unescapeXmlEntities(href))
+                    ?: return@mapNotNull null
+                val path = hrefPath(decoded).trimEnd('/')
                 if (path.isEmpty() || path == dirPath) return@mapNotNull null
                 val name = path.substringAfterLast("/")
                 // '.'/'..'/空/控制字符名不进列表：'..' 进了清理列表会被
@@ -1381,18 +1446,18 @@ object WebDavSync {
                     lastModifiedRegex.find(content)?.groupValues?.get(1),
                 )
                 DirEntry(name, isCollection, mtime)
-            }.distinct().toList()
+            }.distinct().take(MAX_PROPFIND_ENTRIES).toList()
         }
 
     /** MKCOL（失败只记日志：目录已存在回 405 属正常，后续 PUT 会报真实原因）。 */
-    private fun mkcolQuiet(url: String) {
-        runCatching {
+    private suspend fun mkcolQuiet(url: String) {
+        runCatchingCancellable {
             val request = Request.Builder()
                 .url(url)
                 .header("Authorization", authHeader())
                 .method("MKCOL", "".toRequestBody(null))
                 .build()
-            client.newCall(request).execute().use { response ->
+            executeUse(request) { response ->
                 if (!response.isSuccessful && response.code != 405) {
                     Timber.w("MKCOL $url -> HTTP ${response.code}")
                 }
@@ -1468,7 +1533,7 @@ object WebDavSync {
      * 因 schemes/<目录名>/ 及更深父目录从未建过）。本调用内去重；
      * MKCOL 失败只记日志，PUT 会报出真实原因（与 ensureSchemesDir 同口径）。
      */
-    private fun ensureRemoteParentDirs(fullRel: String, ensured: MutableSet<String>) {
+    private suspend fun ensureRemoteParentDirs(fullRel: String, ensured: MutableSet<String>) {
         for (prefix in remoteParentDirRels(fullRel)) {
             if (ensured.add(prefix)) {
                 mkcolQuiet(remoteUrl(prefix))
@@ -1476,13 +1541,13 @@ object WebDavSync {
         }
     }
 
-    private fun httpPutFile(url: String, file: File) {
+    private suspend fun httpPutFile(url: String, file: File) {
         val request = Request.Builder()
             .url(url)
             .header("Authorization", authHeader())
             .put(file.asRequestBody("application/octet-stream".toMediaType()))
             .build()
-        client.newCall(request).execute().use { response ->
+        executeUse(request) { response ->
             if (!response.isSuccessful) {
                 // 报错带上失败文件的 URL：此前只有状态码，定不了是哪一级父目录缺失。
                 throw httpError("上传", response.code, errorDetail(response), url)
@@ -1497,7 +1562,7 @@ object WebDavSync {
      * 失败路径只删 tmp、旧目标原样保留。真失败返回 FAILED（不抛错，
      * 调用方按三态记账），404 返回 NOT_FOUND。
      */
-    private fun httpGetToFile(
+    private suspend fun httpGetToFile(
         url: String,
         target: File,
         maxBytes: Long = MAX_SYNC_FILE_BYTES,
@@ -1508,8 +1573,8 @@ object WebDavSync {
             .header("Accept-Encoding", "identity")
             .get()
             .build()
-        return runCatching {
-            client.newCall(request).execute().use { response ->
+        return runCatchingCancellable {
+            executeUse(request) { response ->
                 when {
                     response.code == 404 -> HttpGetResult.NOT_FOUND
                     !response.isSuccessful ->
@@ -1537,7 +1602,7 @@ object WebDavSync {
                                 // 不失败，调用方按跳过处理（本地旧文件不动，下次重下）。
                                 if (declared > 0) throw IllegalStateException("下载长度与 Content-Length 不符")
                                 tmp.delete()
-                                return@use HttpGetResult.EMPTY
+                                return@executeUse HttpGetResult.EMPTY
                             }
                             if (declared >= 0 && written != declared) {
                                 throw IllegalStateException("下载长度与 Content-Length 不符")
@@ -1564,7 +1629,7 @@ object WebDavSync {
 
     private fun schemesUrl(): String = "${UserDictPrefs.syncDirUrl()}/schemes"
 
-    private fun ensureSchemesDir() {
+    private suspend fun ensureSchemesDir() {
         ensureSyncDir()
         mkcolQuiet(schemesUrl())
     }
@@ -1592,7 +1657,11 @@ object WebDavSync {
         if (rel.isEmpty() || rel.startsWith("/")) return false
         val segments = rel.split('/')
         for (segment in segments) {
-            if (segment.isEmpty() || segment == "..") return false
+            if (segment.isEmpty() || segment == "." || segment == "..") {
+                return false
+            }
+            if ('\\' in segment) return false
+            if (segment.any { it.code < 0x20 || it.code == 0x7f }) return false
         }
         return !isProtectedSchemeRel(rel)
     }
@@ -1621,8 +1690,11 @@ object WebDavSync {
             }
             ?.sortedBy { it.name }
             ?: emptyList()
+        var visitedDirs = 0
         for (dir in dirs) {
-            dir.walkTopDown().filter { it.isFile }.forEach { file ->
+            dir.walkTopDown()
+                .onEnter { ++visitedDirs <= MAX_VISITED_DIRS }
+                .filter { it.isFile }.forEach { file ->
                 // 达上限即真跳出（return out），不再遍历剩余文件：
                 // 原 return@forEach 只跳过当前文件，整棵树仍会被走完。
                 if (out.size >= 1000) return out
@@ -1643,7 +1715,7 @@ object WebDavSync {
      */
     suspend fun uploadSchemes(): Result<Int> = syncMutex.withLock {
         withContext(Dispatchers.IO) {
-            runCatching {
+            runCatchingCancellable {
                 checkConfigured()
                 ensureSchemesDir()
                 val root = DataManager.schemeDirsRoot
@@ -1658,6 +1730,8 @@ object WebDavSync {
                 for (rel in files) {
                     Timber.d("FAB sync: upload file $rel")
                     val file = File(root, rel)
+                    // 空文件不上传：覆盖远端非空文件只会丢内容。
+                    if (file.length() == 0L) continue
                     // 本轮总量配额：超预算即中止本轮（已传文件保留，
                     // 不静默截断），失败记日志进诊断缓冲。
                     if (!quota.tryAdd(file.length())) {
@@ -1738,10 +1812,9 @@ object WebDavSync {
         remoteLastModifiedMsByRel: Map<String, Long?>,
     ): List<String> {
         val committed = mutableListOf<String>()
-        val stagingFiles = staging.walkTopDown().filter { it.isFile }
-            .map { it.relativeTo(staging).path.replace(File.separatorChar, '/') }
-            .sorted()
-        for (rel in stagingFiles) {
+        // 只换已下载文件：未下载底本副本不触碰活目录，下载期间
+        // 发生的本地修改不被旧副本覆盖。
+        for (rel in downloadedRels.sorted()) {
             val staged = File(staging, rel)
             val live = File(root, rel)
             val canonical = live.canonicalFile
@@ -1749,8 +1822,6 @@ object WebDavSync {
                 throw IllegalStateException("方案下载换位越界：$rel")
             }
             live.parentFile?.mkdirs()
-            val oldExists = live.exists()
-            val oldMtime = if (oldExists) live.lastModified() else null
             val moved = staged.renameTo(live) || run {
                 // 跨设备等 rename 失败时的退路：与 httpGetToFile 同口径的 tmp＋rename。
                 val tmp = File(live.parentFile, "${live.name}.tmp-${System.nanoTime()}")
@@ -1771,11 +1842,7 @@ object WebDavSync {
             if (!moved) {
                 throw IllegalStateException("方案下载换位失败：$rel")
             }
-            if (rel in downloadedRels) {
-                remoteLastModifiedMsByRel[rel]?.let { live.setLastModified(it) }
-            } else if (oldExists && oldMtime != null) {
-                live.setLastModified(oldMtime)
-            }
+            remoteLastModifiedMsByRel[rel]?.let { live.setLastModified(it) }
             committed += rel
         }
         return committed
@@ -1796,14 +1863,16 @@ object WebDavSync {
      */
     suspend fun downloadSchemes(): Result<SchemeDownloadSummary> = syncMutex.withLock {
         withContext(Dispatchers.IO) {
-            runCatching {
+            runCatchingCancellable {
                 checkConfigured()
                 ensureSchemesDir()
                 val root = DataManager.schemeDirsRoot.canonicalFile
                 val targets = mutableListOf<SchemeDownloadTarget>()
                 val seen = mutableSetOf<String>()
+                var visitedDirs = 0
                 suspend fun collect(dirRel: String, depth: Int) {
                     if (depth > 6 || targets.size >= 1000) return
+                    if (++visitedDirs > MAX_VISITED_DIRS) return
                     val dirUrl = if (dirRel.isEmpty()) schemesUrl() + "/" else schemesUrl() + "/" + dirRel + "/"
                     val entries = propfindDirEntries(dirUrl)
                     for (entry in entries) {
@@ -1925,7 +1994,7 @@ object WebDavSync {
      */
     suspend fun listUuidRootEntries(uuid: String): Result<List<UuidRootEntry>> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            runCatchingCancellable {
                 checkConfigured()
                 val url = "${UserDictPrefs.syncDirUrl()}/$uuid"
                 propfindDirEntries(url).map { UuidRootEntry(it.relPath, it.isDirectory) }
@@ -1937,14 +2006,14 @@ object WebDavSync {
      * 只删文件，调用方不得拿它删目录（目录删除不在本函数口径内）。
      */
     suspend fun deleteRemoteFile(url: String): Boolean = withContext(Dispatchers.IO) {
-        runCatching {
+        runCatchingCancellable {
             checkConfigured()
             val request = Request.Builder()
                 .url(url)
                 .header("Authorization", authHeader())
                 .delete()
                 .build()
-            client.newCall(request).execute().use { response ->
+            executeUse(request) { response ->
                 response.isSuccessful || response.code == 404
             }
         }.getOrDefault(false)
@@ -2025,7 +2094,7 @@ object WebDavSync {
 
     suspend fun syncAllDicts(session: RimeSession): Result<List<String>> = syncMutex.withLock {
         withContext(Dispatchers.IO) {
-            runCatching {
+            runCatchingCancellable {
                 checkConfigured()
                 val uuid = RimeSyncPrefs.syncFolderUuid(appContext)
                 val dir = com.jobeen.ime.data.manager.SchemeDirs.currentDirName(appContext)
@@ -2045,7 +2114,7 @@ object WebDavSync {
                         Timber.d("Dir sync dict skipped: $dict")
                         continue
                     }
-                    runCatching {
+                    runCatchingCancellable {
                         val remoteDictUrl = dirUrl(base, remoteFileName(dict))
                         // 下载合并进本地（基准哈希 = 刚下载的远端裸字节）
                         val snapshotHash =
@@ -2164,4 +2233,34 @@ internal fun decodeHrefImpl(href: String): String {
         i += Character.charCount(cp)
     }
     return out.toString(Charsets.UTF_8.name())
+}
+
+
+/**
+ * 严格百分号解码：非法 % 序列或非法 UTF-8 字节返回 null，
+ * 调用方丢弃该条目，不静默改名。合法的 U+FFFD 本身照常保留。
+ */
+internal fun decodeHrefStrictImpl(href: String): String? {
+    val out = ByteArrayOutputStream()
+    var i = 0
+    while (i < href.length) {
+        val c = href[i]
+        if (c == '%') {
+            if (i + 2 >= href.length) return null
+            val b = href.substring(i + 1, i + 3).toIntOrNull(16) ?: return null
+            out.write(b)
+            i += 3
+            continue
+        }
+        val cp = Character.codePointAt(href, i)
+        out.write(String(Character.toChars(cp)).toByteArray(Charsets.UTF_8))
+        i += Character.charCount(cp)
+    }
+    return runCatching {
+        Charsets.UTF_8.newDecoder()
+            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+            .decode(java.nio.ByteBuffer.wrap(out.toByteArray()))
+            .toString()
+    }.getOrNull()
 }

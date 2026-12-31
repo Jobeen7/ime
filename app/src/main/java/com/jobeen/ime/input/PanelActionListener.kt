@@ -41,11 +41,17 @@ class PanelActionListener(
      */
     var onDeploySyncRequest: (() -> Unit)? = null
 
+    private fun swipeDeleteActive(): Boolean =
+        service.keyboardWindow?.isSwipeDeleteActive == true
+
     override fun onCandidateSelected(candidate: EngineMessage.Candidate) {
+        if (swipeDeleteActive()) return
+        service.keyboardWindow?.hideInlineAutofill()
         service.engine?.selectCandidate(candidate)
     }
 
     override fun onToolbarAction(action: PanelAction) {
+        if (swipeDeleteActive()) return
         when (action) {
             PanelAction.CloseKeyboard -> service.requestHideSelf(0)
             PanelAction.SwitchKeyboard -> service.keyboardWindow?.view?.toggleMenu()
@@ -130,20 +136,24 @@ class PanelActionListener(
     }
 
     override fun onSidePanelAction(action: KeyboardAction) {
+        if (swipeDeleteActive()) return
         service.keyActionListener?.onKeyAction(action)
     }
 
     override fun onTextEditingAction(action: TextEditView.Action) {
+        if (swipeDeleteActive()) return
         service.handleTextEditingAction(action)
     }
 
     override fun onClipboardItemClick(entry: ClipboardManager.Entry) {
+        if (swipeDeleteActive()) return
         service.keyActionListener?.onKeyAction(KeyboardAction.CommitAction(entry.text))
         // 选取上屏后收起面板回键盘
         service.keyboardWindow?.panel?.returnToKeyboard()
     }
 
     override fun onPhraseClick(phrase: PhraseManager.Phrase) {
+        if (swipeDeleteActive()) return
         service.keyActionListener?.onKeyAction(KeyboardAction.CommitAction(phrase.text))
         // 选取上屏后收起面板回键盘（与剪贴板同口径）
         service.keyboardWindow?.panel?.returnToKeyboard()
@@ -158,6 +168,7 @@ class PanelActionListener(
     }
 
     override fun onCopyTextCommit(text: String) {
+        if (swipeDeleteActive()) return
         service.keyActionListener?.onKeyAction(KeyboardAction.CommitAction(text))
     }
 
@@ -229,28 +240,34 @@ class PanelActionListener(
         }
 
     override fun onCommandResultCommit(text: String) {
+        if (swipeDeleteActive()) return
         // AI 结果字面上屏：不经 Qwerty 标点全半角转换、不成对，
         // 选中文字时替换选区、无选区时在光标处插入。
         service.keyActionListener?.onKeyAction(KeyboardAction.LiteralCommitAction(text))
     }
 
     override fun onCandidateGridDragComplete(candidates: List<EngineMessage.Candidate>) {
+        if (swipeDeleteActive()) return
         service.engine?.resortCandidates(candidates)
     }
 
     override fun onRequestMoreCandidates() {
+        if (swipeDeleteActive()) return
         service.engine?.loadMoreCandidates()
     }
 
     override fun onPageCandidates(backward: Boolean) {
+        if (swipeDeleteActive()) return
         service.engine?.pageCandidates(backward)
     }
 
     override fun onDismissPredictions() {
+        if (swipeDeleteActive()) return
         service.engine?.dismissPredictions()
     }
 
     override fun onCandidateForget(candidate: EngineMessage.Candidate) {
+        if (swipeDeleteActive()) return
         DeletedWordsStore.add(candidate.text)
         // 预测候选、生僻字补字候选、邮箱后缀候选与常用语输入码候选的 index 不是 Rime 组字序号，
         // 给它写墓碑会误伤同序号的真实候选；这类词只靠上面的 App 层过滤隐藏即可
@@ -264,6 +281,7 @@ class PanelActionListener(
     }
 
     override fun onEnterAddPhraseMode() {
+        if (swipeDeleteActive()) return
         service.virtualInputConnection.clear()
         service.phraseAddBridgeActive = true
         service.keyboardWindow?.view?.enterAddPhraseMode(service.virtualInputConnection)

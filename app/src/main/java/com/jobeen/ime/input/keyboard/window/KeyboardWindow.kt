@@ -82,6 +82,20 @@ class KeyboardWindow(
         view.panel.onSelectionUpdate(start, end)
     }
 
+    fun onSelectionUpdate(
+        start: Int,
+        end: Int,
+        candidatesStart: Int,
+        candidatesEnd: Int,
+    ) {
+        view.onSwipeDeleteSelectionUpdate(start, end, candidatesStart, candidatesEnd)
+        view.panel.onSelectionUpdate(start, end)
+    }
+
+    val isSwipeDeleteActive: Boolean get() = view.isSwipeDeleteActive
+
+    fun hideInlineAutofill() = view.hideInlineAutofill()
+
     suspend fun handleEngineMessage(message: EngineMessage) {
         messageHandler.handle(message)
     }

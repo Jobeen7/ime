@@ -63,6 +63,7 @@ fun PhraseSettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var phrases by remember { mutableStateOf<List<PhraseManager.Phrase>>(emptyList()) }
+    var loadFailed by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var shortcutEnabled by remember { mutableStateOf(PhraseManager.isShortcutEnabled(context)) }
     var autoSortEnabled by remember { mutableStateOf(PhraseManager.isAutoSortEnabled(context)) }
@@ -74,8 +75,10 @@ fun PhraseSettingsScreen(
     // L-37：删内层 scope.launch，reload 改 suspend 直挂 LaunchedEffect。
     // DB 调用本身已在 PhraseManager.db() 内切 Dispatchers.IO。
     suspend fun reload() {
-        phrases = if (query.isBlank()) PhraseManager.getAll(context)
-        else PhraseManager.search(context, query.trim())
+        val result = if (query.isBlank()) PhraseManager.loadAll(context)
+        else PhraseManager.searchResult(context, query.trim())
+        loadFailed = result.isFailure
+        phrases = result.getOrDefault(emptyList())
     }
 
     LaunchedEffect(refreshTick, query) { reload() }
@@ -152,7 +155,11 @@ fun PhraseSettingsScreen(
         if (phrases.isEmpty()) {
             Text(
                 text = stringResource(
-                    if (query.isBlank()) R.string.phrase_empty else R.string.phrase_no_match,
+                    when {
+                        loadFailed -> R.string.phrase_load_failed
+                        query.isBlank() -> R.string.phrase_empty
+                        else -> R.string.phrase_no_match
+                    },
                 ),
                 style = prismType.footnote,
                 color = prismColors.secondaryLabel,

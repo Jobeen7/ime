@@ -7,7 +7,14 @@ sealed class EngineMessage {
      * 透传：true 时下游只落屏、不按「打字上屏」记账。引擎内部直接
      * 构造的 Commit（选词上屏、前端提交等）不经该记账路径，恒缺省。
      */
-    data class Commit(val text: String, val direct: Boolean = false) : EngineMessage()
+    data class Commit(
+        val text: String,
+        val direct: Boolean = false,
+        /** 成对提交落屏后光标回退字数；随消息走，不走旁路队列。 */
+        val cursorBack: Int = 0,
+        /** 发起时输入框代次；null 表示未绑定，落屏前不复检。 */
+        val fieldGen: Long? = null,
+    ) : EngineMessage()
 
     /**
      * 候选批次所属的组字快照（性能第 1 条）：随候选消息下发，供

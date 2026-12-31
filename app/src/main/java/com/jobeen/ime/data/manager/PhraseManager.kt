@@ -119,12 +119,24 @@ object PhraseManager {
             shortcut, category, tags, PhraseVariables.decode(variables), lastUsedAt,
         )
 
-    suspend fun getAll(context: Context): List<Phrase> = db(context) { db ->
-        ensureSeeded(context, db)
-        val dao = db.phraseDao()
-        val records = if (isAutoSortEnabled(context)) dao.getAllAutoSorted() else dao.getAll()
-        records.map { it.toPhrase() }
-    } ?: emptyList()
+    /** 读失败与真空区分：失败为 Result.failure，真空为 success(emptyList)。 */
+    suspend fun loadAll(context: Context): Result<List<Phrase>> {
+        val loaded = db(context) { db ->
+            ensureSeeded(context, db)
+            val dao = db.phraseDao()
+            val records = if (isAutoSortEnabled(context)) {
+                dao.getAllAutoSorted()
+            } else {
+                dao.getAll()
+            }
+            records.map { it.toPhrase() }
+        }
+        return loaded?.let { Result.success(it) }
+            ?: Result.failure(IllegalStateException("phrase load failed"))
+    }
+
+    suspend fun getAll(context: Context): List<Phrase> =
+        loadAll(context).getOrDefault(emptyList())
 
     suspend fun getById(context: Context, id: Long): Phrase? = db(context) { db ->
         // 播种不只走 getAll（D-L7）：首次访问若是按 id 取，默认常用语
@@ -133,12 +145,20 @@ object PhraseManager {
         db.phraseDao().getById(id)?.toPhrase()
     }
 
-    suspend fun search(context: Context, query: String): List<Phrase> = db(context) { db ->
-        // 播种不只走 getAll（D-L7）：首次访问若是搜索，默认常用语
-        // 须已播种，否则搜“谢谢”无结果。
-        ensureSeeded(context, db)
-        db.phraseDao().search(query).map { it.toPhrase() }
-    } ?: emptyList()
+    suspend fun searchResult(
+        context: Context,
+        query: String,
+    ): Result<List<Phrase>> {
+        val loaded = db(context) { db ->
+            ensureSeeded(context, db)
+            db.phraseDao().search(query).map { it.toPhrase() }
+        }
+        return loaded?.let { Result.success(it) }
+            ?: Result.failure(IllegalStateException("phrase search failed"))
+    }
+
+    suspend fun search(context: Context, query: String): List<Phrase> =
+        searchResult(context, query).getOrDefault(emptyList())
 
     /** 输入码归一化：小写＋去掉多音节 preedit 的空格／' 分隔（B-PH-1）。 */
     fun normalizeShortcutCode(code: String): String =

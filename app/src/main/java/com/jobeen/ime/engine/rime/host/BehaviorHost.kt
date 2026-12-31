@@ -266,7 +266,7 @@ class BehaviorHost(val rimeJob: IRimeJob) : IBehaviorHost {
      */
     private fun recontrolSegment(): Boolean {
         if (inputStringQueue.isEmpty()) return true
-        if (behaviorQueue.last() is Segmentation) return true
+        if (behaviorQueue.lastOrNull() is Segmentation) return true
         var selectedSize = 0
         selectedPinYinQueue.forEach { selectedSize += it.pinYin.length }
         return selectedSize == inputStringQueue.size

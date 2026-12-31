@@ -362,6 +362,12 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
             // 上一手势的 UP/CANCEL 没送到本键（语音拖拽实测），先复位
             // 再按新手势处理，否则 longPressTriggered 残留毒化这一次。
             if (activePointerId != -1) {
+                // 先通知手势监听方取消旧手势（左拖会话全恢复），
+                // 再复位；只复位会让旧会话残留毒化后续动作。
+                if (spaceCursorEnabled) {
+                    spaceMachine?.onCancel(android.os.SystemClock.uptimeMillis())
+                }
+                dispatchGestureEvent(GestureType.Cancel, downX, downY)
                 activePointerId = -1
                 resetState()
                 isPressed = false

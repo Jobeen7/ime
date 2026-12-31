@@ -239,6 +239,30 @@ class KeyboardWindowView(
     /** 进行中的退格左拖会话（快照字素簇＋已删字数）；null＝未在拖删。 */
     private var swipeDeleteSession: SwipeDeleteSession? = null
 
+    /** 左拖进行中：面板／文本编辑／候选／引擎提交等入口据此门控。 */
+    val isSwipeDeleteActive: Boolean get() = swipeDeleteSession != null
+
+    /**
+     * 选区变化：非折叠选区，或待删组字 span 已消失（applied>0 但
+     * 无 composing span）说明宿主已被外部改动，只清会话、不向新
+     * 位置恢复。自身红色组字的 span 仍在时不打断。
+     */
+    fun onSwipeDeleteSelectionUpdate(
+        selStart: Int,
+        selEnd: Int,
+        candidatesStart: Int,
+        candidatesEnd: Int,
+    ) {
+        val session = swipeDeleteSession ?: return
+        if (!swipeDeleteSelectionPoisoned(
+                selStart, selEnd, candidatesStart, candidatesEnd, session.applied,
+            )
+        ) {
+            return
+        }
+        swipeDeleteSession = null
+    }
+
     /** 内联自动填充会话有效标志：onStartInput 置真，onFinishInputView 置假。 */
     private var inlineFieldActive: Boolean = false
 
@@ -730,9 +754,24 @@ class KeyboardWindowView(
         return transformed
     }
 
-    /** 退格左拖会话：进入时光标前快照（字素簇）＋待删（红色组字）字数。 */
-    private class SwipeDeleteSession(val clusters: List<String>) {
+    /** 退格左拖会话：快照字素簇＋待删字数，绑定进入时的连接与字段。 */
+    private class SwipeDeleteSession(
+        val clusters: List<String>,
+        val ic: android.view.inputmethod.InputConnection,
+        val fieldKey: com.jobeen.ime.input.InputFieldKey?,
+    ) {
         var applied: Int = 0
+    }
+
+    /** 会话绑定的连接／字段是否仍是当前：变了只清会话，不碰新字段。 */
+    private fun swipeDeleteSessionCurrent(session: SwipeDeleteSession): Boolean {
+        val service = context as? ImeInputMethodService ?: return false
+        if (service.currentInputConnection !== session.ic) return false
+        val currentKey = com.jobeen.ime.input.InputFieldKey.of(
+            service.currentInputEditorInfo,
+        )
+        return session.fieldKey == null || currentKey == null ||
+            session.fieldKey == currentKey
     }
 
     /**
@@ -745,7 +784,8 @@ class KeyboardWindowView(
         when (action.phase) {
             KeyboardAction.SwipeDeleteCharsAction.Phase.BEGIN -> {
                 if (swipeDeleteSession != null || passwordField ||
-                    lastComposing != null || KeyboardStateManager.isComposingNow
+                    lastComposing != null || KeyboardStateManager.isComposingNow ||
+                    panel.clipSearchActive || panel.clipEditActive || addPhraseActive
                 ) {
                     rejectSwipeDeleteBegin()
                     return
@@ -774,25 +814,43 @@ class KeyboardWindowView(
                     return
                 }
                 hideInlineAutofill()
-                swipeDeleteSession = SwipeDeleteSession(clusters)
+                swipeDeleteSession = SwipeDeleteSession(
+                    clusters,
+                    ic,
+                    com.jobeen.ime.input.InputFieldKey.of(
+                        (context as? ImeInputMethodService)?.currentInputEditorInfo,
+                    ),
+                )
+                (currentKeyboard as? com.jobeen.ime.input.keyboard.impl.BaseKeyboard)
+                    ?.limitSwipeDeleteChars(clusters.size)
                 applySwipeDeleteCount(action.count)
             }
             KeyboardAction.SwipeDeleteCharsAction.Phase.UPDATE ->
                 applySwipeDeleteCount(action.count)
             KeyboardAction.SwipeDeleteCharsAction.Phase.COMMIT -> {
                 val session = swipeDeleteSession ?: return
+                if (!swipeDeleteSessionCurrent(session)) {
+                    swipeDeleteSession = null
+                    return
+                }
                 applySwipeDeleteCount(action.count)
+                if (swipeDeleteSession !== session) return
                 if (session.applied > 0) {
-                    // 松手才真删：清掉红色组字待删段。
-                    val ic0 = (context as? ImeInputMethodService)?.currentInputConnection
-                    runCatching { ic0?.setComposingText("", 1) }
-                    val (remaining, pending) =
-                        com.jobeen.ime.input.keyboard.key.splitPendingDelete(
-                            session.clusters, session.applied,
+                    // 松手才真删：清掉红色组字待删段；清成功才入账
+                    // 与记统计，清失败不记账（文字还在宿主里）。
+                    val cleared = runCatching {
+                        session.ic.setComposingText("", 1)
+                    }.getOrDefault(false)
+                    if (cleared) {
+                        val (remaining, pending) =
+                            com.jobeen.ime.input.keyboard.key.splitPendingDelete(
+                                session.clusters, session.applied,
+                            )
+                        com.jobeen.ime.input.ClearedTextLedger.record(
+                            pending, remaining, session.ic,
                         )
-                    val ic = (context as? ImeInputMethodService)?.currentInputConnection
-                    // 登记清字账本：下滑撤销原样送回（锚点为删除点前文）。
-                    com.jobeen.ime.input.ClearedTextLedger.record(pending, remaining, ic)
+                        com.jobeen.ime.input.stats.InputStats.noteSwipeDelete()
+                    }
                 }
                 swipeDeleteSession = null
             }
@@ -815,43 +873,50 @@ class KeyboardWindowView(
      */
     private fun applySwipeDeleteCount(target: Int) {
         val session = swipeDeleteSession ?: return
+        if (!swipeDeleteSessionCurrent(session)) {
+            swipeDeleteSession = null
+            return
+        }
         val clamped = target.coerceIn(0, session.clusters.size)
         if (clamped == session.applied) return
-        val ic = (context as? ImeInputMethodService)?.currentInputConnection ?: return
-        val ok = runCatching {
+        val ic = session.ic
+        val host = object :
+            com.jobeen.ime.input.keyboard.key.SwipeDeleteHostApplier.Host {
+            override fun clearComposing(): Boolean = ic.setComposingText("", 1)
+            override fun deleteBefore(charLength: Int): Boolean =
+                ic.deleteSurroundingText(charLength, 0)
+
+            override fun commit(text: String): Boolean = ic.commitText(text, 1)
+            override fun setRedComposing(text: String): Boolean {
+                val red = SpannableString(text).apply {
+                    setSpan(
+                        ForegroundColorSpan(SWIPE_DELETE_RED),
+                        0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
+                }
+                return ic.setComposingText(red, 1)
+            }
+        }
+        val result = runCatching {
             ic.beginBatchEdit()
             try {
-                var all = true
-                if (session.applied > 0) {
-                    all = ic.setComposingText("", 1) && all
-                }
-                when (val delta = com.jobeen.ime.input.keyboard.key.swipeDeleteDelta(
-                    session.clusters, session.applied, clamped,
-                )) {
-                    is com.jobeen.ime.input.keyboard.key.SwipeDeleteDelta.Delete ->
-                        all = ic.deleteSurroundingText(delta.charLength, 0) && all
-                    is com.jobeen.ime.input.keyboard.key.SwipeDeleteDelta.Restore ->
-                        all = ic.commitText(delta.text, 1) && all
-                    com.jobeen.ime.input.keyboard.key.SwipeDeleteDelta.None -> Unit
-                }
-                if (clamped > 0) {
-                    val pending = com.jobeen.ime.input.keyboard.key.splitPendingDelete(
-                        session.clusters, clamped,
-                    ).second
-                    val red = SpannableString(pending).apply {
-                        setSpan(
-                            ForegroundColorSpan(SWIPE_DELETE_RED),
-                            0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-                        )
-                    }
-                    all = ic.setComposingText(red, 1) && all
-                }
-                all
+                com.jobeen.ime.input.keyboard.key.SwipeDeleteHostApplier.apply(
+                    host, session.clusters, session.applied, clamped,
+                )
             } finally {
                 ic.endBatchEdit()
             }
-        }.getOrDefault(false)
-        if (ok) session.applied = clamped
+        }.getOrNull()
+        if (result == null) {
+            // 宿主状态不可知：清会话，不假装 applied 准确。
+            swipeDeleteSession = null
+            return
+        }
+        if (result > 0) {
+            // 红色组字已送入宿主：置污染标记，下滑撤销不走直删账本。
+            com.jobeen.ime.input.TypedUndoLedger.markComposingSent()
+        }
+        session.applied = result
     }
 
     /** 取消拖删：[restore] 时把待删段恢复普通文字；清会话。 */
@@ -1311,7 +1376,10 @@ class KeyboardWindowView(
         )
 
         // 搜索态多出一段结果列表区（键盘全尺寸不变，窗口总高相应拉高）
-        val clipStripH = clipSearchStripHeight(cHeight, barH, bPad, bottomInset)
+        val autofillHMeasure = if (inlineAutofillBar.isGone) 0 else barH
+        val clipStripH = clipSearchStripHeight(
+            cHeight, barH, bPad, bottomInset, autofillHMeasure,
+        )
         for (i in 0 until childCount) {
             val child = getChildAt(i)
             if (child === panel.view || child === inlineAutofillBar || child === panel.textEditingView || child === panel.clipboardView || child === panel.performanceView || child === panel.commandPanelView || child === panel.menuGridView || child === panel.confirmOverlay || child === addPhraseLayer || child === imeToastView || child === symbolBarView || child.isGone) continue
@@ -1424,7 +1492,8 @@ class KeyboardWindowView(
         // 搜索态：键盘整体下移一段（结果列表区在上），尺寸与行高不变
         val clipStripH = clipSearchStripHeight(
             cHeight, barH, dpToPx(KeyboardManager.Keyboard.Padding.getBottomDp(context)),
-            resolveBottomInset()
+            resolveBottomInset(),
+            if (inlineAutofillBar.isGone) 0 else barH,
         )
         // 全屏透明窗：内容贴底，全部子视图 y 坐标加面板顶边偏移；
         // 内容总高与 onMeasure 同式，偏移不改变任何内部几何。
@@ -1522,14 +1591,14 @@ class KeyboardWindowView(
      * 同旧行为）。
      */
     private fun clipSearchStripHeight(
-        cHeight: Int, barH: Int, bPad: Int, bottomInset: Int,
+        cHeight: Int, barH: Int, bPad: Int, bottomInset: Int, autofillH: Int,
     ): Int {
         if (!panel.clipSearchActive && !panel.clipEditActive) return 0
         val topReserve = (136f * resources.displayMetrics.density).roundToInt()
-        val keyboardBlock = barH + cHeight + bPad + bottomInset
-        val target = fullScreenHeight() - topReserve - keyboardBlock
-        // 兜底：不小于原来的 55% 段高，也不吃掉整个屏幕
-        return target.coerceIn((cHeight * 0.55f).roundToInt(), fullScreenHeight())
+        return clipSearchStripHeightPx(
+            fullScreenHeight(), topReserve, cHeight, barH, bPad, bottomInset,
+            autofillH,
+        )
     }
 
     /** 当前输入框是否为密码框（onStartInput 时更新）：密码框禁用语音与粘贴横幅。 */
@@ -2284,7 +2353,9 @@ class KeyboardWindowView(
             plugin = installed,
             settings = store.getSettings(installed.meta.id),
             secrets = secrets,
-            sink = ServiceTextSink(service, service.activeInputConnection()),
+            sink = ServiceTextSink(service, service.activeInputConnection()) {
+                post { hideInlineAutofill() }
+            },
             listener = object : CloudVoiceSession.Listener {
                 override fun onStarted() {
                     cloudVoiceStarted = true
@@ -2413,6 +2484,7 @@ class KeyboardWindowView(
         voiceOverlay.updateAmplitude(amp)
     }
     private val speechDoneCallback: () -> Unit = {
+        hideInlineAutofill()
         isVoiceRecording = false
         panel.recording = false
         if (!voiceOverlay.isLocked) {
@@ -2578,4 +2650,35 @@ class KeyboardWindowView(
     }
 
     fun switchKeyboard(name: String) = keyboardStateManager.switchTo(name)
+}
+
+
+/** 剪贴板搜索结果区高度（纯函数）：键盘块含自动填充行高。 */
+internal fun clipSearchStripHeightPx(
+    fullHeight: Int,
+    topReserve: Int,
+    cHeight: Int,
+    barH: Int,
+    bPad: Int,
+    bottomInset: Int,
+    autofillH: Int,
+): Int {
+    val keyboardBlock = barH + autofillH + cHeight + bPad + bottomInset
+    val target = fullHeight - topReserve - keyboardBlock
+    return target.coerceIn((cHeight * 0.55f).roundToInt(), fullHeight)
+}
+
+/** 左拖会话是否被选区变化毒化（纯函数）：选区非折叠，或待删组字 span 消失。 */
+internal fun swipeDeleteSelectionPoisoned(
+    selStart: Int,
+    selEnd: Int,
+    candidatesStart: Int,
+    candidatesEnd: Int,
+    applied: Int,
+): Boolean {
+    if (selStart >= 0 && selEnd >= 0 && selStart != selEnd) return true
+    if (applied > 0 && (candidatesStart < 0 || candidatesEnd <= candidatesStart)) {
+        return true
+    }
+    return false
 }

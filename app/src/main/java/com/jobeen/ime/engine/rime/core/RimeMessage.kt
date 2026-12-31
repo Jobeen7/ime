@@ -49,6 +49,8 @@ sealed class RimeMessage<T>(val data: T) {
     data class CommitTextMessage(
         val commit: CommitProto,
         val direct: Boolean = false,
+        val cursorBack: Int = 0,
+        val fieldGen: Long? = null,
     ) : RimeMessage<CommitProto>(commit)
 
     data class InlinePreeditMessage(val preedit: String) : RimeMessage<String>(preedit)
@@ -193,6 +195,8 @@ sealed class RimeMessage<T>(val data: T) {
                 // native 通知与 emitResponse 等 native Commit 产生点的
                 // 参数恒为单元素，标记缺省 false，构造上无法被误置
                 direct = (params.getOrNull(1) as? Boolean) == true,
+                cursorBack = (params.getOrNull(2) as? Int) ?: 0,
+                fieldGen = (params.getOrNull(3) as? Long)?.takeIf { it >= 0L },
             )
             MessageType.InlinePreedit -> InlinePreeditMessage(params[0] as String)
             MessageType.Composition -> CompositionMessage(params[0] as CompositionProto)

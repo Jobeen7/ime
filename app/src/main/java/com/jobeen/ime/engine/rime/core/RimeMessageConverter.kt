@@ -67,7 +67,12 @@ abstract class BaseRimeMessageConverter : RimeMessageConverter {
 
     override fun convert(message: RimeMessage<*>): EngineMessage? = when (message) {
         is RimeMessage.CommitTextMessage -> {
-            EngineMessage.Commit(message.data.text.orEmpty(), direct = message.direct)
+            EngineMessage.Commit(
+                message.data.text.orEmpty(),
+                direct = message.direct,
+                cursorBack = message.cursorBack,
+                fieldGen = message.fieldGen,
+            )
         }
 
         is RimeMessage.CompositionMessage -> {

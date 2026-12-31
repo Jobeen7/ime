@@ -18,6 +18,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
@@ -258,7 +259,11 @@ class Rime : RimeApi, RimeLifecycleOwner {
         isVirtual: Boolean,
     ): Boolean = withRimeContext { processKeyInner(value.value, modifiers.toInt(), isVirtual) }
 
-    override suspend fun emitCommit(text: String) = withRimeContext {
+    override suspend fun emitCommit(
+        text: String,
+        cursorBack: Int,
+        fieldGen: Long?,
+    ) = withRimeContext {
         // 与 native Commit 的产生点（processKeyInner→emitResponse）同
         // 在 rime-main 上、经同一 handleMessage 入队：本调用与相邻按键
         // 任务在 dispatcher 单线程上串行执行，trySend 的先后即两条
@@ -269,7 +274,7 @@ class Rime : RimeApi, RimeLifecycleOwner {
         // （jni_env.h），加字段会使 JNI 构造查找失败
         handleMessage(
             RimeMessage.MessageType.Commit.ordinal,
-            arrayOf(CommitProto(text), true),
+            arrayOf<Any>(CommitProto(text), true, cursorBack, fieldGen ?: -1L),
         )
     }
 
@@ -757,26 +762,87 @@ class Rime : RimeApi, RimeLifecycleOwner {
          * 见 [handleMessage]）也入同一队列，使两类消息全局有序。
          */
         private val notificationQueue =
-            kotlinx.coroutines.channels.Channel<Pair<Int, Array<Any>>>(
-                kotlinx.coroutines.channels.Channel.UNLIMITED,
+            kotlinx.coroutines.channels.Channel<Pair<Int, Array<Any>>>(512)
+
+        /** 当前输入框代次提供方（引擎初始化时挂接）：native Commit 入队时盖章。 */
+        @Volatile
+        var fieldGenProvider: (() -> Long?)? = null
+
+        private val notificationResendScope = CoroutineScope(
+            SupervisorJob() + Dispatchers.IO.limitedParallelism(1),
+        )
+
+        private val notificationGate =
+            com.jobeen.ime.engine.data.OrderedResendGate(
+                notificationQueue,
+                launch = { task -> notificationResendScope.launch { task() } },
             )
+
+        private val notificationConsumerLock = Any()
+        private var notificationConsumerJob: Job? = null
+
+        /** 消费者被取消后重建：下一次入队或完成回调都会拉起新消费者。 */
+        private fun ensureNotificationConsumer() {
+            synchronized(notificationConsumerLock) {
+                if (notificationConsumerJob?.isActive == true) return
+                if (!messageEmitScope.isActive) return
+                if (notificationQueue.isClosedForReceive) return
+                val job = messageEmitScope.launch {
+                    for ((type, params) in notificationQueue) {
+                        try {
+                            dispatchMessage(type, params)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            Timber.w(e, "Failed to dispatch rime notification")
+                        }
+                    }
+                }
+                notificationConsumerJob = job
+                job.invokeOnCompletion {
+                    synchronized(notificationConsumerLock) {
+                        if (notificationConsumerJob === job) {
+                            notificationConsumerJob = null
+                        }
+                    }
+                    if (messageEmitScope.isActive) ensureNotificationConsumer()
+                }
+            }
+        }
+
+        private fun enqueueNotification(type: Int, params: Array<Any>) {
+            ensureNotificationConsumer()
+            val stamped = if (
+                type == RimeMessage.MessageType.Commit.ordinal && params.size < 4
+            ) {
+                val gen = fieldGenProvider?.invoke()
+                if (gen != null) {
+                    arrayOf<Any>(
+                        params[0],
+                        (params.getOrNull(1) as? Boolean) ?: false,
+                        0,
+                        gen,
+                    )
+                } else {
+                    params
+                }
+            } else {
+                params
+            }
+            val droppable = type == RimeMessage.MessageType.Candidate.ordinal ||
+                type == RimeMessage.MessageType.Composition.ordinal ||
+                type == RimeMessage.MessageType.InlinePreedit.ordinal ||
+                type == RimeMessage.MessageType.DynamicPreedit.ordinal ||
+                type == RimeMessage.MessageType.Menu.ordinal
+            notificationGate.offer(type to stamped, droppable = droppable)
+        }
 
         init {
             System.loadLibrary("rime_jni")
         }
 
         init {
-            messageEmitScope.launch {
-                for ((type, params) in notificationQueue) {
-                    try {
-                        dispatchMessage(type, params)
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Throwable) {
-                        Timber.w(e, "Failed to dispatch rime notification")
-                    }
-                }
-            }
+            ensureNotificationConsumer()
         }
 
         @JvmStatic
@@ -923,7 +989,7 @@ class Rime : RimeApi, RimeLifecycleOwner {
          */
         @JvmStatic
         fun handleNativeNotification(type: Int, params: Array<Any>) {
-            notificationQueue.trySend(type to params)
+            enqueueNotification(type, params)
         }
 
         @JvmStatic
@@ -931,7 +997,7 @@ class Rime : RimeApi, RimeLifecycleOwner {
             // 引擎自产消息（按键响应等）与原生通知共用同一队列、同一单线程
             // 消费者分发，保证两类消息全局有序。旧实现由调用方线程（rime-main）
             // 同步直分发，与通知分发线程并发，顺序无法保证。
-            notificationQueue.trySend(type to params)
+            enqueueNotification(type, params)
         }
 
         /**

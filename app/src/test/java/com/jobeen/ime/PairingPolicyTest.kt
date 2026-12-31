@@ -2,14 +2,14 @@
 
 package com.jobeen.ime
 
-import com.jobeen.ime.engine.data.PairCommitQueue
+import com.jobeen.ime.engine.data.EngineMessage
 import com.jobeen.ime.input.PairingPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 符号成对：开关/组字/密码门、引号前文守卫、全角对、侧队列 FIFO。 */
+/** 符号成对：开关/组字/密码门、引号前文守卫、全角对、回退随消息。 */
 class PairingPolicyTest {
 
     @Test
@@ -45,15 +45,10 @@ class PairingPolicyTest {
     }
 
     @Test
-    fun pairCommitQueue_fifoAndEmptyZero() {
-        assertEquals(0, PairCommitQueue.poll())
-        PairCommitQueue.offer(1)
-        PairCommitQueue.offer(1)
-        assertEquals(1, PairCommitQueue.poll())
-        assertEquals(1, PairCommitQueue.poll())
-        assertEquals(0, PairCommitQueue.poll())
-        PairCommitQueue.offer(1)
-        PairCommitQueue.removeLast()
-        assertEquals(0, PairCommitQueue.poll())
+    fun cursorBackTravelsWithCommitMessage() {
+        // 普通提交不带回退，成对提交的回退只属于它自己，
+        // 不会被相邻的普通提交偷走。
+        assertEquals(0, EngineMessage.Commit("a").cursorBack)
+        assertEquals(1, EngineMessage.Commit("()", cursorBack = 1).cursorBack)
     }
 }

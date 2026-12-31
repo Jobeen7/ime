@@ -185,7 +185,8 @@ object AppStartup {
         val stored = versionFile.takeIf { it.isFile }?.readText()?.trim()
         val storedVc = stored?.substringBefore(':')
         // 哨兵：资源目录被用户/清理工具删掉时不能只看 versionCode，必须重新解压
-        val sentinelOk = File(destDir, "shared/default.yaml").isFile
+        val sentinel = File(destDir, "shared/default.yaml")
+        val sentinelOk = resourceSentinelOk(sentinel)
         if (!storedVc.isNullOrEmpty() && storedVc == currentVc && sentinelOk) {
             Timber.d("Resources up to date (vc=%s), skip md5 and extraction", currentVc)
             return
@@ -225,10 +226,16 @@ object AppStartup {
         // extractWithManifest 是同步阻塞函数（非 suspend），直接调：
         // 同步步骤机本就阻塞等结果，包一层 runBlocking 只是多一次
         // 线程跳（且 runBlocking 本就阻塞调用线程，并不省等待）。
-        if (!extractWithManifest(
+        // 解压前清哨兵：半成品哨兵不得让下次启动误判完整；
+        // 解压失败／被杀后哨兵缺失，下次必重解。
+        runCatching { sentinel.delete() }
+        val extracted = runCatching {
+            extractWithManifest(
                 context, RESOURCE_ASSET, RESOURCE_MANIFEST_ASSET, destDir,
             )
-        ) {
+        }.getOrDefault(false)
+        if (!extracted) {
+            runCatching { sentinel.delete() }
             error("Resource extraction failed; version marker not written")
         }
         versionFile.writeText("$currentVc:${md5.orEmpty()}")
@@ -261,3 +268,8 @@ object AppStartup {
         }.getOrNull()
     }
 }
+
+
+/** 资源哨兵判定：文件存在且非空才算完整（空哨兵是半成品）。 */
+internal fun resourceSentinelOk(sentinel: java.io.File): Boolean =
+    sentinel.isFile && sentinel.length() > 0L

@@ -45,7 +45,7 @@ import com.jobeen.ime.engine.rime.host.BehaviorHost
 import com.jobeen.ime.engine.data.CandidatePinYin
 import com.jobeen.ime.engine.data.EngineMessage
 import com.jobeen.ime.engine.data.EngineMessage.Candidate
-import com.jobeen.ime.engine.data.PairCommitQueue
+import com.jobeen.ime.engine.data.OrderedResendGate
 import com.jobeen.ime.engine.rime.behavior.InputKey
 import com.jobeen.ime.engine.rime.behavior.InputString
 import com.jobeen.ime.engine.rime.behavior.Reset
@@ -188,71 +188,74 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
             if (!hasClearableText(ic)) return false
             val cleared = StringBuilder()
             var overflow = false
-            // 选区先取后删（见上）
-            val selected = runCatching { ic.getSelectedText(0)?.toString() }
-                .getOrNull().orEmpty()
-            var selectionDeleted = false
-            if (selected.isNotEmpty()) {
-                selectionDeleted = runCatching { ic.commitText("", 1) }.getOrDefault(false)
-            }
-            var chunks = 0
-            while (chunks++ < MAX_CLEAR_CHUNKS) {
-                val text = ic.getTextBeforeCursor(CLEAR_CHUNK_CHARS, 0)
-                if (text.isNullOrEmpty()) break
-                if (!ic.deleteSurroundingText(text.length, 0)) break
-                // 前文由近及远删，还原顺序要插到最前
-                if (!overflow) {
-                    if (cleared.length + text.length >
+            try {
+                val selected = runCatching { ic.getSelectedText(0)?.toString() }
+                    .getOrNull().orEmpty()
+                var selectionDeleted = false
+                if (selected.isNotEmpty()) {
+                    selectionDeleted = runCatching { ic.commitText("", 1) }
+                        .getOrDefault(false)
+                }
+                // 选区未确认删掉时，即使后续分段删连带删掉它，账本也
+                // 缺这一段：整账作废，不记半截恢复串。
+                val selectionAccounted = selected.isEmpty() || selectionDeleted
+                var chunks = 0
+                while (chunks++ < MAX_CLEAR_CHUNKS) {
+                    val text = ic.getTextBeforeCursor(CLEAR_CHUNK_CHARS, 0)
+                    if (text.isNullOrEmpty()) break
+                    if (!ic.deleteSurroundingText(text.length, 0)) break
+                    if (!overflow) {
+                        if (cleared.length + text.length >
+                            ClearedTextLedger.MAX_RECORDABLE_CHARS
+                        ) {
+                            overflow = true
+                        } else {
+                            cleared.insert(0, text)
+                        }
+                    }
+                }
+                if (selectionDeleted && !overflow) {
+                    if (cleared.length + selected.length >
                         ClearedTextLedger.MAX_RECORDABLE_CHARS
                     ) {
                         overflow = true
                     } else {
-                        cleared.insert(0, text)
+                        cleared.append(selected)
                     }
                 }
-            }
-            // 选区拼在已删前文之后、后文之前；只有确认删掉才记
-            if (selectionDeleted && !overflow) {
-                if (cleared.length + selected.length >
-                    ClearedTextLedger.MAX_RECORDABLE_CHARS
+                chunks = 0
+                while (chunks++ < MAX_CLEAR_CHUNKS) {
+                    val text = ic.getTextAfterCursor(CLEAR_CHUNK_CHARS, 0)
+                    if (text.isNullOrEmpty()) break
+                    if (!ic.deleteSurroundingText(0, text.length)) break
+                    if (!overflow) {
+                        if (cleared.length + text.length >
+                            ClearedTextLedger.MAX_RECORDABLE_CHARS
+                        ) {
+                            overflow = true
+                        } else {
+                            cleared.append(text)
+                        }
+                    }
+                }
+                // 只有确认字段已删净、选区已入账且未溢出才记账；
+                // 部分删／删不完／溢出时作废旧账，不让撤销恢复半截
+                // 或已不存在的旧段。
+                val fieldEmpty = runCatching { !hasClearableText(ic) }
+                    .getOrDefault(false)
+                if (!overflow && selectionAccounted && fieldEmpty &&
+                    cleared.isNotEmpty()
                 ) {
-                    overflow = true
+                    val anchor = runCatching {
+                        ic.getTextBeforeCursor(ClearedTextLedger.ANCHOR_CHARS, 0)
+                            ?.toString()
+                    }.getOrNull().orEmpty()
+                    ClearedTextLedger.record(cleared.toString(), anchor, ic)
                 } else {
-                    cleared.append(selected)
+                    ClearedTextLedger.invalidate()
                 }
-            }
-            chunks = 0
-            while (chunks++ < MAX_CLEAR_CHUNKS) {
-                val text = ic.getTextAfterCursor(CLEAR_CHUNK_CHARS, 0)
-                if (text.isNullOrEmpty()) break
-                if (!ic.deleteSurroundingText(0, text.length)) break
-                // 后文由近及远删，还原顺序按原序追加
-                if (!overflow) {
-                    if (cleared.length + text.length >
-                        ClearedTextLedger.MAX_RECORDABLE_CHARS
-                    ) {
-                        overflow = true
-                    } else {
-                        cleared.append(text)
-                    }
-                }
-            }
-            // 锚点是清空后光标前紧邻的前文：清前文时光标已左移
-            // 到删除起点，清后文不动光标，故此刻读到的正是恢复
-            // 时要核对的位置。
-            //
-            // 清空入账：累计被删文本记进 ClearedTextLedger，下滑
-            // 撤销据此原样写回，不再依赖 Ctrl+Z——污染会话内
-            // Ctrl+Z 已被拦（防清掉的组字复活），不记账的话
-            // 清掉的已上屏文字就没有任何地方可回。超出上限即
-            // 停止累计并标记溢出，删完不记账（超长段恢复无实际
-            // 意义，也不该让账本常驻大字符串）。
-            if (!overflow && cleared.isNotEmpty()) {
-                val anchor = runCatching {
-                    ic.getTextBeforeCursor(ClearedTextLedger.ANCHOR_CHARS, 0)
-                        ?.toString()
-                }.getOrNull().orEmpty()
-                ClearedTextLedger.record(cleared.toString(), anchor, ic)
+            } catch (e: Exception) {
+                ClearedTextLedger.invalidate()
             }
             return true
         }
@@ -325,7 +328,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
             Action
 
         data class Behavior(val behavior: IBehavior) : Action
-        data class SelectCandidate(val candidate: Candidate) : Action
+        data class SelectCandidate(val candidate: Candidate, val fieldGen: Long) : Action
         data class Clear(val service: InputMethodService) : Action
         data class Undo(val service: InputMethodService) : Action
 
@@ -377,9 +380,10 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
         data class SelectCandidatePinYin(val pinYin: CandidatePinYin) : Action
         data object Segment : Action
         data class SelectSchema(val schemaId: String) : Action
-        data class Commit(val text: String) : Action
+        data class Commit(val text: String, val fieldGen: Long) : Action
         /** 成对提交：pair 为开闭合写文本，opener 为单开符号（组字竞态回退用）。 */
-        data class CommitPair(val pair: String, val opener: String) : Action
+        data class CommitPair(val pair: String, val opener: String, val fieldGen: Long) : Action
+        data class MoveCursor(val direction: Int) : Action
         data object InputCleared : Action
         data object Reload : Action
     }
@@ -468,6 +472,18 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
     }
 
     private val jobs by lazy { Channel<QueuedJob>(JOB_QUEUE_CAPACITY) }
+
+    private val actionsGate by lazy {
+        OrderedResendGate(actions, launch = { task -> resendScope.launch { task() } })
+    }
+
+    private val jobsGate by lazy {
+        OrderedResendGate(jobs, { task -> resendScope.launch { task() } }) { entry ->
+            entry.onDropped?.invoke()
+        }
+    }
+
+    override fun currentFieldGen(): Long = predictionFieldGen.get()
 
     private var session: RimeSession? = null
     private var behaviorHosted: BehaviorHost? = null
@@ -771,9 +787,19 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
         val app = this@RimeEngine.context as ImeApplication
         app.notifyState(ImeApplication.AppState.EngineStarting)
         behaviorHosted = BehaviorHost(this)
+        Rime.fieldGenProvider = { predictionFieldGen.get() }
 
         scope.launch {
-            for (action in actions) reduce(action)
+            for (action in actions) {
+                try {
+                    reduce(action)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // 单个动作失败只丢该动作，不杀 reduce 串行循环。
+                    Timber.w(e, "Rime reduce action failed")
+                }
+            }
         }
 
         //observe engine Messages at first.
@@ -869,7 +895,6 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                         android.os.SystemClock.elapsedRealtime() - deployStart,
                         false,
                     )
-                    EngineDeployState.releaseRunning()
                     throw IllegalStateException("deploy join timeout")
                 }
                 com.jobeen.ime.skin.perf.PerfMonitor.noteStartupStep(
@@ -1077,7 +1102,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                         // 上一键的 native Commit 尚在管线中（转换/分发
                         // 含 rime-main 补取）时，直送会超车它先落屏，
                         // 上屏顺序错乱（如「你好」未落、空格先行）
-                        emitCommit(" ")
+                        emitCommit(" ", fieldGen = predictionFieldGen.get())
                         // 邮箱后缀续打被空格打断：直送空格不触发预测复核，
                         // 列表不会自动收起，这里直接收起（与对端
                         // 「对不上就收起」同口径；空帧被
@@ -1154,7 +1179,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
             return
         }
         pendingFrontendPredictions.offerAndEmit(normalized, predictionFieldGen.get()) {
-            emitCommit(normalized)
+            emitCommit(normalized, fieldGen = predictionFieldGen.get())
         }
     }
 
@@ -1165,7 +1190,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
      * 预判会按旧状态误判。发动作走主线程的输入连接（与 Undo
      * 分支同口径的 withContext(Dispatchers.Main.immediate)，
      * job 内挂起等主线程执行完才放行后续 job，不超车）；
-     * 插换行走 emitCommit("\n") 的 FIFO 路径；无动作为空操作。
+     * 插换行走 emitCommit("\n", fieldGen = predictionFieldGen.get()) 的 FIFO 路径；无动作为空操作。
      * 组字中上屏候选与旧回车非空分支同口径：同步转交 Rime。
      */
     private fun sendEnterJob(enter: Action.Enter) {
@@ -1209,7 +1234,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                 }
 
                 EnterOutcome.InsertNewline -> {
-                    emitCommit("\n")
+                    emitCommit("\n", fieldGen = predictionFieldGen.get())
                 }
 
                 EnterOutcome.NoOp -> Unit
@@ -1229,10 +1254,11 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
         if (candidate.type.isEmpty()) {
             com.jobeen.ime.input.stats.InputStats.noteCandidateSelect(candidate.index == 0)
         }
-        dispatchAction(Action.SelectCandidate(candidate))
+        dispatchAction(Action.SelectCandidate(candidate, predictionFieldGen.get()))
     }
 
-    private suspend fun selectCandidateInternal(candidate: Candidate) {
+    private suspend fun selectCandidateInternal(candidate: Candidate, fieldGen: Long) {
+        if (fieldGen != predictionFieldGen.get()) return
         // 选词后旧组字的候选还原结果作废，防止迟到结果把已清空的候选复活
         invalidatePendingCandidates()
         // 隐私：密码框 / 声明 IME_FLAG_NO_PERSONALIZED_LEARNING 的输入框不做任何学习
@@ -1241,7 +1267,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
         if (candidate.type == Candidate.TYPE_EMAIL_SUFFIX) {
             // 邮箱后缀点选：把光标前「@已打」换成「@整个后缀」，不进 Rime 选词、
             // 不记偏好、不学搭配；落屏后重新评估（完成后缀一般无剩余匹配，列表收起）
-            selectEmailSuffix(candidate.text)
+            selectEmailSuffix(candidate.text, fieldGen)
             return
         }
         if (candidate.type == Candidate.TYPE_IME_PREDICTION) {
@@ -1249,7 +1275,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
             // 读到的是落屏后的真实前文，已含本次点选词，不在
             // reduce 上、落屏之前同步读前文（那会让本次上屏等一
             // 次主线程 IPC 往返）
-            emitMessage(EngineMessage.Commit(candidate.text))
+            emitMessage(EngineMessage.Commit(candidate.text, fieldGen = fieldGen))
             invalidateBeforeCursorCache()
             // 预测候选点选属于打字流上屏：参与搭配学习
             requestPrediction(candidate.text, learnable = true)
@@ -1260,7 +1286,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
             // 文本直接上屏（与联想候选同口径），不进用户词库、不记偏好、
             // 不学搭配；补字不进学习链（断链，与前端提交同口径），
             // 下一打字词不跨补字配对
-            emitMessage(EngineMessage.Commit(candidate.text))
+            emitMessage(EngineMessage.Commit(candidate.text, fieldGen = fieldGen))
             invalidateBeforeCursorCache()
             lastLearnSegment = null
             requestPrediction(candidate.text, learnable = false)
@@ -1270,7 +1296,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
             // 常用语输入码点选（WO52 6.1）：仅点击上屏，不参与 Rime
             // 组字、不进 Rime 选词；文本直接上屏（与生僻字补字同口径），
             // 不记偏好、不学搭配；记一次最近使用（自动排序键）。
-            emitMessage(EngineMessage.Commit(candidate.text))
+            emitMessage(EngineMessage.Commit(candidate.text, fieldGen = fieldGen))
             invalidateBeforeCursorCache()
             lastLearnSegment = null
             val ctx = context
@@ -1319,7 +1345,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                     invalidateBeforeCursorCache()
                 }
             }
-            emitMessage(EngineMessage.Commit(candidate.text))
+            emitMessage(EngineMessage.Commit(candidate.text, fieldGen = fieldGen))
             invalidateBeforeCursorCache()
             lastLearnSegment = null
             requestPrediction(candidate.text, learnable = false)
@@ -1365,7 +1391,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
      * 完成后以前端预测认领重新评估——完成后缀一般无剩余匹配，空结果收起列表。
      * 光标前已对不上（挪了光标、改了字）只收起列表，什么都不改。
      */
-    private suspend fun selectEmailSuffix(domain: String) {
+    private suspend fun selectEmailSuffix(domain: String, fieldGen: Long) {
         invalidatePendingCandidates()
         val before = peekTextBeforeCursor(EmailSuffixes.CONTEXT_LENGTH)
         val completion = before?.let { EmailSuffixes.completion(it, domain) }
@@ -1386,8 +1412,9 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
         // 里调：删段已在主线程 await 完成，入队提交必在其后（与
         // requestCommit 同模式——入队在 emit 之前，认领在落屏后）
         sendJob {
-            pendingFrontendPredictions.offerAndEmit(full, predictionFieldGen.get()) {
-                emitCommit(full)
+            if (fieldGen != predictionFieldGen.get()) return@sendJob
+            pendingFrontendPredictions.offerAndEmit(full, fieldGen) {
+                emitCommit(full, fieldGen = fieldGen)
             }
         }
     }
@@ -1418,9 +1445,12 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
     }
 
     override fun moveCursor(service: InputMethodService, direction: Int) {
+        dispatchAction(Action.MoveCursor(direction))
+    }
+
+    private fun moveCursorInternal(direction: Int) {
         sendJob {
             if (compositionCached.preedit?.isNotEmpty() == true) {
-                // 正在输入拼音：交给 Rime 处理方向键，移动 preedit 内的 caret（Rime 原生行为）
                 processKeyInternal(
                     KeyEvent.CodeEvent(
                         if (direction < 0) KEYCODE_DPAD_LEFT else KEYCODE_DPAD_RIGHT,
@@ -1430,7 +1460,6 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
             } else {
                 withContext(Dispatchers.Main.immediate) {
                     val ic = inputConnection() ?: return@withContext
-                    // 结束编辑器侧 composing（如语音听写），避免与编辑器光标状态错位
                     ic.finishComposingText()
                     val keyCode = if (direction < 0) KEYCODE_DPAD_LEFT else KEYCODE_DPAD_RIGHT
                     ic.sendKeyEvent(android.view.KeyEvent(ACTION_DOWN, keyCode))
@@ -1638,7 +1667,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
 
             is Action.RimeMessage -> handleRimeMessage(action.message)
             is Action.Behavior -> flowBehavior(action.behavior)
-            is Action.SelectCandidate -> selectCandidateInternal(action.candidate)
+            is Action.SelectCandidate -> selectCandidateInternal(action.candidate, action.fieldGen)
             is Action.Clear -> {
                 serviceRef = (action.service as? ImeInputMethodService)?.let(::WeakReference)
                 clearInternal()
@@ -1709,11 +1738,13 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                 serviceRef = (action.service as? ImeInputMethodService)?.let(::WeakReference)
                 sendJob {
                     if (compositionCached.preedit?.isNotEmpty() == true) {
-                        // 组字中恢复与旧实现同口径：盲发组合键，不查账本
-                        // （组字是输入法内部状态，账本恢复够不着也不该动）
-                        InputConnectionUtil.sendCombinationKeyEvent(
-                            inputConnection(), KEYCODE_Z, ctrl = true, shift = true
-                        )
+                        // 组字中恢复与旧实现同口径：盲发组合键，不查账本。
+                        // IC 操作切主线程，与非组字分支同口径。
+                        withContext(Dispatchers.Main.immediate) {
+                            InputConnectionUtil.sendCombinationKeyEvent(
+                                inputConnection(), KEYCODE_Z, ctrl = true, shift = true
+                            )
+                        }
                     } else {
                         withContext(Dispatchers.Main.immediate) {
                             val ic = inputConnection()
@@ -1842,8 +1873,9 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                 }
             }
 
-            is Action.Commit -> requestCommit(action.text)
-            is Action.CommitPair -> requestCommitPair(action.pair, action.opener)
+            is Action.MoveCursor -> moveCursorInternal(action.direction)
+            is Action.Commit -> requestCommit(action.text, action.fieldGen)
+            is Action.CommitPair -> requestCommitPair(action.pair, action.opener, action.fieldGen)
             Action.InputCleared -> {
                 invalidatePendingCandidates()
                 invalidatePendingPrediction()
@@ -2398,12 +2430,11 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
      * 补投、永不丢。协程上下文内可直接 actions.send 挂起等待。
      */
     private fun dispatchAction(action: Action) {
-        if (actions.trySend(action).isSuccess) return
-        if (action.isDroppable()) {
+        val droppable = action.isDroppable()
+        val delivered = actionsGate.offer(action, droppable = droppable)
+        if (!delivered && droppable) {
             // 被丢的候选帧若正是 Commit 后等的那帧空候选，suppress 标志
-            // 须随丢弃同步清掉，否则滞留吞掉下一帧合法空候选（E-L6）。
-            // 先到先得：Commit 之后的第一帧候选必先到，它被丢即标志
-            // 的消费对象已丢；其余丢弃不触标志。
+            // 须随丢弃同步清掉，否则滞留吞掉下一帧合法空候选。
             if (action is Action.RimeMessage &&
                 shouldClearSuppressOnDrop(
                     action.message.messageType, state.suppressNextEmptyCandidates
@@ -2411,9 +2442,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
             ) {
                 state.suppressNextEmptyCandidates = false
             }
-            return
         }
-        resendScope.launch { actions.send(action) }
     }
 
     private fun Action.isDroppable(): Boolean = when (this) {
@@ -2429,33 +2458,10 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
     }
 
     private fun enqueueJob(entry: QueuedJob) {
-        if (jobs.trySend(entry).isFailure) {
-            // 通道已关（引擎 finalize 后旧引用仍调 sendJob）：直接丢弃，
-            // 不许再异步补投——已关通道的 send 必抛 ClosedSendChannelException，
-            // 无 handler 时会走默认未捕获异常处理杀进程。关库后的作业
-            // 本就无处执行，丢弃是正确语义（finalize 已清全部置位）；
-            // 丢弃回调仍须调（E-S3）：它是部署等待方快速失败的唯一路径，
-            // 不调则等待方空等满整个超时。
-            if (jobs.isClosedForSend) {
-                entry.onDropped?.invoke()
-                return
-            }
-            // 队列满说明引擎正被长任务堵住：任务都是控制类（导词典、
-            // 清屏、切方案等），不许丢，转异步挂起入队等空位；补投仍
-            // 可能撞上关库窗口，故失败时调丢弃回调（E-S3），取消则
-            // 重抛（不吞取消语义）；补投走单并发重发域（见
-            // createResendDispatcher），保满队列边界的严格 FIFO。
-            resendScope.launch {
-                try {
-                    jobs.send(entry)
-                } catch (e: CancellationException) {
-                    entry.onDropped?.invoke()
-                    throw e
-                } catch (e: Exception) {
-                    entry.onDropped?.invoke()
-                }
-            }
-        }
+        // 控制类作业经有序补投门：队列满或补投在飞时排队等空位，
+        // 后续作业不得超车；通道已关或补投失败时调丢弃回调（部署
+        // 等待方快速失败的唯一路径）。
+        jobsGate.offer(entry)
     }
 
     override fun sendJob(block: suspend RimeApi.() -> Unit) {
@@ -3584,7 +3590,13 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                             val nativeOutcome = withTimeoutOrNull(DEPLOY_OUTCOME_TIMEOUT_MS) {
                                 outcomeDeferred.await()
                             }
-                            if (nativeOutcome == false) {
+                            if (pendingDeployOutcome === outcomeDeferred) {
+                                pendingDeployOutcome = null
+                            }
+                            if (nativeOutcome != true) {
+                                // 超时（null）与失败同口径：结果未知不合成
+                                // Finish、不报 COMPLETED；迟到 Failure 只
+                                // 记补跑，与已返回的 FAILED 不矛盾。
                                 // native 维护失败：不合成 Finish（原失败路径
                                 // 同口径：initialized 保持 Start 置的 false，
                                 // 不刷新方案表），返回 FAILED；补跑标记已由
@@ -3607,8 +3619,23 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                                         "Orphan deploy target changed during wait; " +
                                             "redeploying current dir to realign native schemas"
                                     )
+                                    val orphanOutcome = CompletableDeferred<Boolean>()
+                                    pendingDeployOutcome = orphanOutcome
                                     deploy()
                                     joinMaintenanceThread()
+                                    val orphanResult =
+                                        withTimeoutOrNull(DEPLOY_OUTCOME_TIMEOUT_MS) {
+                                            orphanOutcome.await()
+                                        }
+                                    if (pendingDeployOutcome === orphanOutcome) {
+                                        pendingDeployOutcome = null
+                                    }
+                                    if (orphanResult != true) {
+                                        // 走下方 catch 的 FAILED 映射，不合成 Finish。
+                                        throw IllegalStateException(
+                                            "orphan deploy outcome unknown",
+                                        )
+                                    }
                                 }
                                 // 与部署结果通知同一投递口径（E-M2，见 initialize 作业）。
                                 dispatchAction(
@@ -3711,7 +3738,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
 
     //前端提交
     override fun commit(text: String) {
-        dispatchAction(Action.Commit(text))
+        dispatchAction(Action.Commit(text, predictionFieldGen.get()))
     }
 
     /**
@@ -3720,13 +3747,14 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
      * requestCommit 的超车注释）。
      */
     override fun commitPair(pair: String, opener: String) {
-        dispatchAction(Action.CommitPair(pair, opener))
+        dispatchAction(Action.CommitPair(pair, opener, predictionFieldGen.get()))
     }
 
-    private fun requestCommitPair(pair: String, opener: String) {
+    private fun requestCommitPair(pair: String, opener: String, fieldGen: Long) {
         // 成对不参与搭配学习、打断打字学习链，与前端提交同口径。
         lastLearnSegment = null
         sendJob {
+            if (fieldGen != predictionFieldGen.get()) return@sendJob
             // 直接上屏：前文缓存失效，后续预测读新鲜前文
             invalidateBeforeCursorCache()
             if (SymbolComposeOrder.shouldCommitSelectionFirst(getRawInput())) {
@@ -3740,25 +3768,18 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
             // 回退量走侧队列（JNI 构造签名固定，消息体带不了）：
             // 入队在 emit 之前、同一作业内；emit 抛错（消息未产生）
             // 时回滚入队，避免污染下一条提交。
-            pendingFrontendPredictions.offerAndEmit(
-                pair, predictionFieldGen.get(),
-            ) {
-                PairCommitQueue.offer(1)
-                try {
-                    emitCommit(pair)
-                } catch (e: Exception) {
-                    PairCommitQueue.removeLast()
-                    throw e
-                }
+            pendingFrontendPredictions.offerAndEmit(pair, fieldGen) {
+                emitCommit(pair, cursorBack = 1, fieldGen = fieldGen)
             }
         }
     }
 
-    private fun requestCommit(text: String) {
+    private fun requestCommit(text: String, fieldGen: Long) {
         // 前端提交（剪贴板/常用语/语音/符号键等）不参与搭配学习，
         // 且打断打字学习链：粘贴的文本不作为下一个打字词的搭配前文
         lastLearnSegment = null
         sendJob {
+            if (fieldGen != predictionFieldGen.get()) return@sendJob
             // 直接上屏：前文缓存失效，后续预测读新鲜前文
             invalidateBeforeCursorCache()
             if (SymbolComposeOrder.shouldCommitSelectionFirst(getRawInput())) {
@@ -3802,15 +3823,15 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                         EmailSuffixes.continues(before, normalized)
                     ) {
                         pendingFrontendPredictions.offerAndEmit(
-                            normalized, predictionFieldGen.get(),
-                        ) { emitCommit(normalized) }
+                            normalized, fieldGen,
+                        ) { emitCommit(normalized, fieldGen = fieldGen) }
                         return@sendJob
                     }
                 }
             }
-            pendingFrontendPredictions.offerAndEmit(
-                text, predictionFieldGen.get(),
-            ) { emitCommit(text) }
+            pendingFrontendPredictions.offerAndEmit(text, fieldGen) {
+                emitCommit(text, fieldGen = fieldGen)
+            }
         }
     }
 

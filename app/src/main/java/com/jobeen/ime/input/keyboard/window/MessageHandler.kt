@@ -5,7 +5,6 @@ import android.view.KeyEvent
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import com.jobeen.ime.engine.data.EngineMessage
-import com.jobeen.ime.engine.data.PairCommitQueue
 import com.jobeen.ime.input.ClearedTextLedger
 import com.jobeen.ime.input.ImeInputMethodService
 import com.jobeen.ime.input.TypedUndoLedger
@@ -28,7 +27,17 @@ class MessageHandler(
                 val commitStart = com.jobeen.ime.skin.perf.PerfMonitor.stageStart()
                 // 成对提交的光标回退量：每次 Commit 处理必出队一次
                 // （拦截态同样出队丢弃），正常提交出队得 0、无操作。
-                val cursorBack = PairCommitQueue.poll()
+                val cursorBack = message.cursorBack
+                // 左拖进行中引擎提交不得落屏毒化快照。
+                if (window?.isSwipeDeleteActive == true) return
+                // 迟到提交落新字段门：代次不一致直接丢弃。
+                val boundGen = message.fieldGen
+                if (boundGen != null &&
+                    boundGen != (service as ImeInputMethodService).engine
+                        ?.currentFieldGen()
+                ) {
+                    return
+                }
                 // 剪贴板搜索态：上屏文本改道进搜索查询，不写入目标应用
                 if (window?.interceptCommit(message.text) == true) return
                 // 性能埋点（2026-10-29 item-1 B）：提交终点，与

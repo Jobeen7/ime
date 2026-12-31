@@ -6,10 +6,11 @@ import android.app.job.JobParameters
 import android.app.job.JobService
 import com.jobeen.ime.engine.rime.daemon.RimeDaemon
 import com.jobeen.ime.input.ImeInputMethodService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
@@ -25,7 +26,9 @@ import timber.log.Timber
  */
 class PeriodicSyncJobService : JobService() {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** 当前 job 的独立作用域：onStop 只取消本 job，不毒化后续 job。 */
+    @Volatile
+    private var currentJob: Job? = null
 
     override fun onStartJob(params: JobParameters): Boolean {
         // E2（WO39-9）可见性门：开关关→不跑；键盘隐藏→不跑同步、
@@ -44,7 +47,8 @@ class PeriodicSyncJobService : JobService() {
             }
             SyncGateDecision.RUN -> Unit
         }
-        scope.launch {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        currentJob = scope.launch {
             var allOk = false
             try {
                 val session = RimeDaemon.createSession(SESSION_NAME)
@@ -72,7 +76,13 @@ class PeriodicSyncJobService : JobService() {
                     }
                 } finally {
                     runCatching { RimeDaemon.destroySession(SESSION_NAME) }
+                        .onFailure {
+                            if (it is CancellationException) throw it
+                        }
                 }
+            } catch (e: CancellationException) {
+                // 取消后不写成功状态、不重复 jobFinished（系统已重排）。
+                throw e
             } catch (e: Exception) {
                 Timber.w(e, "Periodic sync failed")
                 allOk = false
@@ -85,7 +95,8 @@ class PeriodicSyncJobService : JobService() {
     }
 
     override fun onStopJob(params: JobParameters): Boolean {
-        scope.cancel()
+        currentJob?.cancel()
+        currentJob = null
         return true
     }
 

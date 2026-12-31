@@ -903,6 +903,24 @@ object InputStats {
         scheduleFlush()
     }
 
+    /** 退格左拖整段删除记一次删除（不逐档记）；门控同 noteKeyPress。 */
+    fun noteSwipeDelete() {
+        if (!statsEnabled || passwordFieldActive) return
+        synchronized(lock) {
+            pendingDeleteMs = clockMs()
+            updateLocked(
+                commitsAdd = 0,
+                charsAdd = 0,
+                keypressesAdd = 1,
+                deletesAdd = 1,
+                typingAdd = 0,
+                hour = hourOfDay(),
+                category = Category.DELETE,
+            )
+        }
+        scheduleFlush()
+    }
+
     /** 立即落盘（窗口 detach 与关机路径用）。 */
     fun flush() {
         // 锁内只取快照（复制 days 表引用集＋标量），全量 JSON

@@ -123,10 +123,10 @@ class ClearCommittedTextTest {
         assertFalse(RimeEngine.shouldResetComposing(null))
     }
 
-    // ---- deleteSurroundingText 中途返回 false：停在该处、账本只记已删部分 ----
+    // ---- deleteSurroundingText 中途返回 false：部分删不入账 ----
 
     @Test
-    fun deleteFailsMidway_stopsAndRecordsOnlyDeleted() {
+    fun deleteFailsMidway_stopsAndDoesNotRecordPartial() {
         val ic = FieldFakeInputConnection(
             "x".repeat(2500), cursor = 2500, failDeleteFromCall = 2,
         )
@@ -134,8 +134,8 @@ class ClearCommittedTextTest {
         // 第一轮第一段（末尾 1000 字）已删，第二段删除失败即停
         assertEquals("x".repeat(1500), ic.fieldText())
         assertEquals(2, ic.deleteCalls)
-        assertEquals(1, ClearedTextLedger.size())
-        assertEquals("x".repeat(1000), ClearedTextLedger.peek()?.first)
+        // 半截恢复串不入账，旧账作废。
+        assertEquals(0, ClearedTextLedger.size())
     }
 }
 

@@ -395,6 +395,19 @@ class CommandPanelView(
      * 上游式等待态：开始计时，3 秒后状态行追加已过时间（m:ss，
      * 每秒刷新）＋取消按钮；点取消由调用方中止本次请求。
      */
+    override fun onDetachedFromWindow() {
+        removeCallbacks(elapsedTicker)
+        super.onDetachedFromWindow()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (running) {
+            removeCallbacks(elapsedTicker)
+            postDelayed(elapsedTicker, 1000)
+        }
+    }
+
     fun setRunning(isRunning: Boolean, instructionName: String = "") {
         running = isRunning
         removeCallbacks(elapsedTicker)

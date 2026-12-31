@@ -65,7 +65,11 @@ interface RimeApi {
      * 排序与落屏，不按「打字上屏」记账（不失效候选/前文缓存、不触发
      * 搭配学习与联想），与旧直送路径的下游行为等价。
      */
-    suspend fun emitCommit(text: String)
+    suspend fun emitCommit(
+        text: String,
+        cursorBack: Int = 0,
+        fieldGen: Long? = null,
+    )
 
     /**
      * 把一个按键作为引擎自产 Key 消息送入通知管线：与 [emitCommit]
