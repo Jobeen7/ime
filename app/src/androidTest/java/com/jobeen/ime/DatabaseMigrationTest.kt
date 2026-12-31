@@ -155,9 +155,10 @@ class DatabaseMigrationTest {
         try {
             val repository = AiRepository(roomDb)
             val providers = runBlocking { repository.getProviders() }
-            assertEquals(1, providers.size)
+            // 开库会补种内置服务商，只认迁移进来的那一行
+            val legacy = providers.single { it.id == "prov-1" }
             // 读侧：旧明文 token 原样可读，不丢配置
-            assertEquals("sk-legacy-token", providers.single().apiToken)
+            assertEquals("sk-legacy-token", legacy.apiToken)
             // 落盘：首次访问已加密回写为密文，且能解密回原值
             val stored = runBlocking { roomDb.aiProviderDao().getById("prov-1") }
                 ?.apiToken.orEmpty()

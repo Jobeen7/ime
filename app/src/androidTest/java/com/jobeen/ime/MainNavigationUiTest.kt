@@ -41,8 +41,9 @@ class MainNavigationUiTest {
     }
 
     private fun waitForSearchButton() {
-        // 主页首帧前有引擎初始化，搜索钮不是立即可见，先等它出现。
-        mainRule.waitUntil(timeoutMillis = 15_000) {
+        // 冷启动先过 InitActivity（解压资源＋首次部署，模拟器上
+        // 可达数十秒），主页搜索钮要等初始化完成才出现。
+        mainRule.waitUntil(timeoutMillis = 180_000) {
             mainRule.onAllNodesWithContentDescription("搜索设置")
                 .fetchSemanticsNodes().isNotEmpty()
         }
