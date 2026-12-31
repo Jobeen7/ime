@@ -40,6 +40,14 @@ class MainNavigationUiTest {
         }
     }
 
+    private fun waitForSearchButton() {
+        // 主页首帧前有引擎初始化，搜索钮不是立即可见，先等它出现。
+        mainRule.waitUntil(timeoutMillis = 15_000) {
+            mainRule.onAllNodesWithContentDescription("搜索设置")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     private fun clickDockTab(label: String) {
         mainRule.waitUntil(timeoutMillis = 15_000) {
             mainRule.onAllNodesWithContentDescription(label)
@@ -54,6 +62,7 @@ class MainNavigationUiTest {
     @Test
     fun fourTabs_navigateEachPage() {
         // 主页：搜索钮在顶栏。
+        waitForSearchButton()
         mainRule.onNodeWithContentDescription("搜索设置").assertIsDisplayed()
         clickDockTab("文件")
         waitForText("文件管理")
@@ -62,11 +71,13 @@ class MainNavigationUiTest {
         clickDockTab("关于")
         waitForText("RIME 版本")
         clickDockTab("主页")
+        waitForSearchButton()
         mainRule.onNodeWithContentDescription("搜索设置").assertIsDisplayed()
     }
 
     @Test
     fun settingsSearch_findsClipboardEntry() {
+        waitForSearchButton()
         mainRule.onNodeWithContentDescription("搜索设置").performClick()
         mainRule.waitUntil(timeoutMillis = 15_000) {
             mainRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()
