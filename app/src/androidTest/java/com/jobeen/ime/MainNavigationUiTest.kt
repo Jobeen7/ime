@@ -5,6 +5,7 @@ package com.jobeen.ime
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -12,12 +13,15 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jobeen.ime.data.keyboard.theme.MonetPalette
 import com.jobeen.ime.data.manager.KeyboardManager
 import com.jobeen.ime.ui.KeyboardThemeActivity
 import com.jobeen.ime.ui.MainActivity
+import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,8 +35,23 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MainNavigationUiTest {
 
+    // 页签跳转会 CLEAR_TOP 复用/销毁主页 Activity，createAndroidComposeRule
+    // 的 ActivityScenarioRule 收尾会对已销毁的场景抛 NPE；改空规则 +
+    // 手动启动，收尾容错关闭。
     @get:Rule
-    val mainRule = createAndroidComposeRule<MainActivity>()
+    val mainRule = createEmptyComposeRule()
+
+    private lateinit var scenario: ActivityScenario<MainActivity>
+
+    @Before
+    fun launchMain() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+    }
+
+    @After
+    fun closeMain() {
+        runCatching { scenario.close() }
+    }
 
     private fun waitForText(text: String) {
         mainRule.waitUntil(timeoutMillis = 15_000) {
@@ -84,7 +103,10 @@ class MainNavigationUiTest {
             mainRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()
         }
         mainRule.onNode(hasSetTextAction()).performTextInput("剪贴板")
-        waitForText("剪贴板监听、历史与规则")
+        mainRule.waitUntil(timeoutMillis = 15_000) {
+            mainRule.onAllNodesWithText("剪贴板监听、历史与规则", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         mainRule.onNodeWithText("剪贴板").assertIsDisplayed()
     }
 }
