@@ -65,6 +65,26 @@ class BaseMigrationTest {
     }
 
     @Test
+    fun migratedBothExist_repairMergeOnce_thenSkipped() {
+        // .24.5 默认选中回滚旧库，迁移后造的词只进 wanxiang_lite：
+        // 已迁移标记不能再挡住补合并，双库并存须重新留待合并标记。
+        val dir = tempDir()
+        writeUserDb(dir, "wanxiang_lite", "lite-words-plus-new")
+        writeUserDb(dir, "wanxiang", "base-words")
+        File(dir, BaseMigration.MIGRATED_MARKER).writeText("copied\n")
+        assertEquals(BaseMigration.DirResult.PENDING_MERGE, BaseMigration.migrateDir(dir))
+        assertTrue(BaseMigration.hasPendingMerge(dir))
+        // 同步合并核对通过清标记后，后续启动不再重复补合并，旧库保留
+        BaseMigration.clearPendingMerge(dir)
+        assertFalse(BaseMigration.hasPendingMerge(dir))
+        assertEquals(BaseMigration.DirResult.SKIPPED, BaseMigration.migrateDir(dir))
+        assertEquals(
+            "lite-words-plus-new",
+            File(dir, "wanxiang_lite.userdb/000001.ldb").readText(),
+        )
+    }
+
+    @Test
     fun selfContainedLiteDir_untouched() {
         val dir = tempDir()
         writeUserDb(dir, "wanxiang_lite", "lite-words")

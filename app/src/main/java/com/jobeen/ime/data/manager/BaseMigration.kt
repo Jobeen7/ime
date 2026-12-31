@@ -30,6 +30,10 @@ import timber.log.Timber
  * - 幂等：每启动跑一遍，已迁目录（wanxiang.userdb 存在且无待合并
  *   标记）只做启用表核对；复制中途崩溃留下的半成品目标目录靠
  *   「复制到临时目录、校验、再 rename」避免被当成完整词库。
+ * - 补合并一次：迁移后曾有版本默认选中回滚旧库，造词只进
+ *   wanxiang_lite 且不同步。双库并存且未补合并过的目录（无论有无
+ *   已迁移标记）重新留待合并标记，同步时全量合并核对；核对通过
+ *   写补合并完成标记，后续启动不再重复。旧库始终保留不删。
  */
 object BaseMigration {
 
@@ -41,6 +45,9 @@ object BaseMigration {
 
     /** 已迁移标记：复制或合并核对完成后写入，后续启动不再重复处理。 */
     const val MIGRATED_MARKER = ".base-migrated"
+
+    /** 补合并完成标记：旧库全量合并核对通过后写入，只补一次。 */
+    const val REPAIR_MERGED_MARKER = ".base-merge-repair-done"
 
     enum class DirResult {
         /** 自带方案文件或无 Lite 用户词，无事可做。 */
@@ -96,18 +103,27 @@ object BaseMigration {
         )
 
         if (!hasLite) return DirResult.SKIPPED
-        if (File(dir, MIGRATED_MARKER).isFile) return DirResult.SKIPPED
         if (hasBase) {
-            // 两本都有：谁也不覆盖，留标记等引擎合并核对。标记已在
-            // 时保持原样（幂等）。
+            // 两本都有：谁也不覆盖，留标记等引擎合并核对。已迁移
+            // 标记不挡补合并（迁移后造进旧库的词也要并入）；补合并
+            // 核对通过后有完成标记，后续启动跳过。待合并标记已在
+            // 时保持原样（幂等，合并失败下轮同步重试）。
+            if (File(dir, REPAIR_MERGED_MARKER).isFile &&
+                !hasPendingMerge(dir)
+            ) {
+                return DirResult.SKIPPED
+            }
             val marker = File(dir, PENDING_MERGE_MARKER)
             if (!marker.exists()) {
                 runCatching { marker.writeText("lite=$LITE_DICT base=$BASE_DICT\n") }
             }
             return DirResult.PENDING_MERGE
         }
+        if (File(dir, MIGRATED_MARKER).isFile) return DirResult.SKIPPED
         return if (copyVerified(liteDb, baseDb)) {
             runCatching { File(dir, MIGRATED_MARKER).writeText("copied\n") }
+            // 刚复制完两本逐文件一致，无需再补合并
+            runCatching { File(dir, REPAIR_MERGED_MARKER).writeText("copied\n") }
             copyIfAbsent(
                 File(dir, "$LITE_DICT.userdb.txt"),
                 File(dir, "$BASE_DICT.userdb.txt"),
@@ -121,10 +137,11 @@ object BaseMigration {
     /** 目录是否留有待合并标记。 */
     fun hasPendingMerge(dir: File): Boolean = File(dir, PENDING_MERGE_MARKER).isFile
 
-    /** 合并核对通过后清待合并标记并写已迁移标记。 */
+    /** 合并核对通过后清待合并标记并写已迁移＋补合并完成标记。 */
     fun clearPendingMerge(dir: File) {
         runCatching { File(dir, PENDING_MERGE_MARKER).delete() }
         runCatching { File(dir, MIGRATED_MARKER).writeText("merged\n") }
+        runCatching { File(dir, REPAIR_MERGED_MARKER).writeText("merged\n") }
     }
 
     /**
