@@ -2,11 +2,6 @@
 
 package com.jobeen.ime.input.keyboard.key
 
-import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RectF
-import android.view.View
 import java.text.BreakIterator
 import kotlin.math.abs
 
@@ -230,94 +225,5 @@ internal class SwipeDeleteMachine(
     fun finish() {
         state = State.IDLE
         count = 0
-    }
-}
-
-/**
- * 退格所在整行滑杆覆盖层：视图铺满键盘（约束布局下手动矩形
- * 会被布局遍重置），只画退格行带——整行底色盖住行内键，细滑杆
- * 左蓝右红，白色胶囊滑块随手指。拖删进入后显示，松手／取消隐藏。
- */
-internal class SwipeDeleteSliderView(context: Context) : View(context) {
-
-    private val density = resources.displayMetrics.density
-    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val thumbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFFFFFFF.toInt()
-    }
-    private val thumbStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x33000000
-        style = Paint.Style.STROKE
-        strokeWidth = density
-    }
-    private val trackRect = RectF()
-    private val thumbRect = RectF()
-    private val bgPaint = Paint()
-    private var rowTop: Float = 0f
-    private var rowBottom: Float = 0f
-    private var thumbCenterX: Float = 0f
-
-    init {
-        visibility = GONE
-        isClickable = false
-        isFocusable = false
-    }
-
-    /**
-     * 显示滑杆：[bgColor] 为键盘底色，[top]/[bottom] 为退格行带
-     * （本视图坐标），[thumbX] 为滑块中心横坐标。
-     */
-    fun show(bgColor: Int, top: Int, bottom: Int, thumbX: Float) {
-        bgPaint.color = bgColor
-        rowTop = top.toFloat()
-        rowBottom = bottom.toFloat()
-        thumbCenterX = thumbX
-        visibility = VISIBLE
-        invalidate()
-    }
-
-    fun moveThumb(thumbX: Float) {
-        thumbCenterX = thumbX
-        invalidate()
-    }
-
-    fun hide() {
-        visibility = GONE
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        canvas.drawRect(0f, rowTop, width.toFloat(), rowBottom, bgPaint)
-        val cy = (rowTop + rowBottom) / 2f
-        val trackH = 4f * density
-        val margin = 16f * density
-        val left = margin
-        val right = width - margin
-        if (right <= left) return
-        val thumbX = thumbCenterX.coerceIn(left, right)
-        // 细滑杆：滑块左侧蓝、右侧红。
-        trackPaint.color = TRACK_BLUE
-        trackRect.set(left, cy - trackH / 2f, thumbX, cy + trackH / 2f)
-        canvas.drawRoundRect(trackRect, trackH / 2f, trackH / 2f, trackPaint)
-        trackPaint.color = TRACK_RED
-        trackRect.set(thumbX, cy - trackH / 2f, right, cy + trackH / 2f)
-        canvas.drawRoundRect(trackRect, trackH / 2f, trackH / 2f, trackPaint)
-        // 白色胶囊滑块。
-        val thumbW = 36f * density
-        val thumbH = 24f * density
-        thumbRect.set(
-            thumbX - thumbW / 2f, cy - thumbH / 2f,
-            thumbX + thumbW / 2f, cy + thumbH / 2f,
-        )
-        canvas.drawRoundRect(thumbRect, thumbH / 2f, thumbH / 2f, thumbPaint)
-        canvas.drawRoundRect(thumbRect, thumbH / 2f, thumbH / 2f, thumbStrokePaint)
-    }
-
-    private companion object {
-        /** 滑杆左段蓝（与全 app 强调蓝同值）。 */
-        const val TRACK_BLUE: Int = 0xFF0A84FF.toInt()
-
-        /** 滑杆右段红。 */
-        const val TRACK_RED: Int = 0xFFFF453A.toInt()
     }
 }
