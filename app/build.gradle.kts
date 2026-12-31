@@ -64,8 +64,8 @@ fun readBundledWanxiangVersionForStamp(): String {
         minSdk = 24
         //noinspection OldTargetApi
         targetSdk = 36
-        versionCode = 311
-        versionName = "1.1.24.2"
+        versionCode = 312
+        versionName = "1.1.24.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // 应用名/输入法名不写在 strings.xml 里：debug 需要在同一资源名上
@@ -302,6 +302,7 @@ dependencies {
     // 1.2.0 对齐，校验表已有该版本登记。
     constraints {
         implementation("androidx.concurrent:concurrent-futures:1.2.0")
+        implementation("com.google.errorprone:error_prone_annotations:2.30.0")
     }
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
