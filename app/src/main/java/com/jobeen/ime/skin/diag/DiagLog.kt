@@ -13,8 +13,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
-/** 诊断日志级别（详设十三.2）：DEBUG 仅在「诊断模式」开启时落盘。 */
-enum class DiagLevel { DEBUG, INFO, WARN, ERROR }
+/** 诊断日志级别（详设十三.2）：INFO 及以上落盘。 */
+enum class DiagLevel { INFO, WARN, ERROR }
 
 /**
  * 诊断日志设施（详设十三章，Batch 1 最早落地的基建，后续各子系统与
@@ -39,7 +39,6 @@ enum class DiagLevel { DEBUG, INFO, WARN, ERROR }
  */
 class DiagLogCore(
     val rootDir: File,
-    private val debugEnabled: () -> Boolean = { false },
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val maxFiles: Int = DEFAULT_MAX_FILES,
     private val maxTotalBytes: Long = DEFAULT_MAX_TOTAL_BYTES,
@@ -47,7 +46,7 @@ class DiagLogCore(
     /**
      * 导出可见性镜像（2026-10-27 硬要求）：WARN/ERROR 同步镜像到
      * 注入的接收端（生产环境 = Timber → AppLogBuffer → 设置页
-     * 「导出诊断日志」diagnostic.txt）。DEBUG/INFO 只落文件，
+     * 「导出诊断日志」diagnostic.txt）。INFO 只落文件，
      * 不进 1000 条环形缓冲。镜像失败不得影响本设施（调用方包
      * runCatching）。
      */
@@ -76,9 +75,6 @@ class DiagLogCore(
     @Volatile
     private var writerThread: Thread? = null
 
-    fun d(tag: String, event: String, context: Map<String, Any?> = emptyMap()) =
-        log(DiagLevel.DEBUG, tag, event, context, null)
-
     fun i(tag: String, event: String, context: Map<String, Any?> = emptyMap()) =
         log(DiagLevel.INFO, tag, event, context, null)
 
@@ -95,7 +91,6 @@ class DiagLogCore(
         context: Map<String, Any?> = emptyMap(),
         throwable: Throwable? = null,
     ) {
-        if (level == DiagLevel.DEBUG && !debugEnabled()) return
         // WARN/ERROR 同步镜像（与文件队列无关：队列满丢弃时镜像仍发出）。
         if (level == DiagLevel.WARN || level == DiagLevel.ERROR) {
             runCatching { mirror?.log(level, tag, event, context, throwable) }
@@ -265,10 +260,16 @@ object DiagLog {
         if (core != null) return
         synchronized(this) {
             if (core != null) return
-            val appContext = context.applicationContext
+            // 旧开关已删：清残留偏好键，防止曾开启的设备留死键。
+            val prefs = context.getSharedPreferences(
+                com.jobeen.ime.data.manager.KeyboardManager.PREFS_NAME,
+                Context.MODE_PRIVATE,
+            )
+            if (prefs.contains("skin.diag.diagnostic_mode")) {
+                prefs.edit().remove("skin.diag.diagnostic_mode").apply()
+            }
             val created = DiagLogCore(
                 rootDir = App.logsDir,
-                debugEnabled = { DiagPrefs.isDiagnosticMode(appContext) },
                 // 导出可见性镜像：WARN/ERROR 进 Timber → AppLogBuffer，
                 // 设置页「导出诊断日志」zip 的 diagnostic.txt 可见；
                 // 上下文值与文件行同口径净化截断（只记元数据）。
@@ -285,7 +286,7 @@ object DiagLog {
 
     /**
      * 生产镜像体（与 init 注入的是同一份）：把 DiagLog 条目拼成
-     * Timber 消息并以 SkinDiag 标签发出；DEBUG/INFO 到此不该出现
+     * Timber 消息并以 SkinDiag 标签发出；INFO 到此不该出现
      * （core 只对 WARN/ERROR 调镜像），到此仍按 else 丢弃。
      * 消息与文件行同口径净化截断：控制字符换空格，tag 32／事件
      * 64／key 48／值 256 字符封顶，只记元数据。
@@ -336,9 +337,6 @@ object DiagLog {
             core = newCore
         }
     }
-
-    fun d(tag: String, event: String, context: Map<String, Any?> = emptyMap()) =
-        core?.d(tag, event, context) ?: Unit
 
     fun i(tag: String, event: String, context: Map<String, Any?> = emptyMap()) =
         core?.i(tag, event, context) ?: Unit

@@ -49,10 +49,6 @@ class KeyActionListener(
         ) {
             return
         }
-        // P4 分段探针（分发段）：起点标记；门控关时 stageStart 返回 -1，
-        // 末尾 noteStage 即 no-op。早返回路径（MultiReturnAction 取不到
-        // 输入连接）不产生样本——该路径本就不走到引擎分发。
-        val dispatchStart = com.jobeen.ime.skin.perf.PerfMonitor.stageStart()
         // 用户开始打字即隐藏内联自动填充覆盖层、恢复工具栏：密码框
         // 直输不产生组字，开始组字的隐藏触发永不来（分类口径见
         // inlineAutofillHidesOnAction）；已隐藏时 hideInlineAutofill
@@ -606,9 +602,6 @@ class KeyActionListener(
 
             else -> {}
         }
-        com.jobeen.ime.skin.perf.PerfMonitor.noteStage(
-            com.jobeen.ime.skin.perf.PerfMonitor.Event.KEY_DISPATCH, dispatchStart,
-        )
     }
 
     /**
@@ -853,7 +846,6 @@ class KeyActionListener(
         }.getOrDefault(false)
         if (hidden) {
             TypedUndoLedger.markComposingSpanHidden()
-            DiagLog.d("undo", "composing_span_hidden")
         } else {
             DiagLog.w("undo", "composing_span_hide_failed")
         }
@@ -891,10 +883,6 @@ class KeyActionListener(
             TypedUndoLedger.UndoFallback.NOOP,
             TypedUndoLedger.UndoFallback.SEND_CTRL_Z -> Unit
         }
-        DiagLog.d(
-            "undo", "composing_span_undo_hidden",
-            mapOf("cleared" to clearedHit, "voice" to voiceHit, "typed" to typedHit),
-        )
     }
 }
 

@@ -49,7 +49,7 @@ import java.util.Locale
  * ＋发送（蓝色纸飞机：报告文本上屏到宿主并关闭面板回键盘，
  * 对端 0.1.0(39) 同款口径）＋关闭（红色 ×）。
  *
- * - 内容分区：耗时（既有 5 项＋诊断探针，只加不减）／总览／
+ * - 内容分区：耗时（常驻 7 项）／总览／
  *   按归属（估算）／按内存类型／malloc／进程／存储位置；
  *   每行带与上次采集的差值（上次快照只放进程内内存，跨进程不保留），
  *   系统可用内存／CPU／其他三行不带差值；精确为零写 (±0)。
@@ -412,17 +412,8 @@ class PerformancePanelView(
             PerfMonitor.Event.MEMORY,
         )
 
-        /** P4 分段探针顺序（仅已有项显示）。 */
-        val PROBE_ORDER = listOf(
-            PerfMonitor.Event.STARTUP_STEP,
-            PerfMonitor.Event.KEY_DISPATCH,
-            PerfMonitor.Event.KEY_ENGINE,
-            PerfMonitor.Event.KEY_COMMIT,
-            PerfMonitor.Event.MAIN_LAG,
-            PerfMonitor.Event.KEY_QUEUE,
-            PerfMonitor.Event.KEY_RIME_QUEUE,
-            PerfMonitor.Event.CANDIDATE_RESTORE,
-            PerfMonitor.Event.CANDIDATE_PANEL,
+        /** 帧事件顺序（仅已有项显示）。 */
+        val FRAME_ORDER = listOf(
             PerfMonitor.Event.FRAME_LAG,
             PerfMonitor.Event.FRAME_SUSPEND,
         )
@@ -455,7 +446,7 @@ class PerformancePanelView(
 
         /**
          * 行顺序（纯函数，可单测）：基础 5 项固定顺序在前（缺失项
-         * 跳过），探针项在后（仅已有项显示）；空聚合返回空列表
+         * 跳过），帧事件在后（仅已有项显示）；空聚合返回空列表
          * （调用方显示“暂无数据”）。标签与聚合模板由调用方注入
          * （运行时走资源，单测走 [PerfPanelLabels] 同值常量）。
          */
@@ -465,7 +456,7 @@ class PerformancePanelView(
             aggregateTemplate: String = PerfPanelLabels.DEFAULT_AGGREGATE_TEMPLATE,
         ): List<Pair<String, String>> {
             val rows = ArrayList<Pair<String, String>>()
-            for (event in BASE_ORDER + PROBE_ORDER) {
+            for (event in BASE_ORDER + FRAME_ORDER) {
                 val agg = aggregates[event] ?: continue
                 rows += labelFor(event, labels) to formatAggregate(event, agg, aggregateTemplate)
             }

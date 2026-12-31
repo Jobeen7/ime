@@ -15,7 +15,6 @@ import com.jobeen.ime.input.keyboard.key.KeyDef.Appearance.Variant
 import com.jobeen.ime.input.keyboard.key.ImageKeyView
 import com.jobeen.ime.input.keyboard.key.TextKeyView
 import com.jobeen.ime.input.keyboard.key.KeyIds
-import com.jobeen.ime.skin.diag.DiagLog
 import com.jobeen.ime.skin.model.StyleStatePriority
 import com.jobeen.ime.input.keyboard.key.alphabetKey
 import com.jobeen.ime.input.keyboard.key.backspaceKey
@@ -227,9 +226,6 @@ class QwertyKeyboard(
             // 编辑器预览（详设 §6.3）：Caps 是本类唯一就地消费（切换
             // 状态）的动作，预览中吞掉防状态污染；其余变换都是纯
             // 文本变换且监听为空，本就无副作用
-            DiagLog.d(
-                "editor", "preview_action_swallowed", mapOf("action" to "CapsAction"),
-            )
             return
         }
         val (transformed, capsTarget) = transformAction(

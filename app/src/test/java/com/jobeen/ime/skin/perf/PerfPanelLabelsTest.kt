@@ -32,11 +32,8 @@ class PerfPanelLabelsTest {
         assertEquals(R.string.perf_event_skin_apply, PerfPanelLabels.labelResId(PerfMonitor.Event.SKIN_APPLY))
         assertEquals(R.string.perf_event_slow_frame, PerfPanelLabels.labelResId(PerfMonitor.Event.SLOW_FRAME))
         assertEquals(R.string.perf_event_memory, PerfPanelLabels.labelResId(PerfMonitor.Event.MEMORY))
-        assertEquals(R.string.perf_event_startup_step, PerfPanelLabels.labelResId(PerfMonitor.Event.STARTUP_STEP))
-        assertEquals(R.string.perf_event_key_dispatch, PerfPanelLabels.labelResId(PerfMonitor.Event.KEY_DISPATCH))
-        assertEquals(R.string.perf_event_key_engine, PerfPanelLabels.labelResId(PerfMonitor.Event.KEY_ENGINE))
-        assertEquals(R.string.perf_event_key_commit, PerfPanelLabels.labelResId(PerfMonitor.Event.KEY_COMMIT))
-        assertEquals(R.string.perf_event_main_lag, PerfPanelLabels.labelResId(PerfMonitor.Event.MAIN_LAG))
+        assertEquals(R.string.perf_event_frame_lag, PerfPanelLabels.labelResId(PerfMonitor.Event.FRAME_LAG))
+        assertEquals(R.string.perf_event_frame_suspend, PerfPanelLabels.labelResId(PerfMonitor.Event.FRAME_SUSPEND))
     }
 
     @Test

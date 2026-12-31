@@ -885,23 +885,11 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                 // 线程；残余 3a 定论：补齐观察点以 running 为准，孤儿期
                 // running 仍真故不早触发；本路径 running 复位后可能提前
                 // 补齐，但补齐读盘源在部署中不被改写，故不另设信号。
-                // 细化探针（2026-12-09）：部署 join 子段（词库加载/部署）耗时。
-                val deployStart = android.os.SystemClock.elapsedRealtime()
                 try {
                     withTimeout(600_000) { joinMaintenanceThread() }
                 } catch (e: TimeoutCancellationException) {
-                    com.jobeen.ime.skin.perf.PerfMonitor.noteStartupStep(
-                        "engineDeployJoin",
-                        android.os.SystemClock.elapsedRealtime() - deployStart,
-                        false,
-                    )
                     throw IllegalStateException("deploy join timeout")
                 }
-                com.jobeen.ime.skin.perf.PerfMonitor.noteStartupStep(
-                    "engineDeployJoin",
-                    android.os.SystemClock.elapsedRealtime() - deployStart,
-                    true,
-                )
                 // 与部署结果通知同一投递口径（E-M2）：Finish 与在途的
                 // Success/Failure 走同一 dispatchAction/resend 通道保序，
                 // 不因队列满被后者超车、让 Finish 处理器误判本轮结果。
@@ -952,25 +940,15 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
     }
 
     override fun processKey(service: InputMethodService, key: KeyEvent) {
-        // P4 分段探针（引擎段）：量 processKey 同步部分的耗时（门禁判定 +
-        // 入动作队列）；门控关时 measureStage 直接跑原体，零附加开销。
-        // 跨异步的键→提交总耗时仍由既有 KEY_TO_COMMIT 粗配对覆盖，
-        // 本探针不做逐键配对（快打下单 lastPressMs 会被覆盖，见该探针注释）。
-        com.jobeen.ime.skin.perf.PerfMonitor.measureStage(
-            com.jobeen.ime.skin.perf.PerfMonitor.Event.KEY_ENGINE,
-        ) {
-            // 部署期按键门：见 DeployKeyGate。门必须放在 dispatchAction
-            // 之前——键一旦入动作队列，就会在部署作业之后执行。
-            // 只记日志不弹提示：部署中连续打字时提示会刷屏。
-            if (DeployKeyGate.shouldDrop()) {
-                noteInputDropped("key_deploy", service)
-                Timber.d("processKey dropped during deploy")
-                return@measureStage
-            }
-            // 细化探针（2026-12-09）：排队起点，分发时刻（丢弃的键不记）。
-            com.jobeen.ime.skin.perf.PerfMonitor.noteKeyQueued()
-            dispatchAction(Action.ProcessKey(service, key))
+        // 部署期按键门：见 DeployKeyGate。门必须放在 dispatchAction
+        // 之前——键一旦入动作队列，就会在部署作业之后执行。
+        // 只记日志不弹提示：部署中连续打字时提示会刷屏。
+        if (DeployKeyGate.shouldDrop()) {
+            noteInputDropped("key_deploy", service)
+            Timber.d("processKey dropped during deploy")
+            return
         }
+        dispatchAction(Action.ProcessKey(service, key))
     }
 
     override fun processEnter(
@@ -1030,17 +1008,11 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                 // （字母／数字／点）时先判后走，对得上字面上屏（不进
                 // 拼音）、对不上照常进 Rime。判定在 jobs 里做（读前文
                 // 与查方案都是挂起调用），见 handleEmailDomainKey。
-                // 细化探针：rime 作业起点，reduce 分发时刻——序列键
-                // （九宫格数字／26 键字母）与普通键同口径入队，出队点
-                // 在 InputString.invoke() 的 sendJob 体首行（邮箱分支
-                // 在下方 sendJob 体首行）。
-                com.jobeen.ime.skin.perf.PerfMonitor.noteRimeQueued()
                 val sequence = key.sequence
                 if (state.emailSuffixVisible &&
                     EmailSuffixes.normalizeDomainChar(sequence) != null
                 ) {
                     sendJob {
-                        com.jobeen.ime.skin.perf.PerfMonitor.noteRimeDequeued()
                         handleEmailDomainKey(sequence)
                     }
                 } else {
@@ -1068,8 +1040,6 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                     else -> {
                         // 其余普通键在分类 job 内不读状态、只转发
                         // InputKey：直接分发，绕开纯转发 job
-                        // 细化探针（2026-12-09）：rime 作业起点，reduce 分发时刻。
-                        com.jobeen.ime.skin.perf.PerfMonitor.noteRimeQueued()
                         dispatchAction(
                             Action.Behavior(
                                 InputKey(key.keyCode, key.modifiers.toInt(), key.isVirtual)
@@ -1632,8 +1602,6 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
     private suspend fun reduce(action: Action) {
         when (action) {
             is Action.ProcessKey -> {
-                // 细化探针（2026-12-09）：动作队列终点，分发→reduce 执行的等待。
-                com.jobeen.ime.skin.perf.PerfMonitor.noteKeyDequeued()
                 serviceRef = (action.service as? ImeInputMethodService)?.let(::WeakReference)
                 val key = action.key
                 if (key is KeyEvent.CodeEvent && key.keyCode == KEYCODE_ENTER) {
@@ -1791,9 +1759,6 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                             )
                         ) {
                             processKey(KeyMapping.Key_Delete, 0U, false)
-                            DiagLog.d("fwd_delete", "composing_code_right")
-                        } else {
-                            DiagLog.d("fwd_delete", "noop_composing")
                         }
                         return@sendJob
                     }
@@ -2085,9 +2050,6 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                 if (!selected.isNullOrEmpty()) {
                     emitMessage(EngineMessage.Commit("", direct = true))
                     invalidateBeforeCursorCache()
-                    DiagLog.d(
-                        "fwd_delete", "executed", mapOf("state" to "selection"),
-                    )
                     return@withContext
                 }
                 val after = ic.getTextAfterCursor(
@@ -2096,7 +2058,6 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                 val cluster = ForwardDeletePlanner.firstCluster(after)
                 if (cluster == null) {
                     // 第 (4) 态：光标后无文，天然无操作
-                    DiagLog.d("fwd_delete", "noop_empty_after")
                     return@withContext
                 }
                 // 第 (2) 态：删光标后一字素簇。主路径走码点口径；
@@ -2129,10 +2090,6 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                     }
                 }
                 invalidateBeforeCursorCache()
-                DiagLog.d(
-                    "fwd_delete", "executed",
-                    mapOf("state" to "cluster", "clusterCp" to cluster.codePoints),
-                )
             }.onFailure { e ->
                 // 只记异常类名（红线：不记文本内容/凭据）
                 DiagLog.e(
@@ -2663,8 +2620,6 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
         state.latestCandidateRequestId.accumulateAndGet(requestId) { a, b -> maxOf(a, b) }
         candidateRestoreJob?.cancel()
         candidateRestoreJob = scope.launch(candidateRestoreDispatcher) {
-            // 细化探针（2026-12-09）：恢复 job 起点；四个发送点各记一次耗时。
-            val restoreStart = com.jobeen.ime.skin.perf.PerfMonitor.stageStart()
             // 过滤用户长按删除的词（Rime 墓碑不隐藏系统词，App 层过滤）；
             // 兜底分支也要用过滤后的列表，故在 try 外先算好
             val filtered = msg.list.filterNot { DeletedWordsStore.isDeleted(it.text) }
@@ -2674,9 +2629,6 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
             try {
                 val ctx = context
                 if (ctx == null) {
-                    com.jobeen.ime.skin.perf.PerfMonitor.noteStage(
-                        com.jobeen.ime.skin.perf.PerfMonitor.Event.CANDIDATE_RESTORE, restoreStart,
-                    )
                     actions.send(Action.CandidatesReady(requestId, filteredMsg))
                     return@launch
                 }
@@ -2840,9 +2792,6 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                     val baseList = sortedList ?: filteredMsg.list
                     val ordered = if (savedOrder.isNullOrEmpty()) baseList
                         else applySavedCandidateOrder(baseList, savedOrder)
-                    com.jobeen.ime.skin.perf.PerfMonitor.noteStage(
-                        com.jobeen.ime.skin.perf.PerfMonitor.Event.CANDIDATE_RESTORE, restoreStart,
-                    )
                     actions.send(
                         Action.CandidatesReady(
                             requestId,
@@ -2862,9 +2811,6 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                         )
                     )
                 } else {
-                    com.jobeen.ime.skin.perf.PerfMonitor.noteStage(
-                        com.jobeen.ime.skin.perf.PerfMonitor.Event.CANDIDATE_RESTORE, restoreStart,
-                    )
                     actions.send(
                         Action.CandidatesReady(
                             requestId, withCalculatorPrefix(
@@ -2893,17 +2839,9 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                     )
                 }
             } catch (error: CancellationException) {
-                // 被新批次取消也记一次耗时：不记会系统性漏掉快打下的
-                // 恢复开销，聚合只剩跑完的批次（偏低）。
-                com.jobeen.ime.skin.perf.PerfMonitor.noteStage(
-                    com.jobeen.ime.skin.perf.PerfMonitor.Event.CANDIDATE_RESTORE, restoreStart,
-                )
                 throw error
             } catch (error: Exception) {
                 Timber.e(error, "Failed to restore candidates; using filtered list")
-                com.jobeen.ime.skin.perf.PerfMonitor.noteStage(
-                    com.jobeen.ime.skin.perf.PerfMonitor.Event.CANDIDATE_RESTORE, restoreStart,
-                )
                 actions.send(Action.CandidatesReady(requestId, filteredMsg))
             }
         }

@@ -190,7 +190,7 @@ class HubSingleCardTest {
         assertTrue(reference.contains("padding(start = 64.dp)"))
     }
 
-    /** 关于页单卡行序：版本／RIME／外观／许可／日志／诊断／导出／重置。 */
+    /** 关于页单卡行序：版本／RIME／外观／许可／日志／导出／重置。 */
     @Test
     fun aboutScreen_rowOrder() {
         val about = sourceText(
@@ -201,7 +201,6 @@ class HubSingleCardTest {
             "title = \"主题\"",
             "title = \"使用开源库列表\"",
             "title = stringResource(R.string.app_logs)",
-            "title = stringResource(R.string.about_diag_mode)",
             "title = stringResource(R.string.about_diag_export)",
             "title = stringResource(R.string.about_reset)",
         )

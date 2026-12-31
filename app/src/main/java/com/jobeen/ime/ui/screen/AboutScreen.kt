@@ -21,7 +21,6 @@ import androidx.compose.material.icons.outlined.Engineering
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.LibraryBooks
 import androidx.compose.material.icons.outlined.Article
-import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -53,8 +52,6 @@ import com.jobeen.ime.ui.screen.ScreenComponent.ActionRow
 import com.jobeen.ime.ui.screen.ScreenComponent.GroupCard
 import com.jobeen.ime.ui.screen.ScreenComponent.NavRow
 import com.jobeen.ime.ui.screen.ScreenComponent.ResetConfirmDialogs
-import com.jobeen.ime.ui.screen.ScreenComponent.SwitchRow
-import com.jobeen.ime.skin.diag.DiagPrefs
 import com.jobeen.ime.ui.screen.ScreenComponent.rowSubFontSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -108,11 +105,6 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
     val msgResetFailed = stringResource(R.string.about_reset_failed)
     var resetStep by remember { mutableStateOf(0) }
     var resetting by remember { mutableStateOf(false) }
-    // 诊断模式开关：读写 DiagPrefs（keyboard_settings 内 skin.diag 键）。
-    // PerfMonitor 监听同一键，开关即时生效、无需重启；开启后按键到
-    // 上屏的分段耗时才落盘（filesDir/Logs/performance/perf-<日期>.jsonl），
-    // 导出诊断日志时会一并打进 zip 发回。
-    var diagMode by remember { mutableStateOf(DiagPrefs.isDiagnosticMode(context)) }
     // RIME 版本：编译期常量（与引擎库同版），打开关于页不触碰 native。
     val rimeVersion = BuildConfig.RIME_VERSION
 
@@ -150,15 +142,15 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
      * 下次导出成功时可直接从日志里看到上次断在哪一步；用户侧仍只出 Toast。
      * 日志与崩溃记录都为空时不分享空包，只出 Toast（正式版曾因缓冲
      * 未装而恒为空包）。崩溃记录（CrashTrap）附在正文末尾，不经日志缓冲。
-     * 性能 JSONL（诊断模式开启后才落盘）一并打进 zip（performance/ 目录）；
+     * 性能 JSONL 一并打进 zip（performance/ 目录）；
      * 只有日志、崩溃、性能文件三者全空时才算空包。
      * 调用方在页面协程里调（scope 为主线程）：写 zip 在 IO 上下文跑，
      * 完成后回主线程起分享 / 弹提示（沿用本页 doReset 的协程体例）。 */
     suspend fun exportDiag() {
         val entries = AppLogBuffer.entries.value
         val pendingCrash = com.jobeen.ime.base.CrashTrap.readPendingCrashInfo(context)
-        // 性能 JSONL：filesDir/Logs/performance/perf-<日期>.jsonl（诊断模式
-        // 开启后 PerfMonitor 才写）。按名排序后全量带上（按日分文件、体量小）。
+        // 性能 JSONL：filesDir/Logs/performance/perf-<日期>.jsonl。
+        // 按名排序后全量带上（按日分文件、体量小）。
         val perfDir = java.io.File(context.filesDir, "Logs/performance")
         val perfFiles = perfDir.listFiles { f ->
             f.isFile && f.name.startsWith("perf-") && f.name.endsWith(".jsonl")
@@ -448,7 +440,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
             }
 
             // 单卡无分隔线无副标题，行序：应用信息／RIME 版本／主题／
-            // 使用开源库列表／运行日志／诊断模式／导出诊断日志／
+            // 使用开源库列表／运行日志／导出诊断日志／
             // 重置应用设置。应用信息行点按检查更新、尾灰字 15sp；
             // 功能入口全保留（原 hero 的版本点按与 logo 点按分别由
             // 应用信息行与运行日志行承接）。
@@ -517,17 +509,6 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                     icon = Icons.Outlined.Article,
                     iconTint = prismColors.secondaryLabel,
                     onClick = onOpenLogs,
-                )
-                // 诊断模式开关：无说明，标题＋右侧 Switch。
-                // PerfMonitor 监听同一偏好键，开关即时生效、无需重启。
-                SwitchRow(
-                    title = stringResource(R.string.about_diag_mode),
-                    icon = Icons.Outlined.BugReport,
-                    checked = diagMode,
-                    onCheckedChange = { checked ->
-                        diagMode = checked
-                        DiagPrefs.setDiagnosticMode(context, checked)
-                    },
                 )
                 NavRow(
                     title = stringResource(R.string.about_diag_export),

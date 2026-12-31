@@ -280,7 +280,7 @@ labels: PerfReportLabels = PerfReportLabels.DEFAULT,
 ): List<PerfSection> {
 val sections = ArrayList<PerfSection>()
 
-// 耗时：只加不减，现有 5 项＋诊断探针原样保留，无差值
+// 耗时：常驻 7 项原样保留，无差值
 // （累计聚合，单次差值无意义）。
 val timing = if (timingRows.isEmpty()) {
 listOf(PerfRow(labels.rowNoData, labels.noDataValue))

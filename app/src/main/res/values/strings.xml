@@ -222,7 +222,6 @@
     <string name="about_diag_share">导出诊断日志</string>
     <string name="about_diag_failed">导出失败，请重试</string>
     <string name="about_diag_empty">暂无日志可导出</string>
-    <string name="about_diag_mode">诊断模式</string>
     <string name="about_reset">重置应用设置</string>
     <string name="about_reset_footnote">重置后回到默认安装状态：仅内置 Base 方案可用，全部方案目录、WebDAV 绑定与学习词全部清除。</string>
     <string name="rime_title">RIME</string>
@@ -1137,15 +1136,6 @@
     <string name="perf_event_skin_apply">皮肤应用</string>
     <string name="perf_event_slow_frame">掉帧</string>
     <string name="perf_event_memory">内存</string>
-    <string name="perf_event_startup_step">启动步骤</string>
-    <string name="perf_event_key_dispatch">按键分发</string>
-    <string name="perf_event_key_engine">引擎处理</string>
-    <string name="perf_event_key_commit">提交上屏</string>
-    <string name="perf_event_main_lag">主线程卡顿</string>
-    <string name="perf_event_key_queue">按键排队</string>
-    <string name="perf_event_key_rime_queue">引擎排队</string>
-    <string name="perf_event_candidate_restore">候选恢复</string>
-    <string name="perf_event_candidate_panel">候选刷新</string>
     <string name="perf_event_frame_lag">帧迟到</string>
     <string name="perf_event_frame_suspend">帧挂起</string>
     <string name="perf_aggregate_format">%1$d 次，均值 %2$.1f %3$s，最大 %4$d %3$s</string>

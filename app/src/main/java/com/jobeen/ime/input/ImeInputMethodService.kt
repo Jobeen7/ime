@@ -294,8 +294,6 @@ class ImeInputMethodService : InputMethodService() {
             (it.view.parent as? ViewGroup)?.removeView(it.view)
             return it.view
         }
-        // 细化探针（2026-12-09）：窗口创建子段耗时（冷启动分析取每进程首次记录）。
-        val createStart = android.os.SystemClock.elapsedRealtime()
         val panelListener = PanelActionListener(this)
         val window = KeyboardWindow(
             service = this,
@@ -332,11 +330,6 @@ class ImeInputMethodService : InputMethodService() {
         // KeyboardStateManager 是进程级单例，其键盤注册表可能残留上一实例（旧配色）的键盘；
         // 新建窗口（销毁重建路径）时重建一次，让键盘用本次实例解析出的新配色生成。
         KeyboardStateManager.rebuild()
-        com.jobeen.ime.skin.perf.PerfMonitor.noteStartupStep(
-            "createInputView",
-            android.os.SystemClock.elapsedRealtime() - createStart,
-            true,
-        )
         return window.view
     }
 
@@ -494,7 +487,7 @@ class ImeInputMethodService : InputMethodService() {
         // 算——该入口每会话必调、restarting 是框架契约（新会话
         // 必 false，同框重开才 true）；门为真即置位待投递，由
         // onStartInputView 在窗口弹出时消费。取证行（INFO 级，
-        // 无条件落盘、随诊断导出可见，不依赖诊断模式开关）：
+        // 无条件落盘、随诊断导出可见）：
         // 切两次微信聊天框后导诊断包，应见两行 restarting=false、
         // gate=true。
         val resetGate = windowResetGate.noteStartInput(restarting, attribute?.inputType)

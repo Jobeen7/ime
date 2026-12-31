@@ -237,7 +237,7 @@ class TextEditingStateRender(
  * 性能面板态（P2-10）：工具栏显示返回箭头（与剪贴板／编辑模式同
  * 口径），展开栏展示本进程累计性能（PerfMonitor.aggregates()；
  * 开发页 Compose 不能直接复用，只复用数据）。基础 5 项固定顺序
- * 在前，P4 分段探针仅诊断模式开时才有、面板只显示已有项。
+ * 在前，帧事件在后、面板只显示已有项。
  */
 class PerformanceStateRender(
     private val ctx: StateRenderContext,

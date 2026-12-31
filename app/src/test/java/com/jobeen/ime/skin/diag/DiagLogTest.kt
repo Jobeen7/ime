@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 诊断日志设施（详设十三章）：条目格式、DEBUG 门控、上下文净化、
+ * 诊断日志设施（详设十三章）：条目格式、上下文净化、
  * 滚动保留上限。时钟固定，断言对时间戳只验结构不验具体值（免时区耦合）。
  */
 class DiagLogTest {
@@ -36,25 +36,6 @@ class DiagLogTest {
                 Regex("""\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} INFO \[store] import_done skinId=abc gen=3 result=ok"""),
             ),
         )
-    }
-
-    @Test
-    fun debugDroppedUnlessEnabled() {
-        val dir = newTempDir()
-        var enabled = false
-        val core = DiagLogCore(dir, debugEnabled = { enabled }, clock = fixedClock)
-        core.d("store", "detail")
-        core.i("store", "headline")
-        enabled = true
-        core.d("store", "detail_after_enable")
-        core.flush()
-        core.close()
-
-        val lines = readAllLines(dir)
-        assertEquals(2, lines.size)
-        assertTrue(lines.none { it.contains("] detail ") || it.endsWith("] detail") })
-        assertTrue(lines.any { it.contains("headline") })
-        assertTrue(lines.any { it.contains("detail_after_enable") })
     }
 
     @Test
@@ -108,7 +89,7 @@ class DiagLogTest {
     @Test
     fun mirrorReceivesOnlyWarnAndError() {
         // 2026-10-27 硬要求：WARN/ERROR 镜像到导出链路（生产 = Timber），
-        // DEBUG/INFO 只落文件，不进环形缓冲。
+        // INFO 只落文件，不进环形缓冲。
         val dir = newTempDir()
         data class Mirrored(
             val level: DiagLevel,
@@ -126,7 +107,6 @@ class DiagLogTest {
                 mirrored += Mirrored(level, tag, event, context, throwable)
             },
         )
-        core.d("store", "debug_detail")
         core.i("store", "info_headline")
         core.w("store", "warn_case", mapOf("skinId" to "s1"))
         core.e("store", "error_case", mapOf("skinId" to "s2"), failure)
