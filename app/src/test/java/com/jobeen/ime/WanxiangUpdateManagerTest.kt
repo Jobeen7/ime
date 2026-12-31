@@ -421,36 +421,89 @@ class WanxiangUpdateManagerTest {
         assertNull(WanxiangUpdateManager.variantNameOfDir(File("/nonexistent-dir-xyz")))
     }
 
-    // ---- 「当前选择的方案」显示：选什么显示什么，不猜变体 ----
+    // ---- 「当前选择的方案」显示方案包：按实际包判，不写死 ----
 
     @Test
-    fun currentSchemaDisplayName_showsSelectedSchemaName() {
-        // 九宫格是 Base 与 Lite 共用 id，旧口径写死判 Lite；显示必须
-        // 是所选方案本身的名字。
+    fun currentPackageDisplayName_sharedBuiltin_isBase() {
         assertEquals(
-            "万象九键",
-            WanxiangUpdateManager.currentSchemaDisplayName("wanxiang_t9", "万象九键"),
-        )
-        assertEquals(
-            "万象拼音",
-            WanxiangUpdateManager.currentSchemaDisplayName("wanxiang", "万象拼音"),
-        )
-        assertEquals(
-            "自定义方案",
-            WanxiangUpdateManager.currentSchemaDisplayName("custom_id", "自定义方案"),
+            "Base",
+            WanxiangUpdateManager.currentPackageDisplayName(
+                WanxiangUpdateManager.UpdateTarget.Shared,
+                File("/nonexistent-root-xyz"),
+            ),
         )
     }
 
     @Test
-    fun currentSchemaDisplayName_blankNameFallsBackToId() {
-        assertEquals(
-            "wanxiang_t9",
-            WanxiangUpdateManager.currentSchemaDisplayName("wanxiang_t9", null),
-        )
-        assertEquals(
-            "wanxiang_t9",
-            WanxiangUpdateManager.currentSchemaDisplayName("wanxiang_t9", "  "),
-        )
+    fun currentPackageDisplayName_importedDir_showsActualVariant() {
+        val root = Files.createTempDirectory("package-name-test-").toFile()
+        try {
+            val cases = mapOf(
+                "lite-dir" to ("wanxiang_lite.schema.yaml" to "Lite"),
+                "base-dir" to ("wanxiang.schema.yaml" to "Base"),
+                "pro-dir" to ("wanxiang_pro.schema.yaml" to "Pro"),
+                "pure-dir" to ("wanxiang_pure.schema.yaml" to "Pure"),
+            )
+            for ((dirName, fileAndExpected) in cases) {
+                val dir = File(root, dirName).apply { mkdirs() }
+                File(dir, fileAndExpected.first).writeText("schema:\n  schema_id: x\n")
+                assertEquals(
+                    fileAndExpected.second,
+                    WanxiangUpdateManager.currentPackageDisplayName(
+                        WanxiangUpdateManager.UpdateTarget.Dir(dirName),
+                        root,
+                    ),
+                )
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun currentPackageDisplayName_iceDir_showsWusong() {
+        val root = Files.createTempDirectory("package-name-test-").toFile()
+        try {
+            val dir = File(root, "rime-ice").apply { mkdirs() }
+            File(dir, "rime_ice.schema.yaml").writeText("schema:\n  schema_id: rime_ice\n")
+            File(dir, "double_pinyin_flypy.schema.yaml").writeText("schema:\n  schema_id: x\n")
+            assertEquals(
+                "雾凇",
+                WanxiangUpdateManager.currentPackageDisplayName(
+                    WanxiangUpdateManager.UpdateTarget.Dir("rime-ice"),
+                    root,
+                    "小鹤双拼",
+                ),
+            )
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun currentPackageDisplayName_unknownDir_showsActualSchemaNameThenDirName() {
+        val root = Files.createTempDirectory("package-name-test-").toFile()
+        try {
+            val dir = File(root, "my-custom-scheme").apply { mkdirs() }
+            File(dir, "wanxiang_t9.schema.yaml").writeText("schema:\n  schema_id: x\n")
+            assertEquals(
+                "自定义方案包",
+                WanxiangUpdateManager.currentPackageDisplayName(
+                    WanxiangUpdateManager.UpdateTarget.Dir("my-custom-scheme"),
+                    root,
+                    "自定义方案包",
+                ),
+            )
+            assertEquals(
+                "my-custom-scheme",
+                WanxiangUpdateManager.currentPackageDisplayName(
+                    WanxiangUpdateManager.UpdateTarget.Dir("my-custom-scheme"),
+                    root,
+                ),
+            )
+        } finally {
+            root.deleteRecursively()
+        }
     }
 
     // ---- 目录目标更新源判定：只信目录内容，变体不明即无源 ----

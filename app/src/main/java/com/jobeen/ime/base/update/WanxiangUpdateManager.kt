@@ -720,13 +720,45 @@ object WanxiangUpdateManager {
     }
 
     /**
-     * 「当前选择的方案」显示名：选什么显示什么——所选方案自己的
-     * schema/name，读不到才回退方案 id。绝不按 id 猜变体：
-     * wanxiang_t9 是 Base 与 Lite 共用 id，旧口径写死判 Lite，
-     * 内置换 Base 后仍显示 Lite（2026-12-31 用户令改）。
+     * 「当前选择的方案」显示实际方案包名，不写死（2027-01-01
+     * 用户令）：内置共享层实际是 Base 显示 Base；自导入目录按
+     * 目录内容判——万象主方案文件判 Base/Lite/Pro/Pure，
+     * rime_ice 主方案文件判雾凇；判不出的其他包显示所选方案
+     * 自己的 schema/name，再读不到才回退目录名。绝不按共用
+     * 方案 id 猜变体（wanxiang_t9 在 Base/Lite 都是九键）。
      */
-    fun currentSchemaDisplayName(schemaId: String, schemaName: String?): String =
-        schemaName?.trim()?.takeIf { it.isNotEmpty() } ?: schemaId
+    fun currentPackageDisplayName(
+        target: UpdateTarget,
+        schemeDirsRoot: File = DataManager.schemeDirsRoot,
+        currentSchemaName: String? = null,
+    ): String = when (target) {
+        UpdateTarget.Shared -> "Base"
+        is UpdateTarget.Dir -> packageNameOfDir(File(schemeDirsRoot, target.dirName))
+            ?: currentSchemaName?.trim()?.takeIf { it.isNotEmpty() }
+            ?: target.dirName
+    }
+
+    /** 目录内容判方案包名：单一万象变体或雾凇主方案才判，合并/未知返回 null。 */
+    private fun packageNameOfDir(dir: File): String? {
+        if (!dir.isDirectory) return null
+        val names = try {
+            dir.list()?.toSet() ?: return null
+        } catch (_: Exception) {
+            return null
+        }
+        val wanxiang = listOfNotNull(
+            if (names.any { it.startsWith("wanxiang_lite") && it.endsWith(".schema.yaml") }) "Lite" else null,
+            if ("wanxiang.schema.yaml" in names) "Base" else null,
+            if (names.any { it.startsWith("wanxiang_pro") && it.endsWith(".schema.yaml") }) "Pro" else null,
+            if (names.any { it.startsWith("wanxiang_pure") && it.endsWith(".schema.yaml") }) "Pure" else null,
+        )
+        val hasIce = "rime_ice.schema.yaml" in names
+        return when {
+            wanxiang.size == 1 && !hasIce -> wanxiang.single()
+            wanxiang.isEmpty() && hasIce -> "雾凇"
+            else -> null
+        }
+    }
 
     /**
      * 按目录内容判定万象变体：目录即方案包，变体是包的属性而不

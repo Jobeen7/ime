@@ -96,7 +96,7 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
     var updateCheckFailed by remember { mutableStateOf(false) }
     var updatePending by remember { mutableStateOf(false) }
     var localInfo by remember { mutableStateOf<WanxiangUpdateManager.LocalInfo?>(null) }
-    var currentSchemaName by remember { mutableStateOf("") }
+    var currentPackageName by remember { mutableStateOf("") }
     // 更新跟随当前方案：目标与源在页面加载时按当前目录解析一次。
     var updateTarget by remember {
         mutableStateOf<WanxiangUpdateManager.UpdateTarget>(
@@ -249,12 +249,13 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                 updatePrefs, target,
                 source is WanxiangUpdateManager.UpdateSource.Wanxiang,
             )
-            if (schemaId != null) {
-                // 选什么显示什么：所选方案自己的 schema/name，
-                // 不按 id 猜变体（wanxiang_t9 共用 id 旧口径写死 Lite）。
-                currentSchemaName =
-                    WanxiangUpdateManager.currentSchemaDisplayName(schemaId, schemaName)
-            }
+            // 显示实际方案包：内置 Base、自导入 Lite/雾凇/其他包
+            // 按目录内容判，不写死、不按共用方案 id 猜变体。
+            currentPackageName =
+                WanxiangUpdateManager.currentPackageDisplayName(
+                    target,
+                    currentSchemaName = schemaName,
+                )
             if (grammarLanguage != null) {
                 grammarReady = File(DataManager.sharedDataDir, "$grammarLanguage.gram").isFile
             }
@@ -350,7 +351,7 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                 val noGram = stringResource(R.string.schema_update_no_gram)
                 UpdateInfoRow(
                     label = stringResource(R.string.schema_update_current_schema),
-                    value = currentSchemaName.ifEmpty { "—" },
+                    value = currentPackageName.ifEmpty { "—" },
                 )
                 ScreenComponent.GroupDivider()
                 UpdateInfoRow(
