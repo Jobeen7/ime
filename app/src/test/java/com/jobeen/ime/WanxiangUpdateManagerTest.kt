@@ -421,6 +421,38 @@ class WanxiangUpdateManagerTest {
         assertNull(WanxiangUpdateManager.variantNameOfDir(File("/nonexistent-dir-xyz")))
     }
 
+    // ---- 「当前选择的方案」显示：选什么显示什么，不猜变体 ----
+
+    @Test
+    fun currentSchemaDisplayName_showsSelectedSchemaName() {
+        // 九宫格是 Base 与 Lite 共用 id，旧口径写死判 Lite；显示必须
+        // 是所选方案本身的名字。
+        assertEquals(
+            "万象九键",
+            WanxiangUpdateManager.currentSchemaDisplayName("wanxiang_t9", "万象九键"),
+        )
+        assertEquals(
+            "万象拼音",
+            WanxiangUpdateManager.currentSchemaDisplayName("wanxiang", "万象拼音"),
+        )
+        assertEquals(
+            "自定义方案",
+            WanxiangUpdateManager.currentSchemaDisplayName("custom_id", "自定义方案"),
+        )
+    }
+
+    @Test
+    fun currentSchemaDisplayName_blankNameFallsBackToId() {
+        assertEquals(
+            "wanxiang_t9",
+            WanxiangUpdateManager.currentSchemaDisplayName("wanxiang_t9", null),
+        )
+        assertEquals(
+            "wanxiang_t9",
+            WanxiangUpdateManager.currentSchemaDisplayName("wanxiang_t9", "  "),
+        )
+    }
+
     // ---- 目录目标更新源判定：只信目录内容，变体不明即无源 ----
 
     @Test

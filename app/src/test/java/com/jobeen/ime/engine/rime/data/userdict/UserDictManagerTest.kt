@@ -3,6 +3,7 @@
 package com.jobeen.ime.engine.rime.data.userdict
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.InputStream
@@ -95,5 +96,45 @@ class UserDictManagerTest {
                 e.message,
             )
         }
+    }
+
+    // ---- 当前词库默认选择：跟当前方案走，不取列表第一本 ----
+
+    @Test
+    fun defaultSelectedDict_prefersCurrentSchemaUserDict() {
+        // 迁移后回滚原库 wanxiang_lite 与 wanxiang 并存，列表顺序
+        // 不定；当前方案 user_dict 是 wanxiang 就必须选 wanxiang，
+        // 否则造词/导入会真写进回滚旧库。
+        assertEquals(
+            "wanxiang",
+            UserDictManager.defaultSelectedDict(
+                listOf("wanxiang_lite", "wanxiang", "en"),
+                userDict = "wanxiang",
+                dictionary = "wanxiang",
+            ),
+        )
+    }
+
+    @Test
+    fun defaultSelectedDict_fallsBackToDictionaryThenFirst() {
+        assertEquals(
+            "wanxiang",
+            UserDictManager.defaultSelectedDict(
+                listOf("wanxiang_lite", "wanxiang"),
+                userDict = null,
+                dictionary = "wanxiang",
+            ),
+        )
+        assertEquals(
+            "en",
+            UserDictManager.defaultSelectedDict(
+                listOf("en", "wanxiang_lite"),
+                userDict = "missing",
+                dictionary = null,
+            ),
+        )
+        assertNull(
+            UserDictManager.defaultSelectedDict(emptyList(), "wanxiang", "wanxiang"),
+        )
     }
 }

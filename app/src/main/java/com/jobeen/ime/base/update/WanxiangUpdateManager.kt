@@ -72,7 +72,7 @@ object WanxiangUpdateManager {
     private const val GRAM_URL =
         "https://github.com/amzxyz/RIME-LMDG/releases/download/LTS/wanxiang-lts-zh-hans.gram"
     private const val GRAM_FILE_NAME = "wanxiang-lts-zh-hans.gram"
-    private const val SCHEMA_ZIP_NAME = "rime-wanxiang-lite.zip"
+    private const val SCHEMA_LITE_ZIP_NAME = "rime-wanxiang-lite.zip"
 
     /** 方案包下载地址模式：变体对应官方包名（见类注释核实结果） */
     private fun schemaUrl(tag: String, assetName: String): String =
@@ -142,7 +142,7 @@ object WanxiangUpdateManager {
      */
     internal fun resolveDirUpdateSource(dirFile: File): UpdateSource {
         return when (variantNameOfDir(dirFile)) {
-            "Lite" -> UpdateSource.Wanxiang("Lite", SCHEMA_ZIP_NAME)
+            "Lite" -> UpdateSource.Wanxiang("Lite", SCHEMA_LITE_ZIP_NAME)
             "Base" -> UpdateSource.Wanxiang("Base", SCHEMA_BASE_ZIP_NAME)
             "Pure" -> UpdateSource.Wanxiang("Pure", SCHEMA_PURE_ZIP_NAME)
             "Pro" -> UpdateSource.UnsupportedVariant
@@ -282,7 +282,7 @@ object WanxiangUpdateManager {
         /** 本次检查/更新对应的目标（共享或目录），下载时据此落盘 */
         val target: UpdateTarget = UpdateTarget.Shared,
         /** 本次检查/更新对应的官方包名（Lite/Base/Pure） */
-        val assetName: String = SCHEMA_ZIP_NAME,
+        val assetName: String = SCHEMA_BASE_ZIP_NAME,
         /**
          * 语法模型是否有更新：由检查流程按 [resolveGramUpdate] 的判定
          * 在构造时写入。不能再从 gramLocalPublishedAt 派生：上游原地
@@ -720,37 +720,13 @@ object WanxiangUpdateManager {
     }
 
     /**
-     * 万象变体短名（Base/Pro/Lite/Pure）：按 schema id 派生（上游各变体的
-     * id 约定：wanxiang 为 Base、wanxiang_pro 系为 Pro、wanxiang_pure 系为
-     * Pure、wanxiang_lite 系与 wanxiang_t9 为 Lite），id 识别不出再按方案名
-     * 关键词兜底；都不命中返回 null（调用方回退显示方案名）。不写死某个
-     * 变体——用户可自备任意变体的方案包，展示必须跟着实际方案走。
-     * 仅供展示：wanxiang_t9 / wanxiang_english 是 Base 与 Lite 共用
-     * 的方案 id，本函数对它们固定判 Lite 在 Base 目录上是错的；
-     * 更新源判定绝不能用本函数，须用按目录内容判定的
-     * [resolveDirUpdateSource]（变体不明即无源，不猜）。
+     * 「当前选择的方案」显示名：选什么显示什么——所选方案自己的
+     * schema/name，读不到才回退方案 id。绝不按 id 猜变体：
+     * wanxiang_t9 是 Base 与 Lite 共用 id，旧口径写死判 Lite，
+     * 内置换 Base 后仍显示 Lite（2026-12-31 用户令改）。
      */
-    fun variantNameOf(schemaId: String, schemaName: String): String? {
-        val id = schemaId.trim().lowercase()
-        if (id.startsWith("wanxiang")) {
-            when {
-                id.contains("pure") -> return "Pure"
-                id.contains("pro") -> return "Pro"
-                id.contains("lite") || id == "wanxiang_t9" -> return "Lite"
-                id == "wanxiang" || id == "wanxiang_base" -> return "Base"
-            }
-        }
-        val name = schemaName.trim()
-        return when {
-            name.contains("Pure") -> "Pure"
-            name.contains("Pro") -> "Pro"
-            name.contains("Lite") -> "Lite"
-            name.contains("Base") -> "Base"
-            // 上游基础版方案名就是「万象拼音」（无变体后缀）
-            name == "万象拼音" -> "Base"
-            else -> null
-        }
-    }
+    fun currentSchemaDisplayName(schemaId: String, schemaName: String?): String =
+        schemaName?.trim()?.takeIf { it.isNotEmpty() } ?: schemaId
 
     /**
      * 按目录内容判定万象变体：目录即方案包，变体是包的属性而不
@@ -849,7 +825,7 @@ object WanxiangUpdateManager {
     suspend fun checkForUpdates(
         prefs: android.content.SharedPreferences,
         target: UpdateTarget = UpdateTarget.Shared,
-        source: UpdateSource.Wanxiang = UpdateSource.Wanxiang("Lite", SCHEMA_ZIP_NAME),
+        source: UpdateSource.Wanxiang = UpdateSource.Wanxiang("Base", SCHEMA_BASE_ZIP_NAME),
     ): Result<UpdateInfo> = withContext(Dispatchers.IO) {
         runCatching {
             // 版本切换先清理旧指纹记录/缓存（幂等，见该函数注释）

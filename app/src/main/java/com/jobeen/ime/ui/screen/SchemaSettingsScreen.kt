@@ -137,10 +137,8 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
     val enabledSchemas = remember { mutableStateListOf<SchemaItem>() }
     val availableSchemas = remember { mutableStateListOf<SchemaItem>() }
     // 本地信息（打开页面即计算，用于"本地信息"卡片展示）
-    var currentSchemaName by remember { mutableStateOf("") }
     var editMode by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
-    var currentSchemeId by remember { mutableStateOf("") }
     // 多目录模型：当前目录名（引擎 user 目录 = 根 / 此名）；目录切换、
     // 导入新目录后随之更新，管理页与启用表一律按此目录读写。
     var currentDir by remember { mutableStateOf(SchemeDirs.currentDirName(context)) }
@@ -278,18 +276,6 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                     saveOrder(prefs, currentDir, enabledSchemas)
                 }
             }
-            // 「当前选择的方案」显示万象变体短名（Base/Pro/Lite/Pure），按
-            // 实际方案派生，不再写死 Lite：当前方案识别不出变体（如英文方案）
-            // 时在已启用列表里找第一个万象拼音方案，都没有则显示当前方案名
-            val current = enabledSchemas.firstOrNull { it.id == currentId }
-                ?: enabledSchemas.firstOrNull()
-            val variant = current?.let {
-                WanxiangUpdateManager.variantNameOf(it.id, it.name)
-            } ?: enabledSchemas.firstNotNullOfOrNull {
-                WanxiangUpdateManager.variantNameOf(it.id, it.name)
-            }
-            currentSchemaName = variant ?: current?.name ?: ""
-            currentSchemeId = currentId ?: ""
             // 每行版本（schema/version；万象族显示 LTS，包版本不在
             // schema 内，不编造）与来源（user 层有方案文件即用户，
             // 否则内置；两层都没有时回落内置，见编排器注释）。
@@ -330,11 +316,8 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
                 .flatMap { it.schemeIds }.toSet()
         } else {
             // 磁盘确实无方案：清掉旧列表（磁盘已知为空，不是加载中），
-            // 当前方案 id 与名同步清零，不留滞留旧值（旧分支只清列表）。
             enabledSchemas.clear()
             availableSchemas.clear()
-            currentSchemeId = ""
-            currentSchemaName = ""
         }
     }
 
@@ -2056,8 +2039,9 @@ private fun SchemeDirBrowserContent(
                 }
             }
         }
-        // 底部栏：当前方案目录 + 使用此文件夹；列表层
-        // 无选中目标时按钮置灰，详情层选中非当前目录时可用。
+        // 底部栏只在详情层出现：列表层无选中目标，按钮恒置灰
+        // 看着像死按钮（2026-12-31 用户问）；详情层是当前目录时
+        // 按钮文案改「已是当前目录」并置灰，非当前目录可点切换。
         if (switching) {
             Text(
                 stringResource(R.string.schema_dir_switching),
@@ -2068,25 +2052,30 @@ private fun SchemeDirBrowserContent(
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                stringResource(R.string.schema_dir_current, dirDisplayName(currentDir)),
-                style = prismType.footnote,
-                modifier = Modifier.weight(1f),
-            )
-            com.jobeen.ime.ui.theme.prism.PrismWideButton(
-                text = stringResource(R.string.schema_dir_use),
-                onClick = use@{ 
-                    val target = detailDir ?: return@use
-                    onUseDir(target)
-                },
-                enabled = detailDir != null && detailDir != currentDir && !switching,
-            )
+        if (detailDir != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.schema_dir_current, dirDisplayName(currentDir)),
+                    style = prismType.footnote,
+                    modifier = Modifier.weight(1f),
+                )
+                com.jobeen.ime.ui.theme.prism.PrismWideButton(
+                    text = stringResource(
+                        if (detailDir == currentDir) {
+                            R.string.schema_dir_already_current
+                        } else {
+                            R.string.schema_dir_use
+                        },
+                    ),
+                    onClick = { onUseDir(detailDir) },
+                    enabled = detailDir != currentDir && !switching,
+                )
+            }
         }
     }
 }

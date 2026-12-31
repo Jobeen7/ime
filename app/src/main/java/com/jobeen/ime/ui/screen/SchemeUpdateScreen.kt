@@ -38,7 +38,6 @@ import com.jobeen.ime.base.ngram.GramModelDownloader
 import com.jobeen.ime.base.update.WanxiangUpdateManager
 import com.jobeen.ime.engine.EngineFactory
 import com.jobeen.ime.data.manager.EngineDeployState
-import com.jobeen.ime.data.manager.SchemeDirs
 import com.jobeen.ime.engine.rime.core.Rime
 import com.jobeen.ime.engine.rime.core.RimeConfig
 import com.jobeen.ime.engine.rime.data.DataManager
@@ -230,16 +229,20 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                 runCatching {
                     Rime.runOnRimeMain {
                         val currentSchema = currentSchema()
-                        val language = RimeConfig.openSchema(currentSchema.schemaId).use { config ->
-                            config.getString("grammar/language")?.trim()?.takeIf { it.isNotEmpty() }
-                        }
-                        language to currentSchema.schemaId
+                        val (language, schemaName) =
+                            RimeConfig.openSchema(currentSchema.schemaId).use { config ->
+                                config.getString("grammar/language")?.trim()
+                                    ?.takeIf { it.isNotEmpty() } to
+                                    config.getString("schema/name")
+                            }
+                        Triple(language, currentSchema.schemaId, schemaName)
                     }
                 }.getOrNull()
             }
             rimeInfoFailed = detected == null
             grammarLanguage = detected?.first
             val schemaId = detected?.second
+            val schemaName = detected?.third
             val source = WanxiangUpdateManager.resolveUpdateSource(target, schemaId, schemaId)
             updateSource = source
             localInfo = WanxiangUpdateManager.getLocalInfo(
@@ -247,16 +250,10 @@ fun SchemeUpdateScreen(onBack: () -> Unit) {
                 source is WanxiangUpdateManager.UpdateSource.Wanxiang,
             )
             if (schemaId != null) {
-                // 变体是目录（方案包）的属性：先按当前目录内容判定；
-                // Base 与 Lite 共用 wanxiang_t9 / wanxiang_english，按
-                // 方案 id 派生会把 Base 目录误判为 Lite。目录判定不明
-                // （内置目录无文件、合并目录多主方案并存）时回退旧口径。
-                val dirVariant = WanxiangUpdateManager.variantNameOfDir(
-                    File(DataManager.schemeDirsRoot, SchemeDirs.currentDirName(context)),
-                )
-                currentSchemaName = dirVariant
-                    ?: WanxiangUpdateManager.variantNameOf(schemaId, schemaId)
-                    ?: schemaId
+                // 选什么显示什么：所选方案自己的 schema/name，
+                // 不按 id 猜变体（wanxiang_t9 共用 id 旧口径写死 Lite）。
+                currentSchemaName =
+                    WanxiangUpdateManager.currentSchemaDisplayName(schemaId, schemaName)
             }
             if (grammarLanguage != null) {
                 grammarReady = File(DataManager.sharedDataDir, "$grammarLanguage.gram").isFile

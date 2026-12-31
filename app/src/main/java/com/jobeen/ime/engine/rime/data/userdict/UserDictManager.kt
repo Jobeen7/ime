@@ -31,6 +31,22 @@ object UserDictManager {
     const val MAX_DICT_FILE_BYTES = 64L * 1024 * 1024
 
     /**
+     * 当前词库默认选择：跟当前方案走——优先方案 translator/user_dict，
+     * 其次 translator/dictionary，都不在列表里才取第一本。
+     * 旧口径直接取列表第一本：迁移后回滚原库 wanxiang_lite 与
+     * wanxiang 并存、列表顺序不定，造词/导入会真写进回滚旧库
+     * （2026-12-31 用户补图）。纯函数，供单测。
+     */
+    fun defaultSelectedDict(
+        dicts: List<String>,
+        userDict: String?,
+        dictionary: String?,
+    ): String? =
+        listOf(userDict, dictionary)
+            .firstOrNull { !it.isNullOrBlank() && it in dicts }
+            ?: dicts.firstOrNull()
+
+    /**
      * 把待导入的词库流落盘为临时文件（带大小上限），返回临时文件。
      * 只负责文件 IO；真正的导入必须经 RimeApi 在引擎线程串行执行
      * （见 [com.jobeen.ime.engine.rime.core.RimeApi.importUserDictLive]），

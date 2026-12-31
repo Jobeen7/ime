@@ -159,6 +159,7 @@
     <string name="schema_dir_switch">方案目录切换</string>
     <string name="schema_dir_current">当前方案目录：%1$s</string>
     <string name="schema_dir_use">使用此文件夹</string>
+    <string name="schema_dir_already_current">已是当前目录</string>
     <string name="schema_dir_schemes">%1$d 个方案</string>
     <string name="schema_dir_default_name">默认</string>
     <string name="schema_dir_current_badge">当前</string>
@@ -223,7 +224,7 @@
     <string name="about_diag_empty">暂无日志可导出</string>
     <string name="about_diag_mode">诊断模式</string>
     <string name="about_reset">重置应用设置</string>
-    <string name="about_reset_footnote">重置后回到默认安装状态：仅内置 Lite 方案可用，全部方案目录、WebDAV 绑定与学习词全部清除。</string>
+    <string name="about_reset_footnote">重置后回到默认安装状态：仅内置 Base 方案可用，全部方案目录、WebDAV 绑定与学习词全部清除。</string>
     <string name="rime_title">RIME</string>
     <string name="rime_reset">方案重置</string>
     <string name="rime_notice">键盘显示 RIME 通知</string>

@@ -10,6 +10,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
 import com.jobeen.ime.R
 import com.jobeen.ime.base.util.ToastUtil
+import com.jobeen.ime.engine.rime.core.RimeConfig
 import com.jobeen.ime.engine.rime.daemon.RimeDaemon
 import com.jobeen.ime.engine.rime.daemon.RimeSession
 import com.jobeen.ime.engine.rime.data.userdict.RemoteTransferEvents
@@ -367,11 +368,23 @@ class UserDictActivity : ImeActivity() {
                 if (ready != true) {
                     throw IllegalStateException("Rime 启动超时")
                 }
-                val dicts = s.runOnReady { getUserDictList() }
+                val (dicts, selected) = s.runOnReady {
+                    val list = getUserDictList()
+                    // 当前词库跟当前方案走，不取列表第一本（迁移后
+                    // 回滚原库并存时第一本可能是旧库，造词/导入会
+                    // 真写进旧库）。
+                    val (userDict, dictionary) = runCatching {
+                        RimeConfig.openSchema(currentSchema().schemaId).use { config ->
+                            config.getString("translator/user_dict") to
+                                config.getString("translator/dictionary")
+                        }
+                    }.getOrDefault(null to null)
+                    list to UserDictManager.defaultSelectedDict(list, userDict, dictionary)
+                }
                 withContext(Dispatchers.Main) {
                     uiState.dictsLoadFailed = false
                     uiState.dicts = dicts
-                    uiState.selectedDict = dicts.firstOrNull()
+                    uiState.selectedDict = selected
                 }
                 refreshBackupInfo()
             } catch (e: kotlinx.coroutines.CancellationException) {
