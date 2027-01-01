@@ -2,103 +2,38 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 
-cmake_minimum_required(VERSION 3.18.0)
+cmake_minimum_required(VERSION 3.25)
 
 project(rime_jni VERSION 3.0.0)
 
 # for reproducible build
 add_link_options("LINKER:--hash-style=gnu,--build-id=none")
 
-# Jime: hot user-dict import/export needs a tiny accessor on librime's
-# UserDictionary (see patches/librime-user-dictionary-db-accessor.patch).
-# deps/ is untracked, so apply the vendored patch automatically when missing.
-# Multi-ABI builds configure this same source dir in parallel: guard the
-# check-and-apply sequence with a file lock, otherwise two configures can
-# both see the patch missing and run patch(1) concurrently (one then fails
-# with "previously applied" and aborts the whole configure).
+# Jime: librime 1.19.2 上游 + fork 扩展移植（append_input /
+# get_input_confirmed_pos / commit_current_selection / syllables /
+# layout+punctuation+kind / candidate type / UserDictionary db() 等，
+# 见 patches/librime-fork-port-1.19.2.patch）。deps/ 不入库，
+# 缺标记时自动 apply；多 ABI 并行 configure 用文件锁防竞态。
 file(LOCK "${CMAKE_CURRENT_SOURCE_DIR}/.jime-vendored-patch.lock" GUARD FILE TIMEOUT 180)
-set(_jime_ud_header "${CMAKE_CURRENT_SOURCE_DIR}/deps/librime/src/rime/dict/user_dictionary.h")
-set(_jime_ud_patch "${CMAKE_CURRENT_SOURCE_DIR}/patches/librime-user-dictionary-db-accessor.patch")
-if(EXISTS "${_jime_ud_header}" AND EXISTS "${_jime_ud_patch}")
-  file(READ "${_jime_ud_header}" _jime_ud_content)
-  if(NOT _jime_ud_content MATCHES "an<Db> db\\(\\) const")
-    message(STATUS "Jime: applying vendored librime patch (UserDictionary db() accessor)")
+set(_jime_api_header "${CMAKE_CURRENT_SOURCE_DIR}/deps/librime/src/rime_api.h")
+set(_jime_port_patch "${CMAKE_CURRENT_SOURCE_DIR}/patches/librime-fork-port-1.19.2.patch")
+if(EXISTS "${_jime_api_header}" AND EXISTS "${_jime_port_patch}")
+  file(READ "${_jime_api_header}" _jime_api_content)
+  if(NOT _jime_api_content MATCHES "append_input")
+    message(STATUS "Jime: applying vendored librime fork-port patch")
     execute_process(
-      COMMAND patch -p1 --forward --silent -i "${_jime_ud_patch}"
+      COMMAND patch -p1 --forward --silent -i "${_jime_port_patch}"
       WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/deps/librime"
       RESULT_VARIABLE _jime_patch_result)
     if(NOT _jime_patch_result EQUAL 0)
-      message(FATAL_ERROR "Jime: failed to apply librime user_dictionary patch")
+      message(FATAL_ERROR "Jime: failed to apply librime fork-port patch")
     endif()
   endif()
 endif()
-unset(_jime_ud_header)
-unset(_jime_ud_patch)
-unset(_jime_ud_content)
+unset(_jime_api_header)
+unset(_jime_port_patch)
+unset(_jime_api_content)
 unset(_jime_patch_result)
-
-# Jime: allow disabling librime user-dict self-learning per input field
-# (password / IME_FLAG_NO_PERSONALIZED_LEARNING), via the
-# "__no_personalized_learning" runtime option checked in Memory::OnCommit.
-# See patches/librime-no-personalized-learning.patch.
-set(_jime_nl_file "${CMAKE_CURRENT_SOURCE_DIR}/deps/librime/src/rime/gear/memory.cc")
-set(_jime_nl_patch "${CMAKE_CURRENT_SOURCE_DIR}/patches/librime-no-personalized-learning.patch")
-if(EXISTS "${_jime_nl_file}" AND EXISTS "${_jime_nl_patch}")
-  file(READ "${_jime_nl_file}" _jime_nl_content)
-  if(NOT _jime_nl_content MATCHES "__no_personalized_learning")
-    message(STATUS "Jime: applying vendored librime patch (no-personalized-learning option)")
-    execute_process(
-      COMMAND patch -p1 --forward --silent -i "${_jime_nl_patch}"
-      WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/deps/librime"
-      RESULT_VARIABLE _jime_nl_patch_result)
-    if(NOT _jime_nl_patch_result EQUAL 0)
-      message(FATAL_ERROR "Jime: failed to apply librime no-personalized-learning patch")
-    endif()
-  endif()
-endif()
-unset(_jime_nl_file)
-unset(_jime_nl_patch)
-unset(_jime_nl_content)
-unset(_jime_nl_patch_result)
-
-# Jime: schema list item carries "kind" (schema/kind config), read by
-# rime_data.h SchemaEntry. See patches/librime-schema-kind.patch.
-set(_jime_sk_file "${CMAKE_CURRENT_SOURCE_DIR}/deps/librime/src/rime_api.h")
-set(_jime_sk_patch "${CMAKE_CURRENT_SOURCE_DIR}/patches/librime-schema-kind.patch")
-if(EXISTS "${_jime_sk_file}" AND EXISTS "${_jime_sk_patch}")
-  file(READ "${_jime_sk_file}" _jime_sk_content)
-  if(NOT _jime_sk_content MATCHES "char\\* kind;")
-    message(STATUS "Jime: applying vendored librime patch (schema kind)")
-    execute_process(
-      COMMAND patch -p1 --forward --silent -i "${_jime_sk_patch}"
-      WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/deps/librime"
-      RESULT_VARIABLE _jime_sk_patch_result)
-    if(NOT _jime_sk_patch_result EQUAL 0)
-      message(FATAL_ERROR "Jime: failed to apply librime schema-kind patch")
-    endif()
-  endif()
-endif()
-# 已打过旧版 schema-kind patch 的 deps 缺 x.reserved 初始化
-# （旧 patch 把该行删了）：幂等补回，reserved 不留未初始化值。
-set(_jime_sk_impl "${CMAKE_CURRENT_SOURCE_DIR}/deps/librime/src/rime_api_impl.h")
-if(EXISTS "${_jime_sk_impl}")
-  file(READ "${_jime_sk_impl}" _jime_sk_impl_content)
-  if(_jime_sk_impl_content MATCHES "x\\.kind" AND
-     NOT _jime_sk_impl_content MATCHES "x\\.reserved = NULL")
-    string(REPLACE
-      "    strcpy(x.punctuation, schema.punctuation().c_str());\n    string kind_str;"
-      "    strcpy(x.punctuation, schema.punctuation().c_str());\n    x.reserved = NULL;\n    string kind_str;"
-      _jime_sk_impl_content "${_jime_sk_impl_content}")
-    file(WRITE "${_jime_sk_impl}" "${_jime_sk_impl_content}")
-    message(STATUS "Jime: restored x.reserved init in vendored librime")
-  endif()
-  unset(_jime_sk_impl_content)
-endif()
-unset(_jime_sk_impl)
-unset(_jime_sk_file)
-unset(_jime_sk_patch)
-unset(_jime_sk_content)
-unset(_jime_sk_patch_result)
 
 set(CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake" ${CMAKE_MODULE_PATH})
 
@@ -121,16 +56,6 @@ set(BOOST_INCLUDE_LIBRARIES
     vmd
     uuid)
 add_subdirectory(deps/boost EXCLUDE_FROM_ALL)
-
-option(WITH_GFLAGS "Use gflags" OFF)
-option(WITH_GTEST "Use googletest" OFF)
-option(WITH_UNWIND "Enable libunwind support" OFF)
-# glog examples don't link under the Android NDK (host libunwind picked up);
-# they're not needed for the app anyway.
-set(BUILD_EXAMPLES OFF)
-add_subdirectory(deps/librime/deps/glog)
-target_compile_options(
-  glog_internal PRIVATE "-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=.")
 
 option(YAML_CPP_BUILD_TOOLS "" OFF)
 option(YAML_CPP_BUILD_TESTS "" OFF)
@@ -199,7 +124,7 @@ option(BUILD_STATIC "" ON)
 # Fail configure when the vendored tree drifts from the pinned version,
 # so a librime bump is always an explicit change of JIME_RIME_VERSION
 # below (plus the two vendored patches above), never a silent checkout.
-set(JIME_RIME_VERSION "1.17.0")
+set(JIME_RIME_VERSION "1.19.2")
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/deps/librime/CMakeLists.txt" _jime_librime_cmake)
 string(REGEX MATCH "set\\(rime_version ([0-9]+\\.[0-9]+\\.[0-9]+)\\)" _jime_rime_ver_match "${_jime_librime_cmake}")
 if(NOT CMAKE_MATCH_1 STREQUAL JIME_RIME_VERSION)

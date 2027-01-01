@@ -1,0 +1,651 @@
+diff -ruN '--exclude=deps' '--exclude=plugins' a/src/rime/dict/table.cc b/src/rime/dict/table.cc
+--- a/src/rime/dict/table.cc	2026-12-31 16:30:24.000000000 +0000
++++ b/src/rime/dict/table.cc	2027-01-01 06:35:55.947902829 +0000
+@@ -659,6 +659,10 @@
+ 
+ // log(0.05) ≈ -3.0
+ const double kPenaltyForAmbiguousSyllable = -2.995732274;
++// 限制 kAbbreviation 类型边在单次 Query 中的总迭代次数
++const size_t kAbbreviationIterationLimit = 5120;
++// 限制 kAbbreviation 类型边在单次 Query 中的扩展搜索数
++const size_t kMaxAbbreviationExpand = 2;
+ 
+ bool Table::Query(const SyllableGraph& syll_graph,
+                   size_t start_pos,
+@@ -669,6 +673,10 @@
+   std::queue<pair<size_t, TableQuery>> q;
+   TableQuery initial_state(index_);
+   q.push({start_pos, initial_state});
++
++  size_t abbreviation_iteration_count = 0;
++  size_t abbreviation_expand_count = 0;
++
+   while (!q.empty()) {
+     size_t current_pos = q.front().first;
+     TableQuery query(q.front().second);
+@@ -687,6 +695,11 @@
+     for (const auto& spellings : index->second) {
+       SyllableId syll_id = spellings.first;
+       for (const auto* props : spellings.second) {
++        if (props->type == kAbbreviation) {
++          if (++abbreviation_iteration_count > kAbbreviationIterationLimit) {
++            continue;
++          }
++        }
+         size_t end_pos = props->end_pos;
+ 
+         double penalty = 0.0;
+@@ -712,6 +725,12 @@
+         if (end_pos < syll_graph.interpreted_length &&
+             query.Advance(syll_id, next_credibility, delta_quality_len,
+                           current_pos)) {
++          // 限制kAbbreviation的展开
++          if (props->type == kAbbreviation &&
++              abbreviation_expand_count++ > kMaxAbbreviationExpand) {
++            query.Backdate();
++            continue;
++          }
+           q.push({end_pos, query});
+           query.Backdate();
+         }
+diff -ruN '--exclude=deps' '--exclude=plugins' a/src/rime/dict/user_dictionary.h b/src/rime/dict/user_dictionary.h
+--- a/src/rime/dict/user_dictionary.h	2026-12-31 16:30:24.000000000 +0000
++++ b/src/rime/dict/user_dictionary.h	2027-01-01 06:35:55.953749126 +0000
+@@ -85,6 +85,10 @@
+ 
+   const string& name() const { return name_; }
+   TickCount tick() const { return tick_; }
++  // The underlying database, possibly shared with the running engine through
++  // the component's db pool. Added for hot import/export without shutting
++  // Rime down (Jime user dict sync).
++  an<Db> db() const { return db_; }
+ 
+   static an<DictEntry> CreateDictEntry(const string& key,
+                                        const string& value,
+diff -ruN '--exclude=deps' '--exclude=plugins' a/src/rime/lever/levers_api_impl.h b/src/rime/lever/levers_api_impl.h
+--- a/src/rime/lever/levers_api_impl.h	2026-12-31 16:30:24.000000000 +0000
++++ b/src/rime/lever/levers_api_impl.h	2027-01-01 06:35:55.953331409 +0000
+@@ -110,6 +110,9 @@
+     auto& item(list->list[list->size]);
+     item.schema_id = const_cast<char*>(info.schema_id.c_str());
+     item.name = const_cast<char*>(info.name.c_str());
++    item.layout = const_cast<char*>(info.layout.c_str());
++    item.punctuation = const_cast<char*>(info.punctuation.c_str());
++    item.kind = const_cast<char*>("");
+     item.reserved = const_cast<SchemaInfo*>(&info);
+     ++list->size;
+   }
+@@ -129,6 +132,9 @@
+     auto& item(list->list[list->size]);
+     item.schema_id = const_cast<char*>(schema_id.c_str());
+     item.name = nullptr;
++    item.layout = const_cast<char*>("");
++    item.punctuation = const_cast<char*>("");
++    item.kind = const_cast<char*>("");
+     item.reserved = nullptr;
+     ++list->size;
+   }
+diff -ruN '--exclude=deps' '--exclude=plugins' a/src/rime/lever/switcher_settings.cc b/src/rime/lever/switcher_settings.cc
+--- a/src/rime/lever/switcher_settings.cc	2026-12-31 16:30:24.000000000 +0000
++++ b/src/rime/lever/switcher_settings.cc	2027-01-01 06:35:55.951862563 +0000
+@@ -77,6 +77,8 @@
+           continue;
+         // details
+         config.GetString("schema/version", &info.version);
++        config.GetString("schema/layout", &info.layout);
++        config.GetString("schema/punctuation", &info.punctuation);
+         if (auto authors = config.GetList("schema/author")) {
+           for (size_t i = 0; i < authors->size(); ++i) {
+             auto author = authors->GetValueAt(i);
+diff -ruN '--exclude=deps' '--exclude=plugins' a/src/rime/lever/switcher_settings.h b/src/rime/lever/switcher_settings.h
+--- a/src/rime/lever/switcher_settings.h	2026-12-31 16:30:24.000000000 +0000
++++ b/src/rime/lever/switcher_settings.h	2027-01-01 06:35:55.951662123 +0000
+@@ -15,6 +15,8 @@
+ struct SchemaInfo {
+   string schema_id;
+   string name;
++  string layout;
++  string punctuation;
+   string version;
+   string author;
+   string description;
+diff -ruN '--exclude=deps' '--exclude=plugins' a/src/rime/schema.cc b/src/rime/schema.cc
+--- a/src/rime/schema.cc	2026-12-31 16:30:24.000000000 +0000
++++ b/src/rime/schema.cc	2027-01-01 06:35:55.944627291 +0000
+@@ -30,6 +30,15 @@
+   if (!config_->GetString("schema/name", &schema_name_)) {
+     schema_name_ = schema_id_;
+   }
++  if (!config_->GetString("schema/layout", &layout_)) {
++    layout_ = "";
++  }
++  if (!config_->GetString("schema/punctuation", &punctuation_)) {
++    punctuation_ = "";
++  }
++  if (!config_->GetString("schema/kind", &kind_)) {
++    kind_ = "";
++  }
+   config_->GetInt("menu/page_size", &page_size_);
+   if (page_size_ < 1) {
+     page_size_ = 5;
+@@ -44,6 +53,43 @@
+     }
+   }
+   config_->GetBool("menu/page_down_cycle", &page_down_cycle_);
++  FetchOptions();
++}
++
++void Schema::FetchOptions() {
++  options_.clear();
++  if (!config_) {
++    return;
++  }
++  if (auto list = config_->GetList("options")) {
++    for (size_t i = 0; i < list->size(); ++i) {
++      if (auto entry = As<ConfigMap>(list->GetAt(i))) {
++        SchemaOptionInfo info;
++        if (auto name = entry->GetValue("name")) {
++          name->GetString(&info.name);
++        }
++        if (auto key = entry->GetValue("key")) {
++          key->GetString(&info.key);
++        }
++        if (auto keys = As<ConfigList>(entry->Get("keys"))) {
++          for (size_t j = 0; j < keys->size(); ++j) {
++            if (auto item = keys->GetValueAt(j)) {
++              string key_name;
++              item->GetString(&key_name);
++              info.keys.push_back(key_name);
++            }
++          }
++        }
++        if (auto lock_value = entry->GetValue("lock")) {
++          lock_value->GetBool(&info.lock);
++        }
++        if (auto value = entry->GetValue("value")) {
++          value->GetBool(&info.value);
++        }
++        options_.push_back(info);
++      }
++    }
++  }
+ }
+ 
+ Config* SchemaComponent::Create(const string& schema_id) {
+diff -ruN '--exclude=deps' '--exclude=plugins' a/src/rime/schema.h b/src/rime/schema.h
+--- a/src/rime/schema.h	2026-12-31 16:30:24.000000000 +0000
++++ b/src/rime/schema.h	2027-01-01 06:35:55.944425808 +0000
+@@ -12,6 +12,14 @@
+ 
+ namespace rime {
+ 
++struct SchemaOptionInfo {
++  string name;
++  string key;
++  vector<string> keys;
++  bool lock = false;
++  bool value = false;
++};
++
+ class Schema {
+  public:
+   Schema();
+@@ -21,6 +29,9 @@
+ 
+   const string& schema_id() const { return schema_id_; }
+   const string& schema_name() const { return schema_name_; }
++  const string& layout() const { return layout_; }
++  const string& punctuation() const { return punctuation_; }
++  const string& kind() const { return kind_; }
+ 
+   Config* config() const { return config_.get(); }
+   void set_config(Config* config) { config_.reset(config); }
+@@ -31,17 +42,26 @@
+   void set_select_keys(const string& keys) { select_keys_ = keys; }
+   const vector<string>& select_labels() const { return select_labels_; }
+ 
++  // custom options defined in the top-level `options` section of the schema
++  const vector<SchemaOptionInfo>& options() const { return options_; }
++
+  private:
+   void FetchUsefulConfigItems();
++  void FetchOptions();
+ 
+   string schema_id_;
+   string schema_name_;
++  string layout_;
++  string punctuation_;
++  string kind_;
+   the<Config> config_;
+   // frequently used config items
+   int page_size_ = 5;
+   bool page_down_cycle_ = false;
+   string select_keys_;
+   vector<string> select_labels_;
++  // custom options defined in the schema
++  vector<SchemaOptionInfo> options_;
+ };
+ 
+ class SchemaComponent : public Config::Component {
+diff -ruN '--exclude=deps' '--exclude=plugins' a/src/rime/segmentation.cc b/src/rime/segmentation.cc
+--- a/src/rime/segmentation.cc	2026-12-31 16:30:24.000000000 +0000
++++ b/src/rime/segmentation.cc	2027-01-01 06:35:55.949593998 +0000
+@@ -30,13 +30,18 @@
+   }
+   const size_t original_end_pos = start + length;
+   if (original_end_pos == caret_pos) {
+-    // reuse previous candidates and keep selection
+-    if (end < original_end_pos) {
++    const bool was_partial = HasTag(kPartialSelectionTag);
++    if (was_partial) {
+       // restore partial-selected segment
+       end = original_end_pos;
+       tags.erase(kPartialSelectionTag);
++      status = kVoid;
++      menu.reset();
++      selected_index = 0;
++    } else {
++      // reuse previous candidates and keep selection
++      status = kGuess;
+     }
+-    status = kGuess;
+   } else {
+     status = kVoid;
+   }
+diff -ruN '--exclude=deps' '--exclude=plugins' a/src/rime/service.cc b/src/rime/service.cc
+--- a/src/rime/service.cc	2026-12-31 16:30:24.000000000 +0000
++++ b/src/rime/service.cc	2027-01-01 06:35:55.951353039 +0000
+@@ -42,6 +42,22 @@
+   return !commit_text_.empty();
+ }
+ 
++bool Session::CommitCurrentSelection(const string& append) {
++  if (!engine_)
++    return false;
++  Context* ctx = engine_->context();
++  if (!ctx || !ctx->IsComposing())
++    return false;
++  // Commit the whole composition's text: already-confirmed segments use
++  // their selected candidate's text, the remaining unconfirmed part falls
++  // back to the raw input (e.g. typing "nihao", confirming "ni" -> "你",
++  // leaving "hao" unselected yields "你hao"), plus the optional appended
++  // string. Nothing else (editor actions, spacing) is applied.
++  engine_->CommitText(ctx->GetCommitText() + append);
++  ctx->Clear();
++  return true;
++}
++
+ void Session::ClearComposition() {
+   if (!engine_)
+     return;
+diff -ruN '--exclude=deps' '--exclude=plugins' a/src/rime/service.h b/src/rime/service.h
+--- a/src/rime/service.h	2026-12-31 16:30:24.000000000 +0000
++++ b/src/rime/service.h	2027-01-01 06:35:55.949892606 +0000
+@@ -38,6 +38,9 @@
+   void Activate();
+   void ResetCommitText();
+   bool CommitComposition();
++  // commits the text of the currently selected candidate, optionally with an
++  // appended string, without committing the rest of the composition.
++  bool CommitCurrentSelection(const string& append = "");
+   void ClearComposition();
+   void ApplySchema(Schema* schema);
+ 
+diff -ruN '--exclude=deps' '--exclude=plugins' a/src/rime_api.h b/src/rime_api.h
+--- a/src/rime_api.h	2026-12-31 16:30:24.000000000 +0000
++++ b/src/rime_api.h	2027-01-01 06:35:55.941647187 +0000
+@@ -120,17 +120,28 @@
+   const char* staging_dir;
+ } RimeTraits;
+ 
++typedef struct rime_preedit_syllable_t {
++  char* raw_input;
++  char* spelling;
++  char* text;
++  int text_syllable_start;  // inclusive start index
++  int text_syllable_end;    // inclusive end index
++} RimePreeditSyllable;
++
+ typedef struct {
+   int length;
+   int cursor_pos;
+   int sel_start;
+   int sel_end;
+   char* preedit;
++  int num_syllables;
++  RimePreeditSyllable* syllables;
+ } RimeComposition;
+ 
+ typedef struct rime_candidate_t {
+   char* text;
+   char* comment;
++  char* type;
+   void* reserved;
+ } RimeCandidate;
+ 
+@@ -214,6 +225,9 @@
+ typedef struct rime_schema_list_item_t {
+   char* schema_id;
+   char* name;
++  char* layout;
++  char* punctuation;
++  char* kind;
+   void* reserved;
+ } RimeSchemaListItem;
+ 
+@@ -558,6 +572,18 @@
+ 
+   //! route log records to a handler; NULL restores the built-in backend
+   void (*set_log_handler)(RimeLogHandler handler, void* user_data);
++
++  // Fork extensions, appended after the upstream table so upstream
++  // function-pointer offsets are unchanged.
++  //! commit the currently selected candidate's text, optionally suffixed
++  //! with the appended string, without committing the rest of the
++  //! composition.
++  Bool (*commit_current_selection)(RimeSessionId session_id,
++                                   const char* append);
++  //! raw input confirmed position
++  size_t (*get_input_confirmed_pos)(RimeSessionId session_id);
++  //! append input without replacing the current input.
++  Bool (*append_input)(RimeSessionId session_id, const char* input);
+ } RIME_FLAVORED(RimeApi);
+ 
+ //! API entry
+diff -ruN '--exclude=deps' '--exclude=plugins' a/src/rime_api_deprecated.h b/src/rime_api_deprecated.h
+--- a/src/rime_api_deprecated.h	2026-12-31 16:30:24.000000000 +0000
++++ b/src/rime_api_deprecated.h	2027-01-01 06:35:55.943996564 +0000
+@@ -72,6 +72,10 @@
+  * return True if there is unread commit text
+  */
+ RIME_DEPRECATED Bool RimeCommitComposition(RimeSessionId session_id);
++/*! \deprecated commit the currently selected candidate's text, optionally
++ *  suffixed with the appended string. */
++RIME_DEPRECATED Bool RimeCommitCurrentSelection(RimeSessionId session_id,
++                                                const char* append);
+ RIME_DEPRECATED void RimeClearComposition(RimeSessionId session_id);
+ 
+ // Output
+@@ -199,6 +203,8 @@
+                                              const char* key_sequence);
+ 
+ RIME_DEPRECATED Bool RimeSetInput(RimeSessionId session_id, const char* input);
++RIME_DEPRECATED Bool RimeAppendInput(RimeSessionId session_id,
++                                     const char* input);
+ 
+ //! Run a registered task
+ RIME_DEPRECATED Bool RimeRunTask(const char* task_name);
+diff -ruN '--exclude=deps' '--exclude=plugins' a/src/rime_api_impl.h b/src/rime_api_impl.h
+--- a/src/rime_api_impl.h	2026-12-31 16:30:24.000000000 +0000
++++ b/src/rime_api_impl.h	2027-01-01 06:36:10.922461904 +0000
+@@ -3,6 +3,8 @@
+ 
+ #include "rime_api.h"
+ 
++#include <tuple>
++
+ #include <rime/common.h>
+ #include <rime/composition.h>
+ #include <rime/config.h>
+@@ -17,6 +19,9 @@
+ #include <rime/setup.h>
+ #include <rime/signature.h>
+ #include <rime/switches.h>
++#include <rime/gear/translator_commons.h>
++
++#include <boost/algorithm/string.hpp>
+ 
+ using namespace rime;
+ 
+@@ -191,6 +196,14 @@
+   return Bool(session->CommitComposition());
+ }
+ 
++RIME_DEPRECATED Bool RimeCommitCurrentSelection(RimeSessionId session_id,
++                                                const char* append) {
++  an<Session> session(Service::instance().GetSession(session_id));
++  if (!session)
++    return False;
++  return Bool(session->CommitCurrentSelection(append ? append : ""));
++}
++
+ RIME_DEPRECATED void RimeClearComposition(RimeSessionId session_id) {
+   an<Session> session(Service::instance().GetSession(session_id));
+   if (!session)
+@@ -210,9 +223,102 @@
+   } else {
+     dest->comment = nullptr;
+   }
++  string type(src->type());
++  if (!type.empty()) {
++    dest->type = new char[type.length() + 1];
++    std::strcpy(dest->type, type.c_str());
++  } else {
++    dest->type = nullptr;
++  }
+   dest->reserved = nullptr;
+ }
+ 
++static void rime_fill_preedit_syllables(Context* ctx,
++                                        RimeComposition* composition) {
++  composition->num_syllables = 0;
++  composition->syllables = nullptr;
++  auto& comp = ctx->composition();
++  vector<std::tuple<string, string, string>> syllables;
++  vector<std::pair<size_t, size_t>> confirmed_ranges;
++  size_t input_pos = 0;
++  const size_t input_length = comp.input().length();
++  auto append_unsegmented = [&syllables, &comp, input_length](size_t start,
++                                                              size_t end) {
++    start = std::min(start, input_length);
++    end = std::min(end, input_length);
++    if (start < end)
++      syllables.emplace_back(comp.input().substr(start, end - start), "", "");
++  };
++  for (const auto& seg : comp) {
++    append_unsegmented(input_pos, seg.start);
++    auto cand = seg.GetSelectedCandidate();
++    if (!cand) {
++      append_unsegmented(seg.start, seg.end);
++      input_pos = std::max(input_pos, seg.end);
++      continue;
++    }
++    auto genuine = Candidate::GetGenuineCandidate(cand);
++    auto phrase = As<Phrase>(genuine);
++    if (!phrase) {
++      append_unsegmented(seg.start, seg.end);
++      input_pos = std::max(input_pos, seg.end);
++      continue;
++    }
++    auto spans = phrase->spans();
++    size_t span_count = spans.Count();
++    if (span_count == 0) {
++      append_unsegmented(seg.start, seg.end);
++      input_pos = std::max(input_pos, seg.end);
++      continue;
++    }
++    vector<string> preedit_parts;
++    boost::split(preedit_parts, cand->preedit(), boost::is_any_of(" '"));
++    bool confirmed = seg.status >= Segment::kSelected;
++    string confirmed_text = confirmed ? cand->text() : "";
++    const auto& vertices = spans.vertices();
++    size_t pos = vertices.front();
++    append_unsegmented(seg.start, pos);
++    size_t seg_start_idx = syllables.size();
++    for (size_t j = 0; j < span_count; ++j) {
++      size_t next = vertices[j + 1];
++      string raw = comp.input().substr(pos, next - pos);
++      string syl = j < preedit_parts.size() ? preedit_parts[j] : "";
++      syllables.emplace_back(raw, syl, j == 0 ? confirmed_text : "");
++      pos = next;
++    }
++    size_t seg_end_idx = syllables.size();
++    append_unsegmented(pos, seg.end);
++    if (confirmed && seg_end_idx > seg_start_idx)
++      confirmed_ranges.emplace_back(seg_start_idx, seg_end_idx - 1);
++    input_pos = std::max(input_pos, seg.end);
++  }
++  append_unsegmented(input_pos, input_length);
++  if (syllables.empty())
++    return;
++  composition->num_syllables = (int)syllables.size();
++  composition->syllables = new RimePreeditSyllable[syllables.size()];
++  for (size_t i = 0; i < syllables.size(); ++i) {
++    composition->syllables[i].raw_input =
++        new char[std::get<0>(syllables[i]).length() + 1];
++    std::strcpy(composition->syllables[i].raw_input,
++                std::get<0>(syllables[i]).c_str());
++    composition->syllables[i].spelling =
++        new char[std::get<1>(syllables[i]).length() + 1];
++    std::strcpy(composition->syllables[i].spelling,
++                std::get<1>(syllables[i]).c_str());
++    composition->syllables[i].text =
++        new char[std::get<2>(syllables[i]).length() + 1];
++    std::strcpy(composition->syllables[i].text,
++                std::get<2>(syllables[i]).c_str());
++    composition->syllables[i].text_syllable_start = -1;
++    composition->syllables[i].text_syllable_end = -1;
++  }
++  for (const auto& range : confirmed_ranges) {
++    composition->syllables[range.first].text_syllable_start = (int)range.first;
++    composition->syllables[range.first].text_syllable_end = (int)range.second;
++  }
++}
++
+ RIME_DEPRECATED Bool RimeGetContext(RimeSessionId session_id,
+                                     RIME_FLAVORED(RimeContext) * context) {
+   if (!context || context->data_size <= 0)
+@@ -232,6 +338,7 @@
+     context->composition.cursor_pos = preedit.caret_pos;
+     context->composition.sel_start = preedit.sel_start;
+     context->composition.sel_end = preedit.sel_end;
++    rime_fill_preedit_syllables(ctx, &context->composition);
+     if (RIME_STRUCT_HAS_MEMBER(*context, context->commit_text_preview)) {
+       string commit_text(ctx->GetCommitText());
+       if (!commit_text.empty()) {
+@@ -274,10 +381,13 @@
+         const vector<string>& select_labels = schema->select_labels();
+         if ((size_t)page_size <= select_labels.size()) {
+           context->select_labels = new char*[page_size];
+-          for (size_t i = 0; i < (size_t)page_size; ++i) {
+-            const string& label = select_labels[i];
+-            context->select_labels[i] = new char[label.length() + 1];
+-            std::strcpy(context->select_labels[i], label.c_str());
++          for (size_t select_label_index = 0;
++               select_label_index < (size_t)page_size; ++select_label_index) {
++            const string& label = select_labels[select_label_index];
++            context->select_labels[select_label_index] =
++                new char[label.length() + 1];
++            std::strcpy(context->select_labels[select_label_index],
++                        label.c_str());
+           }
+         }
+       }
+@@ -289,10 +399,21 @@
+ RIME_DEPRECATED Bool RimeFreeContext(RIME_FLAVORED(RimeContext) * context) {
+   if (!context || context->data_size <= 0)
+     return False;
++  if (context->composition.syllables) {
++    for (int i = 0; i < context->composition.num_syllables; ++i) {
++      delete[] context->composition.syllables[i].raw_input;
++      delete[] context->composition.syllables[i].spelling;
++      delete[] context->composition.syllables[i].text;
++    }
++    delete[] context->composition.syllables;
++    context->composition.num_syllables = 0;
++    context->composition.syllables = nullptr;
++  }
+   delete[] context->composition.preedit;
+   for (int i = 0; i < context->menu.num_candidates; ++i) {
+     delete[] context->menu.candidates[i].text;
+     delete[] context->menu.candidates[i].comment;
++    delete[] context->menu.candidates[i].type;
+   }
+   delete[] context->menu.candidates;
+   delete[] context->menu.select_keys;
+@@ -408,6 +529,7 @@
+   if (auto cand = menu->GetCandidateAt((size_t)iterator->index)) {
+     delete[] iterator->candidate.text;
+     delete[] iterator->candidate.comment;
++    delete[] iterator->candidate.type;
+     rime_candidate_copy(&iterator->candidate, cand);
+     return True;
+   }
+@@ -419,6 +541,7 @@
+     return;
+   delete[] iterator->candidate.text;
+   delete[] iterator->candidate.comment;
++  delete[] iterator->candidate.type;
+   memset(iterator, 0, sizeof(RimeCandidateListIterator));
+ }
+ 
+@@ -503,6 +626,12 @@
+     Schema schema(schema_id);
+     x.name = new char[schema.schema_name().length() + 1];
+     strcpy(x.name, schema.schema_name().c_str());
++    x.layout = new char[schema.layout().length() + 1];
++    strcpy(x.layout, schema.layout().c_str());
++    x.punctuation = new char[schema.punctuation().length() + 1];
++    strcpy(x.punctuation, schema.punctuation().c_str());
++    x.kind = new char[schema.kind().length() + 1];
++    strcpy(x.kind, schema.kind().c_str());
+     x.reserved = NULL;
+     ++output->size;
+   }
+@@ -521,6 +650,9 @@
+     for (size_t i = 0; i < schema_list->size; ++i) {
+       delete[] schema_list->list[i].schema_id;
+       delete[] schema_list->list[i].name;
++      delete[] schema_list->list[i].layout;
++      delete[] schema_list->list[i].punctuation;
++      delete[] schema_list->list[i].kind;
+     }
+     delete[] schema_list->list;
+   }
+@@ -1118,6 +1250,16 @@
+   return ctx->input().c_str();
+ }
+ 
++static size_t RimeGetInputConfirmedPos(RimeSessionId session_id) {
++  an<Session> session(Service::instance().GetSession(session_id));
++  if (!session)
++    return 0;
++  Context* ctx = session->context();
++  if (!ctx)
++    return 0;
++  return ctx->composition().GetConfirmedPosition();
++}
++
+ RIME_DEPRECATED Bool RimeSetInput(RimeSessionId session_id, const char* input) {
+   an<Session> session(Service::instance().GetSession(session_id));
+   if (!session)
+@@ -1129,6 +1271,19 @@
+   return True;
+ }
+ 
++RIME_DEPRECATED Bool RimeAppendInput(RimeSessionId session_id,
++                                     const char* input) {
++  an<Session> session(Service::instance().GetSession(session_id));
++  if (!session || !input)
++    return False;
++  Context* ctx = session->context();
++  if (!ctx)
++    return False;
++
++  ctx->PushInput(input);
++  return True;
++}
++
+ static size_t RimeGetCaretPos(RimeSessionId session_id) {
+   an<Session> session(Service::instance().GetSession(session_id));
+   if (!session)
+@@ -1284,6 +1439,9 @@
+     s_api.get_candidate_preview = &RimeGetCandidatePreview;
+     s_api.free_candidate_preview = &RimeFreeCandidatePreview;
+     s_api.set_log_handler = &RimeSetLogHandler;
++    s_api.commit_current_selection = &RimeCommitCurrentSelection;
++    s_api.get_input_confirmed_pos = &RimeGetInputConfirmedPos;
++    s_api.append_input = &RimeAppendInput;
+   }
+   return &s_api;
+ }

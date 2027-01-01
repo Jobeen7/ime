@@ -123,7 +123,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
          * Memory::OnCommit 为 true 时跳过用户词典自学习）。
          * 非 schema switch，切换方案不会被重置；每次 onStartInputView 按输入框重设。
          */
-        private const val NO_PERSONALIZED_LEARNING_OPTION = "__no_personalized_learning"
+        private const val NO_PERSONALIZED_LEARNING_OPTION = "private_mode"
 
         /** 选词偏好表容量上限与裁剪检查节流间隔（按 upsert 次数计）。 */
         /** 分页补取的单页条数（与首屏 bulk 上限分开：续页可以大些，减少往返） */
@@ -1832,7 +1832,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
                 sendJob {
                     selectSchema(action.schemaId)
                     // ApplySchema 会清掉 librime 的 "_" 开头 transient options（含
-                    // __no_personalized_learning），密码框 ascii 强制也可能被重置：
+                    // private_mode），密码框 ascii 强制也可能被重置：
                     // 同一输入框内切方案后按当前输入框统一重设字段选项
                     editorInfo?.let { applyFieldOptions(it) }
                 }
@@ -2201,7 +2201,7 @@ class RimeEngine : IEngine, IBehaviorHost, IRimeJob {
             is EngineMessage.Schema -> {
                 // librime 内部切方案（switcher/lua 等）不走 Action.SelectSchema：
                 // ApplySchema 会 ClearTransientOptions 清掉 "_" 开头的运行时
-                // 选项（含 __no_personalized_learning），且没有上层路径补设，
+                // 选项（含 private_mode），且没有上层路径补设，
                 // 密码框等场景的禁学习会被内部切方案绕过。这里在方案变更
                 // 消息路径上按 SelectSchema/Deploy 的同款方式补设一次。
                 sendJob { editorInfo?.let { applyFieldOptions(it) } }

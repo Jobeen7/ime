@@ -49,6 +49,9 @@ jobs:
       - name: Rebuild resource.zip
         run: bash tools/wanxiang-builtin/build-resource.sh
 
+      - name: Install CMake 3.31.6 (librime 1.19 needs >= 3.25)
+        run: yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "cmake;3.31.6" > /dev/null
+
       - name: Install native deps
         run: bash install-deps.sh
 

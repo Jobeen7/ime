@@ -13,14 +13,14 @@ BOOST_HASH="67acec02d0d118b5de9eb441f5fb707b3a1cdd884be00ca24b9a73c995511f74"
 # Git 依赖定义：路径|仓库|分支|锁定 commit
 # 全部依赖锁定到具体 commit，不再跟随分支尖端：commit 哈希即内容寻址的
 # 完整性校验（等同 Boost tarball 的 sha256）。锁定值来源：灾备清单
-# MANIFEST（2026-10-08）核对 + 本地克隆 HEAD，二者一致；其中 glog /
-# yaml-cpp / leveldb / marisa-trie 四项清单未收录，取锁定当日的本地
+# MANIFEST（2026-10-08）核对 + 本地克隆 HEAD，二者一致；其中
+# yaml-cpp / leveldb / marisa-trie 三项清单未收录，取锁定当日的本地
 # 克隆 HEAD（即现行构建实际所用版本）。升级某依赖时改这里的 commit。
 DEPS=(
     "$DEPS_DIR/OpenCC|https://github.com/BYVoid/OpenCC.git|master|2939943bd6f4d459b46d7fdcf07a885ab3f01761"
     "$DEPS_DIR/snappy|https://github.com/google/snappy.git|main|9c28114a38866f6deeaa826db918293bc28ae410"
-    "$DEPS_DIR/librime|https://github.com/danjian/librime.git|main|95d3e11b335d484baa2e80346dea517565b463bb"
-    "$DEPS_DIR/librime-lua|https://github.com/hchunhui/librime-lua.git|master|ad1e4a6c98abf634dd34242a747f9b1d5d069fbe"
+    "$DEPS_DIR/librime|https://github.com/rime/librime.git|master|4e056fe1ee3bf55b92c53835f661919c499e98c2"
+    "$DEPS_DIR/librime-lua|https://github.com/hchunhui/librime-lua.git|master|bebfd62163b108f697b8da9fff39194c5c8892a6"
     "$DEPS_DIR/librime-lua-deps|https://github.com/hchunhui/librime-lua.git|thirdparty|9e5bb71db1544913f8005dadc3df8439c00d08b7"
     "$DEPS_DIR/librime-octagram|https://github.com/lotem/librime-octagram.git|master|57d18b9f58e5284bd891d559f6bdd16cf60341e9"
     "$DEPS_DIR/librime-predict|https://github.com/rime/librime-predict.git|master|920bd41ebf6f9bf6855d14fbe80212e54e749791"
@@ -28,7 +28,6 @@ DEPS=(
 
 # Git 依赖定义（librime 的 deps 子目录）
 RIME_DEPS=(
-    "$DEPS_DIR/librime/deps/glog|https://github.com/google/glog.git|master|53d58e4531c7c90f71ddab503d915e027432447a"
     "$DEPS_DIR/librime/deps/yaml-cpp|https://github.com/jbeder/yaml-cpp.git|master|1e0876c671268661deb2628040e3959e1e9d6e69"
     "$DEPS_DIR/librime/deps/leveldb|https://github.com/google/leveldb.git|main|7ee830d02b623e8ffe0b95d59a74db1e58da04c5"
     "$DEPS_DIR/librime/deps/marisa-trie|https://github.com/s-yata/marisa-trie.git|master|38180f6d3653cd2c88dd7047711e75f48f84527c"

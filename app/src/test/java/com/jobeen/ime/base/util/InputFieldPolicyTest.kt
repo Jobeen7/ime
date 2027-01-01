@@ -10,7 +10,7 @@ import org.junit.Test
  * 密码框不学习（施工单 9 特征 1）回归测试：
  * 禁学习判定是全部学习写路径的唯一决策点——选词偏好 recordClick、
  * 搭配学习 learnCollocation、预测／前文读取，以及 native 用户词典
- * 自学习（`__no_personalized_learning` 运行时开关，见
+ * 自学习（`private_mode` 运行时开关，见
  * patches/librime-no-personalized-learning.patch）都以它为准。
  * 本表锁死判定口径：密码类输入框与声明
  * IME_FLAG_NO_PERSONALIZED_LEARNING 的框一律禁学习，普通框不受影响。

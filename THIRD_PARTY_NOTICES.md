@@ -8,14 +8,13 @@ Jime 基于开源组件构建。本文件是随应用分发的第三方组件索
 
 | 组件 | 用途 | 版权 | 许可证 |
 |---|---|---|---|
-| librime（含 danjian 的修改版） | Rime 输入法引擎 | Copyright (c) 2014, RIME Developers | BSD 3-Clause |
+| librime（含本地移植的 fork 扩展，见 app/src/main/cpp/patches/） | Rime 输入法引擎 | Copyright (c) 2014, RIME Developers | BSD 3-Clause |
 | librime-lua | Lua 插件支持 | Copyright (c) 2021, librime-lua Developers | BSD 3-Clause |
 | librime-octagram | 语法模型（语言模型）支持 | Copyright (c) 2014, RIME Developers | BSD 3-Clause |
 | librime-predict | 预测插件 | librime-predict Developers | BSD 3-Clause |
 | Lua 5.4 | 脚本运行时（随 librime-lua 引入） | Copyright (c) 1994-2024, Lua.org, PUC-Rio | MIT |
 | OpenCC | 简繁转换 | OpenCC 作者 | Apache-2.0 |
 | snappy | 压缩 | Copyright 2011, Google Inc. | BSD 3-Clause |
-| glog | 日志 | Copyright (c) Google Inc. | BSD 3-Clause |
 | yaml-cpp | YAML 解析 | Copyright (c) 2008-2015, Jesse Beder | MIT |
 | leveldb | 词库存储 | Copyright (c) 2011, The LevelDB Authors | BSD 3-Clause |
 | marisa-trie | 双数组字典 | Copyright (c) 2010-2025, Susumu Yata | BSD 2-Clause / LGPL-2.1-or-later 双许可（Jime 按 BSD 2-Clause 条款使用） |
