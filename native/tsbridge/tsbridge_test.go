@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"tailscale.com/net/netmon"
 )
 
 func TestStatusInitialJSON(t *testing.T) {
@@ -76,5 +78,11 @@ func TestProxyHeadersAndPath(t *testing.T) {
 	h.ServeHTTP(rec2, httptest.NewRequest(http.MethodGet, "https://node.ts.net/other", nil))
 	if rec2.Code != http.StatusNotFound {
 		t.Fatalf("non-/mcp code %d, want 404", rec2.Code)
+	}
+}
+
+func TestAndroidInterfaceFallbackRegistered(t *testing.T) {
+	if _, ok := netmon.HookInterfacesFallback.GetOk(); !ok {
+		t.Fatal("android interface fallback not registered; tsnet startup fails on Android with netlinkrib permission denied")
 	}
 }

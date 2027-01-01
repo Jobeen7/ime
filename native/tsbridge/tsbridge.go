@@ -24,6 +24,17 @@ import (
 
 	"tailscale.com/client/local"
 	"tailscale.com/tsnet"
+
+	// Android app UIDs are denied NETLINK_ROUTE, so Go's
+	// net.Interfaces fails with "route ip+net: netlinkrib:
+	// permission denied" and tsnet startup dies in netmon.
+	// androidbin registers netmon's fallback interface getter
+	// (synthetic interface from outbound UDP source addresses)
+	// plus Android DNS handling. tsnet does not link it by
+	// default, and feature/condregister excludes android+cgo
+	// builds (gomobile) because the official Android app fills
+	// the getter from Java; an embedded tsnet must opt in here.
+	_ "tailscale.com/feature/androidbin"
 )
 
 const (
