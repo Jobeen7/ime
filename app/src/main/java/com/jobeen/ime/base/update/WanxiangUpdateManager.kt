@@ -1128,7 +1128,7 @@ object WanxiangUpdateManager {
         }
         try {
             // 跨进程文件锁（B-X-1）：与交叉闸同进同出——闸只拦本进程，
-            // 文件锁拦另一进程（:ime 服务）的部署／同步；锁被占报 BUSY、
+            // 文件锁拦维护服务的部署／同步；锁被占报 BUSY、
             // 取锁异常报 FAILED，与 DownloadResult 三态同口径。
             when (CrossProcessUserDataLock.tryAcquire(DataManager.userDataDir)) {
                 CrossProcessUserDataLock.AcquireResult.BUSY -> {

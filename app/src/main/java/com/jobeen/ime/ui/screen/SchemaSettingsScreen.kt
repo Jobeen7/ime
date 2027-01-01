@@ -512,7 +512,7 @@ fun SchemaSettingsScreen(onBack: () -> Unit) {
             return
         }
         // 跨进程文件锁（B-X-1）：与交叉闸同进同出——闸只拦本进程，
-        // 文件锁拦另一进程（:ime 服务）的部署／同步；锁被占报忙、
+        // 文件锁拦维护服务的部署／同步；锁被占报忙、
         // 取锁异常按存储读写失败 toast（既有 IO_ERROR 文案，不新增串）。
         when (CrossProcessUserDataLock.tryAcquire(DataManager.userDataDir)) {
             CrossProcessUserDataLock.AcquireResult.BUSY -> {

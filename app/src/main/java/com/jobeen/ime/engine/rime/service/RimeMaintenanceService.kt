@@ -13,26 +13,23 @@ import com.jobeen.ime.engine.rime.data.DataManager
 import kotlinx.coroutines.runBlocking
 
 /**
- * 部署/同步跨进程 Service（WO52 3.1b）：跑在 `:ime` 进程，
- * 对应用进程暴露 [IRimeService] Binder 面。
+ * 部署/同步 Service（WO52 3.1b）：与引擎同在应用进程，
+ * 对调用方暴露 [IRimeService] Binder 面，执行体即既有路径
+ * （[RimeMaintenanceOps]），不另写第二套部署/同步逻辑。
+ * 应用进程部署/同步入口（FabActions）经
+ * [RimeMaintenanceClient] 调用，绑定失败时回落直调。
  *
- * 进程模型（与对端 :ime 进程对位，但不照搬其单进程引擎）：
- * Jime 引擎仍在应用进程，:ime 进程内另起一份引擎实例执行部署/
- * 同步（同一应用数据目录、同一 userDataDir/sharedDataDir），
- * 执行体即应用进程内直调的既有路径（[RimeMaintenanceOps]），
- * 不另写第二套部署/同步逻辑。应用进程部署/同步入口
- * （FabActions）改走 [RimeMaintenanceClient]，绑定失败时
- * 回落本进程执行。
- *
- * 注意：两进程各持一份 librime 实例共用同一用户目录；部署
- * （start_maintenance）与同步（sync_user_data）在 :ime 进程
- * 执行期间，应用进程引擎的 LevelDB 句柄与内存态仍在——远端
- * 部署成功后调用方经 reload() 收敛本进程引擎。跨进程互斥由
- * [CrossProcessUserDataLock]（userDataDir 下的 `.maintenance.lock`）
- * 承担：部署／同步（本服务）与方案导入／更新（应用进程，
- * UpdateImportGate 持有处）进事务前先取锁，锁被占报 Busy；
- * 远端部署后本进程引擎收敛、同步假成功是否消除仍真机待验。
- * 前台服务不需要：绑定期间系统按绑定服务进程保活。
+ * 进程模型（2027-01-01 诊断包实证后定死）：本服务不得跑
+ * 独立进程。曾跑 `:ime` 进程、两进程各起一份引擎共用同一
+ * 用户目录，部署进程打开 wanxiang.userdb 后引擎会话不销、
+ * LevelDB 独占锁不释放，主进程 WebDAV 同步导出恒失败
+ * （码 -4）、四端合并中止；反之键盘先打开时部署进程的
+ * 用户词同步同样打不开。引擎在应用进程，维护必须同进程
+ * 共用同一词库句柄池。互斥由 [CrossProcessUserDataLock]
+ * （userDataDir 下的 `.maintenance.lock`，进程内可重入）
+ * 与执行体单飞守门承担：部署／同步与方案导入／更新进
+ * 事务前先取锁，锁被占报 Busy。远端部署成功后调用方经
+ * reload() 收敛本进程引擎。
  */
 class RimeMaintenanceService : Service() {
 
@@ -78,11 +75,9 @@ class RimeMaintenanceService : Service() {
     }
 
     /**
-     * :ime 进程内建引擎：Application.onCreate 只在主进程跑
-     * AppStartup（ImeApplication.isMainProcess 守门），:ime
-     * 进程的引擎须此处自建。已建则复用，不重复 initialize。
-     * 资源解压（resource.zip → shared/）由主进程负责；绑定
-     * 意味着主进程已活，资源目录已就绪。
+     * 建引擎：与引擎同进程，通常 AppStartup 已建好、此处
+     * 复用；未建时自建（冷启动直达部署入口）。资源解压
+     * （resource.zip → shared/）由 AppStartup 负责。
      */
     private fun ensureEngine() {
         if (EngineFactory.current() != null) return

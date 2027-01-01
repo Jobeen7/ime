@@ -173,4 +173,22 @@ class UserDbColumnOrderTest {
         assertFalse(WebDavSync.isSnapshotContent(tie))
         assertFalse(WebDavSync.isSnapshotContent("# comment\n\nabc\n123\t456\n"))
     }
+
+    @Test
+    fun phraseFirstSnapshotWeightsNormalizeWithoutSwap() {
+        // 2027-01-01 诊断：en.userdict.txt 词在前带快照权重，
+        // 不走转置时权重不归一化，80/83 行全被 BAD_WEIGHT 跳过。
+        assertEquals(
+            "GitHub\tGitHub\t5",
+            WebDavSync.convertSnapshotWeightLine("GitHub\tGitHub\tc=5 d=4.25 t=130"),
+        )
+        assertEquals(
+            "New York\tnewyork\t2",
+            WebDavSync.convertSnapshotWeightLine("New York\tnewyork\tc=2 d=1 t=130"),
+        )
+        assertEquals(
+            "AI\tAI\t3",
+            WebDavSync.convertSnapshotWeightLine("AI\tAI\t3"),
+        )
+    }
 }

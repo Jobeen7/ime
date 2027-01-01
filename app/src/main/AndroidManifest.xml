@@ -317,8 +317,7 @@
 
         <service
             android:name=".engine.rime.service.RimeMaintenanceService"
-            android:exported="false"
-            android:process=":ime" />
+            android:exported="false" />
 
         <service
             android:name=".engine.rime.data.userdict.PeriodicSyncJobService"

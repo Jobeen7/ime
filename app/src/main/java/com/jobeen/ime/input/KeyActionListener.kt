@@ -579,7 +579,7 @@ class KeyActionListener(
             }
 
             // RIME 部署／同步（WO52 3.1a 挂白名单，3.1b/3.1c 改走
-            // :ime Service 跨进程链）：部署走 FabActions.deploy
+            // 维护 Service 链（与引擎同进程））：部署走 FabActions.deploy
             // （内经 RimeMaintenanceClient），同步走 librime
             // syncUserData（FabActions.syncUserData）；WebDAV 同步
             // 仍在 FAB 同步按钮上（FabActions.sync），不动。

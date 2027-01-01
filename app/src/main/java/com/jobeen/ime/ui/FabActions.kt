@@ -102,7 +102,7 @@ object FabActions {
     }
 
     /**
-     * 一次部署并判定成败：部署经 :ime Service 跨进程链执行
+     * 一次部署并判定成败：部署经维护 Service 链执行（与引擎同进程）
      * （WO52 3.1b；绑定失败时回落本进程执行体），以部署作业的
      * Finish/失败信号为准，方案表非空只作辅助条件、不能单独定成功。
      * deployAndAwaitIfChanged 的 COMPLETED = 部署作业走完 deploy()+join
@@ -290,15 +290,15 @@ object FabActions {
     }
 
     /**
-     * librime 用户数据同步（WO52 3.1b/3.1c：#rimeSync）：走 :ime Service
-     * 跨进程链（sync_user_data），绑定失败时回落本进程执行。
+     * librime 用户数据同步（WO52 3.1b/3.1c：#rimeSync）：走维护 Service
+     * 链（sync_user_data，与引擎同进程），绑定失败时回落本进程执行。
      * 与 WebDAV 同步（[sync]）并存、互不替代：WebDAV 同步用户词
      * 文本快照，syncUserData 同步 librime 侧用户数据；FAB 的同步
      * 按钮仍走 [sync]（WebDAV），不动。
      */
     fun syncUserData(context: Context, scope: CoroutineScope) {
         // C-L-22：与 sync() 同款单飞守门——连点第二次直接返回，
-        // 不重复跑跨进程同步。
+        // 不重复跑同步。
         if (FabSyncState.isRunning()) return
         FabSyncState.setRunning(true)
         scope.launch {

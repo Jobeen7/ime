@@ -1009,6 +1009,48 @@ object WebDavSync {
         }
     }
 
+    /**
+     * 词在前文件的快照权重归一化（纯函数）：`词⇥码⇥c=<次数> d=… t=…`
+     * 转 `词⇥码⇥<次数>`，列序不动。根目录 .userdict.txt 可能带
+     * 快照权重（2027-01-01 诊断：en.userdict.txt 80/83 行全被
+     * 校验按 BAD_WEIGHT 跳过、en 同步空转），它不是码在前快照、
+     * 不走转置，权重不归一化就整本丢。整数权重与无权重行原样。
+     */
+    internal fun convertSnapshotWeightLine(raw: String): String {
+        val line = raw.trimEnd()
+        if (line.isEmpty() || line.startsWith("#")) return line
+        val cols = line.split('\t')
+        if (cols.size != 3) return line
+        val weight = cols[2].trim()
+        if (weight.toIntOrNull() != null) return line
+        val count = snapshotCount(weight) ?: return line
+        return cols[0] + "\t" + cols[1].trim() + "\t" + count
+    }
+
+    /** 就地权重归一化：流式逐行，转到临时文件再替换原文件。 */
+    internal fun convertSnapshotWeightsInPlace(file: File) {
+        val converted = File(file.parentFile, file.name + ".weights")
+        try {
+            file.bufferedReader(Charsets.UTF_8).use { reader ->
+                converted.bufferedWriter(Charsets.UTF_8).use { writer ->
+                    reader.lineSequence().forEach { raw ->
+                        writer.write(convertSnapshotWeightLine(raw))
+                        writer.write("\n")
+                    }
+                }
+            }
+            if (!converted.renameTo(file)) {
+                converted.inputStream().use { input ->
+                    file.outputStream().use { output -> input.copyTo(output) }
+                }
+                converted.delete()
+            }
+        } catch (e: Exception) {
+            converted.delete()
+            throw e
+        }
+    }
+
     /** 快照权重 "c=<次数> d=<...> t=<...>" 里的次数；没有可解析的 c= 返回 null。 */
     private fun snapshotCount(weight: String): Int? {
         for (token in weight.split(' ', '\t')) {
@@ -1151,6 +1193,9 @@ object WebDavSync {
                     isSnapshotContentFile(tempFile)
                 ) {
                     convertUserDbSnapshotInPlace(tempFile)
+                } else {
+                    // 词在前文件也可能带快照权重 c=…，不归一化整本被跳。
+                    convertSnapshotWeightsInPlace(tempFile)
                 }
                 convertUntonedCodesForBase(dictName, tempFile)
                 // 合并安全流程（UserDictMergeSafety）：批级问题（格式/
@@ -2151,6 +2196,8 @@ object WebDavSync {
                     // 与 downloadLocked 同口径。
                     if (isSnapshotContentFile(tmpIn)) {
                         convertUserDbSnapshotInPlace(tmpIn)
+                    } else {
+                        convertSnapshotWeightsInPlace(tmpIn)
                     }
                     convertUntonedCodesForBase(dict, tmpIn)
                     // 目录同步的下载合并同样走安全流程：批级问题整批拒绝→

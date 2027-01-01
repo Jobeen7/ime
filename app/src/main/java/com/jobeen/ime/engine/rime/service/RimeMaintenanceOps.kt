@@ -15,7 +15,7 @@ import timber.log.Timber
 import java.io.File
 
 /**
- * :ime Service 内的部署/同步执行体（WO52 3.1b/3.1c）。
+ * 维护 Service 内的部署/同步执行体（WO52 3.1b/3.1c）。
  *
  * 应用进程内直调路径在此复用为 Service 内执行体，不另写第二套
  * 部署/同步逻辑：部署走既有 [RimeEngine.deployAndAwaitIfChanged]，

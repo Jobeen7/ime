@@ -16,8 +16,8 @@ import kotlin.concurrent.withLock
  * LevelDB 同目录（[DataManager.userDataDir] 下的 `.maintenance.lock`）。
  * 复用既有部署互斥语义，不另写锁服务。
  *
- * 覆盖：部署／同步（`:ime` 侧，经维护执行体）与方案导入／更新
- * （应用进程侧，UpdateImportGate 持有处）进事务前先取锁、出事务
+ * 覆盖：部署／同步（经维护执行体）与方案导入／更新
+ * （UpdateImportGate 持有处）进事务前先取锁、出事务
  * 释放；应用进程直调部署经 `RimeEngine.deployAndAwait` 同样取锁
  * （Wi-Fi 直调部署即走此路，不改走 Service）。
  *

@@ -18,11 +18,11 @@ import timber.log.Timber
 import kotlin.coroutines.resume
 
 /**
- * :ime Service 的绑定器（WO52 3.1b）：一次绑定对应一次远端调用，
+ * 维护 Service 的绑定器（WO52 3.1b）：一次绑定对应一次远端调用，
  * 调用结束即解绑，不长期持有连接。
  */
 interface RimeServiceConnector {
-    /** 绑定 :ime Service 并返回远端接口；绑定失败/超时返回 null。 */
+    /** 绑定维护 Service 并返回远端接口；绑定失败/超时返回 null。 */
     suspend fun connect(): IRimeService?
 
     /** 解绑（未绑定时为空操作）。 */
@@ -79,11 +79,11 @@ class ContextRimeServiceConnector(
 
 /**
  * 应用进程侧的部署/同步调用方（WO52 3.1b/3.1c）：部署与 librime
- * 同步一律先走 :ime Service 跨进程链。
+ * 同步一律先走维护 Service 链（与引擎同进程）。
  *
  * - 绑定成功：经 Binder 调远端执行；远端调用中抛 [RemoteException]
  *   时直接报失败，**不**回落本进程重跑——远端操作可能已开始，
- *   中途再起一份本进程部署/同步会与之并发（跨进程无互斥）。
+ *   中途再起一份直调部署/同步会与之并发。
  * - 绑定失败/超时（Service 未起）：回落本进程执行体
  *   （[EngineRimeMaintenanceOps]，即原直调路径），行为与改前一致。
  * [lastTransport] 记录上次实际走的通道，供验收/诊断查验。

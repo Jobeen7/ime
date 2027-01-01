@@ -26,7 +26,7 @@ sealed interface MaintenanceResult {
 }
 
 /**
- * :ime Service 侧的 Binder 入口执行体（WO52 3.1b）。
+ * 维护 Service 侧的 Binder 入口执行体（WO52 3.1b）。
  *
  * 只做入口单飞守门与执行体分派，不重写部署/同步逻辑：
  * 部署与 librime 同步的实际执行在 [RimeMaintenanceOps]（即应用
@@ -76,7 +76,7 @@ class RimeMaintenanceExecutor(
     /**
      * 是否有维护操作正在进行（只看入口守门）。
      *
-     * 引擎部署位不算忙：首次绑定拉起 :ime 进程时，服务 onCreate
+     * 引擎部署位不算忙：首次绑定拉起服务时，服务 onCreate
      * 建引擎、初始化 join 占部署位，此时并无维护操作在跑；把它算
      * 忙，客户端预检直接报 Busy，首点部署根本没发出去，要再点一
      * 次才正常（2026-12-31 诊断包实证：首点 178ms 报 Busy、次点
