@@ -90,8 +90,8 @@ fun readBundledWanxiangVersionForStamp(): String {
         minSdk = 24
         //noinspection OldTargetApi
         targetSdk = 36
-        versionCode = 321
-        versionName = "1.1.24.12"
+        versionCode = 322
+        versionName = "1.1.24.13"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // 应用名/输入法名不写在 strings.xml 里：debug 需要在同一资源名上
@@ -295,6 +295,9 @@ dependencies {
     // sherpa-onnx 1.13.5-qnn：唯一本地 AAR，来源 k2-fsa/sherpa-onnx releases；
     // sha256: 49fb0cb0e8ff126471080886f47cae6e71fc253ce0e348036da4c7ca7dd74f3a
     implementation(files("libs/sherpa-onnx-1.13.5-qnn.aar"))
+    // 内嵌 Tailscale tsnet 节点桥（Go gomobile AAR，源码 native/tsbridge，
+    // 构建脚本 native/tsbridge/build.sh；只含 arm64-v8a libgojni.so）
+    implementation(files("libs/tsbridge.aar"))
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.timber)
     implementation(libs.okhttp)

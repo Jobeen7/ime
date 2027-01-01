@@ -20,6 +20,13 @@ Jime 基于开源组件构建。本文件是随应用分发的第三方组件索
 | marisa-trie | 双数组字典 | Copyright (c) 2010-2025, Susumu Yata | BSD 2-Clause / LGPL-2.1-or-later 双许可（Jime 按 BSD 2-Clause 条款使用） |
 | Boost | C++ 基础库 | 各头文件作者 | Boost Software License 1.0 |
 
+## 网络
+
+| 组件 | 用途 | 版权 | 许可证 |
+|---|---|---|---|
+| Tailscale tsnet（tailscale.com） | AI 接口内嵌 Tailscale 节点（用户态组网与 HTTPS 证书），以 gomobile AAR 形式随包（源码 native/tsbridge） | Copyright (c) Tailscale Inc. | BSD 3-Clause |
+| WireGuard-go / gVisor 等 tsnet 传递依赖 | 用户态 WireGuard 与 TCP/IP 栈，随 tsbridge AAR 静态链入 | 各组件作者 | MIT / BSD 3-Clause / Apache-2.0 |
+
 ## 语音识别
 
 | 组件 | 用途 | 版权 | 许可证 |

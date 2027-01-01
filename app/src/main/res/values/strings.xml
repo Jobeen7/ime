@@ -144,7 +144,7 @@
     <string name="notif_channel_remote_transfer">远程传输</string>
     <string name="notif_channel_mcp_server">AI 接口</string>
     <string name="notif_mcp_server_title">AI 接口运行中</string>
-    <string name="notif_mcp_server_text">外部 Agent 可经局域网接入，点按打开设置</string>
+    <string name="notif_mcp_server_text">外部 Agent 可经局域网或 Tailscale 接入，点按打开设置</string>
     <string name="notif_remote_transfer_title">正在同步用户词</string>
     <string name="fab_deploy_failed">部署失败，请稍后重试</string>
     <string name="fab_deploy_busy">部署进行中，请稍后再试</string>

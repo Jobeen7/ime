@@ -16,7 +16,7 @@ class McpServerTest {
 
     @Before
     fun setUp() {
-        server = McpHttpServer(0) { _, headers, body ->
+        server = McpHttpServer(0, internalToken = "test-internal-token") { _, headers, body ->
             if (headers["authorization"] == "Bearer test-key") {
                 200 to """{"echo":${body.length}}"""
             } else {
@@ -105,3 +105,4 @@ class McpServerTest {
         assertEquals(false, server.isRunning)
     }
 }
+

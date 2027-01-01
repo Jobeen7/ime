@@ -25,6 +25,12 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- AI 接口常驻服务器：specialUse 前台服务（dataSync 有 6 小时/日上限不能用）、
+         电池优化豁免申请、请求处理短持唤醒锁。内嵌 tsnet 是用户态节点，
+         不需要 VpnService 权限、不占系统 VPN 槽位。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- 短信验证码自动提取（上游 1.16.8 口径）：只收新短信广播，不读历史短信 -->
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <!-- RECEIVE_SMS 隐含电话硬件：声明为非必需，否则无电话硬件的设备
@@ -341,7 +347,20 @@
         <service
             android:name=".data.mcp.McpService"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled MCP server for external AI agents over LAN or embedded Tailscale" />
+        </service>
+
+        <!-- AI 接口开机恢复：开关开着时开机拉起 MCP 前台服务 -->
+        <receiver
+            android:name=".data.mcp.McpBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
     </application>
 

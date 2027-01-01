@@ -19,6 +19,8 @@
         <exclude domain="sharedpref" path="user_dict_sync.xml" />
         <exclude domain="sharedpref" path="speech_model_prefs.xml" />
         <exclude domain="sharedpref" path="wanxiang_update.xml" />
+    <exclude domain="sharedpref" path="mcp_server.xml" />
+        <exclude domain="file" path="tsnet/" />
         <exclude domain="external" path="shared/" />
         <exclude domain="external" path="model/" />
         <exclude domain="external" path="log/" />
@@ -40,6 +42,8 @@
         <exclude domain="sharedpref" path="user_dict_sync.xml" />
         <exclude domain="sharedpref" path="speech_model_prefs.xml" />
         <exclude domain="sharedpref" path="wanxiang_update.xml" />
+    <exclude domain="sharedpref" path="mcp_server.xml" />
+        <exclude domain="file" path="tsnet/" />
         <exclude domain="external" path="shared/" />
         <exclude domain="external" path="model/" />
         <exclude domain="external" path="log/" />

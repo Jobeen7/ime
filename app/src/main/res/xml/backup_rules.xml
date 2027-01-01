@@ -18,6 +18,9 @@
     <exclude domain="sharedpref" path="user_dict_sync.xml" />
     <exclude domain="sharedpref" path="speech_model_prefs.xml" />
     <exclude domain="sharedpref" path="wanxiang_update.xml" />
+    <!-- AI 接口偏好（含授权 Key/auth key 密文）与 tsnet 节点状态（含节点密钥）不进备份 -->
+    <exclude domain="sharedpref" path="mcp_server.xml" />
+    <exclude domain="file" path="tsnet/" />
     <exclude domain="external" path="shared/" />
     <exclude domain="external" path="model/" />
     <exclude domain="external" path="log/" />

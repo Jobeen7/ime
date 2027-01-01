@@ -15,19 +15,26 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
+/** 一条已通过网络边界校验的请求元信息（来源分类与真实来源 IP）。 */
+data class McpRequestMeta(val source: McpSource, val remoteIp: String)
+
 /**
  * MCP Streamable HTTP 服务器：手写 ServerSocket HTTP 子集
- * （无新依赖；JDK HttpServer 在 Android 不可用）。
+ * （JDK HttpServer 在 Android 不可用）。
  *
  * 只认 POST /mcp 一条路由：请求头与请求体均限长，连接数封顶，
- * 每连接读超时；来源非局域网或 Host 非局域网字面量直接断开
- * （见 [McpAuth]）；鉴权由调用方在 [handle] 前完成——本类只管
- * HTTP 帧，[handler] 收到 (来源地址, 头表, 请求体) 返回
- * (状态码, 响应体或 null)。
+ * 每连接读超时。网络边界三路：
+ * - 局域网直连：[allowLan] 开且来源/落点/Host 均为局域网；
+ * - Tailscale 转发：内嵌 tsnet 节点经回环反代，须带内部令牌头
+ *   [internalToken] 且转发头里的真实来源在 tailnet 网段；
+ * - 本机回环：同机客户端（Host 为回环字面量）。
+ * 其余直接断开不泄露服务存在。鉴权由调用方完成，本类只管帧。
  */
 class McpHttpServer(
     private val port: Int,
-    private val handler: suspend (InetAddress, Map<String, String>, String) -> Pair<Int, String?>,
+    private val allowLan: Boolean = true,
+    private val internalToken: String = "",
+    private val handler: suspend (McpRequestMeta, Map<String, String>, String) -> Pair<Int, String?>,
 ) {
     @Volatile
     private var serverSocket: ServerSocket? = null
@@ -47,7 +54,13 @@ class McpHttpServer(
     @Synchronized
     fun start() {
         if (isRunning) return
-        val socket = ServerSocket(port)
+        // 局域网关时只绑回环：tailnet 转发与本机客户端走回环，
+        // 局域网内根本连不上（关局域网只走 Tailscale）。
+        val socket = if (allowLan) {
+            ServerSocket(port)
+        } else {
+            ServerSocket(port, 50, InetAddress.getByName("127.0.0.1"))
+        }
         socket.reuseAddress = true
         serverSocket = socket
         val serverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -89,16 +102,8 @@ class McpHttpServer(
 
     private suspend fun handleConnection(client: Socket) {
         client.soTimeout = READ_TIMEOUT_MS
-        val remote = client.inetAddress
-        // 局域网外来源不应答：直接断开，不泄露服务存在。
-        // 本地落点也须是局域网地址：连接经公网接口（蜂窝/公网
-        // IPv6）进来时同样断开，等效于只绑局域网。
-        val local = client.localAddress
-        if (remote == null || !McpAuth.isLanAddress(remote) ||
-            local == null || !McpAuth.isLanAddress(local)
-        ) {
-            return
-        }
+        val remote = client.inetAddress ?: return
+        val local = client.localAddress ?: return
         val input = BufferedInputStream(client.getInputStream())
         val requestLine = readLine(input, MAX_LINE_BYTES) ?: return
         val parts = requestLine.split(' ')
@@ -116,7 +121,8 @@ class McpHttpServer(
             respond(client, 404, "Not Found")
             return
         }
-        if (!McpAuth.isLanHost(headers["host"])) {
+        val meta = classify(remote, local, headers) ?: run {
+            // 网络边界外不应答细节：统一 403，不泄露判定口径。
             respond(client, 403, "Forbidden")
             return
         }
@@ -140,8 +146,50 @@ class McpHttpServer(
             return
         }
         val body = String(bodyBytes, Charsets.UTF_8)
-        val (status, responseBody) = handler(remote, headers, body)
+        val (status, responseBody) = handler(meta, headers, body)
         respond(client, status, responseBody)
+    }
+
+
+    /**
+     * 网络边界分类：通过返回元信息，否则 null。
+     * Tailscale 路径须同时满足回环来源 + 内部令牌常量时间相等 +
+     * 转发来源在 tailnet 网段，局域网攻击者伪造头也过不了回环关。
+     */
+    private fun classify(
+        remote: InetAddress,
+        local: InetAddress,
+        headers: Map<String, String>,
+    ): McpRequestMeta? {
+        if (remote.isLoopbackAddress && internalToken.isNotEmpty()) {
+            val presented = headers[HEADER_INTERNAL_TOKEN].orEmpty()
+            val tokenOk = java.security.MessageDigest.isEqual(
+                presented.toByteArray(Charsets.UTF_8),
+                internalToken.toByteArray(Charsets.UTF_8),
+            )
+            if (tokenOk) {
+                val forwarded = headers[HEADER_REMOTE_ADDR]
+                    ?.substringBefore(':')?.trim()
+                val forwardedAddress = forwarded
+                    ?.let { runCatching { InetAddress.getByName(it) }.getOrNull() }
+                if (forwardedAddress != null &&
+                    McpAuth.isTailnetAddress(forwardedAddress)
+                ) {
+                    return McpRequestMeta(McpSource.TAILSCALE, forwarded)
+                }
+                return null
+            }
+        }
+        if (!McpAuth.isLanHost(headers["host"])) return null
+        if (remote.isLoopbackAddress) {
+            return McpRequestMeta(McpSource.LOOPBACK, remote.hostAddress)
+        }
+        if (!allowLan) return null
+        // 本地落点也须是局域网：连接经公网接口进来时同样拒绝。
+        if (!McpAuth.isLanAddress(remote) || !McpAuth.isLanAddress(local)) {
+            return null
+        }
+        return McpRequestMeta(McpSource.LAN, remote.hostAddress)
     }
 
     private fun respond(client: Socket, status: Int, body: String?) {
@@ -211,6 +259,12 @@ class McpHttpServer(
     }
 
     companion object {
+        /** tsnet 反代内部令牌头（与 Go 桥同名，改名须两处同步）。 */
+        const val HEADER_INTERNAL_TOKEN = "x-jime-tailscale-token"
+
+        /** tsnet 反代真实来源头（tailnet IP:port）。 */
+        const val HEADER_REMOTE_ADDR = "x-jime-remote-addr"
+
         private const val MAX_CONNECTIONS = 8
         private const val READ_TIMEOUT_MS = 15_000
         private const val MAX_LINE_BYTES = 8 * 1024
@@ -233,7 +287,9 @@ object McpLanAddress {
             for (address in iface.inetAddresses) {
                 // 只展示 IPv4 私有地址：外部 Agent 填地址最省事，
                 // IPv6 链路本地需 zone id，不适合手填。
-                if (address is java.net.Inet4Address && address.isSiteLocalAddress) {
+                if (address is java.net.Inet4Address && address.isSiteLocalAddress &&
+                    !McpAuth.isTailnetAddress(address)
+                ) {
                     result += address.hostAddress
                 }
             }

@@ -112,3 +112,8 @@
 
 # tinyasr JNI 桥整类保留（Kotlin external fun ↔ native Java_… 符号）
 -keep class com.jobeen.ime.base.speech.TinyAsrJNI { *; }
+
+# 内嵌 Tailscale tsnet Go 桥（gomobile）：Java 绑定类与 go.* 运行时
+# 被 libgojni.so 按名查找，整类保留防 R8 改名后 UnsatisfiedLinkError。
+-keep class com.jobeen.ime.tsbridge.** { *; }
+-keep class go.** { *; }

@@ -37,6 +37,9 @@ object NotificationChannels {
     /** AI 接口前台通知 ID。 */
     const val MCP_SERVER_NOTIFICATION_ID = 1003
 
+    /** AI 接口写操作完成通知 ID。 */
+    const val MCP_WRITE_NOTIFICATION_ID = 1004
+
     /** RemoteTransferService 前台通知 ID（单子定值）。 */
     const val REMOTE_TRANSFER_NOTIFICATION_ID = 1002
 

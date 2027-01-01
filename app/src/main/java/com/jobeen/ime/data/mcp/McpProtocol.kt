@@ -357,7 +357,24 @@ object McpAuth {
     }
 
     /**
-     * Host 头是否指向本机/局域网（防 DNS rebinding：浏览器里
+     * 地址是否在 Tailscale 网段：IPv4 100.64.0.0/10（CGNAT 段，
+     * isSiteLocalAddress 不覆盖）、IPv6 fd7a:115c:a1e0::/48。
+     */
+    fun isTailnetAddress(address: InetAddress): Boolean {
+        val bytes = address.address
+        if (bytes.size == 4) {
+            val first = bytes[0].toInt() and 0xFF
+            val second = bytes[1].toInt() and 0xFF
+            return first == 100 && second in 64..127
+        }
+        if (bytes.size == 16) {
+            val prefix = intArrayOf(0xFD, 0x7A, 0x11, 0x5C, 0xA1, 0xE0)
+            return prefix.indices.all { (bytes[it].toInt() and 0xFF) == prefix[it] }
+        }
+        return false
+    }
+
+    /** Host 头是否指向本机/局域网（防 DNS rebinding：浏览器里
      * 的恶意页面把域名解析到手机 IP 时 Host 是域名，直接拒绝）。
      * 接受 localhost 与 IP 字面量（且为局域网地址）。
      */
