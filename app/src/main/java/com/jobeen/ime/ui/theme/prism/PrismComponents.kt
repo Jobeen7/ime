@@ -814,13 +814,24 @@ fun PrismTextField(
     leadingIcon: @Composable (() -> Unit)? = null,
 ) {
     val colors = prismColors
-    androidx.compose.material3.OutlinedTextField(
+    // 标签置于框上方，不用 Material 浮动标签：浮动标签压在边框上，
+    // 玻璃透明填充没有实底遮住边框线，真机上标签错位压线。
+    Column(modifier = modifier) {
+        if (label != null) {
+            ProvideTextStyle(prismType.footnote) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalContentColor provides colors.secondaryLabel,
+                ) { label() }
+            }
+            Spacer(Modifier.height(6.dp))
+        }
+        androidx.compose.material3.OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier,
+        modifier = Modifier.fillMaxWidth(),
         enabled = enabled,
         readOnly = readOnly,
-        label = label,
+        label = null,
         placeholder = placeholder,
         supportingText = supportingText,
         isError = isError,
@@ -856,7 +867,8 @@ fun PrismTextField(
             unfocusedSupportingTextColor = colors.secondaryLabel,
             errorSupportingTextColor = MaterialTheme.colorScheme.error,
         ),
-    )
+        )
+    }
 }
 
 /**

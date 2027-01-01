@@ -180,10 +180,12 @@ bool HotExportUserDictSnapshot(const char *dict_name, const char *text_file) {
     return rime::UserDbHelper(db).UniformBackup(rime::path(text_file));
 }
 
+// 失败分码（诊断包可区分）：-2 非 userdb（元数据读不到）、
+// -3 写出异常、-4 无打开的库且 levers 兜底失败。
 jint HotExportUserDict(const char *dict_name, const char *text_file) {
     if (rime::an<rime::Db> db = GetOpenUserDb(dict_name)) {
         if (!rime::UserDbHelper(db).IsUserDb())
-            return -1;
+            return -2;
         rime::TsvWriter writer(rime::path(text_file), rime::TableDb::format.formatter);
         writer.file_description = "Rime user dictionary export";
         rime::DbSource source(db.get());
@@ -191,13 +193,14 @@ jint HotExportUserDict(const char *dict_name, const char *text_file) {
         try {
             num_entries = writer << source;
         } catch (std::exception &) {
-            return -1;
+            return -3;
         }
         return num_entries;
     }
     auto *api = leversApi();
-    if (!api) return -1;
-    return api->export_user_dict(dict_name, text_file);
+    if (!api) return -4;
+    int fallback = api->export_user_dict(dict_name, text_file);
+    return fallback < 0 ? -4 : fallback;
 }
 
 }  // namespace

@@ -118,6 +118,16 @@ class UserDictMergeSafetyTest {
         valid(UserDictMergeSafety.validateBatch(file, file.name, "wanxiang_lite"))
     }
 
+    @Test
+    fun englishDictUppercaseCodesPass() {
+        // en 词典码就是英文词本身，大写合法，不按拼音规则跳过。
+        val dir = createTempDir()
+        val file = writeBatch(dir, "batch.txt", "AI\tAI\t5\nGitHub\tGitHub\t3\niOS\tiOS\t2\n")
+        val result = valid(UserDictMergeSafety.validateBatch(file, file.name, "en"))
+        assertEquals(3, result.entryCount)
+        assertEquals(0, result.skippedRows)
+    }
+
     // ---- 校验：拒绝 ----
 
     @Test

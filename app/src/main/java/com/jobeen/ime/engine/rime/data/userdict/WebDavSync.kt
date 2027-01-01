@@ -593,7 +593,7 @@ object WebDavSync {
                 var exportedCount = session.runOnReady {
                     exportUserDictLive(dictName, tempFile.absolutePath)
                 }
-                if (exportedCount < 0) throw IllegalStateException("导出用户词典失败")
+                if (exportedCount < 0) throw IllegalStateException("导出用户词典失败（码 $exportedCount）")
                 downloadResult.getOrNull()?.let {
                     appendPreservedSkippedLines(tempFile, it.merge, dictName)
                 }
@@ -618,7 +618,7 @@ object WebDavSync {
                         val newCount = session.runOnReady {
                             exportUserDictLive(dictName, tempFile.absolutePath)
                         }
-                        if (newCount < 0) throw IllegalStateException("导出用户词典失败")
+                        if (newCount < 0) throw IllegalStateException("导出用户词典失败（码 $newCount）")
                         appendPreservedSkippedLines(tempFile, merged.merge, dictName)
                         exportedCount = newCount
                         merged.snapshotHash
@@ -2228,7 +2228,7 @@ object WebDavSync {
                                 exportUserDictLive(dict, tmpOut.absolutePath)
                             }
                             if (count < 0) {
-                                throw IllegalStateException("导出用户词典失败：$dict")
+                                throw IllegalStateException("导出用户词典失败：$dict（码 $count）")
                             }
                             // PUT 前复读（E-M3，与 upload() 同口径）：下载合并
                             // 与 PUT 之间远端又被改过时，重合并重导出再试
@@ -2248,7 +2248,7 @@ object WebDavSync {
                                         exportUserDictLive(dict, tmpOut.absolutePath)
                                     }
                                     if (newCount < 0) {
-                                        throw IllegalStateException("导出用户词典失败：$dict")
+                                        throw IllegalStateException("导出用户词典失败：$dict（码 $newCount）")
                                     }
                                     newHash
                                 },

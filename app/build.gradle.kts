@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+import java.security.MessageDigest
 import java.util.zip.ZipFile
 
 /**
@@ -28,6 +29,31 @@ import java.util.zip.ZipFile
 fun readBundledWanxiangVersionForStamp(): String {
     val fallback = "0.0.0-unknown"
     val zipFile = file("src/main/assets/resource.zip")
+    if (zipFile.isFile) {
+        // 资源包哈希门（.24.9 事故：worktree 拷了旧 Lite 包、验包没跑
+        // 就发，手机差量解压成拼凑状态、同步导出失败）。zip 在场时
+        // 哈希必须与登记值一致，否则构建直接失败，错包出不了门；
+        // 换内置包时同步改这里、tools/verify_release.sh 与
+        // tools/wanxiang-builtin/README.md 三处登记。
+        val expectedSha256 =
+            "0ad0e71b3f4f6e2d1328010d831cb79e1c1d8fb91015463317b9de3ceaaea92f"
+        val digest = MessageDigest.getInstance("SHA-256")
+        zipFile.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
+        if (actualSha256 != expectedSha256) {
+            throw GradleException(
+                "resource.zip 哈希不符：期望 $expectedSha256，实际 $actualSha256。" +
+                    "多半是拷了旧包（Lite）或漏跑 build-resource.sh，构建中止。",
+            )
+        }
+    }
     if (!zipFile.isFile) {
         logger.warn("D-L3: resource.zip 缺失，BUILTIN_SCHEMA_VERSION 回落到 v$fallback")
         return fallback
@@ -64,8 +90,8 @@ fun readBundledWanxiangVersionForStamp(): String {
         minSdk = 24
         //noinspection OldTargetApi
         targetSdk = 36
-        versionCode = 318
-        versionName = "1.1.24.9"
+        versionCode = 319
+        versionName = "1.1.24.10"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // 应用名/输入法名不写在 strings.xml 里：debug 需要在同一资源名上

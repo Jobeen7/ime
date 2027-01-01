@@ -499,7 +499,7 @@ object UserDictMergeSafety {
                         if (isPinyinLike(a) && containsCjk(b)) codeFirstVotes++
                         else if (containsCjk(a) && isPinyinLike(b)) phraseFirstVotes++
                     }
-                    val issue = validateRow(line, lineNumber)
+                    val issue = validateRow(line, lineNumber, dictName)
                     if (issue != null) {
                         // 行级问题只跳过该行：其余行照常导入，调用方按
                         // skippedLineNumbers 把这些行排除在导入文件之外。
@@ -615,7 +615,7 @@ object UserDictMergeSafety {
     private fun isCorruptLine(text: String): Boolean = text.contains('\uFFFD')
 
     /** 校验单行（已排除空行与注释行）：有问题返回第一条问题，否则 null。 */
-    private fun validateRow(line: String, lineNumber: Int): Issue? {
+    private fun validateRow(line: String, lineNumber: Int, dictName: String): Issue? {
         val cols = line.split('\t')
         if (cols.size < 2 || cols.size > 3) {
             return Issue(
@@ -640,8 +640,18 @@ object UserDictMergeSafety {
             return Issue(lineNumber, IssueCode.EMPTY_CODE, "码为空")
         }
         val codeNorm = stripTones(code)
+        // en 英文词典的码就是英文词本身（AI、GitHub、iOS），大写与
+        // 撇号/连字符合法；拿拼音规则卡会把整本 en 同步跳光。
+        val codeCharsOk = if (dictName == "en") {
+            code.all {
+                it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' ||
+                    it == ' ' || it == '\'' || it == '-' || it == '.'
+            }
+        } else {
+            codeNorm.all { it in 'a'..'z' || it in '0'..'9' || it == ' ' }
+        }
         if (code.any { it.code < 0x20 || it.code == 0x7F } ||
-            !codeNorm.all { it in 'a'..'z' || it in '0'..'9' || it == ' ' } ||
+            !codeCharsOk ||
             code.contains("  ")
         ) {
             // 逐因点名：三种原因各给一句话，不混报。
@@ -650,7 +660,7 @@ object UserDictMergeSafety {
             val reason = when {
                 code.any { it.code < 0x20 || it.code == 0x7F } ->
                     "码“$shownCode”含控制字符"
-                !codeNorm.all { it in 'a'..'z' || it in '0'..'9' || it == ' ' } ->
+                !codeCharsOk ->
                     "码“$shownCode”不是拼音编码" +
                         "（含大写或非拼音符号的码导入后永远查不到）"
                 else -> "码“$shownCode”含连续空格（导入后永远查不到）"
@@ -1280,7 +1290,7 @@ object UserDictMergeSafety {
         try {
             val exported = exportCurrent(exportTmp)
             if (exported < 0) {
-                throw UserDictMergeException("导出当前用户词典失败，合并已中止，未写入任何词条")
+                throw UserDictMergeException("导出当前用户词典失败（码 $exported），合并已中止，未写入任何词条")
             }
             try {
                 writeBeforeMergeBackup(filesDir, dictName, batchLabel, exportTmp)

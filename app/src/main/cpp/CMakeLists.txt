@@ -131,6 +131,10 @@ if(NOT CMAKE_MATCH_1 STREQUAL JIME_RIME_VERSION)
   message(FATAL_ERROR "Jime: vendored librime version mismatch: expected ${JIME_RIME_VERSION}, found '${CMAKE_MATCH_1}' in deps/librime/CMakeLists.txt — update JIME_RIME_VERSION deliberately or restore the vendored tree")
 endif()
 add_subdirectory(deps/librime)
+# Jime: 关 CachedLevelDb（1.19 新增）。真机 .24.9 同步导出 wanxiang
+# 返回 -1、en 正常，嫌疑在缓存层元数据/块读取；关掉回到 1.17 已证
+# 路径，用户词正确性优先于缓存收益，待上游修好再开。
+target_compile_definitions(rime-static PRIVATE RIME_USER_DICT_CACHE_ENABLED=0)
 target_compile_options(
   rime-static PRIVATE "-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=." "-Wno-error=deprecated-declarations")
 

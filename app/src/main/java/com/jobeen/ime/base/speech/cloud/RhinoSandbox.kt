@@ -429,7 +429,10 @@ class RhinoSession private constructor(
             val cx = factory.enterContext()
             cx.optimizationLevel = -1
             cx.languageVersion = Context.VERSION_ES6
-            cx.setClassShutter(DenyAllClassShutter)
+            // 同线程已有未退出的 Context 时 enterContext 返回同一实例，
+            // 其 ClassShutter 已设、再设抛 SecurityException（真机串行
+            // 工作线程复用时同病）；已是 DenyAll 就不重复设。
+            runCatching { cx.setClassShutter(DenyAllClassShutter) }
             val scope = cx.initStandardObjects()
             for (name in DELETED_GLOBALS) {
                 scope.delete(name)
