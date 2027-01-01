@@ -110,13 +110,18 @@ class PerfMonitorTest {
     fun frameIntervalOverSuspendCapGoesToSuspendEvent() {
         PerfMonitor.resetForTest()
         // 61 秒间隔是后台挂起/恢复间隙，不是掉帧：不再污染 SLOW_FRAME 最大值
-        PerfMonitor.noteFrameInterval(61_000L)
+        PerfMonitor.noteFrameInterval(61_000L, 61_000L)
         assertNull(PerfMonitor.aggregates()[PerfMonitor.Event.SLOW_FRAME])
         val susp = PerfMonitor.aggregates()[PerfMonitor.Event.FRAME_SUSPEND]!!
         assertEquals(1L, susp.count)
         assertEquals(61_000L, susp.max)
-        // 150ms 仍记 SLOW_FRAME
-        PerfMonitor.noteFrameInterval(150L)
+        // 150ms 仍记 SLOW_FRAME（按键后活动窗口内）
+        var now = 100_000L
+        PerfMonitor.clockMs = { now }
+        PerfMonitor.uptimeMs = { now }
+        PerfMonitor.noteKeyPress()
+        now += 150L
+        PerfMonitor.noteFrameInterval(150L, now)
         assertEquals(1L, PerfMonitor.aggregates()[PerfMonitor.Event.SLOW_FRAME]!!.count)
     }
 
@@ -136,10 +141,48 @@ class PerfMonitorTest {
     @Test
     fun slowFrameThreshold() {
         PerfMonitor.resetForTest()
-        PerfMonitor.noteFrameInterval(50L)
+        var now = 100_000L
+        PerfMonitor.clockMs = { now }
+        PerfMonitor.uptimeMs = { now }
+        PerfMonitor.noteKeyPress()
+        now += 50L
+        PerfMonitor.noteFrameInterval(50L, now)
         assertNull(PerfMonitor.aggregates()[PerfMonitor.Event.SLOW_FRAME])
-        PerfMonitor.noteFrameInterval(150L)
+        now += 150L
+        PerfMonitor.noteFrameInterval(150L, now)
         assertEquals(1L, PerfMonitor.aggregates()[PerfMonitor.Event.SLOW_FRAME]!!.count)
+    }
+
+    @Test
+    fun slowFrameOnlyNearActivity_idleCadenceIgnored() {
+        // 诊断 20270101：键盘静止时帧回调约 263ms 一次的空闲节律
+        // 被全记成掉帧（一天 8434 条）。无近期按键/点选不记；
+        // 按键后 2 秒内的长帧间隔才记。
+        PerfMonitor.resetForTest()
+        var now = 10_000L
+        PerfMonitor.clockMs = { now }
+        PerfMonitor.uptimeMs = { now }
+        PerfMonitor.noteFrameInterval(263L, now)
+        assertNull(PerfMonitor.aggregates()[PerfMonitor.Event.SLOW_FRAME])
+        PerfMonitor.noteKeyPress()
+        now += 263L
+        PerfMonitor.noteFrameInterval(263L, now)
+        assertEquals(1L, PerfMonitor.aggregates()[PerfMonitor.Event.SLOW_FRAME]!!.count)
+        now += 5_000L
+        PerfMonitor.noteFrameInterval(263L, now)
+        assertEquals(1L, PerfMonitor.aggregates()[PerfMonitor.Event.SLOW_FRAME]!!.count)
+    }
+
+    @Test
+    fun coldStartOverCapNotRecorded() {
+        // 进程可能先为设置页/同步启动，几十秒后才首挂键盘：
+        // 那不是冷启动耗时（诊断里 35 秒即此物），超上限不记。
+        PerfMonitor.resetForTest()
+        var now = 40_000L
+        PerfMonitor.clockMs = { now }
+        PerfMonitor.noteProcessStart(5_000L)
+        PerfMonitor.noteFirstFrame()
+        assertNull(PerfMonitor.aggregates()[PerfMonitor.Event.COLD_START])
     }
 
     @Test

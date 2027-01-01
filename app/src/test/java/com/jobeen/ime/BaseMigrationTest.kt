@@ -49,7 +49,10 @@ class BaseMigrationTest {
         val custom = File(dir, "default.custom.yaml").readText()
         assertTrue(custom.contains("- schema: wanxiang\n"))
         assertFalse(custom.contains("wanxiang_lite"))
-        // 幂等：再跑不覆盖、不报错
+        // 复制的是无调键：留待合并标记等同步转带调；再跑不覆盖
+        assertTrue(BaseMigration.hasPendingMerge(dir))
+        assertEquals(BaseMigration.DirResult.PENDING_MERGE, BaseMigration.migrateDir(dir))
+        BaseMigration.clearPendingMerge(dir)
         assertEquals(BaseMigration.DirResult.SKIPPED, BaseMigration.migrateDir(dir))
     }
 
@@ -82,6 +85,18 @@ class BaseMigrationTest {
             "lite-words-plus-new",
             File(dir, "wanxiang_lite.userdb/000001.ldb").readText(),
         )
+    }
+
+    @Test
+    fun baseOnly_toneRepairPendingOnce() {
+        // 只有 Base 一本也要修声调：同步下载曾剥声调，死键在 Base 库里
+        val dir = tempDir()
+        writeUserDb(dir, "wanxiang", "base-words")
+        File(dir, BaseMigration.REPAIR_MERGED_MARKER).writeText("merged\n")
+        assertEquals(BaseMigration.DirResult.PENDING_MERGE, BaseMigration.migrateDir(dir))
+        BaseMigration.clearPendingMerge(dir)
+        assertTrue(File(dir, BaseMigration.TONE_REPAIR_MARKER).isFile)
+        assertEquals(BaseMigration.DirResult.SKIPPED, BaseMigration.migrateDir(dir))
     }
 
     @Test

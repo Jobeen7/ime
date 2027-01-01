@@ -188,8 +188,7 @@ class UserDictMergeSafetyTest {
     fun illegalCodesAreSkippedWithNamedCause() {
         val dir = createTempDir()
         val cases = mapOf(
-            "大写码" to ("你好\tNi Hao\t1\n" to "不是小写字母/数字/空格"),
-            "带声调码" to ("陈\tchén\t1\n" to "不是小写字母/数字/空格"),
+            "大写码" to ("你好\tNi Hao\t1\n" to "不是拼音编码"),
             "连续空格码" to ("你好\tni  hao\t1\n" to "连续空格"),
         )
         for ((label, pair) in cases) {
@@ -273,6 +272,26 @@ class UserDictMergeSafetyTest {
         val result = valid(UserDictMergeSafety.validateBatch(file, file.name, "wanxiang_lite"))
         assertEquals(10, result.entryCount)
         assertEquals(0, result.skippedRows)
+    }
+
+    @Test
+    fun tonedCodeRowsValidate() {
+        // Base 带调词库：用户词键是带调编码，校验放行（旧口径判
+        // BAD_CODE，同步下载剥声调后整批变死键）。
+        val dir = createTempDir()
+        val file = writeBatch(dir, "batch.txt", "恒健达\théng jiàn dá\t1\n陈\tchén\t5\n")
+        val result = valid(UserDictMergeSafety.validateBatch(file, "batch.txt", "wanxiang"))
+        assertEquals(2, result.entryCount)
+        assertEquals(0, result.skippedRows)
+    }
+
+    @Test
+    fun snapshotTransposeKeepsTones() {
+        // 电脑端 Base 快照带调编码转置后保留声调，不再剥成死键。
+        assertEquals(
+            "恒健达\théng jiàn dá\t1",
+            WebDavSync.convertSnapshotLine("héng jiàn dá \t恒健达\tc=1 d=0 t=1", true),
+        )
     }
 
     @Test

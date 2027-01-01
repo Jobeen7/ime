@@ -138,7 +138,7 @@ class UserDbColumnOrderTest {
             "阿\ta\n"
         assertEquals(
             "吖\tya\t723\n是\tshi\t5\n啊\ta\t2\n陈\tchen\t3\n好\thao\t1\n" +
-                "陈\tchen yao\t5\n吖\tya\n啊\ta\n锕\ta\n阿\ta\n",
+                "陈\tchén yào\t5\n吖\tya\n啊\ta\n锕\ta\n阿\ta\n",
             transposed(text),
         )
     }

@@ -399,7 +399,9 @@ object UserDictMergeSafety {
      * - 每行（空行与 `#` 注释行除外）必须是 `词⇥码` 或 `词⇥码⇥权重`，
      *   列数不对跳过该行。
      * - 词非空、≤128 字、无控制字符；码非空、无控制字符、
-     *   只能是小写字母/数字/空格（去声调后的拼音编码形态）、无连续空格。
+     *   只能是小写字母/数字/空格或带声调拼音（Base 带调词库的
+     *   用户词键即带调形态，去声调后须为小写字母/数字/空格）、
+     *   无连续空格。
      *   码不限长（librime 解析器本身不限码长，2026-11-17 删掉 Jime 自定的 64 字上限）。
      * - 权重列若有：必须是十进制整数且能装进 Int；负数是 librime 的
      *   删除标记，跳过该行（永不喂给导入器）；`c=5 d=… t=…` 这类
@@ -637,8 +639,9 @@ object UserDictMergeSafety {
         if (code.isEmpty()) {
             return Issue(lineNumber, IssueCode.EMPTY_CODE, "码为空")
         }
+        val codeNorm = stripTones(code)
         if (code.any { it.code < 0x20 || it.code == 0x7F } ||
-            !code.all { it in 'a'..'z' || it in '0'..'9' || it == ' ' } ||
+            !codeNorm.all { it in 'a'..'z' || it in '0'..'9' || it == ' ' } ||
             code.contains("  ")
         ) {
             // 逐因点名：三种原因各给一句话，不混报。
@@ -647,9 +650,9 @@ object UserDictMergeSafety {
             val reason = when {
                 code.any { it.code < 0x20 || it.code == 0x7F } ->
                     "码“$shownCode”含控制字符"
-                !code.all { it in 'a'..'z' || it in '0'..'9' || it == ' ' } ->
-                    "码“$shownCode”不是小写字母/数字/空格组成的拼音编码" +
-                        "（含大写、声调符号的码导入后永远查不到）"
+                !codeNorm.all { it in 'a'..'z' || it in '0'..'9' || it == ' ' } ->
+                    "码“$shownCode”不是拼音编码" +
+                        "（含大写或非拼音符号的码导入后永远查不到）"
                 else -> "码“$shownCode”含连续空格（导入后永远查不到）"
             }
             return Issue(lineNumber, IssueCode.BAD_CODE, reason)
@@ -670,7 +673,7 @@ object UserDictMergeSafety {
                     lineNumber,
                     IssueCode.NEGATIVE_WEIGHT,
                     "权重 $parsed 为负：负权重在 librime 里是删除标记，" +
-                        "会删掉本地已有的同词条，整批已拒绝",
+                        "会删掉本地已有的同词条，已跳过该行、其余照常导入",
                 )
             }
         }

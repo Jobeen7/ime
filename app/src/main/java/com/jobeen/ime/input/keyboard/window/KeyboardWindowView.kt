@@ -1241,7 +1241,7 @@ class KeyboardWindowView(
         Choreographer.FrameCallback { frameTimeNanos ->
         val ms = frameTimeNanos / 1_000_000L
         if (lastFrameMs > 0L) {
-            com.jobeen.ime.skin.perf.PerfMonitor.noteFrameInterval(ms - lastFrameMs)
+            com.jobeen.ime.skin.perf.PerfMonitor.noteFrameInterval(ms - lastFrameMs, ms)
         }
         // vsync 迟到（主线程忙），超 16ms 才记。
         com.jobeen.ime.skin.perf.PerfMonitor.noteFrameLag(ms)

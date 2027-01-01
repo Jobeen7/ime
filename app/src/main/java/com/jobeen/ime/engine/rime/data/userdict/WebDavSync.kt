@@ -940,8 +940,11 @@ object WebDavSync {
             else -> codeFirst
         }
         val phrase = if (lineCodeFirst) second else first
-        // 编码去声调后写入，与手机端无声调的查询编码对齐（如 "chen yào" → "chen yao"）
-        val code = stripPinyinTones(if (lineCodeFirst) first else second)
+        // 编码保留声调：Base 词典音节带调，librime 查询用带调音节
+        // 拼键，剥成无调就是查不到的死键（2027-01-01 恒健达根因；
+        // 旧口径「与手机端无声调查询对齐」是 Lite 时代的，已撤销）。
+        // 无调行在下载导入前由 ToneCodeConverter 按字表转带调。
+        val code = if (lineCodeFirst) first else second
         val out = StringBuilder()
         out.append(phrase).append('\t').append(code)
         // 快照权重是 "c=<次数> d=<...> t=<...>"，不是整数：原样带过去
@@ -1062,6 +1065,8 @@ object WebDavSync {
         session: RimeSession,
         remoteFile: String = remoteFileName(dictName),
     ): Result<Int> = syncMutex.withLock {
+        runCatchingCancellable { ensureBaseMerge(session) }
+            .onFailure { Timber.w(it, "base merge failed, retry next sync") }
         downloadLocked(dictName, session, remoteFile).map { it.count }
     }
 
@@ -1147,6 +1152,7 @@ object WebDavSync {
                 ) {
                     convertUserDbSnapshotInPlace(tempFile)
                 }
+                convertUntonedCodesForBase(dictName, tempFile)
                 // 合并安全流程（UserDictMergeSafety）：批级问题（格式/
                 // 词典归属/列序）不合格整批不写；行级问题只跳过该行、
                 // 其余照常导入并报告行号；空文件是“无词可合”，直接跳过。
@@ -2146,6 +2152,7 @@ object WebDavSync {
                     if (isSnapshotContentFile(tmpIn)) {
                         convertUserDbSnapshotInPlace(tmpIn)
                     }
+                    convertUntonedCodesForBase(dict, tmpIn)
                     // 目录同步的下载合并同样走安全流程：批级问题整批拒绝→
                     // 合并前备份 before-merge.json→行级问题跳过该行、其余
                     // 照常导入→批内取较大权重去重后导入；空文件直接跳过
@@ -2331,51 +2338,136 @@ object WebDavSync {
         }
     }
 
+
     /**
-     * Lite→Base 双库合并（迁移时两本都有词才有待合并标记）：
-     * 导出 Lite 全量词条合并进 Base，合并后逐条核对——Lite 每条
-     * （词、码）都在 Base 中且权重不小于 Lite 原权重——核对通过
-     * 才清标记；Lite 原库保留不删（回滚备份）。无标记时直接返回。
-     * 失败抛错由调用方记日志，下轮同步重试，标记不清。
+     * wanxiang 下载导入前把无调编码转带调（Base 查询用带调音节拼键，
+     * 无调键是死键）。字表缺失时保留原码并记日志，不阻断同步。
+     */
+    private fun convertUntonedCodesForBase(dictName: String, file: File) {
+        if (dictName != BaseMigration.BASE_DICT) return
+        val table = ToneCodeConverter.loadCharTable(
+            File(DataManager.sharedDataDir, "dicts/zi.dict.yaml"),
+        )
+        if (table == null) {
+            Timber.w("tone convert skipped: zi dict table missing")
+            return
+        }
+        val converted = ToneCodeConverter.convertFileInPlace(file, table)
+        if (converted > 0) {
+            Timber.i("tone convert download: %d rows untoned -> toned", converted)
+        }
+    }
+
+    /**
+     * Lite→Base 双库合并 + 声调修复（待合并标记触发）：
+     * - Lite 原库（若在）全量导出，无调键按字表转带调键合并进 Base；
+     * - Base 库里已有的无调死键（迁移复制、同步下载剥声调留下的）
+     *   同样转带调键重新导入；
+     * - 逐条核对：每条源词的带调键都在 Base 中且权重不小于源权重，
+     *   核对通过才清标记；Lite 原库保留不删（回滚备份）；
+     * - 核对通过后清理 Base 里的无调死键（负权重墓碑只删无调键
+     *   本身，librime UserDbImporter 口径），防死键继续上传污染快照。
+     * 转不了的条目（自定义码等）按原码导入核对，不猜、不删。
+     * 无标记时直接返回。失败抛错由调用方记日志，下轮同步重试。
      */
     internal suspend fun ensureBaseMerge(session: RimeSession) {
         val dir = DataManager.userDataDir
         if (!BaseMigration.hasPendingMerge(dir)) return
-        val liteFile = File(appContext.cacheDir, "base-merge-lite-${System.nanoTime()}.txt")
-        val baseFile = File(appContext.cacheDir, "base-merge-base-${System.nanoTime()}.txt")
+        val table = ToneCodeConverter.loadCharTable(
+            File(DataManager.sharedDataDir, "dicts/zi.dict.yaml"),
+        ) ?: throw IllegalStateException("声调修复字表缺失，下轮同步重试")
+        val stamp = System.nanoTime()
+        val liteFile = File(appContext.cacheDir, "base-merge-lite-$stamp.txt")
+        val baseFile = File(appContext.cacheDir, "base-merge-base-$stamp.txt")
+        val importFile = File(appContext.cacheDir, "base-merge-import-$stamp.txt")
+        val tombFile = File(appContext.cacheDir, "base-merge-tomb-$stamp.txt")
         try {
-            val liteCount = session.runOnReady {
-                exportUserDictLive(BaseMigration.LITE_DICT, liteFile.absolutePath)
+            // 源条目：Lite 全量（若在）+ Base 现有无调死键
+            val source = mutableMapOf<Pair<String, String>, Int>()
+            if (File(dir, "${BaseMigration.LITE_DICT}.userdb").exists()) {
+                val liteCount = session.runOnReady {
+                    exportUserDictLive(BaseMigration.LITE_DICT, liteFile.absolutePath)
+                }
+                if (liteCount < 0) throw IllegalStateException("导出 Lite 用户词失败")
+                source.putAll(parseExportEntries(liteFile))
             }
-            if (liteCount < 0) throw IllegalStateException("导出 Lite 用户词失败")
-            val liteEntries = parseExportEntries(liteFile)
-            val imported = session.runOnReady {
-                UserDictManager.importUserDictInChunks(liteFile) { chunk ->
-                    importUserDictLive(BaseMigration.BASE_DICT, chunk.absolutePath)
+            val baseBeforeCount = session.runOnReady {
+                exportUserDictLive(BaseMigration.BASE_DICT, baseFile.absolutePath)
+            }
+            if (baseBeforeCount < 0) throw IllegalStateException("导出 Base 用户词失败")
+            val baseBefore = parseExportEntries(baseFile)
+            for ((key, weight) in baseBefore) {
+                if (ToneCodeConverter.stripTones(key.second) == key.second &&
+                    table.convert(key.first, key.second) != null &&
+                    table.convert(key.first, key.second) != key.second
+                ) {
+                    val old = source[key]
+                    if (old == null || weight > old) source[key] = weight
                 }
             }
-            if (imported < 0) throw IllegalStateException("Lite 用户词合并进 Base 失败")
+            // 目标条目：带调键（转不了的原码），同键取大权重
+            val target = mutableMapOf<Pair<String, String>, Int>()
+            for ((key, weight) in source) {
+                val toned = table.convert(key.first, key.second) ?: key.second
+                val tKey = key.first to toned
+                val old = target[tKey]
+                if (old == null || weight > old) target[tKey] = weight
+            }
+            if (target.isNotEmpty()) {
+                importFile.bufferedWriter(Charsets.UTF_8).use { writer ->
+                    for ((key, weight) in target) {
+                        writer.write("${key.first}\t${key.second}\t$weight\n")
+                    }
+                }
+                val imported = session.runOnReady {
+                    UserDictManager.importUserDictInChunks(importFile) { chunk ->
+                        importUserDictLive(BaseMigration.BASE_DICT, chunk.absolutePath)
+                    }
+                }
+                if (imported < 0) throw IllegalStateException("Lite 用户词合并进 Base 失败")
+            }
             val baseCount = session.runOnReady {
                 exportUserDictLive(BaseMigration.BASE_DICT, baseFile.absolutePath)
             }
             if (baseCount < 0) throw IllegalStateException("导出 Base 用户词失败")
             val baseEntries = parseExportEntries(baseFile)
-            val missing = liteEntries.filter { (key, weight) ->
+            val missing = target.filter { (key, weight) ->
                 (baseEntries[key] ?: -1) < weight
             }
             if (missing.isNotEmpty()) {
                 throw IllegalStateException(
-                    "Lite→Base 合并核对失败：${missing.size}/${liteEntries.size} 条未完整并入",
+                    "Lite→Base 合并核对失败：${missing.size}/${target.size} 条未完整并入",
                 )
+            }
+            // 清理无调死键：只删已转带调且核对通过的无调键本身
+            val deadKeys = baseBefore.keys.filter { key ->
+                val toned = table.convert(key.first, key.second)
+                toned != null && toned != key.second &&
+                    (baseEntries[key.first to toned] ?: -1) >= (baseBefore[key] ?: 0)
+            }
+            if (deadKeys.isNotEmpty()) {
+                tombFile.bufferedWriter(Charsets.UTF_8).use { writer ->
+                    for (key in deadKeys) {
+                        writer.write("${key.first}\t${key.second}\t-1\n")
+                    }
+                }
+                val removed = session.runOnReady {
+                    UserDictManager.importUserDictInChunks(tombFile) { chunk ->
+                        importUserDictLive(BaseMigration.BASE_DICT, chunk.absolutePath)
+                    }
+                }
+                if (removed < 0) throw IllegalStateException("清理无调死键失败")
             }
             BaseMigration.clearPendingMerge(dir)
             Timber.i(
-                "base merge verified: lite=%d base=%d entries, all lite weights preserved",
-                liteEntries.size, baseEntries.size,
+                "base merge verified: source=%d target=%d deadRemoved=%d base=%d entries",
+                source.size, target.size, deadKeys.size, baseEntries.size,
             )
         } finally {
             liteFile.delete()
             baseFile.delete()
+            importFile.delete()
+            tombFile.delete()
         }
     }
 

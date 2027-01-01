@@ -725,7 +725,7 @@ object KeyboardStateManager {
                 if (keyboardAttached) {
                     switchTo(target)
                 } else {
-                    Timber.w("engine_schema_switch_deferred: keyboard not attached")
+                    Timber.d("engine_schema_switch_deferred: keyboard not attached")
                 }
             }
 

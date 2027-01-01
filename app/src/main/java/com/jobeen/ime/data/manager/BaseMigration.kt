@@ -34,6 +34,10 @@ import timber.log.Timber
  *   wanxiang_lite 且不同步。双库并存且未补合并过的目录（无论有无
  *   已迁移标记）重新留待合并标记，同步时全量合并核对；核对通过
  *   写补合并完成标记，后续启动不再重复。旧库始终保留不删。
+ * - 声调修复一次（2027-01-01）：Lite 无调键复制进 Base 后查不到
+ *   （Base 查询用带调音节拼键）。未做过声调修复的目录留待合并
+ *   标记，同步时把 Lite 原库与 Base 里的无调键按字表转带调键
+ *   重新导入并核对权重，核对通过后清理无调死键、写完成标记。
  */
 object BaseMigration {
 
@@ -48,6 +52,9 @@ object BaseMigration {
 
     /** 补合并完成标记：旧库全量合并核对通过后写入，只补一次。 */
     const val REPAIR_MERGED_MARKER = ".base-merge-repair-done"
+
+    /** 声调修复完成标记：无调键转带调核对通过后写入，只修一次。 */
+    const val TONE_REPAIR_MARKER = ".base-tone-repair-done"
 
     enum class DirResult {
         /** 自带方案文件或无 Lite 用户词，无事可做。 */
@@ -102,13 +109,16 @@ object BaseMigration {
             File(dir, "$BASE_DICT.custom.yaml"),
         )
 
-        if (!hasLite) return DirResult.SKIPPED
+        if (!hasLite && !hasBase) return DirResult.SKIPPED
         if (hasBase) {
-            // 两本都有：谁也不覆盖，留标记等引擎合并核对。已迁移
-            // 标记不挡补合并（迁移后造进旧库的词也要并入）；补合并
-            // 核对通过后有完成标记，后续启动跳过。待合并标记已在
-            // 时保持原样（幂等，合并失败下轮同步重试）。
+            // 已有 Base 库：谁也不覆盖，留标记等引擎合并核对。已迁移
+            // 标记不挡补合并（迁移后造进旧库的词也要并入）与声调
+            // 修复（无调死键转带调）；两者核对通过后有完成标记，
+            // 后续启动跳过。待合并标记已在时保持原样（幂等，合并
+            // 失败下轮同步重试）。只有 Base 一本也要修声调（同步
+            // 下载曾剥声调，死键在 Base 库里）。
             if (File(dir, REPAIR_MERGED_MARKER).isFile &&
+                File(dir, TONE_REPAIR_MARKER).isFile &&
                 !hasPendingMerge(dir)
             ) {
                 return DirResult.SKIPPED
@@ -122,8 +132,12 @@ object BaseMigration {
         if (File(dir, MIGRATED_MARKER).isFile) return DirResult.SKIPPED
         return if (copyVerified(liteDb, baseDb)) {
             runCatching { File(dir, MIGRATED_MARKER).writeText("copied\n") }
-            // 刚复制完两本逐文件一致，无需再补合并
-            runCatching { File(dir, REPAIR_MERGED_MARKER).writeText("copied\n") }
+            // 复制的是无调键，Base 下查不到：留待合并标记，同步时
+            // 转带调键重新导入核对（补合并与声调修复同轮做）。
+            runCatching {
+                File(dir, PENDING_MERGE_MARKER)
+                    .writeText("lite=$LITE_DICT base=$BASE_DICT\n")
+            }
             copyIfAbsent(
                 File(dir, "$LITE_DICT.userdb.txt"),
                 File(dir, "$BASE_DICT.userdb.txt"),
@@ -137,11 +151,12 @@ object BaseMigration {
     /** 目录是否留有待合并标记。 */
     fun hasPendingMerge(dir: File): Boolean = File(dir, PENDING_MERGE_MARKER).isFile
 
-    /** 合并核对通过后清待合并标记并写已迁移＋补合并完成标记。 */
+    /** 合并核对通过后清待合并标记并写已迁移＋补合并＋声调修复完成标记。 */
     fun clearPendingMerge(dir: File) {
         runCatching { File(dir, PENDING_MERGE_MARKER).delete() }
         runCatching { File(dir, MIGRATED_MARKER).writeText("merged\n") }
         runCatching { File(dir, REPAIR_MERGED_MARKER).writeText("merged\n") }
+        runCatching { File(dir, TONE_REPAIR_MARKER).writeText("merged\n") }
     }
 
     /**
