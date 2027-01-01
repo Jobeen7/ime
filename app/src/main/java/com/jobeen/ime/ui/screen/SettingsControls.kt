@@ -2,7 +2,6 @@
 
 package com.jobeen.ime.ui.screen
 
-import com.jobeen.ime.ui.theme.prism.PrismFixedColors
 
 import com.jobeen.ime.ui.theme.prism.PrismCorner
 
@@ -28,8 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -610,162 +607,6 @@ fun HcSingleRowCard(
                     trailing()
                 }
             }
-        }
-    }
-}
-
-/** 下拉文字（外部皮肤「水平显示 ⇅」「划动分页 ⇅」）。 */
-@Composable
-fun HcDropdownText(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .heightIn(min = 32.dp)
-            .clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = text,
-            style = prismType.subheadline,
-            color = prismColors.label,
-            maxLines = 1,
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = "⇅",
-            style = prismType.footnote,
-            color = prismColors.secondaryLabel,
-        )
-    }
-}
-
-/** 外部皮肤式筛选药丸 chip（⭐收藏／分类标签）：选中强调色淡底＋强调色字，未选浅底。 */
-@Composable
-fun HcFilterChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    star: Boolean = false,
-) {
-    val accent = MaterialTheme.colorScheme.primary
-    Row(
-        modifier = modifier
-            .height(34.dp)
-            .clip(RoundedCornerShape(50))
-            .background(if (selected) accent.copy(alpha = 0.18f) else prismColors.fill)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (star) {
-            Icon(
-                imageVector = Icons.Outlined.StarBorder,
-                contentDescription = null,
-                tint = if (selected) accent else prismColors.secondaryLabel,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-        }
-        Text(
-            text = label,
-            style = prismType.footnote,
-            color = if (selected) accent else prismColors.label,
-            maxLines = 1,
-        )
-    }
-}
-
-/** 候选栏预览（分页模式 / 划动光标）：顶栏＋候选条。
- * 深浅按当前主题 prismColors.isDark 取色（C-7：此前恒深色，
- * 浅色皮肤下预览与实际候选栏不符）。 */
-@Composable
-fun HcCandidateBarPreview(
-    preedit: String,
-    showCursor: Boolean,
-    candidates: String,
-    modifier: Modifier = Modifier,
-    showAdd: Boolean = true,
-) {
-    val dark = prismColors.isDark
-    val bg = if (dark) PrismFixedColors.previewDarkBg else PrismFixedColors.previewLightBg
-    val fg = if (dark) Color.White else prismColors.label
-    val overlay = if (dark) Color.White else Color.Black
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(bg, RoundedCornerShape(PrismCorner.corner12))
-            .padding(6.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(40.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (showAdd) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .background(overlay.copy(alpha = 0.12f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("+", style = prismType.body, color = fg.copy(alpha = 0.8f))
-                }
-                Spacer(Modifier.width(8.dp))
-            }
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(32.dp)
-                    .background(overlay.copy(alpha = 0.10f), RoundedCornerShape(PrismCorner.md))
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = preedit,
-                    style = prismType.callout,
-                    color = fg,
-                    modifier = Modifier.weight(1f),
-                )
-                if (showCursor) {
-                    Box(
-                        modifier = Modifier
-                            .width(2.dp)
-                            .height(18.dp)
-                            .background(MaterialTheme.colorScheme.primary),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                }
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .background(PrismFixedColors.accentBlue, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("↑", style = prismType.footnote, color = Color.White)
-                }
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(30.dp)
-                .background(overlay.copy(alpha = 0.06f), RoundedCornerShape(PrismCorner.sm))
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = candidates,
-                style = prismType.footnote,
-                color = fg.copy(alpha = 0.9f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Text("⌄", style = prismType.footnote, color = fg.copy(alpha = 0.7f))
         }
     }
 }

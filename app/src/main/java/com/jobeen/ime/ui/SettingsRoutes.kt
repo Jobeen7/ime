@@ -121,6 +121,8 @@ object SettingsRoutes {
             "ai" -> start(context, Intent(context, AiActivity::class.java))
             "voice" -> start(context, Intent(context, VoiceSettingsActivity::class.java))
             "stats" -> start(context, Intent(context, InputStatsActivity::class.java))
+            // AI 页含授权 Key，不进深链键集（catalogPageKeys 无此键），只走应用内点按。
+            "mcp" -> start(context, Intent(context, McpActivity::class.java))
             "userdict" -> start(context, Intent(context, UserDictActivity::class.java))
             "backup" -> start(context, Intent(context, BackupActivity::class.java))
             "files" -> openAppFiles(context)

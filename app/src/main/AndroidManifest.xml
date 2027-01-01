@@ -272,6 +272,13 @@
             android:theme="@style/Theme.Ime" />
 
         <activity
+            android:name=".ui.McpActivity"
+            android:exported="false"
+            android:label="AI"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Ime" />
+
+        <activity
             android:name=".ui.PredictionSettingsActivity"
             android:exported="false"
             android:label="@string/prediction_candidates"
@@ -326,6 +333,13 @@
 
         <service
             android:name=".engine.rime.data.userdict.RemoteTransferService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- AI 接口（MCP 服务器）前台服务：启用开关打开时才运行，
+             常驻通知明示；只监听局域网并校验 Bearer Key。 -->
+        <service
+            android:name=".data.mcp.McpService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 

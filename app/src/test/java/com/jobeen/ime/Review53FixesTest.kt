@@ -122,6 +122,9 @@ class Review53FixesTest {
             "OpenUrlPolicy.kt",
             "ClipboardSmartExtractor.kt",
             "PrefsXml.kt",
+            // AI 接口接入地址展示：局域网 MCP 端点（默认关、Bearer
+            // Key 鉴权、只应答局域网来源），明文是局域网接入形态本身。
+            "McpSettingsScreen.kt",
         )
         var dir: File? = File(System.getProperty("user.dir") ?: ".")
         var root: File? = null

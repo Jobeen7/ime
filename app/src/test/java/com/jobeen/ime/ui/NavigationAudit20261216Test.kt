@@ -69,7 +69,9 @@ class NavigationAudit20261216Test {
             filePageSections() + toolPageSections())
             .flatMap { it.rows }.map { it.key }
         // files 行走系统文件浏览／应用内文件页，键在目录内但深链禁达。
-        assertTrue(hubKeys.filter { it != "about" }.all { it in keys })
+        // mcp 行（AI 页）含授权 Key，刻意不进深链目录，只走应用内点按。
+        assertTrue(hubKeys.filter { it != "about" && it != "mcp" }.all { it in keys })
+        assertFalse("mcp" in keys)
     }
 
     /** 底栏与页签返回统一 CLEAR_TOP，不再 REORDER 露旧二级页。 */

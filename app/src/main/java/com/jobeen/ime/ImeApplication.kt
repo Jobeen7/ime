@@ -148,6 +148,11 @@ class ImeApplication : Application() {
             com.jobeen.ime.input.stats.InputStats.configure(filesDir)
         }
         if (isMainProcess()) {
+            // AI 接口（MCP 服务器）：开关开着则随进程拉起前台服务；
+            // 关着时 syncWithPrefs 只停服务、不监听。拉起失败不拦启动。
+            runCatching {
+                com.jobeen.ime.data.mcp.McpServerManager.syncWithPrefs(this)
+            }
             // 兜底：AppStartup 内部每步已独立捕获，这里再防一次未预料的异常直接杀进程
             val handler = CoroutineExceptionHandler { _, e ->
                 android.util.Log.e("ImeApplication", "AppStartup crashed", e)

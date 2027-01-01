@@ -12,10 +12,11 @@ import org.junit.Test
 class NotificationChannelsTest {
 
     @Test
-    fun `channelSpecs has exactly the one app-owned channel`() {
+    fun `channelSpecs has exactly the app-owned channels`() {
         val specs = NotificationChannels.channelSpecs()
-        assertEquals(1, specs.size)
+        assertEquals(2, specs.size)
         assertEquals(NotificationChannels.REMOTE_TRANSFER, specs[0].id)
+        assertEquals(NotificationChannels.MCP_SERVER, specs[1].id)
     }
 
     @Test

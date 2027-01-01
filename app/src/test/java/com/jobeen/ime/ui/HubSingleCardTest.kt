@@ -87,14 +87,14 @@ class HubSingleCardTest {
         assertEquals("管理用户词库与同步", byKey["userdict"]?.subtitle)
     }
 
-    /** 工具页：一张卡，四行（统计删至高级与关于），分类重排后顺序。 */
+    /** 工具页：一张卡，六行，末行 AI（MCP 接口）在输入统计下方。 */
     @Test
-    fun toolPage_singleSectionFiveRowsInOrder() {
+    fun toolPage_singleSectionSixRowsInOrder() {
         val sections = toolPageSections()
         assertEquals(1, sections.size)
         assertEquals("", sections[0].title)
         assertEquals(
-            listOf("phrase", "clipboard", "ai", "voice", "stats"),
+            listOf("phrase", "clipboard", "ai", "voice", "stats", "mcp"),
             sections[0].rows.map { it.key },
         )
     }
@@ -113,6 +113,8 @@ class HubSingleCardTest {
         assertEquals("AI 服务商、指令与离线翻译", byKey["ai"]?.subtitle)
         assertEquals("语音输入", byKey["voice"]?.title)
         assertEquals("语音输入、识别服务商与插件", byKey["voice"]?.subtitle)
+        assertEquals("AI", byKey["mcp"]?.title)
+        assertEquals("外部 Agent 接入与权限", byKey["mcp"]?.subtitle)
     }
 
     /** 四页行键各自无重复，跨页亦无重复（2026-12-16 核查 D2 补设置二级）。 */
@@ -129,7 +131,7 @@ class HubSingleCardTest {
         // 合并页分类与文件／工具页签入口重复呈现，跨页键可重复。
         val allKeys = pages.flatMap { sections -> sections.flatMap { it.rows } }
             .map { it.key }
-        assertEquals(28, allKeys.size)
+        assertEquals(29, allKeys.size)
     }
 
     /** 分组标题：仅文件两组有标题，主页／设置／工具无标题。 */

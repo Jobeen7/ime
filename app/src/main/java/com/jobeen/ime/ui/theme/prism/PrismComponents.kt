@@ -4,7 +4,6 @@ package com.jobeen.ime.ui.theme.prism
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -506,18 +505,6 @@ internal fun strokeArrowSegments(direction: ArrowDirection): List<List<Offset>> 
     )
 }
 
-/** 带杆箭头包围盒（相对圆心，dp，含圆头帽）：中心恒为 (0, 0)。 */
-internal fun strokeArrowBounds(direction: ArrowDirection): Rect {
-    val pts = strokeArrowSegments(direction).flatten()
-    val half = 1f // 线宽 2dp 的一半（圆头帽）
-    return Rect(
-        pts.minOf { it.x } - half,
-        pts.minOf { it.y } - half,
-        pts.maxOf { it.x } + half,
-        pts.maxOf { it.y } + half,
-    )
-}
-
 /**
  * 在画布中心画折线段（dp 坐标 → px，圆端＋圆角；scale 按画布相对
  * 20dp 等比缩放点位，线宽由调用方先行缩放）。
@@ -723,34 +710,11 @@ fun PrismMoreButton(
     }
 }
 
-/**
- * 圆形玻璃上下移钮：同芯 38dp 玻璃圆＋自绘圆润带杆箭头
- * （[PrismStrokeArrow]），替代尖角的 ArrowUpward／ArrowDownward。
- */
-@Composable
-fun PrismArrowButton(
-    direction: ArrowDirection,
-    contentDescription: String?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    PrismCircleButton(
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        contentDescription = contentDescription,
-    ) {
-        PrismStrokeArrow(direction = direction, tint = prismColors.label)
-    }
-}
-
 /** 底部坞的一项：图标 + 标签。 */
 data class PrismDockItem(
     val icon: ImageVector,
     val label: String,
 )
-
 
 /**
  * 列表型玻璃卡：替代设置子页里内层的 Material3 [androidx.compose.material3.Card]。
@@ -1255,121 +1219,3 @@ fun PrismSmallButton(
     }
 }
 
-/** 背景深浅单一判定：亮度阈值 0.35。 */
-fun Color.isDarkBackground(): Boolean =
-    0.2126f * red + 0.7152f * green + 0.0722f * blue < 0.35f
-
-/** 三级标签色。 */
-internal val tertiaryLabelColor: Color
-    @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
-
-/** 发丝线色：正文色 12%。 */
-internal val separatorColor: Color
-    @Composable get() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-
-/**
- * 统一筛选胶囊（32dp 高）：选中＝强调色 16% 底 + 强调色字 + 强调色边，
- * 未选＝透明 + 发丝边。
- */
-@Composable
-fun PrismChip(
-    selected: Boolean,
-    onClick: () -> Unit,
-    label: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    val accent = MaterialTheme.colorScheme.primary
-    Box(
-        modifier = modifier
-            .height(32.dp)
-            .clip(CircleShape)
-            .background(if (selected) accent.copy(alpha = 0.16f) else Color.Transparent)
-            .border(if (selected) 1.dp else 0.5.dp, if (selected) accent else separatorColor, CircleShape)
-            .alpha(if (enabled) 1f else 0.4f)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                enabled = enabled,
-                onClick = onClick,
-            )
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        androidx.compose.runtime.CompositionLocalProvider(
-            LocalContentColor provides if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-        ) {
-            ProvideTextStyle(MaterialTheme.typography.labelLarge) { label() }
-        }
-    }
-}
-
-/**
- * 统一复选框：替换 Material `Checkbox`（选中＝强调色圆角实心 + onPrimary 勾）。
- * 方块 20dp、圆角 6dp、未选边 1.5dp、禁用 alpha 0.38。
- * `onCheckedChange = null` 与 Material 同义：整行处理点按，方块自身不响应。
- */
-@Composable
-fun PrismCheckbox(
-    checked: Boolean,
-    onCheckedChange: ((Boolean) -> Unit)?,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    val accent = MaterialTheme.colorScheme.primary
-    val box = RoundedCornerShape(6.dp)
-    Box(
-        modifier = modifier
-            .size(24.dp)
-            .clip(CircleShape)
-            .alpha(if (enabled) 1f else 0.38f)
-            .then(
-                if (onCheckedChange != null && enabled) {
-                    Modifier.toggleable(
-                        value = checked,
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Checkbox,
-                        onValueChange = onCheckedChange,
-                    )
-                } else {
-                    Modifier
-                },
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .size(20.dp)
-                .clip(box)
-                .background(if (checked) accent else Color.Transparent)
-                .then(
-                    if (checked) Modifier
-                    else Modifier.border(1.5.dp, tertiaryLabelColor, box),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (checked) {
-                val checkColor = MaterialTheme.colorScheme.onPrimary
-                Canvas(Modifier.size(12.dp)) {
-                    val w = size.width
-                    val h = size.height
-                    drawLine(
-                        color = checkColor,
-                        start = Offset(w * 0.12f, h * 0.55f),
-                        end = Offset(w * 0.42f, h * 0.84f),
-                        strokeWidth = w * 0.16f,
-                        cap = StrokeCap.Round,
-                    )
-                    drawLine(
-                        color = checkColor,
-                        start = Offset(w * 0.42f, h * 0.84f),
-                        end = Offset(w * 0.90f, h * 0.18f),
-                        strokeWidth = w * 0.16f,
-                        cap = StrokeCap.Round,
-                    )
-                }
-            }
-        }
-    }
-}

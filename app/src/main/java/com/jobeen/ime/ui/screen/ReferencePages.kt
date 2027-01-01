@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.LibraryBooks
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Spellcheck
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.TextFormat
@@ -76,6 +77,7 @@ private val hubRowsByKey: Map<String, HubRow> = listOf(
     HubRow("about", "关于", "版本、外观、日志与许可", Icons.Outlined.Info),
     HubRow("keyboard_sound", "按键音与震动", "按键音效与触感反馈", Icons.Outlined.VolumeUp),
     HubRow("stats", "输入统计", "查看输入字数、速度与准确率", Icons.Outlined.BarChart),
+    HubRow("mcp", "AI", "外部 Agent 接入与权限", Icons.Outlined.SmartToy),
 ).associateBy { it.key }
 
 internal fun hubRow(key: String): HubRow =
@@ -322,9 +324,9 @@ fun FileHubScreen(onOpen: (String) -> Unit) {
 }
 
 /**
- * 工具页入口（纯数据，可单测）：五行合成一张卡，顺序即呈现顺序。
+ * 工具页入口（纯数据，可单测）：六行合成一张卡，顺序即呈现顺序。
  * 行名与副标题照对端共同行（剪贴板）；命令面板保留名，副标题照
- * 对端同类行。入口零增减。
+ * 对端同类行。末行「AI」为 MCP 接口入口（输入统计下方同卡续行）。
  */
 internal fun toolPageSections(): List<HubSection> = listOf(
     HubSection(
@@ -335,11 +337,12 @@ internal fun toolPageSections(): List<HubSection> = listOf(
             hubRow("ai"),
             hubRow("voice"),
             hubRow("stats"),
+            hubRow("mcp"),
         ),
     ),
 )
 
-/** 底栏「工具」页：一张卡装五行。 */
+/** 底栏「工具」页：一张卡装六行。 */
 @Composable
 fun ToolHubScreen(onOpen: (String) -> Unit) {
     PrismHubScreen(

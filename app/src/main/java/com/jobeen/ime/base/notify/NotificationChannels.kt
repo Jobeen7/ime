@@ -31,6 +31,12 @@ import timber.log.Timber
 object NotificationChannels {
     const val REMOTE_TRANSFER = "remote_transfer"
 
+    /** AI 接口（MCP 服务器）前台服务渠道。 */
+    const val MCP_SERVER = "mcp_server"
+
+    /** AI 接口前台通知 ID。 */
+    const val MCP_SERVER_NOTIFICATION_ID = 1003
+
     /** RemoteTransferService 前台通知 ID（单子定值）。 */
     const val REMOTE_TRANSFER_NOTIFICATION_ID = 1002
 
@@ -43,9 +49,10 @@ object NotificationChannels {
     /** 渠道定义（纯数据，可单测）：id 与重要性。 */
     data class ChannelSpec(val id: String, val importance: Int)
 
-    /** 应用自有渠道全表：一条，IMPORTANCE_LOW。 */
+    /** 应用自有渠道全表：两条，均 IMPORTANCE_LOW。 */
     fun channelSpecs(): List<ChannelSpec> = listOf(
         ChannelSpec(REMOTE_TRANSFER, NotificationManager.IMPORTANCE_LOW),
+        ChannelSpec(MCP_SERVER, NotificationManager.IMPORTANCE_LOW),
     )
 
     /** POST_NOTIFICATIONS 运行时权限是否适用（Android 13+ 才有该权限）。 */
@@ -74,6 +81,7 @@ object NotificationChannels {
             as? NotificationManager ?: return
         val names = mapOf(
             REMOTE_TRANSFER to context.getString(R.string.notif_channel_remote_transfer),
+            MCP_SERVER to context.getString(R.string.notif_channel_mcp_server),
         )
         for (spec in channelSpecs()) {
             if (manager.getNotificationChannel(spec.id) == null) {

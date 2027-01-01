@@ -173,10 +173,6 @@ internal fun modelIdPrefix(modelId: String): String {
     return if (slash >= 0) trimmed.substring(0, slash + 1) else ""
 }
 
-/** 末段模型名（归一后）：判定一律看末段，前缀不参与（判定口径统一）。 */
-internal fun modelIdBaseName(modelId: String): String =
-    normalizedModelId(modelId).substringAfterLast('/')
-
 /** 免费思考型模型（纯函数）：末段 glm-4.7-flash*／glm-4.5-flash*；付费型（plus/air 等）不降级。 */
 internal fun isThinkingFreeModel(normalizedModelId: String): Boolean {
     val base = normalizedModelId.substringAfterLast('/')

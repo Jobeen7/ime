@@ -80,6 +80,7 @@ object AppReset {
         "jev_memory_prefs", // JevMemoryRepository 私有 PREFS_NAME：军师记忆设置
         "keyboard_menu", // KeyboardMenuConfig 公开 PREFS_NAME：键盘菜单增删排序
         "prism_appearance", // PrismPaletteStore 私有 PREFS：外观配色选择（内存态另由 reset() 回默认）
+        "mcp_server", // McpPrefs 偏好：AI 接口开关/权限/Key/统计（重置后 Key 作废、默认关）
     )
 
     suspend fun resetToInitialState(context: Context): Result<Unit> =

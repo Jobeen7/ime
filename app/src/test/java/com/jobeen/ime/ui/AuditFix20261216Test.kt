@@ -201,7 +201,7 @@ class AuditFix20261216Test {
             filePageSections(), toolPageSections(),
         )
         val rows = pages.flatMap { sections -> sections.flatMap { it.rows } }
-        assertEquals(28, rows.size)
+        assertEquals(29, rows.size)
         assertEquals(
             listOf(
                 "输入方案", "RIME", "方案更新", "键盘设置", "输入行为",
@@ -209,7 +209,7 @@ class AuditFix20261216Test {
                 "键盘菜单设置", "语音输入", "命令面板", "用户词库",
                 "常用语", "剪贴板", "备份与恢复", "文件管理", "关于",
                 "文件管理", "方案更新", "备份与恢复", "用户词库",
-                "常用语", "剪贴板", "命令面板", "语音输入", "输入统计",
+                "常用语", "剪贴板", "命令面板", "语音输入", "输入统计", "AI",
             ),
             rows.map { it.title },
         )

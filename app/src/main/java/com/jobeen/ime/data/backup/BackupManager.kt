@@ -114,7 +114,10 @@ object BackupManager {
      * 跳过——这样用户手上已有的旧备份包还原时同样不会回写这些。
      */
     private val DEVICE_LOCAL_PREFS =
-        setOf("speech_model_prefs", "wanxiang_update", "db_maintenance", WEBDAV_PREFS)
+        setOf("speech_model_prefs", "wanxiang_update", "db_maintenance", WEBDAV_PREFS, MCP_PREFS)
+
+    /** AI 接口偏好表名（McpPrefs.PREFS_NAME 字面值，避包循环）。 */
+    private const val MCP_PREFS = "mcp_server"
 
     open class BackupException(message: String) : Exception(message)
 
@@ -192,6 +195,10 @@ object BackupManager {
             ?.sorted()
             .orEmpty()
         for (name in names) {
+            // AI 接口整表不采集：授权 Key（密文）与开关/权限/统计
+            // 都是本机状态，Key 进备份即多一份凭据副本（还原侧
+            // 另由 DEVICE_LOCAL_PREFS 跳过，旧包同样不回写）。
+            if (name == MCP_PREFS) continue
             val file = File(prefsDir, "$name.xml")
             // 枚举到但读前已消失 = 采集中途被删，整包失败，不静默丢一表。
             if (!file.isFile) throw BackupDataChangedException(operation)

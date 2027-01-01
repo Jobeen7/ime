@@ -447,39 +447,6 @@ fun SettingsPageLazyScaffold(
 }
 
 /**
- * 父页分类列表：合并后的父页共用的一层列表——一组 GroupCard 内
- * NavRow，点行开子页；子页自带脚手架，返回即回列表。
- */
-data class ParentSectionRow(
-    val title: String,
-    val subtitle: String? = null,
-    val onClick: () -> Unit,
-)
-
-@Composable
-fun ParentSectionList(
-    title: String,
-    onBack: () -> Unit,
-    rows: List<ParentSectionRow>,
-) {
-    SettingsPageScaffold(
-        title = title,
-        onBack = onBack,
-    ) {
-        ScreenComponent.GroupCard {
-            rows.forEachIndexed { index, row ->
-                ScreenComponent.NavRow(
-                    title = row.title,
-                    subtitle = row.subtitle,
-                    onClick = row.onClick,
-                )
-                if (index < rows.lastIndex) ScreenComponent.GroupDivider(startInset = 0.dp)
-            }
-        }
-    }
-}
-
-/**
  * 对话框操作字：默认主题强调色；传 color 可覆盖（如错误色用于破坏性确认）。
  * dismisses：点按后是否关闭对话框。默认 true——点按先播 150ms 退出再调
  * onClick；为 false 的操作字立即调 onClick、不播退出，用于点按不关闭的
