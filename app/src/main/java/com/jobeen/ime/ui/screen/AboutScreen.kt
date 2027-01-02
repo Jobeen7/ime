@@ -155,7 +155,18 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
         val perfFiles = perfDir.listFiles { f ->
             f.isFile && f.name.startsWith("perf-") && f.name.endsWith(".jsonl")
         }?.sortedBy { it.name } ?: emptyList()
-        if (entries.isEmpty() && pendingCrash == null && perfFiles.isEmpty()) {
+        // native 崩溃/退出取证：journal 与 exit_info 此前不进包，
+        // native 崩后包里只剩旧 Java 记录（2027-01-02 崩溃核查）。
+        val crashDir = java.io.File(context.filesDir, "crash")
+        val evidenceText = listOf(
+            "crash_journal.txt", "crash_journal.prev.txt", "exit_info.txt",
+        ).mapNotNull { name ->
+            java.io.File(crashDir, name).takeIf { it.isFile }
+                ?.let { name to runCatching { it.readText() }.getOrDefault("") }
+        }.filter { it.second.isNotBlank() }
+        if (entries.isEmpty() && pendingCrash == null && perfFiles.isEmpty() &&
+            evidenceText.isEmpty()
+        ) {
             toast(msgDiagEmpty)
             return
         }
@@ -175,6 +186,10 @@ fun AboutScreen(onBack: () -> Unit, onOpenLogs: () -> Unit = {}) {
                 now = now,
                 entries = entries,
             )
+            evidenceText.forEach { (name, text) ->
+                txt += "\n\n=== $name ===\n" +
+                    com.jobeen.ime.base.truncateCrashText(text)
+            }
             if (pendingCrash != null) {
                 // 导出侧同样截断：新记录写侧已 cap，但旧版落盘的超长记录仍可能被导出。
                 txt += "\n\n=== 最近崩溃 ===\n" +

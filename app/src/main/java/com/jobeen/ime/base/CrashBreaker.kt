@@ -25,6 +25,9 @@ import java.io.File
 /** 崩溃日志文件名（crash/ 子目录内；不以 last_crash- 开头，故不被当作崩溃记录读/清）。 */
 internal const val JOURNAL_FILE_NAME = "crash_journal.txt"
 
+/** 升版时旧 journal 改名保留（熔断计数清零、证据不丢）。 */
+internal const val JOURNAL_PREV_FILE_NAME = "crash_journal.prev.txt"
+
 /** 熔断 trip 文件名（内容为熔断时刻 epochMs 单行）。 */
 internal const val TRIP_FILE_NAME = "crash_breaker_trip.txt"
 
@@ -208,7 +211,16 @@ internal fun crashBreakerGatedForVersion(dir: File, versionCode: Long, nowMs: Lo
     val versionFile = File(dir, VERSION_FILE_NAME)
     val stored = runCatching { versionFile.readText().trim().toLongOrNull() }.getOrNull()
     if (stored != null && stored != versionCode) {
-        File(dir, JOURNAL_FILE_NAME).delete()
+        // 只清熔断计数：旧 journal 改名保留，升版后导出诊断包仍能
+        // 看到旧版 native 崩溃证据（此前直接删，证据随升版消失）。
+        runCatching {
+            val journal = File(dir, JOURNAL_FILE_NAME)
+            if (journal.isFile) {
+                val prev = File(dir, JOURNAL_PREV_FILE_NAME)
+                prev.delete()
+                journal.renameTo(prev)
+            }
+        }
         File(dir, TRIP_FILE_NAME).delete()
     }
     if (stored != versionCode) {

@@ -24,6 +24,9 @@ class DiagExporterTest {
         val crashName = CrashTrap.crashFileName("com.jobeen.ime")
         File(crashDir, crashName).writeText("stack")
         File(crashDir, "other.log").writeText("nope")
+        File(crashDir, "crash_journal.txt").writeText("1 native:11:abc\n")
+        File(crashDir, "crash_journal.prev.txt").writeText("0 java\n")
+        File(crashDir, "exit_info.txt").writeText("reason=CRASH_NATIVE\n")
 
         val zip = DiagExporter.buildExportZip(logsDir, crashDir, outDir) { 1_762_000_000_000L }
         assertTrue(zip.isFile)
@@ -34,6 +37,9 @@ class DiagExporterTest {
                     "logs/diag-20261023-100000-000.log",
                     "logs/diag-20261023-110000-000.log",
                     "crash/$crashName",
+                    "crash/crash_journal.txt",
+                    "crash/crash_journal.prev.txt",
+                    "crash/exit_info.txt",
                 ),
                 names,
             )

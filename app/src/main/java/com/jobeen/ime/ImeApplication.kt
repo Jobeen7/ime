@@ -148,6 +148,11 @@ class ImeApplication : Application() {
             com.jobeen.ime.input.stats.InputStats.configure(filesDir)
         }
         if (isMainProcess()) {
+            // 进程退出取证：上次 native 崩溃/ANR/LMK 的原因尽早落盘，
+            // 系统环形缓冲会被覆盖，等导出诊断包时再查就没了。
+            applicationScope.launch(Dispatchers.IO) {
+                com.jobeen.ime.base.ExitInfoCapture.capture(this@ImeApplication)
+            }
             // AI 接口（MCP 服务器）：开关开着则随进程拉起前台服务；
             // 关着时 syncWithPrefs 只停服务、不监听。拉起失败不拦启动。
             runCatching {

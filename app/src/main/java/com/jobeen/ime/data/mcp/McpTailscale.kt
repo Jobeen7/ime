@@ -64,6 +64,16 @@ data class McpTailscaleStatus(
  * MCP 端口并加内部令牌头；Bearer Key 鉴权仍由 McpService 做。
  */
 object McpTailscale {
+    /**
+     * 是否曾真正启动过节点。未启动时 stop/status 必须是空操作：
+     * 触碰 Tsbridge 即加载 libgojni.so 并初始化 Go 运行时，与键盘
+     * 同进程时 Go 致命错误会带崩整个输入法（2027-01-02 崩溃
+     * 核查）；Tailscale 关着的用户不应承担这个风险面。
+     */
+    @Volatile
+    internal var everStarted: Boolean = false
+        private set
+
     fun stateDir(context: Context): File = File(context.filesDir, "tsnet")
 
     /**
@@ -79,17 +89,21 @@ object McpTailscale {
     ): Boolean {
         val dir = stateDir(context)
         if (!dir.exists()) dir.mkdirs()
+        everStarted = true
         return runCatching {
             Tsbridge.start(dir.absolutePath, hostname, authKey, upstreamPort, internalToken)
             true
         }.onFailure { Timber.w(it, "tsnet start failed") }.getOrDefault(false)
     }
 
-    fun status(): McpTailscaleStatus =
-        runCatching { McpTailscaleStatus.parse(Tsbridge.status()) }
+    fun status(): McpTailscaleStatus {
+        if (!everStarted) return McpTailscaleStatus()
+        return runCatching { McpTailscaleStatus.parse(Tsbridge.status()) }
             .getOrElse { McpTailscaleStatus(error = it.message.orEmpty()) }
+    }
 
     fun stop() {
+        if (!everStarted) return
         runCatching { Tsbridge.stop() }
             .onFailure { Timber.w(it, "tsnet stop failed") }
     }

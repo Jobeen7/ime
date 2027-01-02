@@ -58,8 +58,17 @@ object DiagExporter {
             ?.sortedBy { it.name } ?: emptyList()
 
     private fun collectCrashes(crashDir: File?): List<File> =
-        crashDir?.listFiles { f -> f.isFile && CrashTrap.isCrashFileName(f.name) }
-            ?.sortedBy { it.name } ?: emptyList()
+        crashDir?.listFiles { f ->
+            f.isFile && (CrashTrap.isCrashFileName(f.name) || f.name in EVIDENCE_FILES)
+        }?.sortedBy { it.name } ?: emptyList()
+
+    /** Native 崩溃/进程退出取证文件：不以 last_crash- 开头，此前被
+     * 导出过滤掉，native 崩溃在诊断包里结构性不可见（2027-01-02）。 */
+    private val EVIDENCE_FILES = setOf(
+        "crash_journal.txt",
+        "crash_journal.prev.txt",
+        "exit_info.txt",
+    )
 
     private fun addEntry(zip: ZipOutputStream, name: String, file: File) {
         zip.putNextEntry(ZipEntry(name))

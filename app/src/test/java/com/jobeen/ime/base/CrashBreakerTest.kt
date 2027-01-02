@@ -219,6 +219,8 @@ class CrashBreakerTest {
         // 升版后旧版崩溃熔断不得拦新版引擎
         assertFalse(crashBreakerGatedForVersion(dir, 278L, now))
         assertFalse(File(dir, TRIP_FILE_NAME).exists())
+        // 升版只清熔断计数，旧 journal 改名保留供诊断包取证
+        assertTrue(File(dir, "crash_journal.prev.txt").readText().contains("java"))
         assertEquals("278", File(dir, VERSION_FILE_NAME).readText())
         // 同版仍熔断
         File(dir, JOURNAL_FILE_NAME).writeText("${now-1000} java\n${now-2000} java\n${now-3000} java\n")

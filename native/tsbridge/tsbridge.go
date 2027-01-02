@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -107,10 +108,11 @@ func Start(stateDir, hostname, authKey string, upstreamPort int32, internalToken
 			Dir:      stateDir,
 			Hostname: hostname,
 			AuthKey:  authKey,
-			// Discard verbose backend logs; user-facing state is
-			// surfaced via Status instead of logcat.
-			Logf:     func(string, ...any) {},
-			UserLogf: func(string, ...any) {},
+			// Backend logs go to logcat: discarding them made a
+			// native fatal invisible in diagnostics (2027-01-02
+			// crash review). User-facing state is still Status.
+			Logf:     log.Printf,
+			UserLogf: log.Printf,
 		},
 		upstreamPort: int(upstreamPort),
 		internalTok:  internalToken,
@@ -169,7 +171,13 @@ func Stop() {
 	if listener != nil {
 		_ = listener.Close()
 	}
-	<-inst.done
+	// Bounded wait: a wedged run() must not block Stop forever
+	// (callers may be on a thread the system is waiting on).
+	select {
+	case <-inst.done:
+	case <-time.After(10 * time.Second):
+		log.Printf("tsbridge: stop timed out waiting for run()")
+	}
 
 	inst.mu.Lock()
 	snap := inst.snapshot
@@ -194,6 +202,17 @@ func (inst *instance) setError(err error) {
 }
 
 func (inst *instance) run() {
+	// A panic here would abort the whole IME process (same process
+	// as the keyboard); recover and surface it via Status instead.
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("tsbridge: recovered panic in run: %v", r)
+			inst.mu.Lock()
+			inst.snapshot.State = "Stopped"
+			inst.snapshot.Error = fmt.Sprintf("panic: %v", r)
+			inst.mu.Unlock()
+		}
+	}()
 	defer close(inst.done)
 	defer func() {
 		// Close must not run concurrently with Start; run() is the

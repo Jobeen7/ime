@@ -43,6 +43,9 @@ import timber.log.Timber
  */
 class McpService : Service() {
 
+    /** 重建/停止串行锁：并发 rebuild 交错 stop/start 节点与抢绑
+     * 端口是 Go 桥最脆弱路径（2027-01-02 崩溃核查）。 */
+    private val rebuildLock = Any()
     private var server: McpHttpServer? = null
     private var configSignature: String = ""
     private var internalToken: String = ""
@@ -51,18 +54,35 @@ class McpService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!McpPrefs.isEnabled(this)) {
-            stopEverything()
+        // 前台服务契约：凡经 startForegroundService 拉起，必须先
+        // startForeground 再处理开关，否则开关竞态下系统以
+        // ForegroundServiceDidNotStartInTimeException 杀进程。
+        NotificationChannels.ensureChannels(this)
+        if (!startForegroundCompat(runningNotification())) {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        NotificationChannels.ensureChannels(this)
-        startForegroundCompat(runningNotification())
+        if (!McpPrefs.isEnabled(this)) {
+            // tsnet Stop 无超时阻塞：绝不在主线程停（ANR 被杀且无
+            // Java 崩溃记录），先退前台、后台清理、再自停。
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            Thread {
+                synchronized(rebuildLock) { stopEverything() }
+                stopSelf(startId)
+            }.start()
+            return START_NOT_STICKY
+        }
         val signature = currentSignature()
         if (server?.isRunning != true || signature != configSignature) {
-            // tsnet Stop/Start 会阻塞，主线程只派发、后台重建。
+            // tsnet Stop/Start 会阻塞，主线程只派发、后台重建；
+            // 重建串行化，防并发交错 stop/start。
             Thread {
-                if (!rebuild(signature)) stopSelf(startId)
+                val ok = synchronized(rebuildLock) {
+                    runCatching { rebuild(signature) }
+                        .onFailure { Timber.w(it, "MCP rebuild failed") }
+                        .getOrDefault(false)
+                }
+                if (!ok) stopSelf(startId)
             }.start()
         }
         return START_STICKY
@@ -160,7 +180,7 @@ class McpService : Service() {
                 execute = executor::execute,
             )
         } finally {
-            lock?.let { if (it.isHeld) it.release() }
+            lock?.let { runCatching { if (it.isHeld) it.release() } }
         }
         val success = response == null || !response.contains("\"isError\":true")
         McpStatsStore.record(
@@ -217,20 +237,23 @@ class McpService : Service() {
         return (params["name"] as? JsonPrimitive)?.contentOrNull
     }
 
-    private fun startForegroundCompat(notification: Notification) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                NotificationChannels.MCP_SERVER_NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-            )
-        } else {
-            startForeground(
-                NotificationChannels.MCP_SERVER_NOTIFICATION_ID,
-                notification,
-            )
-        }
-    }
+    private fun startForegroundCompat(notification: Notification): Boolean =
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    NotificationChannels.MCP_SERVER_NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                )
+            } else {
+                startForeground(
+                    NotificationChannels.MCP_SERVER_NOTIFICATION_ID,
+                    notification,
+                )
+            }
+        }.onFailure {
+            Timber.w(it, "MCP startForeground failed")
+        }.isSuccess
 
     private fun runningNotification(): Notification {
         val intent = Intent(this, McpActivity::class.java)
@@ -253,8 +276,12 @@ class McpService : Service() {
 
     /** 系统超时兜底：及时自停，绝不让 RemoteServiceException 崩进程。 */
     override fun onTimeout(startId: Int) {
-        stopEverything()
-        stopSelf(startId)
+        // 同 onStartCommand 关开关路径：退前台立即做，阻塞清理丢后台。
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        Thread {
+            synchronized(rebuildLock) { stopEverything() }
+            stopSelf(startId)
+        }.start()
     }
 
     override fun onDestroy() {
@@ -264,8 +291,10 @@ class McpService : Service() {
         configSignature = ""
         McpServerManager.setRunning(false)
         Thread {
-            oldServer?.stop()
-            McpTailscale.stop()
+            synchronized(rebuildLock) {
+                oldServer?.stop()
+                McpTailscale.stop()
+            }
         }.start()
         super.onDestroy()
     }
