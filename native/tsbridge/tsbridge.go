@@ -19,11 +19,13 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
 	"tailscale.com/client/local"
+	"tailscale.com/envknob"
 	"tailscale.com/tsnet"
 
 	// Android app UIDs are denied NETLINK_ROUTE, so Go's
@@ -74,6 +76,35 @@ var (
 	last     = statusSnapshot{State: "Stopped", IPs: []string{}}
 )
 
+// prepareStateEnv points every directory lookup tsnet makes at
+// stateDir before the node starts. An Android app sandbox has no
+// /tmp, no HOME/XDG_CACHE_HOME and cwd "/", so logpolicy.LogsDir
+// falls through its whole chain and panics with "no safe place
+// found to store log state" during srv.Start (2027-01-02 device).
+// TS_LOGS_DIR is only honored when the directory already exists
+// (logpolicy stats it, never creates it), so create it first.
+// HOME/XDG_CACHE_HOME/TMPDIR cover UserCacheDir/UserHomeDir and
+// os.MkdirTemp elsewhere in tsnet. Log upload is disabled: this
+// is an IME, its logs stay on device (logcat via Logf).
+func prepareStateEnv(stateDir string) error {
+	dirs := map[string]string{
+		"TS_LOGS_DIR":    filepath.Join(stateDir, "logs"),
+		"TMPDIR":         filepath.Join(stateDir, "tmp"),
+		"XDG_CACHE_HOME": filepath.Join(stateDir, "cache"),
+		"HOME":           stateDir,
+	}
+	for k, d := range dirs {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			return fmt.Errorf("tsbridge: create %s dir: %w", k, err)
+		}
+		if err := os.Setenv(k, d); err != nil {
+			return fmt.Errorf("tsbridge: set %s: %w", k, err)
+		}
+	}
+	envknob.SetNoLogsNoSupport()
+	return nil
+}
+
 // Start asynchronously starts the tsnet node. It returns after
 // validation and launching the background goroutine; poll Status
 // for progress (NeedsLogin/AuthURL, Running, certReady, error).
@@ -94,6 +125,9 @@ func Start(stateDir, hostname, authKey string, upstreamPort int32, internalToken
 	}
 	if err := os.MkdirAll(stateDir, 0o700); err != nil {
 		return fmt.Errorf("tsbridge: create stateDir: %w", err)
+	}
+	if err := prepareStateEnv(stateDir); err != nil {
+		return err
 	}
 
 	globalMu.Lock()

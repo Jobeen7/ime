@@ -5,10 +5,13 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 
+	"tailscale.com/logpolicy"
 	"tailscale.com/net/netmon"
 )
 
@@ -84,5 +87,31 @@ func TestProxyHeadersAndPath(t *testing.T) {
 func TestAndroidInterfaceFallbackRegistered(t *testing.T) {
 	if _, ok := netmon.HookInterfacesFallback.GetOk(); !ok {
 		t.Fatal("android interface fallback not registered; tsnet startup fails on Android with netlinkrib permission denied")
+	}
+}
+
+// Android sandbox has no /tmp/HOME and cwd "/": without
+// prepareStateEnv, logpolicy.LogsDir panics "no safe place found
+// to store log state" inside tsnet startup (2027-01-02 device).
+func TestPrepareStateEnvLogsDir(t *testing.T) {
+	for _, k := range []string{"TS_LOGS_DIR", "TMPDIR", "XDG_CACHE_HOME", "HOME", "TS_NO_LOGS_NO_SUPPORT"} {
+		t.Setenv(k, "")
+		os.Unsetenv(k)
+	}
+	dir := t.TempDir()
+	if err := prepareStateEnv(dir); err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(dir, "logs")
+	if got := logpolicy.LogsDir(t.Logf); got != want {
+		t.Fatalf("LogsDir=%q want %q", got, want)
+	}
+	for _, sub := range []string{"logs", "tmp", "cache"} {
+		if fi, err := os.Stat(filepath.Join(dir, sub)); err != nil || !fi.IsDir() {
+			t.Fatalf("%s dir missing: %v", sub, err)
+		}
+	}
+	if os.Getenv("TMPDIR") != filepath.Join(dir, "tmp") {
+		t.Fatalf("TMPDIR=%q", os.Getenv("TMPDIR"))
 	}
 }
